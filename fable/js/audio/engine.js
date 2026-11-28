@@ -12,7 +12,7 @@ export class AudioEngine {
   async init(onProgress) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || !window.OfflineAudioContext) throw new Error('Web Audio is not supported');
-    this.ctx = new AC({ latencyHint: 'playback', sampleRate: SR });
+    try { this.ctx = new AC({ latencyHint: 'playback', sampleRate: SR }); } catch (e) { this.ctx = new AC(); }   // some devices insist on their own rate
     this.master = this.ctx.createGain(); this.master.gain.value = 0.9;
     const lim = this.ctx.createDynamicsCompressor();
     lim.threshold.value = -2; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.15; lim.knee.value = 2;

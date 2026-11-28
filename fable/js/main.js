@@ -83,7 +83,7 @@ async function boot() {
   };
 
   progress(0.97, 'COMPILING SHADERS');
-  for (const t of [3, 20, 30, 50, 66, 80, 95, 110, 125, 138, 133, 150, 147, 180, 195]) { frame(t); await nextFrame(); }
+  for (const t of [3, 20, 30, 50, 66, 74.5, 80, 95, 110, 121, 125, 138, 133, 150, 147, 180, 195]) { frame(t); await nextFrame(); }
   frame(0);
   progress(1, 'READY');
 

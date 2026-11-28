@@ -437,7 +437,7 @@ void main(){
     vec3 pos = uCam + rd*b.a;
     float dist = distance(pos, uHero);
     vec2 ua = vec2((vUv.x - 0.5)*uAspB/uAspA + 0.5, vUv.y);
-    vec3 ca = vec3(0.0);
+    vec3 ca = col;                         // beside an older 4:3 picture the new world is already there
     if (ua.x >= 0.0 && ua.x <= 1.0) ca = grade(texture2D(tA, ua).rgb, uGA, uTintA, ua*uResA);
     float w = max(0.6, uR*0.035);
     float k = smoothstep(uR, uR - w*0.4, dist);

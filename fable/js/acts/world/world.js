@@ -56,7 +56,7 @@ const CAM = [
   [106.0, -0.25, 1.62, 0, 30, 1.6], [107.4, -0.25, 1.62, 0, 30, 1.6], [109.6, 6.2, 2.7, 0.6, 14, 1.5], [114, 5.8, 2.3, 2.6, 14, 1.4],
   [118.5, 7.0, 3.2, -2.4, 16, 1.4], [121.5, 9.5, 5.0, -3.5, 40, 2.0], [126, 7.5, 2.8, 3.2, 22, 1.5], [130.3, 5.2, 2.3, 1.0, 16, 1.4],
   [131.8, 6.5, 4.2, 2.0, 14, 0.5], [134.5, 11, 3.6, -4.0, 60, 2], [139.5, 14, 5.2, 5.0, 90, 0], [144, 10, 2.6, -2.5, 120, 2],
-  [147.5, 12, 4.0, 0.5, 160, 4], [151.5, 5, 1.2, -19, 30, 3], [155, 13, 6.5, -3.5, 120, -4], [158.5, 9.5, 3.2, 4.5, 40, 1],
+  [147.5, 12, 4.0, 0.5, 160, 4], [151.5, 4, 1.0, -17, 5, 1.2], [155, 13, 6.5, -3.5, 120, -4], [158.5, 9.5, 3.2, 4.5, 40, 1],
   [161, 7.6, 2.6, 3.6, 80, 0], [165, 6.4, 3.0, 2.8, 320, -30], [172, 5.6, 3.3, 2.4, 320, -36], [180, 5.2, 3.4, 2.2, 320, -34],
   [186, 5.0, 3.4, 2.0, 320, -30], [190.5, 4.6, 3.0, 1.2, 400, 520], [200, 4.6, 3.0, 1.2, 400, 560],
 ].map((k) => ({ t: k[0], v: k.slice(1) }));
@@ -68,8 +68,8 @@ const EXPO = [[146, 0.9], [166, 0.92], [172, 1.1], [176, 1.6], [180, 2.7], [184,
 const GEN = {
   w96: { w: 320, h: 240, asp: 4 / 3, nearest: true, fps: 20, grade: [1, 1.1, 0, 5], tint: [1, 1, 1], far: 175 },
   w01: { w: 640, h: 480, asp: 4 / 3, grade: [1, 1.06, 0, 0], tint: [1, 1, 1], far: 1750 },
-  w07: { w: 1280, h: 720, asp: 16 / 9, grade: [1.2, 0.6, 1, 0], tint: [1.1, 0.98, 0.82], far: 14000 },
-  w20: { w: 1920, h: 1080, asp: 16 / 9, grade: [1, 1.2, 1, 0], tint: [1, 1, 1], far: 14000, samples: 4 },
+  w07: { w: 1280, h: 720, asp: 16 / 9, grade: [1.05, 0.62, 1, 0], tint: [1.12, 0.98, 0.80], far: 14000 },
+  w20: { w: 1600, h: 900, asp: 16 / 9, grade: [1, 1.2, 1, 0], tint: [1, 1, 1], far: 14000, samples: 4 },
 };
 
 export class WorldStage {
@@ -110,7 +110,14 @@ export class WorldStage {
   buildModern() {
     const U = this.U, land = this.land, s = this.sM = new THREE.Scene();
     const add = (o) => { o.frustumCulled = false; s.add(o); return o; };
-    add(new THREE.Mesh(P.terrainModern(land, CLIFF.x, CLIFF.z), G.terrainMaterial(U)));
+    const terrainGeo = P.terrainModern(land, CLIFF.x, CLIFF.z);
+    // depth pre-pass: the expensive terrain shader then runs only for visible pixels
+    const pre = add(new THREE.Mesh(terrainGeo, new THREE.ShaderMaterial({
+      vertexShader: 'void main(){ gl_Position = projectionMatrix*viewMatrix*vec4(position, 1.0); }', fragmentShader: 'void main(){ gl_FragColor = vec4(0.0); }',
+      colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    })));
+    pre.renderOrder = -10;
+    add(new THREE.Mesh(terrainGeo, G.terrainMaterial(U)));
     const wg = new THREE.PlaneGeometry(SIZE, SIZE, 48, 48); wg.rotateX(-Math.PI / 2);
     add(new THREE.Mesh(wg, G.waterMaterial(U)));
     add(new THREE.Mesh(new THREE.SphereGeometry(1, 32, 16), G.skyMaterial(U)));
@@ -339,7 +346,7 @@ export class WorldStage {
       U.uSun.value.set(SUN_AZ[0] * Math.cos(el), Math.sin(el), SUN_AZ[1] * Math.cos(el)).normalize();
       U.uTime.value = t; U.uWind.value = keys(WIND, t);
       U.uDetail.value = hi ? 1.0 : 0.5; U.uShadowK.value = hi ? 9 : 24; U.uCloudShadow.value = hi ? 0.62 : 0; U.uCloudCov.value = hi ? 0.53 : 0.57;
-      U.uReflect.value = hi ? 1 : 0; U.uFogA.value = hi ? 0.00030 : 0.00085; U.uFogB.value = hi ? 0.0040 : 0.0032; U.uSunInt.value = hi ? 3.2 : 3.8;
+      U.uReflect.value = hi ? 1 : 0; U.uFogA.value = hi ? 0.00030 : 0.00062; U.uFogB.value = hi ? 0.0040 : 0.0032; U.uSunInt.value = hi ? 3.2 : 3.8;
       this.grass.visible = hi;
       // is the hero's place in the shadow of the mountains? (same march as the terrain shader, on the CPU)
       let ls = 1;

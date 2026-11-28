@@ -319,6 +319,16 @@ export class Scroller {
       par(A.mid, 0.3);
       par(A.near, 0.6);
     }
+    if (!hi) {
+      for (let i = 0; i < 40; i++) {                       // bushes
+        const bx = 150 + i * 97 + ((i * 53) % 40);
+        if (bx < cam - 40 || bx > cam + W + 10 || !this.groundAt(bx) || !this.groundAt(bx + 24)) continue;
+        const n = 1 + (i % 3);
+        g.fillStyle = '#00a800';
+        for (let k = 0; k < n; k++) { g.fillRect(sx(bx + k * 10), GY - 8, 12, 8); g.fillRect(sx(bx + k * 10) + 2, GY - 11, 8, 3); }
+        g.fillStyle = '#58f858'; for (let k = 0; k < n; k++) g.fillRect(sx(bx + k * 10) + 3, GY - 9, 2, 2);
+      }
+    }
     // ---- start cliff with the tunnel mouth
     if (cam < 40) {
       for (let y = 0; y < H; y += 16) { if (!hi && y >= 96 && y < 128) continue; g.drawImage(hi ? A.stone : this.a8.wall, sx(-16), y); if (hi && y >= 96 && y < 128) { g.fillStyle = '#0a0612'; g.fillRect(sx(-16), y, 16, 16); } }
