@@ -423,7 +423,7 @@ export class PlatformerScene extends Scene2D {
     for (const b of this.sim.blocks) {
       if (b.x < camX - 32 || b.x > camX + viewW + 16) continue;
       let off = 0;
-      let img = b.kind === 'brick' ? T.brick : T.gem[Math.floor(lt * 4) % T.gem.length];
+      let img = b.kind === 'brick' ? T.brick : T.gem[((Math.floor(lt * 4) % T.gem.length) + T.gem.length) % T.gem.length];
       if (b.kind === 'gem' && b.bumpT !== undefined && lt >= b.bumpT) {
         img = T.used;
         const a = lt - b.bumpT;

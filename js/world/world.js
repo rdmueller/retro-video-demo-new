@@ -19,8 +19,8 @@ import { ps1Material, risePatch, grassMaterial, grassBladeGeometry, swayPatch } 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const lin = (r, g, b) => new THREE.Color(srgbToLinear(r), srgbToLinear(g), srgbToLinear(b));
 
-const SUN_OPEN = V(-0.25, 0.07, 0.965).normalize();
-const SUN_HD = V(-0.55, 0.55, -0.62).normalize();
+const SUN_OPEN = V(-0.25, 0.16, 0.955).normalize();
+const SUN_HD = V(0.45, 0.6, 0.66).normalize();
 const SUN_PS2 = V(-0.5, 0.31, -0.81).normalize();
 const SUN_OLD = V(0.35, 0.8, 0.45).normalize();
 
@@ -248,7 +248,7 @@ export class WorldScene {
     g.putImageData(img, 0, 0);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.generateMipmaps = false;
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshBasicMaterial({ map: tex }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S, 64, 64), new THREE.MeshBasicMaterial({ map: tex }));
     ground.rotation.x = -Math.PI / 2; ground.position.set(cx, 0, cz);
     scene.add(ground);
     // out-of-bounds tiling grass
@@ -256,7 +256,7 @@ export class WorldScene {
     og.fillStyle = '#2a7a32'; og.fillRect(0, 0, 16, 16); og.fillStyle = '#30883a'; og.fillRect(0, 0, 8, 8); og.fillRect(8, 8, 8, 8);
     const ot = new THREE.CanvasTexture(oob); ot.colorSpace = THREE.SRGBColorSpace; ot.magFilter = ot.minFilter = THREE.NearestFilter; ot.generateMipmaps = false;
     ot.wrapS = ot.wrapT = THREE.RepeatWrapping; ot.repeat.set(400, 400);
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000), new THREE.MeshBasicMaterial({ map: ot }));
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8000, 8000, 128, 128), new THREE.MeshBasicMaterial({ map: ot }));
     floor.rotation.x = -Math.PI / 2; floor.position.y = -0.05;
     scene.add(floor);
     // tree sprites along the road
@@ -375,7 +375,7 @@ export class WorldScene {
     const tmat = risePatch(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }), { uRise });
     const terrain = new THREE.Mesh(geo, tmat);
     scene.add(terrain);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), new THREE.MeshLambertMaterial({ color: lin(0.16, 0.36, 0.78), flatShading: true }));
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD, 64, 64), new THREE.MeshLambertMaterial({ color: lin(0.16, 0.36, 0.78), flatShading: true }));
     water.rotation.x = -Math.PI / 2;
     scene.add(water);
     const group = new THREE.Group();
@@ -464,7 +464,7 @@ export class WorldScene {
       const nn = quads.attributes.normal; for (let i = 0; i < nn.count; i++) nn.setXYZ(i, 0, 1, 0);
     }
     const trm = ps1Material({ map: treeTex, side: THREE.DoubleSide }); mats.push(trm);
-    const pts = scatter(hf, 1100, { seed: 96 });
+    const pts = scatter(hf, 1300, { seed: 96, maxSlope: 1.2 });
     scene.add(instancedTrees(quads, trm, pts, { scale: 1.3 }));
     const cm = ps1Material({ map: stoneTex, vertexColors: true, uvScale: [3, 3] }); mats.push(cm);
     const castle = new THREE.Mesh(castleGeometry(1), cm);
@@ -512,11 +512,11 @@ export class WorldScene {
     const wn = this.waterNormals();
     const wmat = new THREE.MeshPhongMaterial({ color: lin(0.10, 0.28, 0.45), specular: 0xffffff, shininess: 90, normalMap: wn, normalScale: new THREE.Vector2(0.6, 0.6), transparent: true, opacity: 0.9 });
     wn.repeat.set(80, 80);
-    const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD), wmat);
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(WORLD, WORLD, 64, 64), wmat);
     water.rotation.x = -Math.PI / 2; water.position.y = -0.1;
     scene.add(water);
     const tmat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const pts = scatter(hf, 2200, { seed: 2001 });
+    const pts = scatter(hf, 2600, { seed: 2001, maxSlope: 1.2 });
     const pines = pts.filter((p) => p.k < 0.6 || p.h > 120), broad = pts.filter((p) => !(p.k < 0.6 || p.h > 120));
     scene.add(instancedTrees(treeGeometry('pine', 1), tmat, pines, { scale: 1.3 }));
     scene.add(instancedTrees(treeGeometry('broad', 1), tmat, broad, { scale: 1.2 }));
@@ -616,7 +616,7 @@ export class WorldScene {
     const terrain = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, map: detail, normalMap: nrm, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 0.92, metalness: 0 }));
     terrain.receiveShadow = true;
     scene.add(terrain);
-    const water = new Water(new THREE.PlaneGeometry(WORLD, WORLD), {
+    const water = new Water(new THREE.PlaneGeometry(WORLD, WORLD, 64, 64), {
       textureWidth: 512, textureHeight: 512, waterNormals: this.waterNormals(),
       sunDirection: SUN_HD.clone(), sunColor: 0xfff0d0, waterColor: 0x1a2a28, distortionScale: 2.2, fog: true,
     });
@@ -624,7 +624,7 @@ export class WorldScene {
     water.material.uniforms.size.value = 3;
     scene.add(water);
     const tmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-    const pts = scatter(hf, 5000, { seed: 2007, maxSlope: 0.75, maxH: 380 });
+    const pts = scatter(hf, 6000, { seed: 2007, maxSlope: 1.35, maxH: 400 });
     const pines = pts.filter((p) => p.k < 0.6 || p.h > 120), broad = pts.filter((p) => !(p.k < 0.6 || p.h > 120));
     scene.add(instancedTrees(treeGeometry('pine', 2), tmat, pines, { scale: 1.3, shadows: true }));
     scene.add(instancedTrees(jitterGeometry(treeGeometry('broad', 2), 0.6, 4), tmat, broad, { scale: 1.2, shadows: true }));
@@ -638,17 +638,17 @@ export class WorldScene {
     scene.add(craft);
     const sky = new Sky(); sky.scale.setScalar(9000);
     const su = sky.material.uniforms;
-    su.turbidity.value = 9; su.rayleigh.value = 1.2; su.mieCoefficient.value = 0.008; su.mieDirectionalG.value = 0.85;
+    su.turbidity.value = 6; su.rayleigh.value = 1.4; su.mieCoefficient.value = 0.008; su.mieDirectionalG.value = 0.85;
     su.sunPosition.value.copy(SUN_HD);
     scene.add(sky);
     scene.environment = this.envFromSky(su);
-    scene.environmentIntensity = 0.7;
-    scene.fog = new THREE.FogExp2(lin(0.70, 0.66, 0.60), 0.00042);
-    const sun = new THREE.DirectionalLight(0xfff0d8, 3.2);
+    scene.environmentIntensity = 0.35;
+    scene.fog = new THREE.FogExp2(lin(0.58, 0.55, 0.50), 0.0003);
+    const sun = new THREE.DirectionalLight(0xfff0d8, 2.5);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -160, right: 160, top: 160, bottom: -160, near: 1, far: 1500 });
-    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6;
-    scene.add(sun, sun.target, new THREE.HemisphereLight(0xc8d0e0, 0x504030, 0.9));
+    Object.assign(sun.shadow.camera, { left: -240, right: 240, top: 240, bottom: -240, near: 1, far: 1800 });
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.6; sun.shadow.intensity = 0.8;
+    scene.add(sun, sun.target, new THREE.HemisphereLight(0xc8d0e0, 0x504030, 0.45));
     // cloud bank to fly into
     const clouds = this.cloudLayer(scene, { count: 90, seed: 7, center: [-180, 400, -1120], spread: [700, 70, 500], color: 0xf0eee8, opacity: 0.85, size: [200, 360] });
     const cam = new THREE.PerspectiveCamera(55, 16 / 9, 0.5, 15000);
@@ -663,7 +663,7 @@ export class WorldScene {
         const focus = V(0, 0, -100).applyQuaternion(cam.quaternion).add(cam.position);
         sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(SUN_HD, 700);
         // thickening haze as we climb into the clouds
-        scene.fog.density = lerp(0.00042, 0.004, smooth((t - 146.2) / 1.8));
+        scene.fog.density = lerp(0.0003, 0.004, smooth((t - 146.2) / 1.8));
         clouds.update(t);
       },
       draw(r) { r.render(scene, cam); },
@@ -733,7 +733,7 @@ export class WorldScene {
     terrain.receiveShadow = true;
     scene.add(terrain);
     // water with real reflections
-    const water = new Water(new THREE.PlaneGeometry(WORLD, WORLD), {
+    const water = new Water(new THREE.PlaneGeometry(WORLD, WORLD, 64, 64), {
       textureWidth: 1024, textureHeight: 1024, waterNormals: this.waterNormals(),
       sunDirection: SUN_OPEN.clone(), sunColor: 0xffd0a0, waterColor: 0x0c2632, distortionScale: 1.6, fog: true,
     });
@@ -742,7 +742,10 @@ export class WorldScene {
     scene.add(water);
     // trees: near ones cast shadows
     const tmat = swayPatch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), this.sway = { uTime: { value: 0 } });
-    const pts = scatter(hf, 14000, { seed: 2024, maxSlope: 1.0, maxH: 400 });
+    const pts = scatter(hf, 16000, { seed: 2024, maxSlope: 1.35, maxH: 400 }).filter((p) => {
+      for (const k of this.k2) if (k.t < 160 && Math.hypot(p.x - k.v[0], p.z - k.v[2]) < 26) return false;
+      return true;
+    });
     const near = (p) => Math.hypot(p.x + 60, p.z + 640) < 420;
     const isPine = (p) => p.k < 0.55 || p.h > 120;
     const pineG = treeGeometry('pine', 2), broadG = jitterGeometry(treeGeometry('broad', 2), 0.7, 5);
@@ -777,13 +780,13 @@ export class WorldScene {
     su.sunPosition.value.copy(SUN_OPEN);
     scene.add(sky);
     scene.environment = this.envFromSky(su);
-    scene.environmentIntensity = 0.9;
-    scene.fog = new THREE.FogExp2(lin(0.86, 0.74, 0.70), 0.00034);
+    scene.environmentIntensity = 0.55;
+    scene.fog = new THREE.FogExp2(lin(0.70, 0.72, 0.82), 0.00075);
     const sun = new THREE.DirectionalLight(0xffc896, 4.2);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 1, far: 2500 });
-    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.8;
-    scene.add(sun, sun.target, new THREE.HemisphereLight(0x8fa8d8, 0x3a2e1e, 1.1));
+    sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+    Object.assign(sun.shadow.camera, { left: -340, right: 340, top: 340, bottom: -340, near: 1, far: 3000 });
+    sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.8; sun.shadow.intensity = 0.7;
+    scene.add(sun, sun.target, new THREE.HemisphereLight(0x8fa8d8, 0x3a2e1e, 0.5));
     // distant clouds lit by the low sun
     const clouds = this.cloudLayer(scene, { count: 70, seed: 21, center: [0, 620, -200], spread: [1700, 140, 1500], color: 0xffd6b0, opacity: 0.75, size: [260, 520] });
     // birds
@@ -791,6 +794,7 @@ export class WorldScene {
     // floating dust motes in the light
     const dust = this.buildDust(scene);
     const cam = new THREE.PerspectiveCamera(50, 16 / 9, 0.3, 15000);
+    cam.layers.enable(1);
     const self = this;
     return {
       scene, cam, size: (c) => { const w = Math.min(c.W, 1920); return [w, Math.round(w * 9 / 16)]; }, nearest: false, samples: 4,
@@ -804,7 +808,7 @@ export class WorldScene {
         self.sway.uTime.value = t;
         self.grassMat.uniforms.time.value = t;
         self.grassMat.uniforms.camPos.value.copy(cam.position);
-        const focus = V(0, 0, -90).applyQuaternion(cam.quaternion).add(cam.position);
+        const focus = V(0, 0, -200).applyQuaternion(cam.quaternion).add(cam.position);
         focus.y = hf.at(focus.x, focus.z);
         sun.target.position.copy(focus); sun.position.copy(focus).addScaledVector(SUN_OPEN, 1200);
         clouds.update(t);
@@ -844,10 +848,11 @@ export class WorldScene {
     }
     mesh.count = n;
     mesh.frustumCulled = false;
+    mesh.layers.set(1);
     scene.add(mesh);
     this.grassMat.uniforms.sunDir.value.copy(SUN_OPEN);
-    this.grassMat.uniforms.fogColor.value.copy(lin(0.86, 0.74, 0.70));
-    this.grassMat.uniforms.fogDensity.value = 0.00034;
+    this.grassMat.uniforms.fogColor.value.copy(lin(0.70, 0.72, 0.82));
+    this.grassMat.uniforms.fogDensity.value = 0.00075;
     // wild flowers
     const fl = new THREE.InstancedMesh(new THREE.SphereGeometry(0.035, 5, 4), new THREE.MeshStandardMaterial({ roughness: 0.6 }), 5000);
     const cols = [new THREE.Color(1, 0.95, 0.85), new THREE.Color(1, 0.8, 0.15), new THREE.Color(0.65, 0.4, 0.95), new THREE.Color(1, 0.35, 0.3)];
@@ -862,6 +867,7 @@ export class WorldScene {
       fl.setMatrixAt(m, d.matrix); fl.setColorAt(m, cols[Math.floor(rnd() * cols.length)]); m++;
     }
     fl.count = m; fl.frustumCulled = false;
+    fl.layers.set(1);
     scene.add(fl);
   }
 
@@ -905,6 +911,7 @@ export class WorldScene {
     const mat = new THREE.PointsMaterial({ size: 0.06, map: glowTexture('rgba(255,230,180,1)', 'rgba(255,230,180,0)', 32), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: 0xffd8a0 });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false;
+    pts.layers.set(1);
     scene.add(pts);
     return {
       update(t, cam) {

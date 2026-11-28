@@ -16,10 +16,12 @@ const canvas = $('screen');
 const params = new URLSearchParams(location.search);
 
 const compositor = new Compositor(canvas);
+// Adaptive quality: the render scale drops on slow machines and recovers.
+let quality = 1;
 function fit() {
   const r = stage.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, params.has('dpr') ? Number(params.get('dpr')) : 2);
-  compositor.resize(Math.round(r.width), Math.round(r.height), dpr);
+  const dpr = Math.min(window.devicePixelRatio || 1, params.has('dpr') ? Number(params.get('dpr')) : 2) * quality;
+  compositor.resize(Math.round(r.width), Math.round(r.height), Math.max(0.35, dpr));
 }
 new ResizeObserver(fit).observe(stage);
 fit();
@@ -109,6 +111,14 @@ async function boot() {
 
 let lastFrame = performance.now();
 let looping = false;
+let frameEma = 1 / 60, lastAdjust = 0;
+function adapt(now, dt, playing) {
+  if (!playing || params.has('dpr')) return;
+  frameEma = frameEma * 0.95 + dt * 0.05;
+  if (now - lastAdjust < 3000) return;
+  if (frameEma > 1 / 36 && quality > 0.45) { quality = Math.max(0.45, quality * 0.75); fit(); lastAdjust = now; }
+  else if (frameEma < 1 / 58 && quality < 1 && now - lastAdjust > 8000) { quality = Math.min(1, quality / 0.8); fit(); lastAdjust = now; }
+}
 function loop(director, clock) {
   if (looping) return;
   looping = true;
@@ -123,6 +133,7 @@ function loop(director, clock) {
     }
     director.frame(t, dt);
     updateUI(t, clock);
+    adapt(now, dt, clock.playing);
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);

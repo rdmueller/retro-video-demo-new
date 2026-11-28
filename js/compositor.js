@@ -285,6 +285,7 @@ export class Compositor {
     const W = Math.max(2, Math.floor(w * dpr)), H = Math.max(2, Math.floor(h * dpr));
     this.W = W; this.H = H;
     for (const k of ['mixRT', 'b1', 'b2', 'b3', 'b4', 'prevA', 'prevB']) this[k]?.dispose();
+    if (this.targets) { for (const rt of Object.values(this.targets)) rt.dispose(); this.targets = {}; }
     this.mixRT = makeRT(W, H);
     const bw = Math.max(2, W >> 2), bh = Math.max(2, H >> 2);
     this.b1 = makeRT(bw, bh); this.b2 = makeRT(bw, bh);

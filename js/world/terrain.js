@@ -97,16 +97,25 @@ export function groundColor(hf, x, z, h, opts = {}) {
   let c;
   const grassA = [0.30, 0.48, 0.16], grassB = [0.45, 0.58, 0.20], dry = [0.58, 0.55, 0.30];
   c = mix3(grassA, grassB, n);
-  c = mix3(c, [0.20, 0.34, 0.13], sstep(20, 90, h) * 0.75);   // forest floor
-  c = mix3(c, dry, sstep(220, 340, h) * 0.6);
-  const rock = mix3([0.40, 0.37, 0.34], [0.52, 0.49, 0.45], n2);
-  c = mix3(c, rock, sstep(0.78, 1.15, s + n * 0.2) * 0.9 + sstep(320, 420, h) * 0.5);
+  c = mix3(c, [0.13, 0.25, 0.10], forestAt(x, z, h) * 0.85);    // forest floor
+  c = mix3(c, dry, sstep(240, 360, h) * 0.5);
+  const macro = fbm(x / 70 + 3, z / 70 - 5, 3, 71) + Math.sin(h / 6.5 + n * 4) * 0.12;
+  const rock = mix3(mix3([0.30, 0.27, 0.24], [0.60, 0.54, 0.46], macro), [0.47, 0.42, 0.36], n2 * 0.4);
+  const nearCastle = 1 - sstep(60, 110, Math.hypot(x - CASTLE.x, z - CASTLE.z));
+  c = mix3(c, rock, clamp(sstep(1.15, 1.6, s + n * 0.3) * (1 - nearCastle * 0.8) + sstep(340, 440, h + n * 60) * 0.7));
+  // scattered vegetation clinging to steep faces
+  c = mix3(c, [0.16, 0.28, 0.11], sstep(0.62, 0.72, fbm(x / 45, z / 45, 3, 83)) * (1 - sstep(330, 400, h)) * 0.8);
   const snowLine = 430 - n * 70;
   c = mix3(c, [0.93, 0.95, 0.98], sstep(snowLine, snowLine + 40, h) * (1 - sstep(1.1, 1.5, s)));
   c = mix3(c, [0.76, 0.70, 0.52], 1 - sstep(0.5, 3.5, h));       // sand banks
   c = mix3(c, [0.36, 0.32, 0.25], 1 - sstep(-2, 0.4, h));        // mud
   if (opts.road !== false) c = mix3(c, [0.40, 0.40, 0.42], roadMaskAt(x, z));
   return c;
+}
+// Coherent forest patches (shared by ground colour and tree density).
+export function forestAt(x, z, h) {
+  const f = fbm(x / 160 + 7.3, z / 160 - 2.1, 4, 61);
+  return sstep(0.44, 0.56, f) * (1 - sstep(300, 380, h)) * sstep(3, 12, h);
 }
 function mix3(a, b, t) { return [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)]; }
 
@@ -163,7 +172,7 @@ export function scatter(hf, count, { seed = 1, region = null, minH = 4, maxH = 3
     if (avoidRoad && roadMaskAt(x, z) > 0.01) continue;
     if (Math.abs(x - valleyX(z)) < avoidWater + 12 && z > -1100) continue;
     if (Math.hypot(x - CASTLE.x, z - CASTLE.z) < 70) continue;
-    const dens = density ? density(x, z, h) : (0.35 + fbm(x / 300, z / 300, 3, 77) * 1.2);
+    const dens = density ? density(x, z, h) : (0.06 + forestAt(x, z, h) * 0.94);
     if (rnd() > dens) continue;
     out.push({ x, z, h, s: 0.7 + rnd() * 0.6, r: rnd() * Math.PI * 2, k: rnd() });
   }
