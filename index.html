@@ -2,63 +2,74 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>PRESS START · From Pong to Open Worlds</title>
-  <meta name="description" content="A real-time film about 50 years of video games: from a single bouncing dot to worlds without edges. Rendered live in your browser.">
-  <meta name="theme-color" content="#000000">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>One prompt, two films · From Pong to Open Worlds</title>
+  <meta name="description" content="Two AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a three-minute film that renders live in the browser.">
+  <meta name="theme-color" content="#07080c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='2' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='12' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='7' y='7' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=Orbitron:wght@500;800&family=Inter:wght@200;400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css">
-  <script type="importmap">
-  { "imports": { "three": "./vendor/three.module.min.js" } }
-  </script>
+  <style>
+    :root { --bg: #07080c; --fg: #eef0f6; --dim: #8b91a3; --line: #23263180; --a: #ffd660; --b: #6ee7ff; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; --sans: "Inter", "Helvetica Neue", "Segoe UI", system-ui, sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--fg); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+    body { min-height: 100vh; display: grid; place-items: center; background: radial-gradient(1200px 600px at 50% -10%, #171b2e 0%, transparent 60%), var(--bg); }
+    main { width: min(1120px, 100%); padding: 48px 20px 40px; }
+    .eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .32em; color: var(--dim); text-transform: uppercase; margin: 0 0 14px; }
+    h1 { font-weight: 200; font-size: clamp(30px, 5.4vw, 60px); line-height: 1.05; margin: 0 0 22px; letter-spacing: -.01em; }
+    h1 b { font-weight: 600; }
+    blockquote { margin: 0 0 36px; padding: 16px 18px; border-left: 3px solid #3a4060; background: #0d0f17; font-family: var(--mono); font-size: clamp(13px, 1.5vw, 15px); line-height: 1.6; color: #c9cee0; border-radius: 0 8px 8px 0; }
+    blockquote span { display: block; margin-top: 8px; color: var(--dim); font-size: .88em; }
+    .films { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; }
+    a.card { display: grid; grid-template-rows: auto 1fr; text-decoration: none; color: inherit; background: #0d0f17; border: 1px solid #1d2030; border-radius: 14px; overflow: hidden; transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+    a.card:hover, a.card:focus-visible { transform: translateY(-4px); border-color: var(--c); box-shadow: 0 18px 50px -20px var(--c); outline: none; }
+    .poster { position: relative; aspect-ratio: 16 / 9; background: #000 center / cover no-repeat; }
+    .poster::after { content: '▶'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 44px; color: #fff; background: linear-gradient(transparent 50%, rgba(7,8,12,.75)); opacity: .0; transition: opacity .25s; }
+    a.card:hover .poster::after, a.card:focus-visible .poster::after { opacity: 1; }
+    .body { padding: 18px 20px 22px; display: grid; gap: 8px; align-content: start; }
+    .model { font-family: var(--mono); font-size: 12px; letter-spacing: .22em; text-transform: uppercase; color: var(--c); }
+    .title { font-family: var(--mono); font-size: clamp(20px, 2.6vw, 28px); letter-spacing: .08em; margin: 0; }
+    .body p { margin: 0; color: #b4bace; line-height: 1.55; font-size: 15px; }
+    .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 6px; }
+    .cta { margin-top: 10px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--c); }
+    footer { margin-top: 34px; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
+    footer a { color: #c9cee0; }
+  </style>
 </head>
 <body>
-  <main id="app">
-    <div id="stage">
-      <canvas id="screen"></canvas>
-      <div id="captions" aria-live="polite"></div>
+  <main>
+    <p class="eyebrow">One prompt · two models · two films</p>
+    <h1>From <b>Pong</b> to <b>open worlds</b>,<br>rendered live in your browser.</h1>
+    <blockquote>
+      „Erstelle ein Video, welches in einem sauberen Übergang vom ersten Pong bis zu aktuellen Open-World-Spielen zeigt, wie sich Videospiele entwickelt haben. Zeige, was du kannst. Mache es super. Mache es awesome.“
+      <span>Create a video that shows, in one clean transition from the first Pong to today's open-world games, how video games evolved. Show what you can do.</span>
+    </blockquote>
 
-      <div id="boot" class="overlay">
-        <div class="boot-inner">
-          <div class="logo">
-            <span class="logo-dot"></span>
-            <h1>PRESS&nbsp;START</h1>
-            <p class="tagline">From a single dot to worlds without edges</p>
-          </div>
-          <div id="loader">
-            <div class="bar"><span id="loadbar"></span></div>
-            <p id="loadtext">INSERTING CARTRIDGE…</p>
-          </div>
-          <button id="start" class="hidden" type="button">
-            <span class="blink">▶ PRESS START</span>
-          </button>
-          <p class="hint">3 minutes · sound on · rendered live in your browser</p>
+    <div class="films">
+      <a class="card" href="opus/" style="--c: var(--a)">
+        <div class="poster" style="background-image: url(posters/opus.jpg)"></div>
+        <div class="body">
+          <span class="model">Claude Opus 5.5</span>
+          <h2 class="title">PRESS START</h2>
+          <p>Eleven eras as a sequence of scenes. From 1992 on, one landscape and one camera flight while the rendering technology changes around it. A leitmotif grows from beeps to an orchestra.</p>
+          <span class="meta">3:08 · the first take</span>
+          <span class="cta">▶ WATCH</span>
         </div>
-      </div>
-
-      <div id="endcard" class="overlay hidden">
-        <div class="boot-inner">
-          <button id="replay" type="button"><span>↻ PLAY AGAIN</span></button>
+      </a>
+      <a class="card" href="fable/" style="--c: var(--b)">
+        <div class="poster" style="background-image: url(posters/fable.jpg)"></div>
+        <div class="body">
+          <span class="model">Claude Fable 5.2</span>
+          <h2 class="title">PLAYER ONE</h2>
+          <p>One hero for the whole film: the Pong ball. It breaks out, fights back, flees through a maze, grows a body, walks through a raycast dungeon and steps into a world that upgrades around it, wave by wave.</p>
+          <span class="meta">3:20 · the second take</span>
+          <span class="cta">▶ WATCH</span>
         </div>
-      </div>
+      </a>
     </div>
 
-    <div id="controls" class="hidden">
-      <button id="play" type="button" aria-label="Play/Pause">❚❚</button>
-      <div id="scrub">
-        <div id="chapters"></div>
-        <div id="track"><div id="progress"></div><div id="head"></div></div>
-        <div id="tooltip"></div>
-      </div>
-      <span id="clock">0:00 / 3:08</span>
-      <button id="mute" type="button" aria-label="Mute">🔊</button>
-      <button id="full" type="button" aria-label="Fullscreen">⛶</button>
-    </div>
+    <footer>
+      No video files, no downloaded assets: every pixel and every sound is computed in real time by code the models wrote.
+      Best with sound and in fullscreen. Source: <a href="https://github.com/rdmueller/retro-video-demo-new">github.com/rdmueller/retro-video-demo-new</a>
+    </footer>
   </main>
-  <noscript>This film is rendered live and needs JavaScript and WebGL.</noscript>
-  <script type="module" src="js/main.js"></script>
 </body>
 </html>

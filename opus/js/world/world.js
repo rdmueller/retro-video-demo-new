@@ -2,9 +2,9 @@
 // runs from a Mode 7 race (1992) to a golden-hour open world (today); every
 // era renders the same landscape with the tech of its time.
 import * as THREE from 'three';
-import { Sky } from '../../vendor/addons/Sky.js';
-import { Water } from '../../vendor/addons/Water.js';
-import { Lensflare, LensflareElement } from '../../vendor/addons/Lensflare.js';
+import { Sky } from '../../../vendor/addons/Sky.js';
+import { Water } from '../../../vendor/addons/Water.js';
+import { Lensflare, LensflareElement } from '../../../vendor/addons/Lensflare.js';
 import { clamp, lerp, smooth, mulberry32, makeCanvas, fbm, valueNoise } from '../util.js';
 import {
   HeightField, terrainGeometry, linearizeColors, scatter, noiseTexture, tileFbm, srgbToLinear,
