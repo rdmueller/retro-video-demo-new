@@ -65,7 +65,7 @@ export const LOOKS = {
   w96: L({ srcW: 320, srcH: 240, curve: 0.03, scan: 0.2, mask: 0.08, chroma: 0.2, bloom: 0.2, bloomT: 0.8, dither: 5, vignette: 0.32, grain: 0.03, ambi: 0.6 }),
   w01: L({ srcW: 640, srcH: 480, pixel: 0, curve: 0.01, scan: 0.08, bloom: 0.3, bloomT: 0.8, vignette: 0.3, grain: 0.02, ambi: 0.6, sat: 1.05 }),
   w07: L({ aspect: 16 / 9, srcW: 1280, srcH: 720, pixel: 0, tonemap: 1, exposure: 1.0, bloom: 1.0, bloomT: 0.75, sat: 0.72, contrast: 1.1, tintR: 1.06, tintG: 1.0, tintB: 0.9, vignette: 0.5, grain: 0.035, letterbox: 0.0 }),
-  w20: L({ aspect: 16 / 9, srcW: 1920, srcH: 1080, pixel: 0, tonemap: 1, exposure: 1.0, bloom: 0.5, bloomT: 1.0, sat: 1.06, contrast: 1.04, vignette: 0.28, grain: 0.012, fxaa: 1 }),
+  w20: L({ aspect: 16 / 9, srcW: 1920, srcH: 1080, pixel: 0, tonemap: 1, exposure: 1.0, bloom: 0.5, bloomT: 0.9, sat: 1.0, contrast: 1.12, vignette: 0.3, grain: 0.012, fxaa: 1 }),
 };
 
 export function mixLook(a, b, k) {
