@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PLAYER ONE · A dot grows up</title>
+  <meta name="description" content="A real-time film: one dot travels from Pong to an open world. Fifty years of video games in one unbroken journey, rendered live in your browser.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='5' y='5' width='6' height='6' rx='1' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/film.css">
+  <script type="importmap">{ "imports": { "three": "../vendor/three.module.min.js" } }</script>
+</head>
+<body>
+  <main id="app">
+    <div id="stage">
+      <canvas id="screen"></canvas>
+      <div id="caption" aria-live="polite"><span class="y"></span><span class="t"></span></div>
+      <div id="title" class="hidden"><canvas id="logo2"></canvas><p>A dot grows up.</p></div>
+
+      <div id="boot" class="overlay">
+        <div class="inner">
+          <div class="court"><i class="pad l"></i><i class="dot"></i><i class="pad r"></i></div>
+          <canvas id="logo"></canvas>
+          <p class="tag">A DOT GROWS UP</p>
+          <div id="loader"><div class="bar"><span id="loadbar"></span></div><p id="loadtext">WARMING UP THE TUBE</p></div>
+          <button id="start" class="hidden" type="button">PRESS START</button>
+          <p class="hint">3:20 · sound on · rendered live in your browser</p>
+        </div>
+      </div>
+
+      <div id="end" class="overlay hidden">
+        <div class="inner">
+          <button id="replay" type="button">PLAY AGAIN</button>
+          <a class="other" href="../">Compare with the other film</a>
+        </div>
+      </div>
+    </div>
+
+    <div id="bar" class="hidden">
+      <button id="play" type="button" aria-label="Play or pause">❚❚</button>
+      <div id="scrub"><div id="marks"></div><div id="track"><div id="fill"></div><div id="knob"></div></div><div id="tip"></div></div>
+      <span id="clock">0:00 / 3:20</span>
+      <button id="mute" type="button" aria-label="Mute">♪</button>
+      <button id="full" type="button" aria-label="Fullscreen">⛶</button>
+    </div>
+  </main>
+  <noscript>This film is rendered live and needs JavaScript and WebGL 2.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
