@@ -4,6 +4,7 @@ import { VCS } from './vcs/vcs.js';
 import { ROMS, pokeSunset } from './vcs/roms.js';
 import { ntscPalette, CLOCKS, BLANK, SYNC } from './vcs/tia.js';
 import { MAZE_SRC, pokeMaze } from './vcs/maze.js';
+import { BANNERS } from './vcs/banner.js';
 
 export const LINES = 262, TOP = 40;          // display order: 3 sync, 37 blank, 192 picture, 30 overscan
 export const N = CLOCKS * LINES;
@@ -55,6 +56,11 @@ export class Machine {
       this.shots[name] = record(vcs);
     }
     this.live = { n: -1, rgba: new Uint8Array(N * 4), ram: new Uint8Array(128), version: 0 };
+    // the third cartridge: the 48-pixel sprite, in four versions
+    for (const [name, src] of Object.entries(BANNERS)) {
+      const vcs = new VCS(src); vcs.runFrame(); vcs.runFrame();
+      this.programs[`bn_${name}`] = vcs.program; this.shots[`bn_${name}`] = record(vcs);
+    }
     // the second cartridge: the maze game
     this.mazeVcs = new VCS(MAZE_SRC); this.mazeVcs.runFrame(); this.mazeVcs.runFrame();
     this.programs.maze = this.mazeVcs.program;

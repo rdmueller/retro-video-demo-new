@@ -1318,6 +1318,181 @@ export const TIMING = {
      "text": "And this is why its ghosts flickered."
     }
    ]
+  },
+  "big1": {
+   "dur": 13.034,
+   "lufs": -21.5,
+   "segs": [
+    [
+     0,
+     1.72,
+     0
+    ],
+    [
+     1.72,
+     5.25,
+     1.92
+    ],
+    [
+     5.25,
+     8.54,
+     5.65
+    ],
+    [
+     8.54,
+     12.434,
+     9.14
+    ]
+   ],
+   "marks": {
+    "eight": 0,
+    "copies": 1.941,
+    "inter": 5.683,
+    "six": 9.249
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.708,
+     "text": "A sprite is eight pixels wide."
+    },
+    {
+     "t0": 1.941,
+     "t1": 5.449,
+     "text": "But the TIA can draw each sprite up to three times in a row."
+    },
+    {
+     "t0": 5.683,
+     "t1": 8.9,
+     "text": "And two sprites, shifted by eight pixels, interlock."
+    },
+    {
+     "t0": 9.249,
+     "t1": 12.989,
+     "text": "That makes six copies side by side: 48 pixels."
+    }
+   ]
+  },
+  "big2": {
+   "dur": 15.812,
+   "lufs": -18.2,
+   "segs": [
+    [
+     0,
+     3.06,
+     0
+    ],
+    [
+     3.06,
+     11.79,
+     3.26
+    ],
+    [
+     11.79,
+     15.412,
+     12.19
+    ]
+   ],
+   "marks": {
+    "same": 0,
+    "rewrite": 3.37,
+    "writes": 8.025,
+    "buf": 12.254
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.974,
+     "text": "Left alone, every copy shows the same eight bits."
+    },
+    {
+     "t0": 3.37,
+     "t1": 11.881,
+     "text": "So the program rewrites the sprite registers while the beam is passing through the copies: six bytes per line, each one written on the exact color clock."
+    },
+    {
+     "t0": 12.254,
+     "t1": 15.762,
+     "text": "A second register behind each sprite holds the next byte ready."
+    }
+   ]
+  },
+  "big3": {
+   "dur": 15.708,
+   "lufs": -24.3,
+   "segs": [
+    [
+     0,
+     4.955,
+     0
+    ],
+    [
+     4.955,
+     11.115,
+     5.155
+    ],
+    [
+     11.115,
+     15.308,
+     11.515
+    ]
+   ],
+   "marks": {
+    "fine": 0,
+    "four": 3.379,
+    "mem": 5.216,
+    "logo": 11.65
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.913,
+     "text": "The result is a picture with pixels one color clock wide: four times finer than the playfield."
+    },
+    {
+     "t0": 5.216,
+     "t1": 11.254,
+     "text": "But every byte has to lie ready in memory, and this one picture needs more bytes than the machine has RAM."
+    },
+    {
+     "t0": 11.65,
+     "t1": 15.669,
+     "text": "So the trick suits shapes that never change: digits and company logos."
+    }
+   ]
+  },
+  "big4": {
+   "dur": 15.09,
+   "lufs": -18.9,
+   "segs": [
+    [
+     0,
+     7.27,
+     0
+    ],
+    [
+     7.27,
+     14.89,
+     7.47
+    ]
+   ],
+   "marks": {
+    "sc": 0,
+    "ram": 7.596,
+    "change": 11.369
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 7.2,
+     "text": "Later, an add-on called the Supercharger raised the memory from 128 bytes to more than six thousand."
+    },
+    {
+     "t0": 7.596,
+     "t1": 15.051,
+     "text": "With that much RAM, a picture like this no longer has to be fixed: it can live in memory, and change while the game runs."
+    }
+   ]
   }
  },
  "de": {
@@ -2711,6 +2886,186 @@ export const TIMING = {
      "t0": 2.824,
      "t1": 4.927,
      "text": "Und deshalb flackerten seine Geister."
+    }
+   ]
+  },
+  "big1": {
+   "dur": 15.229,
+   "lufs": -19.5,
+   "segs": [
+    [
+     0,
+     1.95,
+     0
+    ],
+    [
+     1.95,
+     6.09,
+     2.15
+    ],
+    [
+     6.09,
+     10.955,
+     6.49
+    ],
+    [
+     10.955,
+     14.629,
+     11.555
+    ]
+   ],
+   "marks": {
+    "eight": 0,
+    "copies": 2.174,
+    "inter": 6.6,
+    "six": 11.664
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.929,
+     "text": "Ein Sprite ist acht Pixel breit."
+    },
+    {
+     "t0": 2.174,
+     "t1": 6.262,
+     "text": "Der TIA kann jedes Sprite aber bis zu dreimal nebeneinander zeichnen."
+    },
+    {
+     "t0": 6.6,
+     "t1": 11.292,
+     "text": "Und zwei Sprites, um acht Pixel versetzt, greifen ineinander."
+    },
+    {
+     "t0": 11.664,
+     "t1": 15.172,
+     "text": "Das ergibt sechs Kopien am Stück: 48 Pixel."
+    }
+   ]
+  },
+  "big2": {
+   "dur": 17.153,
+   "lufs": -18.8,
+   "segs": [
+    [
+     0,
+     3.37,
+     0
+    ],
+    [
+     3.37,
+     16.953,
+     3.57
+    ]
+   ],
+   "marks": {
+    "same": 0,
+    "rewrite": 3.706,
+    "writes": 9.151,
+    "buf": 13.145
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.31,
+     "text": "Von allein zeigt jede Kopie dieselben acht Bit."
+    },
+    {
+     "t0": 3.706,
+     "t1": 13.1,
+     "text": "Das Programm schreibt die Sprite-Register deshalb neu, während der Strahl gerade durch die Kopien läuft: sechs Byte pro Zeile, jedes auf den Farbtakt genau geschrieben."
+    },
+    {
+     "t0": 13.145,
+     "t1": 17.094,
+     "text": "Ein zweites Register hinter jedem Sprite hält das nächste Byte bereit."
+    }
+   ]
+  },
+  "big3": {
+   "dur": 19.774,
+   "lufs": -19.6,
+   "segs": [
+    [
+     0,
+     5.885,
+     0
+    ],
+    [
+     5.885,
+     8.625,
+     6.085
+    ],
+    [
+     8.625,
+     12.98,
+     9.025
+    ],
+    [
+     12.98,
+     19.174,
+     13.58
+    ]
+   ],
+   "marks": {
+    "fine": 0,
+    "four": 3.657,
+    "mem": 6.144,
+    "logo": 13.696
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.865,
+     "text": "Das Ergebnis ist ein Bild mit Pixeln von einem Farbtakt Breite: viermal feiner als das Playfield."
+    },
+    {
+     "t0": 6.144,
+     "t1": 8.781,
+     "text": "Aber jedes Byte muss fertig im Speicher liegen."
+    },
+    {
+     "t0": 9.154,
+     "t1": 13.323,
+     "text": "Und dieses eine Bild braucht mehr Byte, als die Maschine RAM hat."
+    },
+    {
+     "t0": 13.696,
+     "t1": 19.723,
+     "text": "Der Trick taugt deshalb für Formen, die sich nie ändern: Ziffern und Firmenlogos."
+    }
+   ]
+  },
+  "big4": {
+   "dur": 13.601,
+   "lufs": -17.5,
+   "segs": [
+    [
+     0,
+     7.07,
+     0
+    ],
+    [
+     7.07,
+     13.401,
+     7.27
+    ]
+   ],
+   "marks": {
+    "sc": 0,
+    "ram": 7.41,
+    "change": 10.684
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 7.014,
+     "text": "Später hob eine Erweiterung namens Supercharger den Speicher von 128 Byte auf über sechstausend."
+    },
+    {
+     "t0": 7.41,
+     "t1": 13.565,
+     "text": "Mit so viel RAM muss ein solches Bild nicht mehr feststehen: Es kann im Speicher liegen und sich im Spiel ändern."
     }
    ]
   }

@@ -19,6 +19,7 @@ export const CHAPTERS = [
   { id: 'cyc', en: '76 cycles', de: '76 Takte' },
   { id: 'pix', en: 'The shape of a pixel', de: 'Die Form der Pixel' },
   { id: 'spr', en: 'Position is timing', de: 'Position ist Timing' },
+  { id: 'big', en: 'Six sprites from two', de: 'Sechs Sprites aus zwei' },
   { id: 'frm', en: 'The whole frame', de: 'Das ganze Bild' },
   { id: 'ram', en: 'What 128 bytes hold', de: 'Was in 128 Byte steht' },
   { id: 'end', en: 'One line at a time', de: 'Zeile für Zeile' },
@@ -104,6 +105,20 @@ export const SCRIPT = [
   { id: 'spr2', ch: 'spr', gap: 1.0,
     en: '{strobe}Instead, the program writes to a reset register at the very moment the beam passes the spot it wants. {timing}Position is a matter of timing. {coarse}And because the processor can only act every three pixels, {nudge}a second register nudges the sprite the last few pixels into place.',
     de: '{strobe}Stattdessen schreibt das Programm in ein Reset-Register, genau in dem Moment, in dem der Strahl die gewünschte Stelle passiert. {timing}Position ist eine Frage des Timings. {coarse}Weil der Prozessor nur alle drei Pixel eingreifen kann, {nudge}schiebt ein zweites Register das Sprite die letzten Pixel an seinen Platz.' },
+
+  { id: 'big1', ch: 'big', gap: 2.8,
+    en: '{eight}A sprite is eight pixels wide. {copies}But the [TIA|T-I-A] can draw each sprite up to three times in a row. {inter}And two sprites, shifted by eight pixels, interlock. {six}That makes six copies side by side: [48|forty-eight] pixels.',
+    de: '{eight}Ein Sprite ist acht Pixel breit. {copies}Der [TIA|T-I-A] kann jedes Sprite aber bis zu dreimal nebeneinander zeichnen. {inter}Und zwei Sprites, um acht Pixel versetzt, greifen ineinander. {six}Das ergibt sechs Kopien am Stück: [48|achtundvierzig] Pixel.' },
+  { id: 'big2', ch: 'big', gap: 1.2,
+    en: '{same}Left alone, every copy shows the same eight bits. {rewrite}So the program rewrites the sprite registers while the beam is passing through the copies: {writes}six bytes per line, each one written on the exact color clock. {buf}A second register behind each sprite holds the next byte ready.',
+    de: '{same}Von allein zeigt jede Kopie dieselben acht Bit. {rewrite}Das Programm schreibt die Sprite-Register deshalb neu, während der Strahl gerade durch die Kopien läuft: {writes}sechs Byte pro Zeile, jedes auf den Farbtakt genau geschrieben. {buf}Ein zweites Register hinter jedem Sprite hält das nächste Byte bereit.' },
+  { id: 'big3', ch: 'big', gap: 1.2,
+    en: '{fine}The result is a picture with pixels one color clock wide: {four}four times finer than the playfield. {mem}But every byte has to lie ready in memory, and this one picture needs more bytes than the machine has RAM. {logo}So the trick suits shapes that never change: digits and company logos.',
+    de: '{fine}Das Ergebnis ist ein Bild mit Pixeln von einem Farbtakt Breite: {four}viermal feiner als das Playfield. {mem}Aber jedes Byte muss fertig im Speicher liegen. Und dieses eine Bild braucht mehr Byte, als die Maschine RAM hat. {logo}Der Trick taugt deshalb für Formen, die sich nie ändern: Ziffern und Firmenlogos.' },
+
+  { id: 'big4', ch: 'big', gap: 1.4,
+    en: '{sc}Later, an add-on called the Supercharger raised the memory from [128|one hundred and twenty-eight] bytes to more than six thousand. {ram}With that much RAM, a picture like this no longer has to be fixed: {change}it can live in memory, and change while the game runs.',
+    de: '{sc}Später hob eine Erweiterung namens Supercharger den Speicher von [128|einhundertachtundzwanzig] Byte auf über sechstausend. {ram}Mit so viel RAM muss ein solches Bild nicht mehr feststehen: {change}Es kann im Speicher liegen und sich im Spiel ändern.' },
 
   { id: 'frm1', ch: 'frm', gap: 2.6,
     en: '{frame}The program even has to tell the television when a picture ends. {vsync}Three lines of vertical sync, {vblank}thirty-seven lines of blanking, {vis}[192|one hundred and ninety-two] lines of picture, {over}thirty lines of overscan. {count}The program counts them itself.',

@@ -27,24 +27,25 @@ The console has 128 bytes of RAM. Its picture has 30,720 pixels. The film explai
 | 76 cycles | The processor runs at a third of the pixel clock: one cycle is three pixels of beam travel. |
 | The shape of a pixel | Wide because of the chip, thin because of the television: a brick of about 7 : 1. |
 | Position is timing | No X register: a sprite starts where the beam is when the program strobes `RESP0`. |
+| Six sprites from two | The 48-pixel sprite: two players, three copies each, and six bytes written per line while the beam passes through the copies. Pixels one color clock wide, with a color per line. Such a picture needs more bytes than the machine has RAM, which is where memory add-ons like the Supercharger (6,272 bytes) come in. |
 | The whole frame | The program even generates the TV's sync: 3 + 37 + 192 + 30 lines, counted by itself. |
 | What 128 bytes hold | A second program, a small maze game: the walls are in ROM, the pellets are 20 bytes of RAM, one bit each. Five figures share two sprites, so the chasers flicker. |
 
 ### How it is made
 
 - **The picture is real.** `beam/js/vcs/` contains a small 6507 CPU, a TIA and an assembler. The film assembles four programs when it starts and runs them one color clock at a time. What you see on the tube is their output; what the code panels highlight is the instruction that was running at that beam position.
-- **The programs run elsewhere too.** `beam/sunset.bin` and `beam/maze.bin` are the film's two programs as 4K cartridge images (the `.asm` files next to them are their sources). Both were run unchanged in MAME 0.264. The emulator's picture and the film's own simulator agree in all 30,720 pixels, apart from the palette; for the maze game that includes the playfield registers being rewritten in the middle of each line.
+- **The programs run elsewhere too.** `beam/sunset.bin`, `beam/maze.bin` and `beam/banner.bin` are the film's three programs as 4K cartridge images (the `.asm` files next to them are their sources). All were run unchanged in MAME 0.264. The emulator's picture and the film's own simulator agree in all 30,720 pixels, apart from the palette; for the maze game that includes the playfield registers being rewritten in the middle of each line, for the banner the sprite registers rewritten while their copies are being drawn.
 - **Slow motion is honest.** The tube shader computes how old each point of phosphor is, so one model covers the eye's view and a beam crawling at a millionth of its speed. The film states the slow-motion factor on screen.
 - **The narration drives the clock.** `beam/js/script.js` holds the text in both languages with cue marks. `beam/tools/narrate.mjs` sends it to ElevenLabs, stores one MP3 per take and writes `beam/js/timing.js` with the time of every cue. Every visual event hangs on a cue, so both languages stay in sync although they differ by almost a minute. Switching language keeps your place.
 
 ```
 beam/js/script.js           narration in two languages, with cues
 beam/js/timing.js           generated: take lengths and cue times
-beam/js/vcs/                assembler, 6507, TIA, the sunset programs and the maze game
+beam/js/vcs/                assembler, 6507, TIA, and the three cartridges: sunset, maze, banner
 beam/js/machine.js          runs the programs, records traces and registers
 beam/js/gfx/crt.js          the picture tube: beam, scan lines, phosphor
 beam/js/gfx/ink.js          drawing tools for the diagrams
-beam/js/chapters/           the eleven chapters
+beam/js/chapters/           the twelve chapters
 beam/tools/narrate.mjs      text to speech, cue timing, verification by transcription
 beam/tools/buildrom.mjs     writes the cartridge images and their sources
 ```
@@ -123,4 +124,4 @@ Everything is original and procedural: no sprites, models, textures, fonts or sa
 
 - [three.js](https://threejs.org/) (MIT license, see `vendor/THREE-LICENSE`). The first film also uses its `Sky`, `Water` and `Lensflare` add-ons.
 - The first film loads fonts from Google Fonts. The second film has no external requests.
-- The explainer uses [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its two programs are original, including the maze game's layout and figures; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
+- The explainer uses [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its three programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.

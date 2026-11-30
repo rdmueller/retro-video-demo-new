@@ -204,8 +204,9 @@ export const frm = {
       { t: f0 + 0.5, move: 2.4, rect: R_FRM, radius: 18, bezel: 0, cam: camRaster(R_FRM, 46), blank: 1, persist: 1, spot: 0, dim: 0 },
       { t: f0 + 2.0, move: 1.2, persist: 0.5, spot: 1, tau: CL * 50, ghost: 0.5 },
     ]);
-    st.a = st.a === 'aux' && t < f0 - 1.2 ? 'aux' : 'live'; st.boatX = NUDGE_X;
-    st.b = null; st.mix = 0; st.wipe = 0; st.n = S.pic();
+    st.wipe = 0; st.n = S.pic(); st.views = [];
+    const k = smooth((t - S.t0 - 0.2) / 1.2);                 // the big boat gives way to the sunset
+    if (k < 1) { st.a = 'bn_big'; st.b = 'live'; st.mix = k; } else { st.a = 'live'; st.b = null; st.mix = 0; }
     st.speed = N / 6; st.beam = t > f0 + 0.6 ? wrap((t - f0 - 0.6) * st.speed) : -1;
     if (st.beam < 0) st.speed = 0;
     return st;

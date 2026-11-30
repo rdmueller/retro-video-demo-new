@@ -94,7 +94,10 @@ export function assemble(source) {
         row.addr = pc;
         if (row.dir === 'byte' || row.dir === 'word') {
           const items = row.op.split(',').map((s) => s.trim()).filter(Boolean), w = row.dir === 'word' ? 2 : 1;
-          if (strict) items.forEach((s, k) => { const v = evaluate(s, sym, pc, true).value; out[pc + k * w] = v & 0xFF; if (w === 2) out[pc + k * w + 1] = (v >> 8) & 0xFF; });
+          if (strict) {
+            items.forEach((s, k) => { const v = evaluate(s, sym, pc, true).value; out[pc + k * w] = v & 0xFF; if (w === 2) out[pc + k * w + 1] = (v >> 8) & 0xFF; });
+            for (let k = 0; k < items.length * w; k++) { if (used[pc + k]) throw new Error('data overlaps something assembled earlier'); used[pc + k] = 1; }
+          }
           row.size = items.length * w; pc += row.size; continue;
         }
         if (!row.mn) continue;
@@ -108,7 +111,7 @@ export function assemble(source) {
           if (row.mode === 'rel') { const d = value - (pc + 2); if (d < -128 || d > 127) throw new Error('branch out of range'); out[pc + 1] = d & 0xFF; }
           else if (row.size === 2) out[pc + 1] = value & 0xFF;
           else if (row.size === 3) { out[pc + 1] = value & 0xFF; out[pc + 2] = (value >> 8) & 0xFF; }
-          for (let k = 0; k < row.size; k++) used[pc + k] = 1;
+          for (let k = 0; k < row.size; k++) { if (used[pc + k]) throw new Error('code overlaps something assembled earlier'); used[pc + k] = 1; }
         }
         pc += row.size;
       } catch (e) { throw new Error(`line ${row.n + 1}: ${e.message}\n  ${row.raw}`); }
