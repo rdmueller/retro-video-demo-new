@@ -1103,6 +1103,221 @@ export const TIMING = {
      "text": "There is only a program, performing it, again and again, one line at a time."
     }
    ]
+  },
+  "ram1": {
+   "dur": 18.049,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     3.54,
+     0
+    ],
+    [
+     3.54,
+     4.81,
+     3.74
+    ],
+    [
+     4.81,
+     7.515,
+     5.21
+    ],
+    [
+     7.515,
+     9.03,
+     8.115
+    ],
+    [
+     9.03,
+     11.225,
+     9.83
+    ],
+    [
+     11.225,
+     14.595,
+     12.225
+    ],
+    [
+     14.595,
+     16.849,
+     15.795
+    ]
+   ],
+   "marks": {
+    "q": 0,
+    "maze": 3.869,
+    "dots": 8.216,
+    "bits": 9.96,
+    "copy": 12.378,
+    "eat": 15.933
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.438,
+     "text": "So what does a game actually keep in its 128 bytes?"
+    },
+    {
+     "t0": 3.869,
+     "t1": 4.927,
+     "text": "Take a maze game."
+    },
+    {
+     "t0": 5.299,
+     "t1": 7.82,
+     "text": "The walls never change, so they stay in the cartridge."
+    },
+    {
+     "t0": 8.216,
+     "t1": 9.53,
+     "text": "The pellets do change."
+    },
+    {
+     "t0": 9.96,
+     "t1": 11.947,
+     "text": "Each one is a single bit of memory."
+    },
+    {
+     "t0": 12.378,
+     "t1": 15.502,
+     "text": "On every line, the program copies those bits into the playfield registers."
+    },
+    {
+     "t0": 15.933,
+     "t1": 18.001,
+     "text": "Eating a pellet means clearing a bit."
+    }
+   ]
+  },
+  "ram2": {
+   "dur": 9.526,
+   "lufs": -20.7,
+   "segs": [
+    [
+     0,
+     5.035,
+     0
+    ],
+    [
+     5.035,
+     9.326,
+     5.235
+    ]
+   ],
+   "marks": {
+    "fb": 0,
+    "tiny": 2.763,
+    "wide": 5.332
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.994,
+     "text": "That is the closest this machine gets to a frame buffer: one bit deep, twenty bytes small."
+    },
+    {
+     "t0": 5.332,
+     "t1": 9.478,
+     "text": "And because the pellets are playfield pixels, they come out as wide dashes."
+    }
+   ]
+  },
+  "ram3": {
+   "dur": 12.738,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     2.675,
+     0
+    ],
+    [
+     2.675,
+     4.785,
+     2.875
+    ],
+    [
+     4.785,
+     6.77,
+     5.185
+    ],
+    [
+     6.77,
+     10.455,
+     7.37
+    ],
+    [
+     10.455,
+     11.938,
+     11.255
+    ]
+   ],
+   "marks": {
+    "five": 0,
+    "two": 2.975,
+    "share": 5.299,
+    "turns": 7.485,
+    "flicker": 9.249
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.637,
+     "text": "The hero and four chasers make five moving figures."
+    },
+    {
+     "t0": 2.975,
+     "t1": 4.927,
+     "text": "But the TIA has only two sprites."
+    },
+    {
+     "t0": 5.299,
+     "t1": 7.089,
+     "text": "So the four chasers share one."
+    },
+    {
+     "t0": 7.485,
+     "t1": 10.981,
+     "text": "Each picture shows just one of them, and the eye has to fill in the rest."
+    },
+    {
+     "t0": 11.377,
+     "t1": 12.679,
+     "text": "That is why they flicker."
+    }
+   ]
+  },
+  "ram4": {
+   "dur": 5.242,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     2.56,
+     0
+    ],
+    [
+     2.56,
+     5.042,
+     2.76
+    ]
+   ],
+   "marks": {
+    "pm": 0
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.428,
+     "text": "Pac-Man on the Atari stored its dots this way."
+    },
+    {
+     "t0": 2.859,
+     "t1": 5.206,
+     "text": "And this is why its ghosts flickered."
+    }
+   ]
   }
  },
  "de": {
@@ -2271,6 +2486,231 @@ export const TIMING = {
      "t0": 7.993,
      "t1": 13.3,
      "text": "Es gibt nur ein Programm, das es aufführt: wieder und wieder, Zeile für Zeile."
+    }
+   ]
+  },
+  "ram1": {
+   "dur": 21.044,
+   "lufs": -21.1,
+   "segs": [
+    [
+     0,
+     3.805,
+     0
+    ],
+    [
+     3.805,
+     5.47,
+     4.005
+    ],
+    [
+     5.47,
+     6.9,
+     5.87
+    ],
+    [
+     6.9,
+     8.61,
+     7.5
+    ],
+    [
+     8.61,
+     10.255,
+     9.41
+    ],
+    [
+     10.255,
+     12.48,
+     11.255
+    ],
+    [
+     12.48,
+     16.39,
+     13.68
+    ],
+    [
+     16.39,
+     19.644,
+     17.79
+    ]
+   ],
+   "marks": {
+    "q": 0,
+    "maze": 4.136,
+    "dots": 9.496,
+    "bits": 11.356,
+    "copy": 13.785,
+    "eat": 17.921
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.705,
+     "text": "Was merkt sich ein Spiel eigentlich in seinen 128 Byte?"
+    },
+    {
+     "t0": 4.136,
+     "t1": 5.647,
+     "text": "Nehmen wir ein Labyrinth-Spiel."
+    },
+    {
+     "t0": 5.903,
+     "t1": 7.217,
+     "text": "Die Wände ändern sich nie."
+    },
+    {
+     "t0": 7.612,
+     "t1": 9.158,
+     "text": "Sie bleiben deshalb im Modul."
+    },
+    {
+     "t0": 9.496,
+     "t1": 11.018,
+     "text": "Die Kekse ändern sich."
+    },
+    {
+     "t0": 11.356,
+     "t1": 13.436,
+     "text": "Jeder ist ein einzelnes Bit im Speicher."
+    },
+    {
+     "t0": 13.785,
+     "t1": 17.525,
+     "text": "In jeder Zeile kopiert das Programm diese Bits in die Playfield-Register."
+    },
+    {
+     "t0": 17.921,
+     "t1": 20.987,
+     "text": "Einen Keks fressen heißt: ein Bit löschen."
+    }
+   ]
+  },
+  "ram2": {
+   "dur": 10.179,
+   "lufs": -16.3,
+   "segs": [
+    [
+     0,
+     5.405,
+     0
+    ],
+    [
+     5.405,
+     9.979,
+     5.605
+    ]
+   ],
+   "marks": {
+    "fb": 0,
+    "tiny": 2.601,
+    "wide": 5.773
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.273,
+     "text": "Näher kommt diese Maschine einem Bildspeicher nicht: ein Bit tief, zwanzig Byte klein."
+    },
+    {
+     "t0": 5.773,
+     "t1": 10.128,
+     "text": "Und weil die Kekse Playfield-Pixel sind, erscheinen sie als breite Striche."
+    }
+   ]
+  },
+  "ram3": {
+   "dur": 18.119,
+   "lufs": -20.6,
+   "segs": [
+    [
+     0,
+     4.365,
+     0
+    ],
+    [
+     4.365,
+     7.51,
+     4.565
+    ],
+    [
+     7.51,
+     10.24,
+     7.91
+    ],
+    [
+     10.24,
+     15.99,
+     10.84
+    ],
+    [
+     15.99,
+     17.319,
+     16.79
+    ]
+   ],
+   "marks": {
+    "five": 0,
+    "two": 4.716,
+    "share": 7.981,
+    "turns": 11.026,
+    "flicker": 13.754
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.321,
+     "text": "Der Held und vier Verfolger: das sind fünf bewegliche Figuren."
+    },
+    {
+     "t0": 4.716,
+     "t1": 7.913,
+     "text": "Der TIA hat aber nur zwei Sprites."
+    },
+    {
+     "t0": 7.981,
+     "t1": 10.56,
+     "text": "Die vier Verfolger teilen sich deshalb eines."
+    },
+    {
+     "t0": 11.026,
+     "t1": 16.8,
+     "text": "Jedes Bild zeigt nur einen von ihnen, und das Auge muss den Rest ergänzen."
+    },
+    {
+     "t0": 16.845,
+     "t1": 18.065,
+     "text": "Deshalb flackern sie."
+    }
+   ]
+  },
+  "ram4": {
+   "dur": 4.98,
+   "lufs": -18.4,
+   "segs": [
+    [
+     0,
+     2.58,
+     0
+    ],
+    [
+     2.58,
+     4.78,
+     2.78
+    ]
+   ],
+   "marks": {
+    "pm": 0
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.567,
+     "text": "So speicherte Pac-Man auf dem Atari seine Kekse."
+    },
+    {
+     "t0": 2.824,
+     "t1": 4.927,
+     "text": "Und deshalb flackerten seine Geister."
     }
    ]
   }

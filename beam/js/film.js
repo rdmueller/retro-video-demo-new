@@ -6,8 +6,9 @@ import { bezel, header } from './widgets.js';
 import { hook, tv, fb } from './chapters/a.js';
 import { clk, prg, cyc } from './chapters/b.js';
 import { pix, spr, frm, end } from './chapters/c.js';
+import { ram } from './chapters/d.js';
 
-const IMPL = { hook, tv, fb, clk, prg, cyc, pix, spr, frm, end };
+const IMPL = { hook, tv, fb, clk, prg, cyc, pix, spr, frm, ram, end };
 const REAL = 3579545;          // color clocks per second on the real machine
 
 export class Film {
@@ -16,6 +17,8 @@ export class Film {
     for (const [name, shot] of Object.entries(machine.shots)) crt.texture(name, shot.rgba, 1);
     const live = machine.sunsetAt(0); crt.texture('live', live.rgba, live.version);
     const aux = machine.boatPixels(60); crt.texture('aux', aux.rgba, aux.version);
+    const mz = machine.mazeAt(1); crt.texture('maze', mz.rgba, mz.version);
+    for (let i = 0; i < 4; i++) { const th = machine.mazeThumb(i, 1 + i); crt.texture('mz' + i, th.rgba, th.version); }
   }
   setTimeline(tl) { this.tl = tl; this.ends = []; }
   chapterAt(t) { const ch = this.tl.chapters; let i = 0; while (i + 1 < ch.length && t >= ch[i + 1].t) i++; return i; }
@@ -24,7 +27,8 @@ export class Film {
     if (i < 0) return BASE;
     if (!this.ends[i]) {
       const tl = this.tl, t1 = i + 1 < tl.chapters.length ? tl.chapters[i + 1].t : tl.duration;
-      this.ends[i] = IMPL[tl.chapters[i].id].view(makeS(t1 - 1e-4, tl, tl.lang, this.ink, this.machine, i), this.endState(i - 1));
+      const last = IMPL[tl.chapters[i].id].view(makeS(t1 - 1e-4, tl, tl.lang, this.ink, this.machine, i), this.endState(i - 1));
+      this.ends[i] = { ...last, views: [] };          // extra views belong to their chapter only
     }
     return this.ends[i];
   }
@@ -36,6 +40,8 @@ export class Film {
     for (const v of views) for (const name of [v.a, v.b]) {
       if (name === 'live') { const live = machine.sunsetAt(v.n ?? st.n ?? Math.floor(t * 60)); crt.texture('live', live.rgba, live.version); }
       else if (name === 'aux') { const aux = machine.boatPixels(v.boatX ?? st.boatX ?? 60); crt.texture('aux', aux.rgba, aux.version); }
+      else if (name === 'maze') { const m = machine.mazeAt(v.mazeN ?? st.mazeN ?? 1); crt.texture('maze', m.rgba, m.version); }
+      else if (name && name.length === 3 && name.startsWith('mz')) { const m = machine.mazeThumb(Number(name[2]), v.mazeN ?? 1); crt.texture(name, m.rgba, m.version); }
     }
     crt.begin();
     for (const v of views) crt.draw(v);
