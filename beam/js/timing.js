@@ -1418,46 +1418,79 @@ export const TIMING = {
    ]
   },
   "big3": {
-   "dur": 15.473,
-   "lufs": -17.5,
+   "dur": 15.708,
+   "lufs": -24.3,
    "segs": [
     [
      0,
-     5.21,
+     4.955,
      0
     ],
     [
-     5.21,
-     11.17,
-     5.41
+     4.955,
+     11.115,
+     5.155
     ],
     [
-     11.17,
-     15.073,
-     11.57
+     11.115,
+     15.308,
+     11.515
     ]
    ],
    "marks": {
     "fine": 0,
-    "four": 3.541,
-    "mem": 5.552,
-    "logo": 11.87
+    "four": 3.379,
+    "mem": 5.216,
+    "logo": 11.65
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.156,
+     "t1": 4.913,
      "text": "The result is a picture with pixels one color clock wide: four times finer than the playfield."
     },
     {
-     "t0": 5.552,
-     "t1": 11.324,
+     "t0": 5.216,
+     "t1": 11.254,
      "text": "But every byte has to lie ready in memory, and this one picture needs more bytes than the machine has RAM."
     },
     {
-     "t0": 11.87,
-     "t1": 15.436,
+     "t0": 11.65,
+     "t1": 15.669,
      "text": "So the trick suits shapes that never change: digits and company logos."
+    }
+   ]
+  },
+  "big4": {
+   "dur": 15.09,
+   "lufs": -18.9,
+   "segs": [
+    [
+     0,
+     7.27,
+     0
+    ],
+    [
+     7.27,
+     14.89,
+     7.47
+    ]
+   ],
+   "marks": {
+    "sc": 0,
+    "ram": 7.596,
+    "change": 11.369
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 7.2,
+     "text": "Later, an add-on called the Supercharger raised the memory from 128 bytes to more than six thousand."
+    },
+    {
+     "t0": 7.596,
+     "t1": 15.051,
+     "text": "With that much RAM, a picture like this no longer has to be fixed: it can live in memory, and change while the game runs."
     }
    ]
   }
@@ -2950,56 +2983,89 @@ export const TIMING = {
    ]
   },
   "big3": {
-   "dur": 18.468,
-   "lufs": -21.8,
+   "dur": 19.774,
+   "lufs": -19.6,
    "segs": [
     [
      0,
-     5.915,
+     5.885,
      0
     ],
     [
-     5.915,
-     8.94,
-     6.115
+     5.885,
+     8.625,
+     6.085
     ],
     [
-     8.94,
-     12.7,
-     9.34
+     8.625,
+     12.98,
+     9.025
     ],
     [
-     12.7,
-     17.868,
-     13.3
+     12.98,
+     19.174,
+     13.58
     ]
    ],
    "marks": {
     "fine": 0,
-    "four": 3.773,
-    "mem": 6.179,
-    "logo": 13.394
+    "four": 3.657,
+    "mem": 6.144,
+    "logo": 13.696
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.888,
+     "t1": 5.865,
      "text": "Das Ergebnis ist ein Bild mit Pixeln von einem Farbtakt Breite: viermal feiner als das Playfield."
     },
     {
-     "t0": 6.179,
-     "t1": 9.106,
+     "t0": 6.144,
+     "t1": 8.781,
      "text": "Aber jedes Byte muss fertig im Speicher liegen."
     },
     {
-     "t0": 9.502,
-     "t1": 13.056,
+     "t0": 9.154,
+     "t1": 13.323,
      "text": "Und dieses eine Bild braucht mehr Byte, als die Maschine RAM hat."
     },
     {
-     "t0": 13.394,
-     "t1": 18.423,
+     "t0": 13.696,
+     "t1": 19.723,
      "text": "Der Trick taugt deshalb für Formen, die sich nie ändern: Ziffern und Firmenlogos."
+    }
+   ]
+  },
+  "big4": {
+   "dur": 13.601,
+   "lufs": -17.5,
+   "segs": [
+    [
+     0,
+     7.07,
+     0
+    ],
+    [
+     7.07,
+     13.401,
+     7.27
+    ]
+   ],
+   "marks": {
+    "sc": 0,
+    "ram": 7.41,
+    "change": 10.684
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 7.014,
+     "text": "Später hob eine Erweiterung namens Supercharger den Speicher von 128 Byte auf über sechstausend."
+    },
+    {
+     "t0": 7.41,
+     "t1": 13.565,
+     "text": "Mit so viel RAM muss ein solches Bild nicht mehr feststehen: Es kann im Speicher liegen und sich im Spiel ändern."
     }
    ]
   }

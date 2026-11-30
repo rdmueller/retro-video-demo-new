@@ -116,6 +116,10 @@ export const SCRIPT = [
     en: '{fine}The result is a picture with pixels one color clock wide: {four}four times finer than the playfield. {mem}But every byte has to lie ready in memory, and this one picture needs more bytes than the machine has RAM. {logo}So the trick suits shapes that never change: digits and company logos.',
     de: '{fine}Das Ergebnis ist ein Bild mit Pixeln von einem Farbtakt Breite: {four}viermal feiner als das Playfield. {mem}Aber jedes Byte muss fertig im Speicher liegen. Und dieses eine Bild braucht mehr Byte, als die Maschine RAM hat. {logo}Der Trick taugt deshalb für Formen, die sich nie ändern: Ziffern und Firmenlogos.' },
 
+  { id: 'big4', ch: 'big', gap: 1.4,
+    en: '{sc}Later, an add-on called the Supercharger raised the memory from [128|one hundred and twenty-eight] bytes to more than six thousand. {ram}With that much RAM, a picture like this no longer has to be fixed: {change}it can live in memory, and change while the game runs.',
+    de: '{sc}Später hob eine Erweiterung namens Supercharger den Speicher von [128|einhundertachtundzwanzig] Byte auf über sechstausend. {ram}Mit so viel RAM muss ein solches Bild nicht mehr feststehen: {change}Es kann im Speicher liegen und sich im Spiel ändern.' },
+
   { id: 'frm1', ch: 'frm', gap: 2.6,
     en: '{frame}The program even has to tell the television when a picture ends. {vsync}Three lines of vertical sync, {vblank}thirty-seven lines of blanking, {vis}[192|one hundred and ninety-two] lines of picture, {over}thirty lines of overscan. {count}The program counts them itself.',
     de: '{frame}Das Programm muss dem Fernseher sogar sagen, wann ein Bild zu Ende ist. {vsync}Drei Zeilen vertikale Synchronisation, {vblank}siebenunddreißig Zeilen Austastlücke, {vis}[192|einhundertzweiundneunzig] Zeilen Bild, {over}dreißig Zeilen Overscan. {count}Das Programm zählt sie selbst.' },

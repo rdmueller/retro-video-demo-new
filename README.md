@@ -27,7 +27,7 @@ The console has 128 bytes of RAM. Its picture has 30,720 pixels. The film explai
 | 76 cycles | The processor runs at a third of the pixel clock: one cycle is three pixels of beam travel. |
 | The shape of a pixel | Wide because of the chip, thin because of the television: a brick of about 7 : 1. |
 | Position is timing | No X register: a sprite starts where the beam is when the program strobes `RESP0`. |
-| Six sprites from two | The 48-pixel sprite: two players, three copies each, and six bytes written per line while the beam passes through the copies. Pixels one color clock wide, with a color per line. |
+| Six sprites from two | The 48-pixel sprite: two players, three copies each, and six bytes written per line while the beam passes through the copies. Pixels one color clock wide, with a color per line. Such a picture needs more bytes than the machine has RAM, which is where memory add-ons like the Supercharger (6,272 bytes) come in. |
 | The whole frame | The program even generates the TV's sync: 3 + 37 + 192 + 30 lines, counted by itself. |
 | What 128 bytes hold | A second program, a small maze game: the walls are in ROM, the pellets are 20 bytes of RAM, one bit each. Five figures share two sprites, so the chasers flicker. |
 

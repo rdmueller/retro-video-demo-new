@@ -142,11 +142,35 @@ export const big = {
       const wv = BANNER.TOP + BANNER.LINES + 4, [wx0, wy0] = toStage(st, 76 * PAR, wv + 1), [wx1] = toStage(st, 80 * PAR, 0), kf = S.k('big3.four', 0.5);
       ink.dim(wx0, wy0 + 16, wx1, wy0 + 16, '', { color: C.pf, tick: 8, lw: 2.5, alpha: a3 * kf, grow: kf });
       ink.text(L('playfield: 4 color clocks', 'Playfield: 4 Farbtakte'), (wx0 + wx1) / 2, wy0 + 56, { size: 30, weight: 600, color: C.pf, align: 'center', alpha: a3 * kf, bg: true });
-      ink.text(L('48 pixels, each one color clock wide', '48 Pixel, jedes einen Farbtakt breit'), W / 2, 660, { size: 38, weight: 600, color: C.ink, align: 'center', alpha: a3 * S.k('big3.fine', 0.6, 1.4) });
-      const am = a3 * S.k('big3.mem', 0.6);
+      const out = 1 - S.k('big4.sc', 0.5, -0.3);
+      ink.text(L('48 pixels, each one color clock wide', '48 Pixel, jedes einen Farbtakt breit'), W / 2, 660, { size: 38, weight: 600, color: C.ink, align: 'center', alpha: a3 * out * S.k('big3.fine', 0.6, 1.4) });
+      const am = a3 * out * S.k('big3.mem', 0.6);
       ink.text(L('this picture: 48 × 30 bits = 180 bytes', 'dieses Bild: 48 × 30 Bit = 180 Byte'), W / 2 - 40, 730, { size: 30, mono: true, color: C.beam, align: 'right', alpha: am });
       ink.text(L('the whole RAM: 128 bytes', 'das ganze RAM: 128 Byte'), W / 2 + 40, 730, { size: 30, mono: true, color: C.cpu, alpha: am * S.k('big3.mem', 0.5, 1.6) });
-      ink.text(L('So it has to be fixed in the cartridge: digits, logos.', 'Es muss also fest im Modul stehen: Ziffern, Logos.'), W / 2, 790, { size: 28, color: C.soft, align: 'center', alpha: a3 * S.k('big3.logo', 0.6) });
+      ink.text(L('So it has to be fixed in the cartridge: digits, logos.', 'Es muss also fest im Modul stehen: Ziffern, Logos.'), W / 2, 790, { size: 28, color: C.soft, align: 'center', alpha: a3 * out * S.k('big3.logo', 0.6) });
+
+      // ---------------- part 4: what more memory changes
+      const a4 = a3 * S.k('big4.sc', 0.6);
+      if (a4 > 0) {
+        const gx = 190, gy = 660, cell = 9, pitch = 11;
+        for (let i = 0; i < 128; i++) ink.rect(gx + (i % 16) * pitch, gy + Math.floor(i / 16) * pitch, cell, cell, { fill: hexA(C.cpu, 0.55), r: 2, alpha: a4 });
+        ink.text('Atari 2600', gx, gy + 122, { size: 24, color: C.soft, alpha: a4 });
+        ink.text(L('128 bytes of RAM', '128 Byte RAM'), gx, gy + 156, { size: 28, mono: true, weight: 500, color: C.cpu, alpha: a4 });
+        ink.text(L('the picture: 180 bytes', 'das Bild: 180 Byte'), gx, gy + 196, { size: 24, mono: true, color: C.beam, alpha: a4 });
+        // forty-nine times as much
+        const bx = 640, bw = 62, bh = 30, kb = S.lin('big4.sc', 2.2, 0.8);
+        for (let i = 0; i < 49; i++) {
+          const x = bx + (i % 7) * (bw + 7), y = gy - 10 + Math.floor(i / 7) * (bh + 7), ka = smooth(kb * 52 - i);
+          ink.rect(x, y, bw, bh, { fill: hexA(C.cpu, i === 0 ? 0.55 : 0.2), r: 4, alpha: a4 * ka });
+          ink.rect(x + 0.5, y + 0.5, bw - 1, bh - 1, { stroke: C.cpu, lw: 1.2, r: 4, alpha: a4 * ka * 0.8 });
+        }
+        const tx = bx + 7 * (bw + 7) + 40;
+        ink.text('Supercharger · 1982', tx, gy + 20, { size: 26, color: C.soft, alpha: a4 * S.k('big4.sc', 0.5, 0.6) });
+        ink.text(L('6,272 bytes', '6.272 Byte'), tx, gy + 86, { size: 66, weight: 600, mono: true, color: C.ink, alpha: a4 * S.k('big4.sc', 0.5, 1.4) });
+        ink.text(L('49 times the memory, the same video chip', '49-mal so viel Speicher, derselbe Videochip'), tx, gy + 130, { size: 25, color: C.cpu, alpha: a4 * S.k('big4.sc', 0.5, 2.0) });
+        ink.text(L('A picture in RAM can change while the game runs.', 'Ein Bild im RAM kann sich im Spiel ändern.'), tx, gy + 200, { size: 28, color: C.ink, alpha: a4 * S.k('big4.change', 0.6) });
+        ink.text(L('The grid stays the same: 160 color clocks per line.', 'Das Raster bleibt gleich: 160 Farbtakte pro Zeile.'), tx, gy + 240, { size: 23, color: C.dim, alpha: a4 * S.k('big4.change', 0.6, 0.8) });
+      }
     }
   },
 };
