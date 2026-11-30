@@ -3,6 +3,7 @@
 import { VCS } from './vcs/vcs.js';
 import { ROMS, pokeSunset } from './vcs/roms.js';
 import { ntscPalette, CLOCKS, BLANK, SYNC } from './vcs/tia.js';
+import { MAZE_SRC, pokeMaze } from './vcs/maze.js';
 
 export const LINES = 262, TOP = 40;          // display order: 3 sync, 37 blank, 192 picture, 30 overscan
 export const N = CLOCKS * LINES;
@@ -54,6 +55,11 @@ export class Machine {
       this.shots[name] = record(vcs);
     }
     this.live = { n: -1, rgba: new Uint8Array(N * 4), ram: new Uint8Array(128), version: 0 };
+    // the second cartridge: the maze game
+    this.mazeVcs = new VCS(MAZE_SRC); this.mazeVcs.runFrame(); this.mazeVcs.runFrame();
+    this.programs.maze = this.mazeVcs.program;
+    this.mz = { n: -1, rgba: new Uint8Array(N * 4), ram: new Uint8Array(128), version: 0 };
+    this.mzThumb = [0, 1, 2, 3].map(() => ({ n: -1, rgba: new Uint8Array(N * 4), version: 0 }));
     this.custom = new Map();
   }
   // the sunset program's picture number n: boat, birds and sea move with it
@@ -83,6 +89,18 @@ export class Machine {
     }
     return aux;
   }
+  // picture n of the maze game; the thumbnails keep four more pictures at hand
+  mazeAt(n, slot = this.mz) {
+    if (slot.n !== n) {
+      const vcs = this.mazeVcs;
+      pokeMaze(vcs, Math.max(0, n - 1));
+      toRGBA(vcs.runFrame().pixels, slot.rgba);
+      if (slot.ram) slot.ram.set(vcs.ram);
+      slot.n = n; slot.version++;
+    }
+    return slot;
+  }
+  mazeThumb(i, n) { return this.mazeAt(n, this.mzThumb[i]); }
   // a fully recorded sunset picture with the boat at a chosen position (for the positioning scene)
   boatAt(x, n = 600) {
     const key = `${x}:${n}`;

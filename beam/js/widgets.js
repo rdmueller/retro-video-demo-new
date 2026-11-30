@@ -46,7 +46,7 @@ export function excerpt(program, from, count) {
   return out;
 }
 
-const OPCOL = [[/WSYNC/, C.cpu], [/COLU/, C.beam], [/PF[012]|CTRLPF|Shape|Pf2Ptr|Clouds|Shore/, C.pf], [/GRP|RESP|HMP|HMOVE|NUSIZ/, C.spr]];
+const OPCOL = [[/WSYNC/, C.cpu], [/COLU/, C.beam], [/PF[012]|CTRLPF|Shape|Pf2Ptr|Clouds|Shore|Pellets/, C.pf], [/GRP|RESP|HMP|HMOVE|NUSIZ/, C.spr]];
 export const opColor = (op) => { for (const [re, col] of OPCOL) if (re.test(op)) return col; return C.soft; };
 
 // o: { x, y, w, lines, title, active (row number), size, alpha, fresh (Set of row numbers that are new), notes: { rowNumber: text } }

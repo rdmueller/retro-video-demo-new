@@ -254,7 +254,9 @@ export const end = {
       { t: perf + 1.8, move: 1.5, persist: 0, spot: 1, ghost: 0.04, tau: CL * 16 },
       { t: fin + 3.6, move: 1.6, alpha: 0 },
     ]);
-    st.a = 'live'; st.b = null; st.mix = 0; st.wipe = 0; st.n = S.pic();
+    st.wipe = 0; st.n = S.pic(); st.views = [];
+    const k = smooth((t - S.t0 - 0.2) / 1.2);                 // the maze game gives way to the sunset
+    if (k < 1) { st.a = 'maze'; st.b = 'live'; st.mix = k; } else { st.a = 'live'; st.b = null; st.mix = 0; }
     st.beam = t >= perf ? wrap(at(rowOf(0), 0) + (t - perf) * SWEEP) : -1; st.speed = t >= perf ? SWEEP : 0;
     return st;
   },

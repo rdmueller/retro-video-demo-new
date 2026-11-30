@@ -20,6 +20,7 @@ export const CHAPTERS = [
   { id: 'pix', en: 'The shape of a pixel', de: 'Die Form der Pixel' },
   { id: 'spr', en: 'Position is timing', de: 'Position ist Timing' },
   { id: 'frm', en: 'The whole frame', de: 'Das ganze Bild' },
+  { id: 'ram', en: 'What 128 bytes hold', de: 'Was in 128 Byte steht' },
   { id: 'end', en: 'One line at a time', de: 'Zeile für Zeile' },
 ];
 
@@ -110,6 +111,19 @@ export const SCRIPT = [
   { id: 'frm2', ch: 'frm', gap: 1.0,
     en: '{logic}And the game itself? Moving, scoring, reading the joystick? {gaps}All of that has to fit into the gaps, while the beam is off the screen.',
     de: '{logic}Und das Spiel selbst? Bewegen, Punkte zählen, den Joystick lesen? {gaps}All das muss in die Lücken passen, solange der Strahl außerhalb des Bildes ist.' },
+
+  { id: 'ram1', ch: 'ram', gap: 2.8,
+    en: '{q}So what does a game actually keep in its [128|one hundred and twenty-eight] bytes? {maze}Take a maze game. The walls never change, so they stay in the cartridge. {dots}The pellets do change. {bits}Each one is a single bit of memory. {copy}On every line, the program copies those bits into the playfield registers. {eat}Eating a pellet means clearing a bit.',
+    de: '{q}Was merkt sich ein Spiel eigentlich in seinen [128|einhundertachtundzwanzig] Byte? {maze}Nehmen wir ein Labyrinth-Spiel. Die Wände ändern sich nie. Sie bleiben deshalb im Modul. {dots}Die Kekse ändern sich. {bits}Jeder ist ein einzelnes Bit im Speicher. {copy}In jeder Zeile kopiert das Programm diese Bits in die Playfield-Register. {eat}Einen Keks fressen heißt: ein Bit löschen.' },
+  { id: 'ram2', ch: 'ram', gap: 1.2,
+    en: '{fb}That is the closest this machine gets to a frame buffer: {tiny}one bit deep, twenty bytes small. {wide}And because the pellets are playfield pixels, they come out as wide dashes.',
+    de: '{fb}Näher kommt diese Maschine einem Bildspeicher nicht: {tiny}ein Bit tief, zwanzig Byte klein. {wide}Und weil die Kekse Playfield-Pixel sind, erscheinen sie als breite Striche.' },
+  { id: 'ram3', ch: 'ram', gap: 1.6,
+    en: '{five}The hero and four chasers make five moving figures. {two}But the [TIA|T-I-A] has only two sprites. {share}So the four chasers share one. {turns}Each picture shows just one of them, {flicker}and the eye has to fill in the rest. That is why they flicker.',
+    de: '{five}Der Held und vier Verfolger: das sind fünf bewegliche Figuren. {two}Der [TIA|T-I-A] hat aber nur zwei Sprites. {share}Die vier Verfolger teilen sich deshalb eines. {turns}Jedes Bild zeigt nur einen von ihnen, {flicker}und das Auge muss den Rest ergänzen. Deshalb flackern sie.' },
+  { id: 'ram4', ch: 'ram', gap: 1.4,
+    en: '{pm}Pac-Man on the Atari stored its dots this way. And this is why its ghosts flickered.',
+    de: '{pm}So speicherte Pac-Man auf dem Atari seine Kekse. Und deshalb flackerten seine Geister.' },
 
   { id: 'end1', ch: 'end', gap: 3.0,
     en: '{all}Sixty times a second, {l192}[192|one hundred and ninety-two] lines, {c76}[76|seventy-six] cycles each. {noimg}Nowhere in the machine is there a picture. {perf}There is only a program, performing it, {again}again and again, {end}one line at a time.',
