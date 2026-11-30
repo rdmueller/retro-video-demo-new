@@ -1,9 +1,11 @@
-// Chapter 8: six sprites from two. The 48-pixel sprite: two players, three copies each,
-// interleaved, and their registers rewritten while the beam passes through the copies.
+// Chapter 8: a trick for high resolution. Fine things are small and wide things are coarse;
+// the 48-pixel sprite is both: two players, three copies each, interleaved, and their
+// registers rewritten while the beam passes through the copies. The result becomes the logo.
 import { C, W, H, clamp, lerp, smooth, hexA } from '../gfx/ink.js';
-import { R_LEFT, RASTER, CL, HB, camFit, track, toStage, at, rowOf, wx } from '../stage.js';
+import { R_LEFT, R_BIG, RASTER, CL, HB, camFit, track, toStage, at, rowOf, wx } from '../stage.js';
 import { PAR } from '../machine.js';
 import { BANNER, BITMAP } from '../vcs/banner.js';
+import { LOGO } from '../vcs/roms.js';
 import { lineBar, rowTrace } from '../widgets.js';
 
 const BAND = [60, 150, 1800, 400];
@@ -16,10 +18,10 @@ const PX = (st, px) => toStage(st, px * PAR, 0)[0];
 // which version of the program is on the tube
 function stage(S) {
   const { t, M } = S;
-  const steps = [[S.t0 + 0.3, 'bn_one'], [M('big1.copies') + 0.2, 'bn_three'], [M('big1.inter') + 0.3, 'bn_six'], [M('big2.rewrite') + 0.4, 'bn_big']];
+  const steps = [[S.t0 + 0.3, 'bn_one'], [M('big1.copies') + 0.2, 'bn_three'], [M('big1.inter') + 0.3, 'bn_six'], [M('big2.rewrite') + 0.4, 'bn_big'], [M('big5.ours') + 0.3, 'live2']];
   let i = -1; while (i + 1 < steps.length && t >= steps[i + 1][0]) i++;
   if (i < 0) return { a: 'aux', b: 'bn_one', mix: 0, n: 0 };
-  const k = smooth((t - steps[i][0]) / (i === 0 ? 1.2 : 0.6));
+  const k = smooth((t - steps[i][0]) / (i === 0 || i === 4 ? 1.2 : 0.6));
   return k < 1 ? { a: i === 0 ? 'aux' : steps[i - 1][1], b: steps[i][1], mix: k, n: i + 1 } : { a: steps[i][1], b: null, mix: 0, n: i + 1 };
 }
 // the beam's color clock on the line under the microscope
@@ -36,9 +38,10 @@ export const big = {
   view(S, prev) {
     const { t, M } = S, rw = M('big2.rewrite'), fine = M('big3.fine');
     const st = track(t, prev, [
-      { t: M('big1.eight') + 0.2, move: 2.3, rect: R_LEFT, cam: camFit(R_LEFT), radius: 22, bezel: 1, blank: 0, persist: 1, spot: 0, dim: 0 },
+      { t: M('big1.want') + 0.3, move: 2.3, rect: R_LEFT, cam: camFit(R_LEFT), radius: 22, bezel: 1, blank: 0, persist: 1, spot: 0, dim: 0 },
       { t: rw + 1.6, move: 1.6, rect: BAND, radius: 16, bezel: 0, cam: [(X0 + 24) * PAR, V + 0.5, 10.5], dim: 0.32, spot: 1 },
       { t: fine + 1.2, move: 1.5, cam: [(X0 + 24) * PAR, BANNER.TOP + 54, 16], dim: 0, spot: 0 },
+      { t: M('big5.ours') + 1.5, move: 1.6, rect: R_BIG, cam: camFit(R_BIG), radius: 26, bezel: 1, blank: 0 },
     ]);
     const s = stage(S);
     st.a = s.a; st.b = s.b; st.mix = s.mix; st.wipe = 0; st.speed = 0; st.n = S.pic(); st.views = [];
@@ -51,14 +54,32 @@ export const big = {
     const { ink, t, M, L } = S, m = S.machine, s = stage(S), [rx, ry, rw, rh] = st.rect, cx = rx + rw / 2;
     const tRw = M('big2.rewrite'), tFine = M('big3.fine');
 
-    // ---------------- part 1: from one sprite to six copies
-    const a1 = S.win(M('big1.eight') - 0.2, tRw + 0.5, 0.6, 0.5);
+    // ---------------- part 1: fine is small, wide is coarse; then from one sprite to six copies
+    const a1 = S.win(S.t0 + 0.5, tRw + 0.5, 0.6, 0.5);
     if (a1 > 0) {
-      const bx = 1150, by = 330, cw = 13, gw = 8 * cw, lit = [[0], [0, 2, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]][Math.max(0, s.n - 1)];
-      ink.text(L('one line of the picture', 'eine Zeile des Bildes'), bx, by - 30, { size: 22, color: C.dim, alpha: a1 });
+      const bx = 1150, by = 330, cw = 13, gw = 8 * cw, lit = [[0], [0, 2, 4], [0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5]][clamp(s.n - 1, 0, 3)];
+      // the opening: two observations and a wish
+      const aO = a1 * (1 - S.k('big1.copies', 0.4, -0.5));
+      if (aO > 0) {
+        const head = (txt, y, cue, color, size = 40) => ink.text(txt, bx, y, { size, weight: 600, color, alpha: aO * S.k(cue, 0.5) });
+        const sub = (txt, y, cue) => ink.text(txt, bx, y, { size: 24, color: C.soft, alpha: aO * S.k(cue, 0.5, 0.3) });
+        head(L('fine, but small', 'fein, aber klein'), 340, 'big1.want', C.spr);
+        sub(L('a sprite: 8 pixels, one color clock each', 'ein Sprite: 8 Pixel, je ein Farbtakt'), 380, 'big1.eight');
+        head(L('wide, but coarse', 'breit, aber grob'), 490, 'big1.goal', C.pf);
+        sub(L('the playfield: bricks of 4 color clocks', 'das Playfield: Ziegel von 4 Farbtakten'), 530, 'big1.goal');
+        head(L('wanted: wide and fine', 'gesucht: breit und fein'), 660, 'big1.trick', C.beam, 48);
+        // on the tube: the one small sprite, and a cloud made of playfield bricks
+        const [sx0, sy] = toStage(st, X0 * PAR, BANNER.TOP + 20), [sx1] = toStage(st, (X0 + 8) * PAR, 0), k8 = S.k('big1.eight', 0.5);
+        ink.dim(sx0, sy, sx1, sy, '8', { color: C.spr, tick: 7, lw: 2.5, size: 26, mono: true, alpha: aO * k8, grow: k8 });
+        const [cx0, cy0] = toStage(st, 20 * PAR, 19), [cx1] = toStage(st, 44 * PAR, 0), kg = S.k('big1.goal', 0.5);
+        ink.dim(cx0, cy0, cx1, cy0, L('playfield', 'Playfield'), { color: C.pf, tick: 7, lw: 2.5, size: 22, side: 1, off: 12, alpha: aO * kg, grow: kg });
+      }
+      // the six slots of one line
+      const aD = a1 * S.k('big1.copies', 0.5, -0.3);
+      ink.text(L('one line of the picture', 'eine Zeile des Bildes'), bx, by - 30, { size: 22, color: C.dim, alpha: aD });
       for (let g = 0; g < 6; g++) {
-        const on = lit.includes(g), p1 = g & 1, col = p1 ? P1COL : C.spr, gx = bx + g * (gw + 6), ka = a1 * (on ? 1 : 0.22);
-        ink.rect(gx, by, gw, 50, { fill: hexA(col, on ? 0.28 : 0.05), r: 6, alpha: a1 });
+        const on = lit.includes(g), p1 = g & 1, col = p1 ? P1COL : C.spr, gx = bx + g * (gw + 6), ka = aD * (on ? 1 : 0.22);
+        ink.rect(gx, by, gw, 50, { fill: hexA(col, on ? 0.28 : 0.05), r: 6, alpha: aD });
         ink.rect(gx + 0.5, by + 0.5, gw - 1, 49, { stroke: col, lw: on ? 2.5 : 1, r: 6, alpha: ka });
         ink.text(p1 ? 'P1' : 'P0', gx + gw / 2, by + 33, { size: 22, mono: true, weight: 600, color: col, align: 'center', alpha: ka });
         ink.text('8', gx + gw / 2, by + 78, { size: 19, mono: true, color: C.dim, align: 'center', alpha: ka });
@@ -70,7 +91,6 @@ export const big = {
       ink.text(L('pixels in a row', 'Pixel am Stück'), bx + 480, by + 300, { size: 30, color: C.soft, alpha: a1 * S.k('big1.six', 0.5, 0.2) });
       line(L('But every copy shows the same 8 bits.', 'Aber jede Kopie zeigt dieselben 8 Bit.'), by + 380, 'big2.same', 0, C.beam);
       const cap = (txt, a, color = C.ink) => ink.text(txt, cx, ry + rh + 84, { size: 30, color, align: 'center', alpha: a });
-      cap(L('one sprite: 8 pixels', 'ein Sprite: 8 Pixel'), a1 * S.win('big1.eight', M('big1.copies') + 0.1, 0.4, 0.3));
       cap(L('three copies of one sprite', 'drei Kopien eines Sprites'), a1 * S.win('big1.copies', M('big1.inter') + 0.1, 0.4, 0.3));
       cap(L('two sprites, three copies each', 'zwei Sprites, je drei Kopien'), a1 * S.win('big1.inter', tRw + 0.3, 0.4, 0.3));
     }
@@ -131,7 +151,7 @@ export const big = {
     }
 
     // ---------------- part 3: four times finer than the playfield
-    const a3 = S.win(tFine + 1.0, S.t1 - 0.1, 0.6, 0.45);
+    const a3 = S.win(tFine + 1.0, M('big5.ours') + 0.3, 0.6, 0.5);
     if (a3 > 0) {
       const z = st.cam[2];
       // one pixel of the picture: the porthole gap in the hull
@@ -171,6 +191,15 @@ export const big = {
         ink.text(L('A picture in RAM can change while the game runs.', 'Ein Bild im RAM kann sich im Spiel ändern.'), tx, gy + 200, { size: 28, color: C.ink, alpha: a4 * S.k('big4.change', 0.6) });
         ink.text(L('The grid stays the same: 160 color clocks per line.', 'Das Raster bleibt gleich: 160 Farbtakte pro Zeile.'), tx, gy + 240, { size: 23, color: C.dim, alpha: a4 * S.k('big4.change', 0.6, 0.8) });
       }
+    }
+
+    // ---------------- part 5: the boat becomes the logo of our program
+    const a5 = S.win(M('big5.ours') + 0.8, S.t1 - 0.1, 0.6, 0.45);
+    if (a5 > 0) {
+      const [lx0, ly0] = toStage(st, LOGO.X * PAR, LOGO.TOP - 2), [lx1, ly1] = toStage(st, (LOGO.X + 48) * PAR, LOGO.TOP + LOGO.ROWS + 1), kr = S.k('big5.ours', 0.5, 1.6);
+      ink.rect(lx0 - 8, ly0 - 4, lx1 - lx0 + 16, ly1 - ly0 + 6, { stroke: '#ffffff', lw: 2.5, r: 10, dash: [8, 6], alpha: a5 * kr });
+      ink.text(L('our logo: 48 pixels, six bytes per line', 'unser Logo: 48 Pixel, sechs Byte pro Zeile'), lx0 - 30, (ly0 + ly1) / 2 + 8, { size: 25, color: '#fff', align: 'right', alpha: a5 * kr, bg: true });
+      ink.text(L('The way game studios signed their cartridges.', 'So signierten Spielestudios ihre Module.'), cx, ry + rh + 84, { size: 30, color: C.ink, align: 'center', alpha: a5 * S.k('big5.studio', 0.5) });
     }
   },
 };

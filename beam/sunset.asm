@@ -6,6 +6,7 @@
 VSYNC   = $00
 VBLANK  = $01
 WSYNC   = $02
+NUSIZ0  = $04
 NUSIZ1  = $05
 COLUP0  = $06
 COLUP1  = $07
@@ -18,7 +19,10 @@ PF2     = $0F
 RESP0   = $10
 GRP0    = $1B
 GRP1    = $1C
+ENABL   = $1F
 HMP0    = $20
+VDELP0  = $25
+VDELP1  = $26
 HMOVE   = $2A
 INTIM   = $284
 TIM64T  = $296
@@ -28,6 +32,8 @@ BoatX   = $81
 BirdX   = $82
 BirdTick = $83
 Pf2Ptr  = $84
+LogoRow = $86
+Temp    = $87
 
         org $F000
 Reset:  sei

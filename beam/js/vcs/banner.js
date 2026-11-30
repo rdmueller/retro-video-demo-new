@@ -31,7 +31,7 @@ const SKYCOL = [0x72, 0x70, 0x80, 0x80, 0x80, 0x80];
 const ZONE = 0x80;
 // one color per row of the big picture: a red pennant, sails in rainbow colors, a white hull
 const RAINBOW = [0x4A, 0x3A, 0x2C, 0x1E, 0xDC, 0xCA, 0xBA, 0xAC, 0x9C, 0x6A];
-const rowColor = (y) => (y < 4 ? 0x46 : y < 24 ? RAINBOW[(y - 4) >> 1] : 0x0E);
+export const rowColor = (y) => (y < 4 ? 0x46 : y < 24 ? RAINBOW[(y - 4) >> 1] : 0x0E);
 const colors = Array.from({ length: BANNER.LINES }, (_, r) => rowColor((LAST - r) >> 1));
 const sky = [0, ...Array.from({ length: BANNER.SKY }, (_, i) => SKYCOL[Math.min(5, Math.floor((BANNER.SKY - 1 - i) / 10))])];      // index y: line SKY - y
 const CLOUD = { 14: 0b00111100, 15: 0b01111110, 16: 0b00011000, 34: 0b11100000, 35: 0b11111000, 36: 0b01100000 };

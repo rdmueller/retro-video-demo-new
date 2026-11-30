@@ -3,7 +3,10 @@
 //   shape:   one playfield register rewritten every line  -> a sun
 //   colour:  two colour registers rewritten as well        -> a sunset
 //   sunset:  the full scene with sprites, a shimmering sea and a shore
+//   signed:  the same scene with a black band at the bottom that carries a 48-pixel logo
 // The tables are computed here; the code around them is plain 6507 assembly.
+
+import { rowColor } from './banner.js';
 
 const MAIN = 168;        // lines drawn by the one-line kernel (sky and sea); 24 more belong to the shore
 const HORIZON = 120;
@@ -61,6 +64,7 @@ const EQUATES = `
 VSYNC   = $00
 VBLANK  = $01
 WSYNC   = $02
+NUSIZ0  = $04
 NUSIZ1  = $05
 COLUP0  = $06
 COLUP1  = $07
@@ -73,7 +77,10 @@ PF2     = $0F
 RESP0   = $10
 GRP0    = $1B
 GRP1    = $1C
+ENABL   = $1F
 HMP0    = $20
+VDELP0  = $25
+VDELP1  = $26
 HMOVE   = $2A
 INTIM   = $284
 TIM64T  = $296
@@ -83,6 +90,8 @@ BoatX   = $81
 BirdX   = $82
 BirdTick = $83
 Pf2Ptr  = $84
+LogoRow = $86
+Temp    = $87
 `;
 
 const RESET = `
@@ -362,7 +371,118 @@ ${table('Sea2', (v) => pf2(v, 2))}
 ${table('Sea3', (v) => pf2(v, 3))}
 ${VECTORS}`;
 
-export const ROMS = { stripes: STRIPES, shape: SHAPE, colour: COLOUR, sunset: SUNSET };
+// ---- 5. the signed scene: the last 36 lines become a black band with the logo at the right
+export const LOGO = { X: 102, TOP: 161, ROWS: 30, CUT: 12, BOAT: 20, MAST: 31 };     // mast no further right: its positioning must fit into one line
+// the logo: the boat at half width, in the right half of the 48 pixels, with its wake to the left
+function logoBit(x, y) {
+  const u = x - LOGO.BOAT;
+  if (u >= 0) {
+    if (y >= 1 && y <= 3 && u >= 12 && u <= 15 - (y - 1)) return 1;                                   // pennant
+    if (u >= 13 && y >= 4 && y <= 23 && u <= 13 + ((y - 4) >> 1)) return y === 11 || y === 17 ? 0 : 1;   // mainsail
+    if (u <= 9 && y >= 6 && y <= 23 && u >= 9 - ((y - 6) >> 1)) return y === 14 ? 0 : 1;               // jib
+    if (y >= 26 && y <= 29) { const inset = y - 26; if (u >= inset && u <= 23 - inset) return y === 27 && u % 3 === 1 ? 0 : 1; }   // hull
+    return 0;
+  }
+  if (y === 27) return x >= 12 && x <= 17 ? 1 : 0;                                                    // the wake
+  if (y === 28) return (x >= 4 && x <= 9) || (x >= 13 && x <= 18) ? 1 : 0;
+  if (y === 29) return (x >= 0 && x <= 2) || (x >= 7 && x <= 11) || (x >= 15 && x <= 19) ? 1 : 0;
+  return 0;
+}
+export const LOGO_BITMAP = Array.from({ length: LOGO.ROWS }, (_, y) => Array.from({ length: 48 }, (_, x) => logoBit(x, y)));
+const logoTable = (name, fn) => { const v = Array.from({ length: LOGO.ROWS }, (_, r) => fn(LOGO.ROWS - 1 - r) & 0xFF); return `${name}:\n        .byte ${v.slice(0, 15).map(hex).join(',')}\n        .byte ${v.slice(15).map(hex).join(',')}`; };
+const logoColumn = (c) => (y) => { let v = 0; for (let b = 0; b < 8; b++) v = (v << 1) | LOGO_BITMAP[y][c * 8 + b]; return v; };
+const BAND = `
+        org $F100       ; the timed loop must not straddle a page: a branch across a page boundary costs a cycle
+Band:   sta WSYNC       ; a black band at the bottom: room for the logo
+        lda #0
+        sta COLUBK
+        sta PF1
+        sta PF2
+        sta GRP0
+        sta GRP1
+        sta WSYNC       ; one line per object: the call itself costs 10 cycles, which is 30 pixels
+        lda #${LOGO.X - 33}
+        ldx #0
+        jsr Place       ; both sprites move to the logo's place
+        sta WSYNC
+        lda #${LOGO.X + 8 - 33}
+        ldx #1
+        jsr Place
+        sta WSYNC
+        lda #${LOGO.X + LOGO.MAST - 32}
+        ldx #4
+        jsr Place       ; the ball becomes the mast
+        sta WSYNC
+        sta HMOVE
+        lda #3
+        sta NUSIZ0      ; three copies of each sprite
+        sta NUSIZ1
+        lda #1
+        sta VDELP0      ; a second register behind each sprite
+        sta VDELP1
+        lda #$0E
+        sta COLUPF      ; a white mast
+        lda #2
+        sta ENABL
+        lda #${LOGO.ROWS - 1}
+        sta LogoRow
+        sta WSYNC
+Logo:   ldy LogoRow     ; 76 cycles per pass, exactly one line: no time to wait for the beam
+        lda LogoCol,y
+        sta COLUP0      ; this line's color
+        sta COLUP1
+        lda Logo0,y
+        sta GRP0        ; byte 1 waits
+        lda Logo1,y
+        sta GRP1        ; byte 2 waits, byte 1 is on show
+        lda Logo2,y
+        sta GRP0        ; byte 3 waits, byte 2 is on show
+        lda Logo5,y
+        sta Temp
+        ldx Logo4,y
+        lda Logo3,y
+        ldy Temp        ; bytes 4, 5 and 6 sit in A, X and Y
+        dec LogoRow
+        sta GRP1        ; byte 4: the beam is inside the second copy
+        stx GRP0        ; byte 5
+        sty GRP1        ; byte 6
+        sta GRP0        ; push the last byte out
+        nop
+        nop
+        bpl Logo
+        lda #0          ; logo done: give the sprites back to boat and birds
+        sta GRP0
+        sta GRP1
+        sta GRP0
+        sta ENABL
+        sta COLUP0
+        sta COLUP1
+        sta VDELP0
+        sta VDELP1
+        sta NUSIZ0
+        lda #1
+        sta NUSIZ1
+        sta CTRLPF
+        sta WSYNC
+        jmp Overscan
+`;
+const LOGO_TABLES = `
+        org $FB00
+${logoTable('LogoCol', rowColor)}
+${[0, 1, 2, 3, 4, 5].map((c) => logoTable(`Logo${c}`, logoColumn(c))).join('\n')}
+`;
+const swap = (text, from, to) => { if (!text.includes(from)) throw new Error(`cannot build the signed program: "${from.slice(0, 30)}" not found`); return text.replace(from, to); };
+let signed = SUNSET;
+signed = swap(signed, '        dey\n        bne Line\n', `        dey\n        cpy #${LOGO.CUT}\n        bne Line\n`);
+signed = swap(signed, signed.slice(signed.indexOf('        sta WSYNC       ; the shore'), signed.indexOf('        bpl Row\n') + '        bpl Row\n'.length), '        jmp Band        ; the last lines belong to the logo\nOverscan:\n');
+signed = swap(signed, 'Logic:  inc Frame', '        org $F090\nLogic:  inc Frame');
+signed = swap(signed, 'SetX:   sta WSYNC', '        org $F0E0       ; keep the timing loop inside one page\nSetX:   sta WSYNC');
+signed = swap(signed, '        sec\nDiv15:', 'Place:\n        sec\nDiv15:');
+signed = swap(signed, 'ShoreB:  .byte %00000000, %00000000, %00000000\n', `ShoreB:  .byte %00000000, %00000000, %00000000\n${BAND}`);
+signed = swap(signed, '\n        org $FFFC', `${LOGO_TABLES}\n        org $FFFC`);
+const SIGNED = signed;
+
+export const ROMS = { stripes: STRIPES, shape: SHAPE, colour: COLOUR, sunset: SUNSET, signed: SIGNED };
 export const LAYOUT = { MAIN, HORIZON, SUN, PAR, FIRST_VISIBLE: 37, VISIBLE: 192, LINES: 262 };
 
 // The sunset program's state after n pictures, in closed form: lets the film jump to any moment.

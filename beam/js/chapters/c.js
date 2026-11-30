@@ -205,8 +205,7 @@ export const frm = {
       { t: f0 + 2.0, move: 1.2, persist: 0.5, spot: 1, tau: CL * 50, ghost: 0.5 },
     ]);
     st.wipe = 0; st.n = S.pic(); st.views = [];
-    const k = smooth((t - S.t0 - 0.2) / 1.2);                 // the big boat gives way to the sunset
-    if (k < 1) { st.a = 'bn_big'; st.b = 'live'; st.mix = k; } else { st.a = 'live'; st.b = null; st.mix = 0; }
+    st.a = 'live2'; st.b = null; st.mix = 0;                    // from here on the program carries its logo
     st.speed = N / 6; st.beam = t > f0 + 0.6 ? wrap((t - f0 - 0.6) * st.speed) : -1;
     if (st.beam < 0) st.speed = 0;
     return st;
@@ -257,12 +256,12 @@ export const end = {
     ]);
     st.wipe = 0; st.n = S.pic(); st.views = [];
     const k = smooth((t - S.t0 - 0.2) / 1.2);                 // the maze game gives way to the sunset
-    if (k < 1) { st.a = 'maze'; st.b = 'live'; st.mix = k; } else { st.a = 'live'; st.b = null; st.mix = 0; }
+    if (k < 1) { st.a = 'maze'; st.b = 'live2'; st.mix = k; } else { st.a = 'live2'; st.b = null; st.mix = 0; }
     st.beam = t >= perf ? wrap(at(rowOf(0), 0) + (t - perf) * SWEEP) : -1; st.speed = t >= perf ? SWEEP : 0;
     return st;
   },
   draw(S, st) {
-    const { ink, t, M, L } = S, [rx, ry, rw, rh] = st.rect, cx = rx + rw / 2, live = S.machine.live;
+    const { ink, t, M, L } = S, [rx, ry, rw, rh] = st.rect, cx = rx + rw / 2, live = S.machine.live2;
     // sixty times a second, 192 lines, 76 cycles each
     const a1 = S.win('end1.all', M('end1.noimg') + 0.4, 0.5, 0.5), y = ry + rh + 92;
     const part = (s, sub, x, cue) => { const k = S.k(cue, 0.4); ink.text(s, x, y, { size: 64, weight: 600, mono: true, color: C.ink, align: 'center', alpha: a1 * k }); ink.text(sub, x, y + 38, { size: 22, color: C.soft, align: 'center', alpha: a1 * k }); };
