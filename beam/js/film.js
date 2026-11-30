@@ -7,8 +7,9 @@ import { hook, tv, fb } from './chapters/a.js';
 import { clk, prg, cyc } from './chapters/b.js';
 import { pix, spr, frm, end } from './chapters/c.js';
 import { ram } from './chapters/d.js';
+import { big } from './chapters/e.js';
 
-const IMPL = { hook, tv, fb, clk, prg, cyc, pix, spr, frm, ram, end };
+const IMPL = { hook, tv, fb, clk, prg, cyc, pix, spr, big, frm, ram, end };
 const REAL = 3579545;          // color clocks per second on the real machine
 
 export class Film {
