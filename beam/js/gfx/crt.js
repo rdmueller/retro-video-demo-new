@@ -59,7 +59,7 @@ void main() {
   vec3 col = t.rgb;
 
   // vertical: each line is a stripe of light with dark between the lines
-  float zoomed = smoothstep(2.5, 7., uCam.z) * uScan;
+  float zoomed = smoothstep(4.5, 8., uCam.z) * uScan;      // below a few pixels per line the stripes would only shimmer
   float stripe = exp(-pow((fy - .5) / .36, 2.) * 1.1);
   float lineMask = mix(1., .12 + 1.05 * stripe, zoomed);
 

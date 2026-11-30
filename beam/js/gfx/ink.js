@@ -23,6 +23,11 @@ export const back = (k) => { k = clamp(k); const c = 1.70158; return 1 + (c + 1)
 export const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
 export const rgb = (pal, c) => `rgb(${pal[c * 3]},${pal[c * 3 + 1]},${pal[c * 3 + 2]})`;
 
+// older browsers lack roundRect; a plain rectangle is a fine stand-in
+if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h) { this.rect(x, y, w, h); };
+}
+
 export class Ink {
   constructor(canvas) { this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.scale = 1; this.base = 1; }
   resize(w, h, scale) { this.canvas.width = w; this.canvas.height = h; this.scale = scale; }

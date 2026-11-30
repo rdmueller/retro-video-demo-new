@@ -10,11 +10,11 @@ const $ = (id) => document.getElementById(id);
 const stage = $('stage'), params = new URLSearchParams(location.search);
 const TEXT = {
   en: { title: 'ONE LINE AT A TIME', tag: 'How an Atari 2600 paints a picture it cannot remember', hint: (d) => `${d} · sound on · computed live by a simulated 6507 and TIA`,
-    start: '▶ PLAY', replay: '↻ PLAY AGAIN', home: 'more films', rom: 'download the 4K program',
+    start: '▶ PLAY', replay: '↻ PLAY AGAIN', home: 'more films', rom: 'download the 4K program', src: 'its source',
     load: ['SWITCHING ON', 'ASSEMBLING THE CARTRIDGE', 'TUNING IN THE NARRATOR', 'READY'],
     note: 'Every picture in this film was computed while you watched: a simulated 6507 and TIA ran a 4K program, cycle by cycle.' },
   de: { title: 'ZEILE FÜR ZEILE', tag: 'Wie ein Atari 2600 ein Bild malt, das er sich nicht merken kann', hint: (d) => `${d} · Ton an · live berechnet von einem simulierten 6507 und TIA`,
-    start: '▶ START', replay: '↻ NOCH EINMAL', home: 'weitere Filme', rom: 'das 4K-Programm herunterladen',
+    start: '▶ START', replay: '↻ NOCH EINMAL', home: 'weitere Filme', rom: 'das 4K-Programm herunterladen', src: 'sein Quelltext',
     load: ['EINSCHALTEN', 'MODUL WIRD ASSEMBLIERT', 'SPRECHER WIRD EINGESTIMMT', 'BEREIT'],
     note: 'Jedes Bild dieses Films wurde beim Zuschauen berechnet: Ein simulierter 6507 und ein TIA führten ein 4K-Programm aus, Takt für Takt.' },
 };
@@ -41,7 +41,7 @@ function applyLanguage() {
   const T = TEXT[lang];
   document.documentElement.lang = lang;
   $('bootTitle').textContent = T.title; $('bootTag').textContent = T.tag; $('bootHint').textContent = T.hint(fmt(tl.duration));
-  $('start').textContent = T.start; $('replay').textContent = T.replay; $('homelink').textContent = T.home; $('romlink').textContent = T.rom;
+  $('start').textContent = T.start; $('replay').textContent = T.replay; $('homelink').textContent = T.home; $('romlink').textContent = T.rom; $('srclink').textContent = T.src;
   $('titletext').textContent = T.title; $('titlesub').textContent = T.tag; $('titlenote').textContent = T.note;
   $('lang').textContent = lang === 'de' ? 'EN' : 'DE';
   for (const b of document.querySelectorAll('.langs button')) b.classList.toggle('on', b.dataset.lang === lang);
