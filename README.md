@@ -1,16 +1,60 @@
-# One prompt, two films — from Pong to open worlds
+# Films computed in the browser
 
-Two AI models received the same request: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
-Each built a three-minute film that renders live in the browser. No video files, no downloaded assets: every pixel and every sound is computed by code.
+Three films that render live in the browser. No video files: every picture is computed by code while you watch.
 
-**▶ Watch both: https://rdmueller.github.io/retro-video-demo-new/**
+**▶ Watch them: https://rdmueller.github.io/retro-video-demo-new/**
 
 | Film | Model | Idea |
 |------|-------|------|
-| [`opus/` — PRESS START](https://rdmueller.github.io/retro-video-demo-new/opus/) | Claude Opus 5.5 | Eleven eras as a sequence of scenes. From 1992 on, one landscape and one camera flight while the rendering technology changes. |
-| [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | One hero for the whole film: the Pong ball. Every transition happens inside the game world. |
+| [`opus/` — PRESS START](https://rdmueller.github.io/retro-video-demo-new/opus/) | Claude Opus 5.5 | From Pong to open worlds: eleven eras as a sequence of scenes. From 1992 on, one landscape and one camera flight while the rendering technology changes. |
+| [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
+| [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
-The first film is unchanged apart from its new folder and the shared `vendor/` path.
+The first two films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
+The third answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+
+## ONE LINE AT A TIME — how an Atari 2600 paints a picture it cannot remember
+
+The console has 128 bytes of RAM. Its picture has 30,720 pixels. The film explains where the picture comes from:
+
+| Chapter | What it shows |
+|---------|---------------|
+| 128 bytes | The puzzle: one bit per pixel would need thirty times the memory the machine has. |
+| The television | One beam, 262 lines, 60 pictures a second. Down the screen the TV fixes a grid; across it there is none. |
+| No frame buffer | The TIA holds a handful of registers: enough to describe exactly one line. |
+| 160 color clocks | The pixel clock is the TV's color carrier. The playfield has 20 bits: four color clocks per bit. |
+| The program paints | The kernel: a loop that waits for the beam (`WSYNC`) and sets up each line. |
+| 76 cycles | The processor runs at a third of the pixel clock: one cycle is three pixels of beam travel. |
+| The shape of a pixel | Wide because of the chip, thin because of the television: a brick of about 7 : 1. |
+| Position is timing | No X register: a sprite starts where the beam is when the program strobes `RESP0`. |
+| The whole frame | The program even generates the TV's sync: 3 + 37 + 192 + 30 lines, counted by itself. |
+
+### How it is made
+
+- **The picture is real.** `beam/js/vcs/` contains a small 6507 CPU, a TIA and an assembler. The film assembles four programs when it starts and runs them one color clock at a time. What you see on the tube is their output; what the code panels highlight is the instruction that was running at that beam position.
+- **The program runs elsewhere too.** `beam/sunset.bin` is the film's main program as a 4K cartridge image (`beam/sunset.asm` is its source). It was run unchanged in MAME 0.264: after 119 frames the emulator's picture and the film's own simulator agree in all 30,720 pixels, apart from the palette.
+- **Slow motion is honest.** The tube shader computes how old each point of phosphor is, so one model covers the eye's view and a beam crawling at a millionth of its speed. The film states the slow-motion factor on screen.
+- **The narration drives the clock.** `beam/js/script.js` holds the text in both languages with cue marks. `beam/tools/narrate.mjs` sends it to ElevenLabs, stores one MP3 per take and writes `beam/js/timing.js` with the time of every cue. Every visual event hangs on a cue, so both languages stay in sync although they differ by almost a minute. Switching language keeps your place.
+
+```
+beam/js/script.js           narration in two languages, with cues
+beam/js/timing.js           generated: take lengths and cue times
+beam/js/vcs/                assembler, 6507, TIA, the four programs
+beam/js/machine.js          runs the programs, records traces and registers
+beam/js/gfx/crt.js          the picture tube: beam, scan lines, phosphor
+beam/js/gfx/ink.js          drawing tools for the diagrams
+beam/js/chapters/           the ten chapters
+beam/tools/narrate.mjs      text to speech, cue timing, verification by transcription
+beam/tools/buildrom.mjs     writes sunset.bin and sunset.asm
+```
+
+To change the narration, edit `beam/js/script.js` and run the tool with your own key:
+
+```bash
+ELEVENLABS_API_KEY=... node beam/tools/narrate.mjs --verify
+```
+
+Only changed takes are synthesised again. `--verify` transcribes each new take and compares it with the script.
 
 ## PLAYER ONE — a dot grows up
 
@@ -51,7 +95,7 @@ fable/js/acts/world/        1996-today: terrain, shaders, hero, camera
 fable/js/audio/             synthesizer, score, audio engine
 ```
 
-## Controls (both films)
+## Controls (all films)
 
 | Key | Action |
 |-----|--------|
@@ -60,6 +104,7 @@ fable/js/audio/             synthesizer, score, audio engine
 | `N` / `P` | Next / previous era |
 | `F` | Fullscreen |
 | `M` | Mute |
+| `L` / `C` | Explainer only: switch language / subtitles |
 
 ## Run it locally
 
@@ -77,3 +122,4 @@ Everything is original and procedural: no sprites, models, textures, fonts or sa
 
 - [three.js](https://threejs.org/) (MIT license, see `vendor/THREE-LICENSE`). The first film also uses its `Sky`, `Water` and `Lensflare` add-ons.
 - The first film loads fonts from Google Fonts. The second film has no external requests.
+- The explainer uses [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its sunset program is original; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.

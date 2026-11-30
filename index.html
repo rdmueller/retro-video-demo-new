@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>One prompt, two films · From Pong to Open Worlds</title>
-  <meta name="description" content="Two AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a three-minute film that renders live in the browser.">
+  <title>Films computed in the browser · From Pong to open worlds, and how an Atari paints</title>
+  <meta name="description" content="Two AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a film that renders live in the browser. Plus: a narrated explainer on how an Atari 2600 paints a picture without a frame buffer.">
   <meta name="theme-color" content="#07080c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='2' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='12' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='7' y='7' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E">
   <style>
@@ -30,6 +30,9 @@
     .body p { margin: 0; color: #b4bace; line-height: 1.55; font-size: 15px; }
     .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 6px; }
     .cta { margin-top: 10px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--c); }
+    .encore { margin-top: 56px; }
+    :root { --c3: #ffb45c; }
+    @media (min-width: 760px) { a.card.wide { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto; } a.card.wide .body { align-content: center; padding: 26px 28px; } }
     footer { margin-top: 34px; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
     footer a { color: #c9cee0; }
   </style>
@@ -66,9 +69,28 @@
       </a>
     </div>
 
+    <p class="eyebrow encore">A second prompt · an explainer</p>
+    <blockquote>
+      „Lass uns jetzt einen tollen Erklärfilm bauen. Er soll erklären, wie eine Atari 2600 auch ohne Grafikkarte ein Bild aufbaut. Dabei erklärt er nebenbei, warum die Pixel so breit sind, aber von der Höhe her ganz dünn.“
+      <span>Let's build a great explainer film: how an Atari 2600 builds a picture without a graphics card, and, along the way, why its pixels are so wide but so thin.</span>
+    </blockquote>
+    <div class="films">
+      <a class="card wide" href="beam/" style="--c: var(--c3)">
+        <div class="poster" style="background-image: url(posters/beam.jpg)"></div>
+        <div class="body">
+          <span class="model">Claude Fable 5.2</span>
+          <h2 class="title">ONE LINE AT A TIME</h2>
+          <p>A narrated explainer in English and German. A simulated 6507 and TIA run a real 4K program while you watch, and the film shows beam, code and registers side by side: no frame buffer, 76 cycles per line, and pixels shaped like bricks.</p>
+          <span class="meta">5:10 · Deutsch / English · spoken, with subtitles</span>
+          <span class="cta">▶ WATCH</span>
+        </div>
+      </a>
+    </div>
+
     <footer>
-      No video files, no downloaded assets: every pixel and every sound is computed in real time by code the models wrote.
-      Best with sound and in fullscreen. Source: <a href="https://github.com/rdmueller/retro-video-demo-new">github.com/rdmueller/retro-video-demo-new</a>
+      No video files: every picture is computed in real time by code the models wrote. The games films also synthesise their sound;
+      the explainer's narration was recorded with a text-to-speech voice. Best with sound and in fullscreen.
+      Source: <a href="https://github.com/rdmueller/retro-video-demo-new">github.com/rdmueller/retro-video-demo-new</a>
     </footer>
   </main>
 </body>

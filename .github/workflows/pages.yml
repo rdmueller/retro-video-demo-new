@@ -26,7 +26,8 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp -r index.html posters opus fable vendor .nojekyll _site/
+          cp -r index.html posters opus fable beam vendor .nojekyll _site/
+          rm -rf _site/beam/tools
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
