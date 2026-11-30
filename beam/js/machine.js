@@ -53,9 +53,11 @@ export class Machine {
       vcs.runFrame(); vcs.runFrame();
       this.programs[name] = vcs.program;
       if (name === 'sunset') { this.vcs = vcs; pokeSunset(vcs, 600); }
+      if (name === 'signed') { this.vcs2 = vcs; pokeSunset(vcs, 600); }
       this.shots[name] = record(vcs);
     }
     this.live = { n: -1, rgba: new Uint8Array(N * 4), ram: new Uint8Array(128), version: 0 };
+    this.live2 = { n: -1, rgba: new Uint8Array(N * 4), ram: new Uint8Array(128), version: 0 };      // the signed version of the program
     // the third cartridge: the 48-pixel sprite, in four versions
     for (const [name, src] of Object.entries(BANNERS)) {
       const vcs = new VCS(src); vcs.runFrame(); vcs.runFrame();
@@ -69,19 +71,20 @@ export class Machine {
     this.custom = new Map();
   }
   // the sunset program's picture number n: boat, birds and sea move with it
-  sunsetAt(n) {
-    if (n !== this.live.n) {
-      const vcs = this.vcs, tia = vcs.tia, start = tia.frames, regs = this.live.regs || (this.live.regs = new Array(LINES));
+  sunsetAt(n, signed = false) {
+    const live = signed ? this.live2 : this.live;
+    if (n !== live.n) {
+      const vcs = signed ? this.vcs2 : this.vcs, tia = vcs.tia, start = tia.frames, regs = live.regs || (live.regs = new Array(LINES));
       pokeSunset(vcs, Math.max(0, n - 1));
       while (tia.frames === start) {
         const line = tia.line; vcs.step();
         const reached = tia.frames !== start ? LINES : tia.line;
         for (let l = line; l < reached && l < LINES; l++) regs[row(l)] = REGS(tia);
       }
-      toRGBA(tia.done, this.live.rgba);
-      this.live.ram.set(vcs.ram); this.live.n = n; this.live.version++;
+      toRGBA(tia.done, live.rgba);
+      live.ram.set(vcs.ram); live.n = n; live.version++;
     }
-    return this.live;
+    return live;
   }
   // the same picture with the boat moved to x: only pixels, for smooth sliding
   boatPixels(x, n = 600) {

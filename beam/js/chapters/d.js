@@ -38,7 +38,7 @@ export const ram = {
     const st = track(t, prev, [{ t: M('ram1.q') + 0.3, move: 2.3, rect: R_LEFT, cam: camFit(R_LEFT), radius: 22, bezel: 1, blank: 0, persist: 1, spot: 0, dim: 0, ghost: 0 }]);
     st.beam = -1; st.speed = 0; st.wipe = 0; st.n = S.pic(); st.mazeN = c.n;
     const k = smooth((t - (M('ram1.q') - 1.6)) / 1.2);
-    if (k < 1) { st.a = 'live'; st.b = 'maze'; st.mix = k; } else { st.a = 'maze'; st.b = null; st.mix = 0; }
+    if (k < 1) { st.a = 'live2'; st.b = 'maze'; st.mix = k; } else { st.a = 'maze'; st.b = null; st.mix = 0; }
     // four pictures in a row, each with a different chaser
     const aStrip = S.win(M('ram3.turns') - 0.2, S.t1 - 0.1, 0.6, 0.45);
     st.views = aStrip > 0 ? THUMBS.map((rect, i) => ({ a: `mz${i}`, mazeN: c.group + i, rect, cam: camFit(rect), radius: 10, persist: 1, scan: 0,

@@ -17,6 +17,7 @@ export class Film {
     this.crt = crt; this.ink = ink; this.machine = machine;
     for (const [name, shot] of Object.entries(machine.shots)) crt.texture(name, shot.rgba, 1);
     const live = machine.sunsetAt(0); crt.texture('live', live.rgba, live.version);
+    const live2 = machine.sunsetAt(0, true); crt.texture('live2', live2.rgba, live2.version);
     const aux = machine.boatPixels(60); crt.texture('aux', aux.rgba, aux.version);
     const mz = machine.mazeAt(1); crt.texture('maze', mz.rgba, mz.version);
     for (let i = 0; i < 4; i++) { const th = machine.mazeThumb(i, 1 + i); crt.texture('mz' + i, th.rgba, th.version); }
@@ -40,6 +41,7 @@ export class Film {
     const views = [st, ...(st.views || [])];
     for (const v of views) for (const name of [v.a, v.b]) {
       if (name === 'live') { const live = machine.sunsetAt(v.n ?? st.n ?? Math.floor(t * 60)); crt.texture('live', live.rgba, live.version); }
+      else if (name === 'live2') { const live = machine.sunsetAt(v.n ?? st.n ?? Math.floor(t * 60), true); crt.texture('live2', live.rgba, live.version); }
       else if (name === 'aux') { const aux = machine.boatPixels(v.boatX ?? st.boatX ?? 60); crt.texture('aux', aux.rgba, aux.version); }
       else if (name === 'maze') { const m = machine.mazeAt(v.mazeN ?? st.mazeN ?? 1); crt.texture('maze', m.rgba, m.version); }
       else if (name && name.length === 3 && name.startsWith('mz')) { const m = machine.mazeThumb(Number(name[2]), v.mazeN ?? 1); crt.texture(name, m.rgba, m.version); }

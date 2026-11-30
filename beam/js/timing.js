@@ -1320,99 +1320,117 @@ export const TIMING = {
    ]
   },
   "big1": {
-   "dur": 13.034,
-   "lufs": -21.5,
+   "dur": 22.9,
+   "lufs": -19.1,
    "segs": [
     [
      0,
-     1.72,
+     5.045,
      0
     ],
     [
-     1.72,
-     5.25,
-     1.92
+     5.045,
+     8.63,
+     5.245
     ],
     [
-     5.25,
-     8.54,
-     5.65
+     8.63,
+     11.74,
+     9.03
     ],
     [
-     8.54,
-     12.434,
-     9.14
+     11.74,
+     18.25,
+     12.34
+    ],
+    [
+     18.25,
+     22.1,
+     19.05
     ]
    ],
    "marks": {
-    "eight": 0,
-    "copies": 1.941,
-    "inter": 5.683,
-    "six": 9.249
+    "want": 0,
+    "eight": 2.635,
+    "goal": 5.25,
+    "trick": 9.061,
+    "copies": 12.431,
+    "inter": 15.635,
+    "six": 19.144
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.708,
-     "text": "A sprite is eight pixels wide."
+     "t1": 4.855,
+     "text": "So far, whatever is fine is small: a sprite is only eight pixels wide."
     },
     {
-     "t0": 1.941,
-     "t1": 5.449,
-     "text": "But the TIA can draw each sprite up to three times in a row."
+     "t0": 5.25,
+     "t1": 8.723,
+     "text": "And whatever is wide is coarse: the bricks of the playfield."
     },
     {
-     "t0": 5.683,
-     "t1": 8.9,
+     "t0": 9.061,
+     "t1": 12.035,
+     "text": "But there is a trick for a picture that is both wide and fine."
+    },
+    {
+     "t0": 12.431,
+     "t1": 15.59,
+     "text": "The TIA can draw each sprite up to three times in a row."
+    },
+    {
+     "t0": 15.635,
+     "t1": 18.806,
      "text": "And two sprites, shifted by eight pixels, interlock."
     },
     {
-     "t0": 9.249,
-     "t1": 12.989,
+     "t0": 19.144,
+     "t1": 22.849,
      "text": "That makes six copies side by side: 48 pixels."
     }
    ]
   },
   "big2": {
-   "dur": 15.812,
-   "lufs": -18.2,
+   "dur": 14.872,
+   "lufs": -19.9,
    "segs": [
     [
      0,
-     3.06,
+     3.005,
      0
     ],
     [
-     3.06,
-     11.79,
-     3.26
+     3.005,
+     10.91,
+     3.205
     ],
     [
-     11.79,
-     15.412,
-     12.19
+     10.91,
+     14.472,
+     11.31
     ]
    ],
    "marks": {
     "same": 0,
-    "rewrite": 3.37,
-    "writes": 8.025,
-    "buf": 12.254
+    "rewrite": 3.311,
+    "writes": 7.665,
+    "buf": 11.487
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.974,
+     "t1": 2.916,
      "text": "Left alone, every copy shows the same eight bits."
     },
     {
-     "t0": 3.37,
-     "t1": 11.881,
+     "t0": 3.311,
+     "t1": 11.022,
      "text": "So the program rewrites the sprite registers while the beam is passing through the copies: six bytes per line, each one written on the exact color clock."
     },
     {
-     "t0": 12.254,
-     "t1": 15.762,
+     "t0": 11.487,
+     "t1": 14.832,
      "text": "A second register behind each sprite holds the next byte ready."
     }
    ]
@@ -1462,35 +1480,67 @@ export const TIMING = {
    ]
   },
   "big4": {
-   "dur": 15.09,
-   "lufs": -18.9,
+   "dur": 14.776,
+   "lufs": -18.1,
    "segs": [
     [
      0,
-     7.27,
+     7.005,
      0
     ],
     [
-     7.27,
-     14.89,
-     7.47
+     7.005,
+     14.576,
+     7.205
     ]
    ],
    "marks": {
     "sc": 0,
-    "ram": 7.596,
-    "change": 11.369
+    "ram": 7.34,
+    "change": 11.323
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 7.2,
+     "t1": 6.91,
      "text": "Later, an add-on called the Supercharger raised the memory from 128 bytes to more than six thousand."
     },
     {
-     "t0": 7.596,
-     "t1": 15.051,
+     "t0": 7.34,
+     "t1": 14.726,
      "text": "With that much RAM, a picture like this no longer has to be fixed: it can live in memory, and change while the game runs."
+    }
+   ]
+  },
+  "big5": {
+   "dur": 7.488,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     0.815,
+     0
+    ],
+    [
+     0.815,
+     7.288,
+     1.015
+    ]
+   ],
+   "marks": {
+    "ours": 0,
+    "studio": 5.041
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 0.698,
+     "text": "And the boat?"
+    },
+    {
+     "t0": 1.094,
+     "t1": 7.435,
+     "text": "From here on it sails along as our logo, at the bottom right: the way game studios signed their cartridges."
     }
    ]
   }
@@ -2890,94 +2940,132 @@ export const TIMING = {
    ]
   },
   "big1": {
-   "dur": 15.229,
+   "dur": 23.953,
    "lufs": -19.5,
    "segs": [
     [
      0,
-     1.95,
+     2.56,
      0
     ],
     [
-     1.95,
-     6.09,
-     2.15
+     2.56,
+     4.85,
+     2.76
     ],
     [
-     6.09,
-     10.955,
-     6.49
+     4.85,
+     8.165,
+     5.25
     ],
     [
-     10.955,
-     14.629,
-     11.555
+     8.165,
+     12.125,
+     8.765
+    ],
+    [
+     12.125,
+     15.975,
+     12.925
+    ],
+    [
+     15.975,
+     19.57,
+     16.975
+    ],
+    [
+     19.57,
+     22.753,
+     20.77
     ]
    ],
    "marks": {
-    "eight": 0,
-    "copies": 2.174,
-    "inter": 6.6,
-    "six": 11.664
+    "want": 0,
+    "eight": 2.894,
+    "goal": 5.404,
+    "trick": 8.855,
+    "copies": 13.014,
+    "inter": 17.022,
+    "six": 20.821
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.929,
-     "text": "Ein Sprite ist acht Pixel breit."
+     "t1": 2.556,
+     "text": "Bisher gilt: Was fein ist, ist klein."
     },
     {
-     "t0": 2.174,
-     "t1": 6.262,
-     "text": "Der TIA kann jedes Sprite aber bis zu dreimal nebeneinander zeichnen."
+     "t0": 2.894,
+     "t1": 5.008,
+     "text": "Ein Sprite ist nur acht Pixel breit."
     },
     {
-     "t0": 6.6,
-     "t1": 11.292,
+     "t0": 5.404,
+     "t1": 8.482,
+     "text": "Und was breit ist, ist grob: die Ziegel des Playfields."
+    },
+    {
+     "t0": 8.855,
+     "t1": 12.618,
+     "text": "Es gibt aber einen Trick für ein Bild, das breit und fein zugleich ist."
+    },
+    {
+     "t0": 13.014,
+     "t1": 16.765,
+     "text": "Der TIA kann jedes Sprite bis zu dreimal nebeneinander zeichnen."
+    },
+    {
+     "t0": 17.022,
+     "t1": 20.541,
      "text": "Und zwei Sprites, um acht Pixel versetzt, greifen ineinander."
     },
     {
-     "t0": 11.664,
-     "t1": 15.172,
+     "t0": 20.821,
+     "t1": 23.899,
      "text": "Das ergibt sechs Kopien am Stück: 48 Pixel."
     }
    ]
   },
   "big2": {
-   "dur": 17.153,
-   "lufs": -18.8,
+   "dur": 16.309,
+   "lufs": -17.7,
    "segs": [
     [
      0,
-     3.37,
+     2.73,
      0
     ],
     [
-     3.37,
-     16.953,
-     3.57
+     2.73,
+     12.01,
+     2.93
+    ],
+    [
+     12.01,
+     15.909,
+     12.41
     ]
    ],
    "marks": {
     "same": 0,
-    "rewrite": 3.706,
-    "writes": 9.151,
-    "buf": 13.145
+    "rewrite": 3.079,
+    "writes": 8.536,
+    "buf": 12.533
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.31,
+     "t1": 2.649,
      "text": "Von allein zeigt jede Kopie dieselben acht Bit."
     },
     {
-     "t0": 3.706,
-     "t1": 13.1,
+     "t0": 3.079,
+     "t1": 12.137,
      "text": "Das Programm schreibt die Sprite-Register deshalb neu, während der Strahl gerade durch die Kopien läuft: sechs Byte pro Zeile, jedes auf den Farbtakt genau geschrieben."
     },
     {
-     "t0": 13.145,
-     "t1": 17.094,
+     "t0": 12.533,
+     "t1": 16.273,
      "text": "Ein zweites Register hinter jedem Sprite hält das nächste Byte bereit."
     }
    ]
@@ -3037,35 +3125,67 @@ export const TIMING = {
    ]
   },
   "big4": {
-   "dur": 13.601,
-   "lufs": -17.5,
+   "dur": 13.653,
+   "lufs": -17.7,
    "segs": [
     [
      0,
-     7.07,
+     6.915,
      0
     ],
     [
-     7.07,
-     13.401,
-     7.27
+     6.915,
+     13.453,
+     7.115
     ]
    ],
    "marks": {
     "sc": 0,
-    "ram": 7.41,
-    "change": 10.684
+    "ram": 7.282,
+    "change": 10.777
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 7.014,
+     "t1": 6.817,
      "text": "Später hob eine Erweiterung namens Supercharger den Speicher von 128 Byte auf über sechstausend."
     },
     {
-     "t0": 7.41,
-     "t1": 13.565,
+     "t0": 7.282,
+     "t1": 13.611,
      "text": "Mit so viel RAM muss ein solches Bild nicht mehr feststehen: Es kann im Speicher liegen und sich im Spiel ändern."
+    }
+   ]
+  },
+  "big5": {
+   "dur": 6.966,
+   "lufs": -17.6,
+   "segs": [
+    [
+     0,
+     0.83,
+     0
+    ],
+    [
+     0.83,
+     6.766,
+     1.03
+    ]
+   ],
+   "marks": {
+    "ours": 0,
+    "studio": 4.113
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 0.745,
+     "text": "Und das Boot?"
+    },
+    {
+     "t0": 1.14,
+     "t1": 6.924,
+     "text": "Es fährt ab jetzt als unser Logo mit, unten rechts: so, wie Spielestudios ihre Module signierten."
     }
    ]
   }
