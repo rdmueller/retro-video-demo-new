@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ONE LINE AT A TIME · How an Atari 2600 paints a picture it cannot remember</title>
+  <meta name="description" content="A narrated explainer film, computed live in your browser by a simulated 6507 and TIA: how an Atari 2600 builds a picture without a frame buffer, and why its pixels are wide and thin.">
+  <meta name="theme-color" content="#090c13">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23090c13'/%3E%3Crect x='2' y='7' width='12' height='2' fill='%23ffc65c'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/plex-sans-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/film.css">
+</head>
+<body>
+  <main id="app">
+    <div id="stage">
+      <canvas id="crt"></canvas>
+      <canvas id="ink"></canvas>
+      <div id="subs" class="hidden" aria-live="polite"></div>
+      <div id="title" class="hidden"><h1 id="titletext">ONE LINE AT A TIME</h1><p id="titlesub"></p><p id="titlenote"></p></div>
+
+      <div id="boot" class="overlay">
+        <div class="inner">
+          <div class="scan"><i></i></div>
+          <h1 class="logo" id="bootTitle">ONE LINE AT A TIME</h1>
+          <p class="tag" id="bootTag">How an Atari 2600 paints a picture it cannot remember</p>
+          <div class="langs" role="group" aria-label="Language">
+            <button type="button" data-lang="de">Deutsch</button>
+            <button type="button" data-lang="en">English</button>
+          </div>
+          <div id="loader"><div class="bar"><span id="loadbar"></span></div><p id="loadtext">…</p></div>
+          <button id="start" class="hidden" type="button">▶ PLAY</button>
+          <p class="hint" id="bootHint"></p>
+        </div>
+      </div>
+
+      <div id="end" class="overlay hidden">
+        <div class="inner">
+          <button id="replay" type="button">↻</button>
+          <p class="links"><a id="romlink" href="sunset.bin" download>sunset.bin</a><a id="homelink" href="../">…</a></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="bar" class="hidden">
+      <button id="play" type="button" aria-label="Play or pause">❚❚</button>
+      <div id="scrub"><div id="marks"></div><div id="track"><div id="fill"></div><div id="knob"></div></div><div id="tip"></div></div>
+      <span id="clock">0:00</span>
+      <button id="lang" type="button" aria-label="Language" class="txt">DE</button>
+      <button id="cc" type="button" aria-label="Subtitles" class="txt">CC</button>
+      <button id="mute" type="button" aria-label="Mute">♪</button>
+      <button id="full" type="button" aria-label="Fullscreen">⛶</button>
+    </div>
+  </main>
+  <noscript>This film is computed live and needs JavaScript and WebGL 2.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
