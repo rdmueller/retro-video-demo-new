@@ -34,13 +34,13 @@ void main(){
   vec2 q = f < 2 ? vec2(f == 0 ? a0.x : -a0.x, a0.y) : f < 4 ? vec2(f == 2 ? -a0.z : a0.z, a0.y) : vec2(a0.x, -a0.z); v_uv = mix(a6.xy, a6.zw, vec2(q.x + 0.5, 0.5 - q.y));
   gl_Position = (u_pass == 1 ? u_sm : u_pass == 2 ? u_am : u_vp) * vec4(v_p, 1.0);
 }`;
-// v_x: own light, alpha, rounded edge, which faces carry the picture (0 none, 1 front, 2 front and back, 3 all, 4 a cut-out: front and back, no edge)
+// v_x: own light, alpha, rounded edge, which faces carry the picture (0 none, 1 front, 2 front and back, 3 all, 4 a cut-out: front and back, no edge, 5 the front alone)
 const BOX_F = COMMON + LIGHT + /* glsl */`
 in vec3 v_p, v_n, v_q; in vec2 v_uv; in vec4 v_c, v_x, v_y; flat in float v_f; out vec4 o; uniform sampler2D t_pic; uniform vec2 u_src; uniform float u_scan, u_mirror, u_smooth; uniform int u_pass; uniform vec3 u_back;
 vec4 pic(vec2 uv){ vec4 c; if (u_mirror > 0.0) return textureLod(t_pic, uv, 3.2); if (u_smooth > 0.5) return texture(t_pic, uv);
   vec2 p = uv * u_src, w = max(fwidth(p), vec2(1e-4)), i = floor(p), f = p - i; if (max(w.x, w.y) > 1.6) return texture(t_pic, uv); f = sat((f - 0.5) / w + 0.5); return textureLod(t_pic, (i + f) / u_src, 0.0); }
 void main(){
-  if (v_x.w > 3.5 && v_f > 1.5) discard; bool has = (v_x.w > 2.5 && v_x.w < 3.5) || (v_x.w > 0.5 && v_f < 0.5) || (v_x.w > 1.5 && v_f < 1.5); vec4 c = vec4(lin(v_c.rgb), v_c.a); if (has){ vec4 t = pic(v_uv); c = vec4(lin(t.rgb) * lin(v_c.rgb), t.a * v_c.a); } else if (v_x.w > 0.5) c.rgb = u_back;
+  if (v_x.w > 3.5 && v_f > (v_x.w > 4.5 ? 0.5 : 1.5)) discard; bool has = (v_x.w > 2.5 && v_x.w < 3.5) || (v_x.w > 0.5 && v_f < 0.5) || (v_x.w > 1.5 && v_f < 1.5); vec4 c = vec4(lin(v_c.rgb), v_c.a); if (has){ vec4 t = pic(v_uv); c = vec4(lin(t.rgb) * lin(v_c.rgb), t.a * v_c.a); } else if (v_x.w > 0.5) c.rgb = u_back;
   float a = c.a * v_x.y; if (a < 0.02) discard; if (u_pass > 0) { if (a < 0.5) discard; o = vec4(1.0); return; }
   vec3 e = c.rgb; if (has && u_scan > 0.0){ float y = v_uv.y * u_src.y, rows = 1.0 / max(fwidth(y), 1e-4), k = u_scan * smoothstep(1.9, 3.4, rows) * v_x.x, d = abs(fract(y) - 0.5) * 2.0, m = max(e.r, max(e.g, e.b)); e *= mix(1.0, 1.30 * exp(-pow(d / mix(0.62, 1.05, sqrt(m)), 3.2) * 1.4), k); }
   if (u_mirror > 0.0){ float h = u_floor - v_p.y; o = vec4(e * v_x.x, a * u_mirror * exp(-h * 1.1)); return; }
@@ -119,6 +119,7 @@ export class Studio {
   // stage coordinates of a point in the room; z < 0 means behind the camera
   at(p) { const m = this.vp, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w, y = (m[1] * p[0] + m[5] * p[1] + m[9] * p[2] + m[13]) / w; return [(x * 0.5 + 0.5) * (W + 2 * this.ox) - this.ox, (0.5 - y * 0.5) * (H + 2 * this.oy) - this.oy, w]; }
 
+  // zp: the place that decides what is in front, for parts of one thing
   // M: 3 axes and origin as a 4x4 matrix or a position; s: size. o: c colour, own light, a alpha, bev edge, uv, face, tex
   box(M, s, o = {}) {
     if (this.n >= ROOM) return; const a = o.a ?? 1; if (a <= 0.004) return; const d = this.data, i = this.n * FLOATS, c = o.c || WHITE, u = o.uv || UNIT, m = M.length === 16 ? M : null, f = o.tex ? (o.face ?? 1) : 0;
@@ -126,7 +127,7 @@ export class Studio {
     else { d[i] = s[0]; d[i + 1] = d[i + 2] = d[i + 4] = 0; d[i + 5] = s[1]; d[i + 6] = d[i + 8] = d[i + 9] = 0; d[i + 10] = s[2]; d[i + 12] = M[0]; d[i + 13] = M[1]; d[i + 14] = M[2]; }
     d[i + 3] = o.own || 0; d[i + 7] = a; d[i + 11] = o.bev || 0; d[i + 15] = f; d[i + 16] = c[0]; d[i + 17] = c[1]; d[i + 18] = c[2]; d[i + 19] = 1; d[i + 20] = u[0]; d[i + 21] = u[1]; d[i + 22] = u[2]; d[i + 23] = u[3]; d[i + 24] = 0;
     const L = a < 0.995 || o.blend ? this.glass : this.solid, t = o.tex || this.white, q = L[L.length - 1], scan = o.scan || 0, back = o.back || BACK;
-    if (L === this.solid && q && q.t === t && q.scan === scan && q.back === back && q.a + q.n === this.n) q.n++; else L.push({ t, a: this.n, n: 1, scan, back, shade: o.shade !== false, z: o.z ?? -(this.view[2] * d[i + 12] + this.view[6] * d[i + 13] + this.view[10] * d[i + 14] + this.view[14]) });
+    if (L === this.solid && q && q.t === t && q.scan === scan && q.back === back && q.a + q.n === this.n) q.n++; else { const p = o.zp || [d[i + 12], d[i + 13], d[i + 14]]; L.push({ t, a: this.n, n: 1, scan, back, shade: o.shade !== false, z: -(this.view[2] * p[0] + this.view[6] * p[1] + this.view[10] * p[2] + this.view[14]) }); }
     if (o.mirror && this.lamp < 0.98) this.mirror.push({ t, a: this.n, n: 1, scan: 0, back, k: o.mirror * (1 - this.lamp) }); this.n++;
   }
   // a screen or a print: thickness in the room, light of its own as long as it is dark
@@ -141,6 +142,11 @@ export class Studio {
   boxes(L, U, pass, mirror = 0) {
     const gl = this.gl; for (const q of L) { if (pass && !q.shade) continue; this.bindAt(q.a); this.box_.use({ ...U, u_pass: pass, t_pic: q.t, u_src: q.t.src, u_smooth: q.t.soft || 0, u_scan: q.scan, u_mirror: mirror ? q.k : 0, u_back: q.back }); gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, q.n); }
   }
+  // Neighbours that look alike go in one call. What one can see through is drawn from back to front.
+  arrange() {
+    const d = this.data, pack = (L) => { if (this.n + L.reduce((k, g) => k + g.n, 0) > ROOM) return L; const out = []; let q = null; for (const g of L) { if (q && q.t === g.t && q.scan === g.scan && q.back === g.back && q.shade === g.shade) q.n += g.n; else out.push((q = { ...g, a: this.n })); d.copyWithin(this.n * FLOATS, g.a * FLOATS, (g.a + g.n) * FLOATS); this.n += g.n; } return out; };
+    this.glass = pack(this.glass.sort((a, b) => b.z - a.z)); if (this.solid.length > 60) this.solid = pack(this.solid);
+  }
   bodies(U, pass, glass) {
     const gl = this.gl; for (const { m, M, o } of this.meshes) { if (!!o.glass !== glass || (pass && o.shade === false)) continue; if (o.cull) { gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK); } else gl.disable(gl.CULL_FACE); const t = o.tex || this.white; gl.bindVertexArray(m.va); this.mesh_.use({ ...U, u_pass: pass, u_m: M, t_pic: t, u_src: t.src, u_smooth: t.soft || 0, u_tex: o.tex ? 1 : 0, u_col: o.c || [1, 1, 1, 1], u_own: o.own || 0, u_cut: o.cut ?? 0.02, u_inside: o.inside || [-1, 0, 0], u_scroll: o.scroll || [0, 0] }); gl.drawArrays(gl.TRIANGLES, o.first || 0, o.count ?? m.n); }
     gl.disable(gl.CULL_FACE);
@@ -148,7 +154,7 @@ export class Studio {
   // time: for the grain; out: a framebuffer other than the canvas
   end(time, fade = 1) {
     const gl = this.gl, { lamp, o, cam } = this, sun = v3.norm(o.sun || [-0.42, 0.86, 0.62]), f = o.focus, r = o.reach, look = (d, k, up) => m4.mul(m4.ortho(r, r, 0.1, r * 6), m4.look(v3.mad(f, d, r * k), f, up)), sm = look(sun, 3, [0, 1, 0]), am = look([0.02, 1, 0.03], 3, [0, 0, -1]);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.n * FLOATS);
+    this.arrange(); gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data, 0, this.n * FLOATS);
     const g = this.glow || { p: [0, 0, 0], s: [0, 0], c: [0, 0, 0] }, U = { u_vp: this.vp, u_sm: sm, u_am: am, u_eye: cam.eye, u_sun: sun, u_glowP: g.p, u_glowS: g.s, u_glowC: v3.mul(g.c, 1 - lamp * 0.9), u_lamp: lamp, u_floor: o.floor, u_time: time, u_ivp: m4.inv(this.vp), u_low: o.low || [0.93, 0.94, 0.95], u_high: o.high || [0.80, 0.83, 0.87], u_far: o.far };
     // the shadow maps still have to be bound to something while they are being drawn
     const S = { t_sm: this.over.depth, t_am: this.over.depth }, S2 = { t_sm: this.sun.depth, t_am: this.sun.depth }, S3 = { t_sm: this.sun.depth, t_am: this.over.depth };
@@ -157,7 +163,7 @@ export class Studio {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.ms); gl.viewport(0, 0, this.w, this.h); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.DEPTH_TEST); this.room_.pass({ ...U, ...S3 });
     if (this.mirror.length) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); this.boxes(this.mirror, { ...U, ...S3 }, 0, 1); gl.disable(gl.BLEND); }
     gl.enable(gl.DEPTH_TEST); this.boxes(this.solid, { ...U, ...S3 }, 0); this.bodies({ ...U, ...S3 }, 0, false);
-    if (this.glass.length || this.meshes.some((m) => m.o.glass)) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.bodies({ ...U, ...S3 }, 0, true); this.glass.sort((a, b) => b.z - a.z); this.boxes(this.glass, { ...U, ...S3 }, 0); gl.depthMask(true); gl.disable(gl.BLEND); }
+    if (this.glass.length || this.meshes.some((m) => m.o.glass)) { gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); this.bodies({ ...U, ...S3 }, 0, true); this.boxes(this.glass, { ...U, ...S3 }, 0); gl.depthMask(true); gl.disable(gl.BLEND); }
     gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.res.fb); gl.blitFramebuffer(0, 0, this.w, this.h, 0, 0, this.w, this.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer?.(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     // glow: down in halves, up again
     let s = this.res[0]; for (const [d] of this.chain) { d.bind(); this.down.pass({ t_c: s, u_px: [1 / s.w, 1 / s.h] }); s = d[0]; } for (let i = this.chain.length - 2; i >= 0; i--) { const [d, u] = this.chain[i]; u.bind(); this.up.pass({ t_c: s, t_d: d[0], u_px: [1 / s.w, 1 / s.h] }); s = u[0]; }

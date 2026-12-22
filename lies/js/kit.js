@@ -26,6 +26,8 @@ export class Pen extends Ink {
 }
 
 // ---------- time ----------
+// the moment the light goes on
+export const LAMP = { pong: ['pong1.lie', -0.1], inv: ['inv1.slow', -0.3], pac: ['pac1.none', -0.25], tet: ['tet2.table', -0.4], smb: ['smb1.size', -0.1], kart: ['kart1.lie', 0.3], doom: ['doom1.lie', 0.1], sm64: ['sm641.lie', 0.2], gta: ['gta1.lie', 0.2], now: ['now2.lie', 0.2] };
 export function makeS(t, tl, ci) {
   const M = (n) => { const v = tl.marks[n]; if (v === undefined) throw new Error(`unknown cue "${n}"`); return v; }, T = (x) => (typeof x === 'number' ? x : M(x)), ch = tl.chapters[ci];
   return {

@@ -23,7 +23,7 @@ export class Wall {
     for (let i = 0; i < 10; i++) {
       const g = this.games[i], q = PLACE(i + 1), p = [q[0] - M[0], q[1] - M[1], 0]; if (!g) continue; const cue = hook ? smooth((t - 0.2 - i * 0.12) / 0.5) : 1, dim = 1 - 0.75 * out; st.card(g.last, p, g.w, g.h ?? 2.4, { scan: g.scan ?? 1, bev: 0, own: 1, c: [cue * dim, cue * dim, cue * dim], mirror: 0 });
       const c = S.tl.chapters[i + 1], a = (hook ? S.k('hook1.grid', 0.5, 0.5 + i * 0.1) * (1 - S.k(S.t1 - 0.5, 0.4)) : S.k(S.t0 + 1.4, 0.8)) * (1 - out), b = st.at([p[0], p[1] - 1.42, 0]); ink.label(String(c.year), b[0], b[1] + 22, { big: true, size: 46, align: 'center', color: '#ffb52e', alpha: a });
-      if (!hook) { const k = S.k('end1.grid', 0.5, 0.5 + i * 0.12) * (1 - out), w = c.lie.split(' '), lines = ['']; for (const x of w) { const l = lines[lines.length - 1]; if ((l + ' ' + x).length > 21) lines.push(x); else lines[lines.length - 1] = (l + ' ' + x).trim(); } lines.forEach((l, j) => ink.label(l, b[0], b[1] + 60 + j * 34, { size: 30, align: 'center', color: INK.white, alpha: k })); }
+      if (!hook && ink.z < 1.4) { const k = S.k('end1.grid', 0.5, 0.5 + i * 0.12) * (1 - out), w = c.lie.split(' '), lines = ['']; for (const x of w) { const l = lines[lines.length - 1]; if ((l + ' ' + x).length > 21) lines.push(x); else lines[lines.length - 1] = (l + ' ' + x).trim(); } lines.forEach((l, j) => ink.label(l, b[0], b[1] + 60 + j * 34, { size: 30, align: 'center', color: INK.white, alpha: k })); }
     }
     st.glow = { p: [0, 0, 0.1], s: [20, 6], c: [0.02, 0.022, 0.026] };
   }

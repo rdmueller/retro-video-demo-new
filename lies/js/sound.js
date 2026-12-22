@@ -12,7 +12,7 @@ export class Sound {
   // resolves with the first two takes from `from` on; the others follow
   load(tl, step, from = 0) {
     const { lang } = tl, map = this.takes[lang], one = async (k) => { if (map.has(k.id)) return; const r = await fetch(`audio/${lang}/${k.id}.mp3`); if (!r.ok) throw new Error(`${k.id}: ${r.status}`); const b = await this.ctx.decodeAudioData(await r.arrayBuffer()); map.set(k.id, b); if (this.playing && this.tl.lang === lang) this.say(k, this.ctx.currentTime, this.now()); };
-    this.ask(tl, 0); this.ask(tl, 1); const L = [...tl.takes.slice(from), ...tl.takes.slice(0, from)]; if (this.busy[lang]) return Promise.all(L.slice(0, 1).map(one));
+    const c0 = tl.chapters.findIndex((c) => c.id === tl.takes[from].ch); this.ask(tl, c0, c0); this.ask(tl, c0 + 1, c0); const L = [...tl.takes.slice(from), ...tl.takes.slice(0, from)]; if (this.busy[lang]) return Promise.all(L.slice(0, 1).map(one));
     const first = Promise.all(L.slice(0, 2).map((k, i) => one(k).then(() => step?.((i + 1) / 2)))); this.busy[lang] = first.then(async () => { for (const k of L.slice(2)) { try { await one(k); } catch (e) { console.warn('take', k.id, e); } } }); return first;
   }
   async resume() { if (this.ctx && this.ctx.state !== 'running') await Promise.race([this.ctx.resume(), new Promise((r) => setTimeout(r, 800))]); }
@@ -24,10 +24,10 @@ export class Sound {
   }
   keep(s) { this.nodes.push(s); s.onended = () => { this.nodes = this.nodes.filter((x) => x !== s); }; }
   // music: the chapter that is on and the next one; older ones are forgotten
-  ask(tl, ci) { const key = `${tl.lang}${ci}`; if (!this.worker || ci >= tl.chapters.length || this.asked.has(key)) return; this.asked.add(key); this.worker.postMessage({ key, lang: tl.lang, ci, rate: 44100 }); }
-  arrived(d) { if (d.error) { console.warn('music', d.error); return; } const b = this.ctx.createBuffer(2, d.l.length, 44100); b.copyToChannel(d.l, 0); b.copyToChannel(d.r, 1); const m = { lang: d.lang, ci: d.ci, at: d.at, b }; this.music.set(d.key, m); if (this.playing && this.tl.lang === d.lang) this.strike(d.key, m); }
+  ask(tl, ci, now) { const key = `${tl.lang}${ci}`; if (!this.worker || ci >= tl.chapters.length || this.asked.has(key)) return; this.asked.add(key); this.worker.postMessage({ key, lang: tl.lang, ci, now, rate: 44100 }); }
+  arrived(d) { if (d.skip) { this.asked.delete(d.key); return; } if (d.error) { console.warn('music', d.error); return; } const b = this.ctx.createBuffer(2, d.l.length, 44100); b.copyToChannel(d.l, 0); b.copyToChannel(d.r, 1); const m = { lang: d.lang, ci: d.ci, at: d.at, b }; this.music.set(d.key, m); if (this.playing && this.tl.lang === d.lang) this.strike(d.key, m); }
   strike(key, m) { const off = this.now(); if (off >= m.at + m.b.duration) return; const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), skip = Math.max(0, off - m.at), on = this.ctx.currentTime + Math.max(0, m.at - off); s.buffer = m.b; s.connect(g); g.connect(this.band); g.gain.setValueAtTime(0, on); g.gain.linearRampToValueAtTime(1, on + (skip ? 0.5 : 0.01)); s.start(on, skip); this.keep(s); }
-  follow(t) { if (!this.ready) return; const c = this.tl.chapters; let i = 0; while (i + 1 < c.length && t >= c[i + 1].t) i++; if (i === this.ci && this.lang === this.tl.lang) return; this.ci = i; this.lang = this.tl.lang; this.ask(this.tl, i); this.ask(this.tl, i + 1); for (const [k, m] of this.music) if (m.ci < i - 1 || m.ci > i + 2 || m.lang !== this.lang) { this.music.delete(k); this.asked.delete(k); } }
+  follow(t) { if (!this.ready) return; const c = this.tl.chapters; let i = 0; while (i + 1 < c.length && t >= c[i + 1].t) i++; if (i === this.ci && this.lang === this.tl.lang) return; this.ci = i; this.lang = this.tl.lang; this.ask(this.tl, i, i); this.ask(this.tl, i + 1, i); for (const [k, m] of this.music) if (m.ci < i - 1 || m.ci > i + 2 || m.lang !== this.lang) { this.music.delete(k); this.asked.delete(k); } }
   stop() { this.playing = false; for (const s of this.nodes) { try { s.stop(); } catch (e) { /* over already */ } } this.nodes = []; }
   setMuted(m) { this.muted = m; if (this.main) this.main.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.03); }
 }
