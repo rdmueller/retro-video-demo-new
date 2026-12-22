@@ -30,12 +30,15 @@ export const LINES = [
   L(49.4, 50.4, '', 'Fast asleep.'),
   L(50.6, 51.9, '', 'She left the ball on his side.'),
 
-  L(60.6, 61.9, '', 'Twenty years went by.'),
+  L(60.5, 61.4, '', 'Twenty years went by.'),
+  L(61.5, 62.5, 'sys', 'Kid64 has come online.'),
 
   L(64.4, 65.7, 'her', 'You kept it.'),
   L(66.1, 67.2, 'him', 'Ten all.'),
   L(67.6, 69.0, 'her', 'Next point wins. Then bed.'),
   L(69.3, 70.6, 'him', 'Then I won’t miss.'),
+  L(71.7, 72.9, 'her', 'You’re running!'),
+  L(73.4, 74.8, 'him', 'In here I can.'),
   L(81.2, 83.4, '', 'Nobody has missed yet.'),
 ];
 export const lineAt = (t) => LINES.find((l) => t >= l.a && t < l.z) || null;

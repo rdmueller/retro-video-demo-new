@@ -5,10 +5,9 @@ import { Rally, W, H } from '../rally.js';
 import { bar, BEAT, B } from '../time.js';
 
 const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg' };
-function digit(s, n, x, y) {                              // 16 × 32, strokes 4 wide
-  const on = SEG[n], r = (k, a, b, w, h) => on.includes(k) && s.rect(x + a, y + b, w, h, 1);
-  r('a', 0, 0, 16, 4); r('g', 0, 14, 16, 4); r('d', 0, 28, 16, 4); r('f', 0, 0, 4, 18); r('e', 0, 14, 4, 18); r('b', 12, 0, 4, 18); r('c', 12, 14, 4, 18);
-}
+const BAR_OF = { a: [0, 0, 16, 4], g: [0, 14, 16, 4], d: [0, 28, 16, 4], f: [0, 0, 4, 18], e: [0, 14, 4, 18], b: [12, 0, 4, 18], c: [12, 14, 4, 18] };
+export const STROKES = (n, x, y) => [...SEG[n]].map((k) => { const [a, b, w, h] = BAR_OF[k]; return [x + a, y + b, w, h]; });   // 16 × 32, strokes 4 wide
+const digit = (s, n, x, y) => STROKES(n, x, y).forEach((r) => s.rect(...r, 1));
 
 // the match of 1972: it quickens, and it is switched off in the middle of a stroke
 export const FIRST = new Rally({ start: bar(1), seed: 11, gap: (n) => (n === 0 ? BEAT : bar(1) + BEAT + (n - 1) * 2 * BEAT < bar(6) - 0.01 ? 2 * BEAT : BEAT) });
