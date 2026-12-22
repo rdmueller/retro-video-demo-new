@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// Turns beam/js/script.js into narration: one MP3 per take and language, plus
-// beam/js/timing.js with the length of every take and the time of every cue.
+// Turns the js/script.js of a film into narration: one MP3 per take and language, plus
+// js/timing.js with the length of every take and the time of every cue.
 //
 //   node beam/tools/narrate.mjs                 synthesise what is missing or changed
+//   node beam/tools/narrate.mjs --film lies     another film than beam
 //   node beam/tools/narrate.mjs --only en       one language
 //   node beam/tools/narrate.mjs --take hook1    one take
 //   node beam/tools/narrate.mjs --verify        transcribe the new takes again and compare them with the script
@@ -16,22 +17,22 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { SCRIPT, VOICE, parseTake } from '../js/script.js';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CACHE = path.join(ROOT, 'tools', '.cache');
-const API = 'https://api.elevenlabs.io/v1';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? true; };
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', opt('--film') || 'beam');
+const { SCRIPT, VOICE, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
+const CACHE = path.join(ROOT, 'tools', '.cache');
+const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
 const ONLY_TAKE = opt('--take'), VERIFY = args.includes('--verify'), VERIFY_ALL = args.includes('--verify-all'), DRY = args.includes('--dry'), PREVIEW = opt('--preview');
 const headers = () => (process.env.ELEVENLABS_API_KEY ? { 'xi-api-key': process.env.ELEVENLABS_API_KEY } : {});
 
-async function synthesise(text, prev, next, seed) {
-  const body = { text, model_id: VOICE.model, voice_settings: VOICE.settings, previous_text: prev || undefined, next_text: next || undefined, seed: seed || undefined };
+async function synthesise(text, prev, next, seed, voice) {
+  const body = { text, model_id: voice.model, voice_settings: voice.settings, previous_text: prev || undefined, next_text: next || undefined, seed: seed || undefined };
   for (let attempt = 0; ; attempt++) {
-    const res = await fetch(`${API}/text-to-speech/${VOICE.id}/with-timestamps?output_format=mp3_44100_128`, {
+    const res = await fetch(`${API}/text-to-speech/${voice.id}/with-timestamps?output_format=mp3_44100_128`, {
       method: 'POST', headers: { 'content-type': 'application/json', ...headers() }, body: JSON.stringify(body) });
     if (res.ok) return res.json();
     const msg = await res.text();
@@ -71,6 +72,7 @@ const timing = {};
 let spent = 0;
 for (const lang of LANGS) {
   timing[lang] = {};
+  const voice = VOICE.per ? { ...VOICE, per: undefined, settings: { ...VOICE.settings, ...VOICE.per[lang] } } : VOICE;      // a language may be read faster than another
   fs.mkdirSync(path.join(ROOT, 'audio', lang), { recursive: true });
   fs.mkdirSync(path.join(CACHE, lang), { recursive: true });
   const parsed = SCRIPT.map((t) => parseTake(t[lang]));
@@ -79,7 +81,7 @@ for (const lang of LANGS) {
     const prev = i > 0 && SCRIPT[i - 1].ch === take.ch ? parsed[i - 1].spoken : '';
     const next = i + 1 < SCRIPT.length && SCRIPT[i + 1].ch === take.ch ? parsed[i + 1].spoken : '';
     const seed = take.seed?.[lang] || 0;
-    const key = crypto.createHash('sha1').update(JSON.stringify(seed ? [VOICE, p.spoken, prev, next, seed] : [VOICE, p.spoken, prev, next])).digest('hex').slice(0, 16);
+    const key = crypto.createHash('sha1').update(JSON.stringify(seed ? [voice, p.spoken, prev, next, seed] : [voice, p.spoken, prev, next])).digest('hex').slice(0, 16);
     const cacheFile = path.join(CACHE, lang, `${take.id}.${key}.json`), mp3 = path.join(ROOT, 'audio', lang, `${take.id}.mp3`);
     let data, fresh = false;
     if (fs.existsSync(cacheFile)) data = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
@@ -87,7 +89,7 @@ for (const lang of LANGS) {
     else if (DRY) { console.log(`[dry] ${lang}/${take.id}: ${p.spoken.length} characters`); spent += p.spoken.length; continue; }
     else {
       process.stdout.write(`${lang}/${take.id} (${p.spoken.length} characters) ... `);
-      data = await synthesise(p.spoken, prev, next, seed);
+      data = await synthesise(p.spoken, prev, next, seed, voice);
       spent += p.spoken.length; fresh = true;
       fs.writeFileSync(cacheFile, JSON.stringify(data));
       console.log('ok');
