@@ -38,11 +38,11 @@ async function boot() {
   const size = () => { const r = stage.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2) * quality; return [Math.max(2, Math.round(r.width * d)), Math.max(2, Math.round(r.height * d))]; };
   const sound = new Sound(); progress(0.7, 1); try { sound.init(); await sound.load(tl, (f) => progress(0.7 + f * 0.2)); } catch (e) { console.warn('no sound, the film runs without', e); }
 
-  let subsOn = params.get('cc') === '1' || (!params.has('cc') && window.innerWidth < 700), sub = null, titled = false; const still = params.has('t');
+  let subsOn = params.get('cc') === '1' || (!params.has('cc') && window.innerWidth < 700), sub = null, titled = false; const still = params.has('t'); let on = still;
   const frame = (t) => {
     const [w, h] = size(), c = $('gl'); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } film.frame(t, w, h, { still });
-    let s = null; if (subsOn) for (const x of tl.subs) if (t >= x.t0 - 0.05 && t <= x.t1 + 0.3) { s = x.text; break; } if (s !== sub) { $('subs').textContent = s || ''; sub = s; }
-    const on = t >= tl.marks.end + 2.6 && t < tl.duration; if (on !== titled) { titled = on; $('title').classList.toggle('hidden', !on); requestAnimationFrame(() => $('title').classList.toggle('show', on)); if (!on) $('endlinks').classList.add('hidden'); }
+    let s = null; if (subsOn && on) for (const x of tl.subs) if (t >= x.t0 - 0.05 && t <= x.t1 + 0.3) { s = x.text; break; } if (s !== sub) { $('subs').textContent = s || ''; sub = s; }
+    const over = t >= tl.marks.end + 2.6 && t < tl.duration; if (over !== titled) { titled = over; $('title').classList.toggle('hidden', !over); requestAnimationFrame(() => $('title').classList.toggle('show', over)); if (!over) $('endlinks').classList.add('hidden'); }
   };
   if (!still) for (const c of tl.chapters.slice(1, 11)) { frame(c.speech + 4); progress(0.9 + c.n * 0.009); await breath(); } frame(0); progress(1, 2);
 
@@ -62,7 +62,7 @@ async function boot() {
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
-  $('start').addEventListener('click', async () => { await sound.resume(); $('boot').classList.add('fade'); setTimeout(() => $('boot').classList.add('hidden'), 700); $('bar').classList.remove('hidden'); running = true; clock.seek(0); clock.play(); controls(clock, sound, setLang, () => setSubs(!subsOn)); }, { once: true });
+  $('start').addEventListener('click', async () => { await sound.resume(); $('boot').classList.add('fade'); setTimeout(() => $('boot').classList.add('hidden'), 700); $('bar').classList.remove('hidden'); running = on = true; clock.seek(0); clock.play(); controls(clock, sound, setLang, () => setSubs(!subsOn)); }, { once: true });
 }
 
 function controls(clock, sound, setLang, toggleSubs) {
