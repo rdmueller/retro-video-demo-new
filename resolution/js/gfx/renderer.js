@@ -48,6 +48,7 @@ export class Renderer {
     });
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.depthMask(true);
     if (s.u.u_sunOn > 0) this.sky.update();
+    if (world) world.before(s);
 
     // light field: emitted light seen from above
     if (s.u.u_lfOn > 0) {

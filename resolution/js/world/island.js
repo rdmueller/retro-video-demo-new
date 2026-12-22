@@ -56,8 +56,14 @@ export async function makeIsland(tick) {
   tick(0.93); await new Promise((r) => setTimeout(r, 0)); return new Island(S, W);
 }
 
+const cubic = (f) => [((-0.5 * f + 1) * f - 0.5) * f, (1.5 * f - 2.5) * f * f + 1, ((-1.5 * f + 2) * f + 0.5) * f, (0.5 * f - 0.5) * f * f];
+
 export class Island {
   constructor(H, W) { this.H = H; this.wear = W; }
-  at(x, z) { const u = clamp((x + SIZE / 2) / CELL - 0.5, 0, N - 1.001), v = clamp((z + SIZE / 2) / CELL - 0.5, 0, N - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, q = i + j * N, H = this.H; return (H[q] * (1 - a) + H[q + 1] * a) * (1 - b) + (H[q + N] * (1 - a) + H[q + N + 1] * a) * b; }
+  // the same cubic interpolation as in the vertex shader, so that things stand on the ground
+  at(x, z) {
+    const u = clamp((x + SIZE / 2) / CELL - 0.5, 1, N - 3), v = clamp((z + SIZE / 2) / CELL - 0.5, 1, N - 3), i = u | 0, j = v | 0, a = cubic(u - i), b = cubic(v - j); let h = 0;
+    for (let k = 0; k < 4; k++) { const q = i - 1 + (j - 1 + k) * N, H = this.H; h += b[k] * (H[q] * a[0] + H[q + 1] * a[1] + H[q + 2] * a[2] + H[q + 3] * a[3]); } return h;
+  }
   normal(x, z, e = 4) { const a = this.at(x - e, z) - this.at(x + e, z), b = this.at(x, z - e) - this.at(x, z + e), l = Math.hypot(a, 2 * e, b); return [a / l, 2 * e / l, b / l]; }
 }
