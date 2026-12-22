@@ -41,4 +41,3 @@ export const LINES = [
   L(73.4, 74.8, 'him', 'In here I can.'),
   L(81.2, 83.4, '', 'Nobody has missed yet.'),
 ];
-export const lineAt = (t) => LINES.find((l) => t >= l.a && t < l.z) || null;

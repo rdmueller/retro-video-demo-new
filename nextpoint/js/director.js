@@ -1,7 +1,7 @@
 // Which picture is on the screen, how the set behaves, and who is reflected in it.
 import { bar, BAR, BEAT, B, DURATION } from './time.js';
 import { lerp, sat, smooth, easeOut } from '../../resolution/js/math.js';
-import { Tennis } from './scenes/tennis.js';
+import { Tennis, Title } from './scenes/tennis.js';
 import { Invaders } from './scenes/invaders.js';
 import { Maze } from './scenes/maze.js';
 import { Scroller } from './scenes/scroller.js';
@@ -22,20 +22,27 @@ const NONE = [0, 0, 0, 0];
 
 // the way back: from every pixel the display has to 320 × 240, from colour to two shades
 const SHRINK = HEAD + /* glsl */`in vec2 uv; out vec4 o; uniform sampler2D t_in; uniform float u_k, u_lod; void main(){ vec3 c = textureLod(t_in, vec2(uv.x, 1.0 - uv.y), u_lod).rgb; float l = luma(c), b = smoothstep(0.50, 0.62, l); vec3 g = mix(c, vec3(l), smoothstep(0.0, 0.5, u_k)); o = vec4(mix(g, mix(vec3(0.028, 0.031, 0.039), vec3(0.914, 0.933, 0.949), b), smoothstep(0.2, 1.0, u_k)), 1.0); }`;
-export const FLAT = 79.45;                                   // from here on the tube shows the world
+const FLAT = 79.45;                                   // from here on the tube shows the world
 
-export class Director {
+// what is there from the first moment on: the set, and the title on it
+export class Television {
+  constructor(tube) { this.tube = tube; this.cover = new Title(); }
+  // the place of the picture on the stage, in pixels
+  rect(sc) {
+    const { width: cw, height: ch } = this.tube.gl.canvas, tall = cw / ch < 1.45, H = tall ? Math.min(ch * 0.56, cw * 0.94 * 3 / 4) : ch * 0.775, W = H * sc.aspect, y = tall ? ch * 0.40 - H / 2 : ch * 0.055; return [Math.round((cw - W) / 2), Math.round(y), Math.round(W), Math.round(H)];
+  }
+  // before the film: the machine plays against itself
+  title(t) { const s = this.cover, R = this.rect(s), b = s.ball(t); s.draw(t); const tex = this.tube.upload('cover', 320, 240, s.screen.show()); this.tube.draw(tex, 320, 240, { ...LOOK.tennis, u_rect: R, u_time: t, u_open: [1, 1, ...b], u_ball: NONE, u_him: NONE, u_her: NONE, u_style: [0, 0], u_glass: [0, 1, 0, 0], u_lamp: 1 }); }
+}
+
+export class Director extends Television {
   // R, world: the renderer and the valley of today
   constructor(tube, R, world) {
-    this.tube = tube; this.R = R; this.world = world; this.today = new Today(world); this.scale = 1; this.shrink = tube.P.make('shrink', SHRINK); this.small = target(tube.gl, 320, 240, ['rgba8'], { mips: 9 }); this.last = null; this.scenes = { tennis: new Tennis(), invaders: new Invaders(), maze: new Maze(), scroller: new Scroller(), map: new WorldMap(), split: new Split(), online: new Online(tube.gl, tube.P) };
+    super(tube); this.R = R; this.world = world; this.today = new Today(world); this.scale = 1; this.shrink = R.P.make('shrink', SHRINK); this.small = target(tube.gl, 320, 240, ['rgba8'], { mips: 9 }); this.last = null; this.scenes = { tennis: new Tennis(), invaders: new Invaders(), maze: new Maze(), scroller: new Scroller(), map: new WorldMap(), split: new Split(), online: new Online(tube.gl, R.P) };
     // name, from which bar
     this.plan = [['tennis', 0], ['invaders', 12.95], ['maze', B.maze], ['scroller', 25.95], ['map', B.map - 0.05], ['split', B.split], ['online', B.online - 0.05], ['today', B.today], ['tennis', B.home]];
   }
   pick(t) { const b = t / BAR; let i = 0; while (i + 1 < this.plan.length && b >= this.plan[i + 1][1]) i++; return i; }
-  // the place of the picture on the stage, in pixels
-  rect(sc) {
-    const { width: cw, height: ch } = this.tube.gl.canvas, tall = cw / ch < 1.2, H = tall ? Math.min(ch * 0.56, (cw - 24) * 3 / 4) : ch * 0.775, W = H * sc.aspect, y = tall ? ch * 0.40 - H / 2 : ch * 0.055; return [Math.round((cw - W) / 2), Math.round(y), Math.round(W), Math.round(H)];
-  }
   // power: [width, height] of the lit window and its brightness
   power(t) {
     const b = t / BAR, off = (a) => { const s = t - bar(a); return s < 0 ? null : [1 - easeOut((s - 0.10) / 0.28, 2), Math.max(0.006, 1 - easeOut(s / 0.12, 2)), 1 + 2.5 * sat(s / 0.12)]; }, on = (a) => { const s = t - bar(a); return s < 0 ? [0, 0, 0] : [sat(s / 0.05), 0.02 + 0.98 * easeOut((s - 0.04) / 0.30, 3), lerp(2.2, 1, sat(s / 0.7))]; };
@@ -65,13 +72,15 @@ export class Director {
   // dt: seconds since the picture before; 0 when the film has jumped
   frame(t, dt = 0) {
     if (t >= bar(B.today) && t < bar(B.home)) return this.open(t, dt); this.last = null;
-    const i = this.pick(t), name = this.plan[i][0], sc = this.scenes[name], s = sc.screen, R = this.box = this.rect(sc), b = t / BAR; sc.draw(t); const tex = sc.render ? sc.render(t) : this.tube.upload(name, s.w, s.h, sc.show ? sc.show() : s.show());
+    const i = this.pick(t), name = this.plan[i][0], sc = this.scenes[name], s = sc.screen, R = this.rect(sc), b = t / BAR; sc.draw(t); const tex = sc.render ? sc.render(t) : this.tube.upload(name, s.w, s.h, sc.show ? sc.show() : s.show());
     const pw = this.power(t), g = this.glass(t), p = this.ball(t, i), dark = 1 - sat(pw[0] * pw[1] * 40), fly = dark > 0 || (b > 25.3 && b < 26.35) || (b > 12.9 && b < 13.15) ? 1 : 0, n = [(p[0] - R[0]) / R[2], (p[1] - R[1]) / R[3]];
     this.tube.draw(tex, s.w, s.h, { ...LOOK[name], u_rect: R, u_time: t, u_open: [pw[0], pw[1], ...n], u_gain: LOOK[name].u_gain * pw[2], u_ball: [...n, 4 / 240, Math.max(dark, fly)], u_him: g.him, u_her: g.her, u_style: g.style, u_glass: [g.on, 1, g.half || 0, Math.max(dark, g.half ? 0.8 : 0)], u_lamp: 1 });
   }
+  // everything the finale needs, before it is needed
+  prepare() { const { width: w, height: h } = this.tube.gl.canvas, W = Math.max(320, w * this.scale); this.R.resize(W, W * h / w); }
   // the open world on the whole stage. passes > 1: a still, gathered from several pictures
   open(t, dt, passes = 1) {
-    const gl = this.tube.gl, cv = gl.canvas, w = cv.width, h = cv.height, b = t / BAR, R = this.R, F = this.goal(), T = this.today; this.box = [0, 0, w, h]; R.resize(Math.max(320, w * this.scale), Math.max(320, w * this.scale) * h / w); if (!this.last || !dt) { R.reset = true; R.frameNo = 0; }
+    const gl = this.tube.gl, cv = gl.canvas, w = cv.width, h = cv.height, b = t / BAR, R = this.R, F = this.goal(), T = this.today; this.prepare(); if (!this.last || !dt) { R.reset = true; R.frameNo = 0; }
     for (let i = passes - 1; i >= 0; i--) { const tt = t - i / 60, s = T.state(tt, F), q = passes > 1 || !this.last || !dt ? { cam: T.camera(tt - 1 / 60, F), t: tt - 1 / 60 } : this.last; if (passes > 1) s.blend = Math.max(0.09, 1 / (passes - i)); R.render(s, { ...q, model: s.model }, this.world); this.last = { cam: s.cam, t: tt }; }
     const G = this.rect(this.scenes.tennis), full = [0, 0, w, h], p = this.ball(t, 7), seed = [p[0] - 2, p[1] - 2, 4, 4], mix = (a, c, k) => a.map((v, i) => lerp(v, c[i], k)); let m = full; if (b < 62.3) m = mix(seed, G, easeOut((b - 62) / 0.22, 3)); else if (b < 63.4) m = mix(G, full, smooth(62.45, 63.3, b)); else if (b > 78.7) m = mix(full, G, smooth(78.75, 79.4, b));
     if (b >= FLAT) return this.flatten(t, G);

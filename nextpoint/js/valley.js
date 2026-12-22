@@ -84,7 +84,7 @@ export class Valley extends World {
   // short grass where they play, and a trodden way to it
   mow() { const w = this.forest.wood; for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) { const a = Math.floor((CENTRE[0] + SIZE / 2) / CELL) + i, b = Math.floor((CENTRE[2] + SIZE / 2) / CELL) + j, x = (a + 0.5) * CELL - SIZE / 2 - CENTRE[0], z = (b + 0.5) * CELL - SIZE / 2 - CENTRE[2]; if (Math.abs(x) < 8.6 && Math.abs(z) < 11) w[a + b * N] = 0.80; } }
   lamps(t, g) {
-    const A = this.actors, b = t / BAR, l = [], W = [0.92, 0.96, 1.0], q = A.ball(t); l.push({ p: q, c: v3.mul(W, 1.5 + 1.5 * g), s: 0.55, light: v3.mul(W, 0.9 + 1.6 * g), r: 7 });
+    const A = this.actors, b = t / BAR, l = [], W = [0.92, 0.96, 1.0], q = A.ball(t); l.push({ p: q, c: v3.mul(W, 1.3 + 1.2 * g), s: 0.34, light: v3.mul(W, 0.9 + 1.6 * g), r: 7 });
     const w = A.bars(t); if (w > 0.01) for (const who of ['him', 'her']) l.push({ p: v3.add(A.grip(who, t), [0, 0.1, who === 'him' ? 0.3 : -0.3]), c: [0, 0, 0], s: 0.1, light: v3.mul(W, (0.5 + 1.0 * g) * sat(w)), r: 5 });
     for (const [x, y, k] of [[160, 40, 2], [160, 120, 0], [160, 200, 2], [115, 34, 10], [207, 34, 11]]) { const f = Math.min(1.6, A.lit(A.stones[k], t)); if (f > 0) l.push({ p: court(x, y, 0.8), c: [0, 0, 0], s: 0.1, light: v3.mul(W, (0.16 + 0.55 * g) * f), r: 5 }); }
     if (g > 0) { const f = Math.pow(0.5 + 0.5 * Math.cos(t * 1.7), 24); l.push({ p: A.beacon, c: v3.mul([1, 0.92, 0.74], (0.8 + 9 * f) * g), s: 2.6 + 4 * f, light: [0, 0, 0], r: 1 }); for (const q2 of A.lamps) l.push({ p: q2.p, c: v3.mul(q2.c, 2.6 * g), s: 0.75 * q2.s, light: [0, 0, 0], r: 1 }); } return l;
