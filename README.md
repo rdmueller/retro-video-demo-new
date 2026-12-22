@@ -10,7 +10,7 @@ Six films that render live in the browser. No video files: every picture is comp
 | [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
 | [`resolution/` — RESOLUTION](https://rdmueller.github.io/retro-video-demo-new/resolution/) | Claude Opus 5.6 | The same prompt, a third take: one unbroken camera shot. A single lit square doubles until nobody sees the squares, and from far enough away the planet is one square again. |
 | [`nextpoint/` — NEXT POINT WINS](https://rdmueller.github.io/retro-video-demo-new/nextpoint/) | Claude Opus 5.6 | The same prompt, a fourth take, this time a story: a father, a daughter and one match that takes fifty years. Every era looks the way it did then. |
-| [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the trick with which each of them fools your eye. |
+| [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the tricks with which each of them fools your eye. 19 minutes. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
 The first five films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
@@ -18,24 +18,34 @@ The sixth answers a second prompt: explain how an Atari 2600 builds a picture wi
 
 ## TEN BEAUTIFUL LIES — how ten classics fool your eye
 
-No machine could do what its games seem to show. So the people who built them cheated. In the dark each game runs as you remember it; then the light goes on, and the trick stands on the table as a model.
+No machine could do what its games seem to show. So the people who built them cheated. In the dark each game runs as you remember it; then the light goes on, and the trick stands on the table as a model. Then the light goes on once more, because every game has a second one. 19 minutes, in chapters: `N` and `P` jump from game to game.
 
 | Year | Game | The lie | What is really going on | Source |
 |------|------|---------|-------------------------|--------|
 | 1972 | Pong | There is no ball | No processor, no program. The ball is a counter that runs slightly out of step with the television. | [IEEE Spectrum](https://spectrum.ieee.org/pong), [Falstad](https://www.falstad.com/pong/) |
+| | | The paddle has eight parts | Each part sends the ball off at its own angle. A flaw in the circuit keeps the paddle from the top. | [Wikipedia](https://en.wikipedia.org/wiki/Pong) |
 | 1978 | Space Invaders | Nobody programmed the panic | One invader moves per picture. Fewer invaders, shorter rounds. | [Computer Archeology](https://www.computerarcheology.com/Arcade/SpaceInvaders/) |
+| | | The color is foil | A black-and-white screen, strips of cellophane, a plastic moon and a half-transparent mirror. | [Wikipedia](https://en.wikipedia.org/wiki/Space_Invaders) |
 | 1980 | Pac-Man | There is no plan | Four target squares, and at every crossing the exit that is nearest to them. | [The Pac-Man Dossier](https://pacman.holenet.info/) |
+| | | The mercy is a clock | Seven seconds in the corners, twenty seconds of hunt. In level 256 a counter of eight bits runs over. | [The Pac-Man Dossier](https://pacman.holenet.info/) |
 | 1984 | Tetris | Nothing falls | A table of 10 × 20. Erase, test, write one row lower. | [Tetris Wiki](https://tetris.wiki/Tetris_(Electronika_60)) |
+| | | It falls on in your head | 17 of 27 people saw pieces as they fell asleep, three of them without remembering the game. | [Science](https://ui.adsabs.harvard.edu/abs/2000Sci...290..350S/abstract), [Scientific American](https://www.scientificamerican.com/article/tetris-dreams/) |
 | 1985 | Super Mario Bros. | The road is a belt | 40 KB: the bush is a green cloud. The level is a loop two screens long, repainted where nobody looks. | [Iwata Asks](https://www.nintendo.co.uk/Iwata-Asks/Super-Mario-Bros-25th-Anniversary/Vol-5-Original-Super-Mario-Developers/4-Designing-Levels-Together/4-Designing-Levels-Together-212908.html) |
+| | | The world is a list | Two bytes for each thing. Some lists are used twice: 5-3 is 1-3. | [Disassembly](https://gist.github.com/1wErt3r/4048722), [Super Mario Wiki](https://www.mariowiki.com/World_5-3_(Super_Mario_Bros.)) |
 | 1992 | Super Mario Kart | The road is flat | One picture, turned and scaled anew for every line of the screen. | [SNESdev Wiki](https://snes.nesdev.org/wiki/Mode_7_transform) |
-| 1993 | Doom | The building is a floor plan | Walls are lines with a floor and a ceiling height. A tree of cuts gives the order from near to far. | [Doom Wiki](https://doomwiki.org/wiki/Doom_rendering_engine) |
+| | | Even the jump is painted | The driver slides up the picture, the shadow stays. A second chip in the cartridge does the sums. | [Wikipedia](https://en.wikipedia.org/wiki/List_of_Super_NES_enhancement_chips) |
+| 1993 | Doom | The building is a floor plan | Walls are lines with a floor and a ceiling height. A tree of cuts gives the order from near to far. | [Doom Wiki](https://doomwiki.org/wiki/Doom_rendering_engine), [Two-Bit History](https://twobithistory.org/2019/11/06/doom-bsp.html) |
+| | | The monsters are photos | Clay models, photographed from up to eight sides. | [Wikipedia](https://en.wikipedia.org/wiki/Development_of_Doom), [MCV](https://www.mcvuk.com/models-from-hell-how-practical-maquettes-defined-the-original-doom) |
 | 1996 | Super Mario 64 | The ball is cardboard | Iron balls and trees are flat pictures that always turn towards you. | [Super Mario Wiki](https://www.mariowiki.com/Gallery:Super_Mario_64) |
+| | | The camera is somebody | A cameraman on a cloud. You can see him in the mirror of the castle. | [Wikipedia](https://en.wikipedia.org/wiki/Super_Mario_64), [Mario Wiki](https://mario.fandom.com/wiki/Mirror) |
 | 2001 | Grand Theft Auto III | The city is a bubble | Only the blocks around you exist. Five per cent more drag gave the disc time to deliver the rest. | [GamesRadar](https://gamesradar.com/games/grand-theft-auto/gta-3-dev-says-that-the-open-world-games-hardest-technical-challenge-was-partially-solved-with-careful-city-planning-and-some-extra-windy-weather), [Hackaday](https://hackaday.com/2024/04/27/how-additional-aerodynamic-drag-helped-make-gta-iii-work-on-ps2) |
+| | | The bends are brakes | A straight road was too fast for the disc, so the streets were rebuilt. The airplane is slow for the same reason. | [80 Level](https://80.lv/articles/gta-3-developer-explained-why-he-had-to-slow-players-down/), [GTA BOOM](https://www.gtaboom.com/gta-untold-5-why-the-dodo-is-the-only-plane-you-could-fly-in-gta-iii-f75d) |
 | 2022 | The Witcher 3 (new version) | The pixels are guessed | With every trick switched on, seven of eight pixels come from a neural network. | [NVIDIA](https://www.nvidia.com/en-us/geforce/news/dlss3-ai-powered-neural-graphics-innovations/) |
+| | | The network looks back | Pixels of the last picture are used again, moved to where the game says they went. | [Wikipedia](https://en.wikipedia.org/wiki/Deep_learning_super_sampling) |
 
 ### How it is made
 
-- **The tricks are real.** The film does what it explains: a circuit of counters for 1972, one invader per picture, four ghosts with their four rules, a map turned line by line, a floor plan cut into a tree of 25 pieces, a meadow with cardboard trees. The model on the table and the picture on the screen read the same data.
+- **The tricks are real.** The film does what it explains: a circuit of counters for 1972, one invader per picture, four ghosts with their four rules, a map turned line by line, a floor plan cut into a tree of 25 pieces, a meadow with cardboard trees, a clay monster photographed from eight sides, motion vectors measured on the island of today. The model on the table and the picture on the screen read the same data.
 - **The pictures are new.** The games are named, their figures and graphics are not used. Everything is drawn for this film in the style of its time.
 - **The narration drives the clock.** `lies/js/script.js` holds the text in both languages with cue marks, as in the explainer. Every event hangs on a cue, so switching language keeps your place.
 - **One tune for ten machines.** In the dark each machine plays with what it had: three tones, four notes, two pulses and a triangle. When the light goes on, a small band takes over. The music is computed chapter by chapter while the film runs, and game sounds come from the same simulation as the picture.
@@ -43,6 +53,7 @@ No machine could do what its games seem to show. So the people who built them ch
 ```
 lies/js/script.js          narration in two languages, with cues
 lies/js/scenes/            one file per game, and the wall of ten screens
+lies/js/scenes/more/       the second trick of each game
 lies/js/gfx/studio.js      the studio: lamp, shadows, glowing screens
 lies/js/gfx/little.js      a small 3D machine for the pictures of 1996 and 2001
 lies/js/gfx/fjord.js       the open world of today: the island of RESOLUTION

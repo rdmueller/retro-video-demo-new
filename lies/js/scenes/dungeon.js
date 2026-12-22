@@ -5,8 +5,8 @@ import { Dungeon, LEAVES, NODES, ROOT, LINES, SECT, BOX, VW, VH, sectorAt } from
 
 const WAY = [[60, 160], [220, 160], [330, 160], [440, 170], [466, 262], [560, 290], [576, 400], [576, 560], [540, 650], [430, 672], [300, 672], [150, 650], [160, 500], [160, 350], [70, 260]];
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u), P = [], LEN = [0]; WAY.forEach((_, i) => { const w = [-1, 0, 1, 2].map((k) => WAY[(i + k + WAY.length) % WAY.length]); for (let k = 0; k < 24; k++) P.push([cr(...w.map((q) => q[0]), k / 24), cr(...w.map((q) => q[1]), k / 24)]); }); for (let i = 1; i <= P.length; i++) LEN.push(LEN[i - 1] + Math.hypot(P[i % P.length][0] - P[i - 1][0], P[i % P.length][1] - P[i - 1][1]));
-const LAP = LEN[P.length], at = (s) => { s = ((s % LAP) + LAP) % LAP; let a = 0, b = P.length; while (b - a > 1) { const m = (a + b) >> 1; if (LEN[m] <= s) a = m; else b = m; } const p = P[a], q = P[(a + 1) % P.length], u = (s - LEN[a]) / (LEN[a + 1] - LEN[a]); return [lerp(p[0], q[0], u), lerp(p[1], q[1], u)]; };
-const PH = 200, K = 0.00375, MX = (x) => (x - 432) * K, MZ = (y) => (400 - y) * K + 0.75, FLOOR = -1.42, STOP = 1010;
+const LAP = LEN[P.length]; export const at = (s) => { s = ((s % LAP) + LAP) % LAP; let a = 0, b = P.length; while (b - a > 1) { const m = (a + b) >> 1; if (LEN[m] <= s) a = m; else b = m; } const p = P[a], q = P[(a + 1) % P.length], u = (s - LEN[a]) / (LEN[a + 1] - LEN[a]); return [lerp(p[0], q[0], u), lerp(p[1], q[1], u)]; };
+const PH = 200, K = 0.00375, MX = (x) => (x - 432) * K, MZ = (y) => (400 - y) * K + 0.75, FLOOR = -1.42; export const STOP = 1010, PACE = 92;
 const TONE = [[0.78, 0.70, 0.58], [0.62, 0.66, 0.74], [0.62, 0.66, 0.74], [0.62, 0.66, 0.74], [0.58, 0.68, 0.80], [0.45, 0.80, 0.30], [0.50, 0.50, 0.60], [0.46, 0.44, 0.56], [0.98, 0.76, 0.34], [0.62, 0.66, 0.74], [0.52, 0.70, 0.44], [0.62, 0.66, 0.74]];
 
 export class DungeonFilm {
@@ -20,13 +20,14 @@ export class DungeonFilm {
   }
   path(l) { let n = ROOT, d = 0; l.way = []; while (!n.leaf) { const q = l.path[d++]; l.way.push([n, q]); n = q[2] > 0 ? n.right : n.left; } }
   eye(s, t) { const p = at(s), q = at(s + 46), a = Math.atan2(q[1] - p[1], q[0] - p[0]); let h = 0; for (let i = -4; i <= 4; i++) { const r = at(s + i * 5); h += SECT[sectorAt(...r)].f / 9; } return { x: p[0], y: p[1], a, h: h + this.tall + 2.2 * Math.sin(s * 0.09) }; }
-  view(e, t, max, gun = true) {
+  view(e, t, max, gun = true, extra = null) {
+    this.d.extra = extra;
     const order = this.d.render(e, t, max), F = this.full; F.set(this.d.px); F.set(this.barPx, VW * VH * 4); if (gun) this.gun(F, e, t); this.tex = this.st.image('dungeon', VW, PH, F); return order;
   }
   // a tool of brass and steel, held in two gloves
   gun(F, e, t) { const sx = Math.round(4 * Math.sin(e.x * 0.05 + e.y * 0.05)), sy = Math.round(2 + 2 * Math.abs(Math.sin(e.x * 0.05 + e.y * 0.05))), put = (x, y, c) => { x += 160 + sx; y += 112 + sy; if (x >= 0 && x < VW && y >= 0 && y < VH) { const i = (x + y * VW) * 4; F[i] = c[0]; F[i + 1] = c[1]; F[i + 2] = c[2]; } }; for (let y = 0; y < 60; y++) { const w = 9 + y * 0.18, s = (x) => 1 - Math.abs(x + w * 0.35) / w * 0.75; for (let x = -Math.round(w); x <= w; x++) { const k = Math.max(0.2, s(x)); if (y < 26) put(x, y, y < 3 ? [22, 22, 26] : y % 9 === 5 ? [62 * k, 62 * k, 70 * k] : [150 * k, 154 * k, 166 * k]); else put(x, y, y < 30 ? [70 * k, 60 * k, 50 * k] : [214 * k, 158 * k, 66 * k]); } if (y > 24) for (const q of [-1, 1]) { const g = 12 + (y - 24) * 0.5; for (let x = 0; x < g; x++) { const r = ((x - g / 2) / (g / 2)) ** 2; if (y < 27 && r > 0.4) continue; const k = 1 - r * 0.55; put(Math.round(q * (w + x - 2)), y, [122 * k, 84 * k, 54 * k]); } } } }
-  s(S) { const stop = S.M('doom1.lie') + 0.3; return S.t < stop ? STOP - (stop - S.t) * 92 : S.t > S.t1 - 0.8 ? STOP + (S.t - S.t1 + 0.8) * 92 : STOP; }
-  pic(t, S) { const s = S && S.ch.id === 'doom' ? this.s(S) : 200 + t * 92; this.view(this.eye(s, t), t); return this.tex; }
+  s(S) { const stop = S.M('doom1.lie') + 0.3; return S.t < stop ? STOP - (stop - S.t) * PACE : S.t > S.t1 - 0.8 ? STOP + (S.t - S.t1 + 0.8) * PACE : STOP; }
+  pic(t, S) { const s = S && t < S.M('ch.sm64') ? this.s(S) : 200 + t * PACE; this.view(this.eye(s, t), t); return this.tex; }
 
   draw(S, st, ink) {
     const { t, L } = S, T = (n, o = 0) => S.M(n) + o, lamp = S.k('doom1.lie', 0.9, 0.1) * S.out, plan = T('doom1.plan'), cut = T('doom2.cut'), ask = T('doom2.ask'), front = T('doom2.front'), stop = T('doom2.stop'), never = T('doom2.never'), mod = S.k('doom1.lie', 1.3, 0.5) * S.out, e = this.eye(this.s(S), t);

@@ -3,7 +3,7 @@ import { INK, COL, cams, HOME, clamp, lerp, smooth, easeInOut, print, place, mix
 import { Screen, ARCADE } from '../../../nextpoint/js/pixels.js';
 import { hash } from '../../../resolution/js/math.js';
 
-const N = 1024, PW = 256, VH = 112, PH = 224, HY = 18, Y0 = 6, CAM = 15, F = 210;       // horizon, first line below it, height of the eye, focal length
+export const N = 1024, PW = 256, VH = 112, PH = 224, HY = 18, Y0 = 6, CAM = 15, F = 210, SIDES = 16;       // horizon, first line below it, height of the eye, focal length
 const LANES = [[180, 250], [330, 150], [520, 190], [640, 120], [830, 150], [890, 320], [780, 430], [850, 580], [900, 760], [760, 890], [600, 800], [560, 640], [400, 600], [330, 760], [190, 860], [110, 700], [200, 540], [120, 400]];
 const cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u), ROAD = [];
 for (let i = 0; i < LANES.length; i++) { const P = [-1, 0, 1, 2].map((k) => LANES[(i + k + LANES.length) % LANES.length]); for (let k = 0; k < 40; k++) ROAD.push([cr(...P.map((p) => p[0]), k / 40), cr(...P.map((p) => p[1]), k / 40)]); }
@@ -11,7 +11,7 @@ const LEN = [0]; for (let i = 1; i <= ROAD.length; i++) { const a = ROAD[i - 1],
 export const along = (s) => { s = ((s % LAP) + LAP) % LAP; let a = 0, b = ROAD.length; while (b - a > 1) { const m = (a + b) >> 1; if (LEN[m] <= s) a = m; else b = m; } const p = ROAD[a], q = ROAD[(a + 1) % ROAD.length], u = (s - LEN[a]) / (LEN[a + 1] - LEN[a]); return [lerp(p[0], q[0], u), lerp(p[1], q[1], u)]; };
 
 // ---------- the drivers: little models, drawn from sixteen sides before the race begins ----------
-const SPR = 32, SIDES = 16, TEAM = [[0.92, 0.22, 0.18], [0.16, 0.62, 0.30], [0.96, 0.66, 0.10], [0.24, 0.40, 0.92]];
+const SPR = 32, TEAM = [[0.92, 0.22, 0.18], [0.16, 0.62, 0.30], [0.96, 0.66, 0.10], [0.24, 0.40, 0.92]];
 function driver(c, yaw) {
   const px = new Uint8Array(SPR * SPR * 4), ca = Math.cos(yaw), sa = Math.sin(yaw), pi = 0.42, cp = Math.cos(pi), sp = Math.sin(pi), dark = [0.13, 0.13, 0.17], skin = [1, 0.82, 0.66], S = [[[0, 0.30, 0.05], [0.52, 0.16, 0.80], c, 0], [[0, 0.28, 0.72], [0.34, 0.12, 0.26], c, 0], [[0, 0.48, -0.42], [0.42, 0.24, 0.14], [0.85, 0.86, 0.9], 0], [[0, 0.68, -0.10], [0.24, 0.30, 0.22], [0.96, 0.96, 0.98], 1], [[0, 1.10, -0.06], [0.34, 0.33, 0.34], c, 1], [[0, 1.06, 0.12], [0.24, 0.20, 0.22], skin, 1], ...[[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([x, z]) => [[x * 0.62, 0.22, z * 0.52], [0.15, 0.24, 0.24], dark, 1])];
   const hit = (u, v) => { let best = -99, col = null; const lx = u, ly = v; for (const [p, r, k, round] of S) { const X = p[0] * ca + p[2] * sa, Z = -p[0] * sa + p[2] * ca, sx = X, sy = p[1] * cp - Z * sp * -1 * -1, d = Z * cp + p[1] * sp; let h = -99, n = 0; if (round) { const w = Math.hypot(r[0] * ca, r[2] * sa), q = ((lx - sx) / w) ** 2 + ((ly - sy) / r[1]) ** 2; if (q > 1) continue; h = d + Math.sqrt(1 - q) * r[2]; n = -(lx - sx) / w * 0.35 + (ly - sy) / r[1] * 0.8; } else { const w = Math.abs(r[0] * ca) + Math.abs(r[2] * sa), hh = r[1] * cp + (Math.abs(r[0] * sa) + Math.abs(r[2] * ca)) * sp; if (Math.abs(lx - sx) > w || Math.abs(ly - sy) > hh) continue; h = d + 0.1; n = (ly - sy) / hh > 0.1 ? 0.7 : -0.2; } if (h > best) { best = h; col = k.map((e) => clamp(e * (n > 0.35 ? 1.15 : n < -0.25 ? 0.62 : 0.9))); } } return col; };
@@ -38,10 +38,10 @@ export class Kart {
   eye(t) { const s = 520 + t * 122, p = along(s), a = along(s + 60), b = along(s + 10), g = Math.atan2(a[1] - p[1], a[0] - p[0]); return { x: p[0] - Math.cos(g) * 44, y: p[1] - Math.sin(g) * 44, a: g, s, turn: Math.atan2(Math.sin(Math.atan2(along(s + 90)[1] - p[1], along(s + 90)[0] - p[0]) - g), Math.cos(Math.atan2(along(s + 90)[1] - p[1], along(s + 90)[0] - p[0]) - g)) }; }
   // the ends of a line of the picture on the map
   span(e, y) { const d = CAM * F / (y - HY), w = PW / 2 * d / F, c = Math.cos(e.a), s = Math.sin(e.a); return [[e.x + c * d + s * w, e.y + s * d - c * w], [e.x + c * d - s * w, e.y + s * d + c * w], d, 2 * w]; }
-  race(t, sprites = true) {
+  race(t, sprites = true, hero = true) {
     const e = this.eye(t), V = this.v32, M = this.map; for (let y = 0; y < HY + Y0; y++) { const k = y / (HY + Y0), r = Math.round(lerp(70, 190, k)), g = Math.round(lerp(140, 224, k)), c = (0xff000000 | (250 << 16) | (g << 8) | r) >>> 0; for (let x = 0; x < PW; x++) { const u = x + e.a * 160, h1 = 7 + 5 * Math.sin(u * 0.021) + 3 * Math.sin(u * 0.057 + 1), h2 = 3 + 2 * Math.sin(u * 0.09 + 2), z = HY + Y0 - y; V[x + y * PW] = z < h2 ? 0xff2f7f38 : z < h1 ? 0xffb98a5a : c; } }
     for (let y = HY + Y0; y < VH; y++) { const [a, b] = this.span(e, y); let u = a[0], v = a[1]; const du = (b[0] - a[0]) / PW, dv = (b[1] - a[1]) / PW, o = y * PW; for (let x = 0; x < PW; x++) { const i = u | 0, j = v | 0; V[o + x] = i >= 0 && j >= 0 && i < N && j < N && u >= 0 && v >= 0 ? M[i + j * N] : this.GRASS; u += du; v += dv; } }
-    if (sprites) { const list = [1, 2, 3].map((k) => { const s = e.s + [110, 215, 330][k - 1] + 26 * Math.sin(t * 0.7 + k * 2), p = along(s), q = along(s + 14), g = Math.atan2(q[1] - p[1], q[0] - p[0]), off = 14 * Math.sin(t * 0.5 + k * 1.7), X = p[0] - Math.sin(g) * off - e.x, Y = p[1] + Math.cos(g) * off - e.y, z = X * Math.cos(e.a) + Y * Math.sin(e.a), x = -X * Math.sin(e.a) + Y * Math.cos(e.a); return { k, z, x, g: g - e.a }; }).filter((q) => q.z > 12).sort((a, b) => b.z - a.z); for (const q of list) this.stamp(V, PW, VH, q.k, q.g, PW / 2 + q.x * F / q.z, HY + CAM * F / q.z, 1.05 * 46 / q.z); this.stamp(V, PW, VH, 0, -e.turn * 0.9, PW / 2, HY + CAM * F / 44, 1.05); }
+    if (sprites) { const list = [1, 2, 3].map((k) => { const s = e.s + [110, 215, 330][k - 1] + 26 * Math.sin(t * 0.7 + k * 2), p = along(s), q = along(s + 14), g = Math.atan2(q[1] - p[1], q[0] - p[0]), off = 14 * Math.sin(t * 0.5 + k * 1.7), X = p[0] - Math.sin(g) * off - e.x, Y = p[1] + Math.cos(g) * off - e.y, z = X * Math.cos(e.a) + Y * Math.sin(e.a), x = -X * Math.sin(e.a) + Y * Math.cos(e.a); return { k, z, x, g: g - e.a }; }).filter((q) => q.z > 12).sort((a, b) => b.z - a.z); for (const q of list) this.stamp(V, PW, VH, q.k, q.g, PW / 2 + q.x * F / q.z, HY + CAM * F / q.z, 1.05 * 46 / q.z); if (hero) this.stamp(V, PW, VH, 0, -e.turn * 0.9, PW / 2, HY + CAM * F / 44, 1.05); }
     return e;
   }
   // a driver of the size s with its feet at x, y; g: which side one sees (0 = from behind)
@@ -49,13 +49,15 @@ export class Kart {
   paint(t, sprites) {
     const e = this.race(t, sprites), A = this.f32; A.set(this.v32); for (let x = 0; x < PW; x++) for (let y = VH - 1; y < VH + 1; y++) A[x + y * PW] = 0xff14100e; const k = N / 110; for (let y = VH + 1; y < PH; y++) for (let x = 0; x < PW; x++) { const u = (x - 73) * k, v = (y - VH - 1) * k; A[x + y * PW] = u >= 0 && u < N ? this.map[(u | 0) + (v | 0) * N] : 0xff2a201c; } [3, 2, 1, 0].forEach((q) => { const s = q ? e.s + [110, 215, 330][q - 1] + 26 * Math.sin(t * 0.7 + q * 2) : e.s, p = along(s), c = TEAM[q].map((v) => Math.round(v * 255)), col = (0xff000000 | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0; for (let v = -3; v < 3; v++) for (let u = -3; u < 3; u++) { const X = Math.round(73 + p[0] / k + u), Y = Math.round(VH + 1 + p[1] / k + v), r = Math.abs(u + 0.5) + Math.abs(v + 0.5); if (r < 4.2) A[X + Y * PW] = r > 2.8 ? 0xffffffff : col; } }); return this.st.image('kart', PW, PH, this.full);
   }
-  pic(t) { return this.paint(t, true); }
+  // the race stops while it is explained and then goes on
+  now(S, t = S.t) { const stop = S.M('kart1.lie') + 0.6, road = S.M('kart2.road'); return t < stop ? t : t > road ? stop + (t - road) : stop; }
+  pic(t, S) { return this.paint(S ? this.now(S, t) : t, true); }
 
   draw(S, st, ink) {
     const { t, L } = S, T = (n, o = 0) => S.M(n) + o, lamp = S.k('kart1.lie', 0.9, 0.3) * S.out, stop = T('kart1.lie', 0.6), can = T('kart1.can'), line = T('kart2.line'), road = T('kart2.road'), kt = T('kart2.karts'), hold = 1 - S.k(road, 0.6);
     const cam = cams(t, HOME, [{ t: T('kart1.lie', 0.3), move: 1.3, at: [0.1, 0, 0], dist: 6.2 }, { t: can - 0.4, move: 1.5, at: [0.05, 0, 0.2], dist: 6.4 }, { t: line - 0.7, move: 2.0, at: [0.1, -0.35, 0.75], yaw: -24, pitch: 27, dist: 7.6 }, { t: T('kart2.far', -0.3), move: 2.2, yaw: -8 }, { t: T('kart2.strip', -0.4), move: 3.6, yaw: 24, pitch: 24 }, { t: road - 0.2, move: 1.6, at: [0, 0.35, 0], yaw: 0, pitch: 2, dist: 4.6 }, { t: kt - 0.3, move: 1.7, at: [0, -0.15, 0.5], yaw: -10, pitch: 13, dist: 6.4 }, { t: S.t1 - 0.95, move: 0.9, ...HOME }]);
     st.begin(S.cam(cam), { lamp, floor: -1.5, focus: [0, -0.4, 0.6], reach: 4.4 }); st.glow = { p: [0, 0, 0.1], s: [3.2, 2.4], c: [0.10, 0.17, 0.13] };
-    const moving = t < stop ? t : t > road ? stop + (t - road) : stop, open = S.k(can, 0.9, -0.3) * S.out, model = S.k(line, 1.3, -0.6) * S.out;
+    const moving = this.now(S), open = S.k(can, 0.9, -0.3) * S.out, model = S.k(line, 1.3, -0.6) * S.out;
 
     // ---------- the game: above the race, below the map it is made of ----------
     if (open <= 0) { st.card(this.paint(moving, true), [0, 0, 0], 3.2, 2.4, { scan: 1 }); const q = S.k('kart1.lie', 0.4, 0.9) * (1 - S.k(can, 0.3, -0.4)); if (q > 0) { const p = st.at([1.6, -0.6, 0]); ink.label(L('this is all\nthere is', 'mehr gibt\nes nicht'), p[0] + 50, p[1] - 20, { size: 50, color: INK.red, alpha: q, to: st.at([0.75, -0.6, 0.02]), lx: -14, ly: -8 }); } return; }

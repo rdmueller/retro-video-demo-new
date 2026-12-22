@@ -9,9 +9,9 @@ const digit = (n, x, y, h, v) => [...SEG[n]].some((s) => { const r = RECT[s]; re
 
 // a rally without end: legs from paddle to paddle, the angle changes with every hit
 const X0 = 30, X1 = 286, SPEED = 168, LEG = (X1 - X0) / SPEED, fold = (y) => { const h = 232, m = ((y % (2 * h)) + 2 * h) % (2 * h); return m > h ? 2 * h - m : m; };
-const LEGS = (() => { const r = rng(1972), l = []; let y = 60; for (let i = 0; i < 600; i++) { const v = (40 + r() * 90) * (r() < 0.5 ? -1 : 1); l.push([y, v]); y = fold(y + v * LEG); } l.push([y, 60]); return l; })();
+const LEGS = (() => { const r = rng(1972), l = []; let y = 60; for (let i = 0; i < 900; i++) { const v = (40 + r() * 90) * (r() < 0.5 ? -1 : 1); l.push([y, v]); y = fold(y + v * LEG); } l.push([y, 60]); return l; })();
 export function rally(t) {
-  const n = Math.min(598, Math.max(0, Math.floor(t / LEG))), u = t - n * LEG, right = n % 2 === 0, [y0, v] = LEGS[n], y = fold(y0 + v * u), end = LEGS[n + 1][0], after = LEGS[n + 2][0], k = smooth(u / LEG * 1.15 - 0.1);
+  const n = Math.min(898, Math.max(0, Math.floor(t / LEG))), u = t - n * LEG, right = n % 2 === 0, [y0, v] = LEGS[n], y = fold(y0 + v * u), end = LEGS[n + 1][0], after = LEGS[n + 2][0], k = smooth(u / LEG * 1.15 - 0.1);
   const goal = end - 6, home = lerp(LEGS[n][0] - 6, after - 6, k), prev = n ? LEGS[n - 1][0] - 6 : 100;
   return { x: right ? X0 + SPEED * u : X1 - SPEED * u, y, left: right ? lerp(LEGS[n][0] - 6, after - 6, k) : lerp(prev < 0 ? 0 : LEGS[n - 1][0] - 6, goal, k), right: right ? lerp(prev, goal, k) : home, s: [Math.floor(n / 9) % 10, Math.floor(n / 13) % 10], hit: u };
 }
@@ -65,7 +65,7 @@ export class Pong {
 
     // ---------- the lie ----------
     if (blink && lamp > 0) { const p = st.at(spot(Q.x, Q.y)), k = S.k('pong1.lie', 0.5, 0.5) * (1 - S.k('pong1.nocode', 0.3)); ink.circle(p[0], p[1], 40 + 60 * (1 - k), { stroke: INK.red, lw: 6, alpha: k }); }
-    const code = S.win('pong1.nocode', 'pong1.chips', 0.3, 0.3); if (code > 0) { const p = st.at([1.72, 0.5, 0]); ink.label(L('Program: none', 'Programm: keines'), p[0] + 26, p[1], { alpha: code, size: 46 }); ink.label(L('Computer: none', 'Computer: keiner'), p[0] + 26, p[1] + 64, { alpha: code, size: 46 }); }
+    const code = S.win('pong1.nocode', 'pong1.chips', 0.3, 0.3); if (code > 0) { ink.label(L('Program: none\nComputer: none', 'Programm: keines\nComputer: keiner'), 84, 560, { alpha: code, size: 46 }); }
 
     // ---------- the board: seventy chips and nothing else ----------
     const bk = S.k('pong1.nocode', 0.9, 0.2) * S.out, gone = S.k(slow, 1.2, 0.2);
@@ -78,7 +78,7 @@ export class Pong {
 
     // ---------- the counters ----------
     const read = (S.k('pong1.beam', 0.5) - S.k('pong2.ball', 0.4, -0.5)) * S.out;
-    if (read > 0 && b !== null) { const v = Math.floor(b / LINE) % ROWS, h = Math.floor(b % LINE), near = S.k(slow, 0.6, -0.3), p = st.at([1.72, rise + 0.9, 0.05]); const x = p[0] + 44, box = (y, n, val, c) => { ink.label(n, x, y, { alpha: read, size: 38, color: INK.soft }); ink.label(String(val).padStart(3, '0'), x, y + 72, { alpha: read, size: 80, mono: true, color: c }); }; box(p[1] + 30, L('line', 'Zeile'), v, INK.blue); box(p[1] + 180, L('position', 'Stelle'), h, INK.red); }
+    if (read > 0 && b !== null) { const v = Math.floor(b / LINE) % ROWS, h = Math.floor(b % LINE), near = S.k(slow, 0.6, -0.3), p = st.at([1.72, rise + 0.9, 0.05]); const x = p[0] + 44, box = (y, n, val, c) => { ink.label(n, x, y, { alpha: read, size: 38, color: INK.soft }); ink.label(String(val).padStart(3, '0'), x, y + 72 * ink.z, { alpha: read, size: 80, mono: true, color: c }); }; box(p[1] + 30, L('line', 'Zeile'), v, INK.blue); box(p[1] + 30 + 150 * ink.z, L('position', 'Stelle'), h, INK.red); }
     // the beam itself
     if (b !== null && t > slow - 0.6 && t < drift && (b % LINE) < PW) { const q = spot(b % LINE - 2, Math.floor(b / LINE) - 2); st.box([q[0], q[1], 0.05], [0.05, 0.05, 0.02], { c: [1, 0.35, 0.2], own: 1, shade: false }); }
     const say = (x, cue, end, str, h, v) => { const k = S.k(cue, 0.4, 0.35) * (1 - S.k(end, 0.3, -0.35)); if (k <= 0) return; const p = st.at(spot(h, v)), q = st.at([x, rise + 0.45, 0.3]); ink.label(str, q[0], q[1], { alpha: k, size: 48, align: 'center', color: INK.text, plate: true, to: [p[0], p[1]], ly: 22, line: INK.red }); };

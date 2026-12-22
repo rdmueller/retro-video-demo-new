@@ -1,5 +1,6 @@
 // The dungeon of 1993: a flat plan of lines, cut in two again and again until every piece is convex,
 // and a painter that walks through the pieces from near to far and stops when every column is full.
+import { pictures } from './clay.js';
 import { hash, clamp } from '../../../resolution/js/math.js';
 
 // sectors: floor, ceiling (null: open sky), light, texture of wall, floor, ceiling
@@ -51,10 +52,12 @@ const TEX = (() => {
 const thing = (w, h, f) => { const d = new Uint8Array(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = f((x + 0.5) / w * 2 - 1, 1 - (y + 0.5) / h, x, y); if (c) { d.set(c, (x + y * w) * 4); d[(x + y * w) * 4 + 3] = 255; } } return { w, h, d }; };
 const LAMP = thing(16, 56, (u, v) => { const r = Math.abs(u); return v > 0.80 ? ((u / 0.95) ** 2 + ((v - 0.89) / 0.11) ** 2 < 1 ? [255, 244, 190] : null) : v < 0.07 ? (r < 0.8 ? [70, 66, 60] : null) : r < 0.22 ? [120 - u * 200, 112 - u * 190, 98 - u * 160] : null; });
 const CAN = thing(24, 32, (u, v) => (Math.abs(u) > 0.95 || (v > 0.93 && Math.abs(u) > 0.8) ? null : v > 0.86 ? [130, 236, 60] : (v > 0.60 && v < 0.66) || (v > 0.24 && v < 0.30) ? [60, 60, 66] : [Math.max(40, 128 - 90 * (u + 0.2) ** 2 - 40 * u), Math.max(40, 128 - 90 * (u + 0.2) ** 2 - 40 * u), Math.max(46, 140 - 90 * (u + 0.2) ** 2 - 40 * u)]));
-const GUARD = thing(40, 56, (u, v, x, y) => { const E = (a, b, p, q) => ((u - a) / p) ** 2 + ((v - b) / q) ** 2, horn = Math.abs(Math.abs(u) - 0.34 - (v - 0.86) * 1.2) < 0.10 - (v - 0.86) * 0.5 && v > 0.84 && v < 0.99; if (horn) return [232, 222, 196]; let k = 0, c = null; const add = (e, col) => { if (e < 1) { c = col; k = 1 - e; } }; add(E(-0.30, 0.16, 0.20, 0.19), [122, 58, 40]); add(E(0.30, 0.16, 0.20, 0.19), [122, 58, 40]); add(E(-0.70, 0.46, 0.17, 0.24), [146, 70, 46]); add(E(0.70, 0.46, 0.17, 0.24), [146, 70, 46]); add(E(0, 0.48, 0.56, 0.28), [160, 78, 50]); add(E(0, 0.80, 0.36, 0.15), [170, 86, 54]); if (!c) return null; if (E(-0.14, 0.82, 0.08, 0.028) < 1 || E(0.14, 0.82, 0.08, 0.028) < 1) return [255, 236, 80]; if (v > 0.70 && v < 0.735 && Math.abs(u) < 0.17) return x % 2 ? [250, 240, 220] : [60, 16, 14]; const s = 0.62 + 0.5 * Math.sqrt(k) - u * 0.18 + (hash(x, y, 5) - 0.5) * 0.12; return c.map((q) => clamp(q * s, 0, 255)); });
+const GUARD = { guard: true };
 export const THINGS = [[40, 40, LAMP], [40, 280, LAMP], [448, 320, LAMP], [704, 64, LAMP], [700, 320, CAN], [672, 326, CAN], [450, 66, CAN], [690, 164, GUARD], [740, 740, GUARD], [470, 760, GUARD], [832, 672, LAMP], [60, 740, LAMP], [230, 520, CAN]];
 
 export const VW = 320, VH = 168;
+// which of the eight pictures belongs to the side the viewer sees
+const look = (e, x, y, dir, step, ca, sa) => { const a = Math.atan2(Math.cos(dir) * sa - Math.sin(dir) * ca, -(Math.cos(dir) * ca + Math.sin(dir) * sa)); return pictures()[step & 1][((Math.round(a / Math.PI * 4) % 8) + 8) % 8]; };
 export class Dungeon {
   constructor() { this.px = new Uint8Array(VW * VH * 4); this.z = new Float32Array(VW * VH); this.top = new Int16Array(VW); this.bot = new Int16Array(VW); }
   // e: { x, y, a, h }; max: stop after so many walls. Gives the walls in the order of the painter
@@ -76,7 +79,7 @@ export class Dungeon {
     };
     const walk = (nd) => { if (left <= 0 || n >= max) return; if (nd.leaf) { for (const s of nd.segs) { if (left <= 0 || order.length >= max) return; seg(s); } return; } const r = side(nd.p, nd.d, [e.x, e.y]) <= 0; walk(r ? nd.right : nd.left); walk(r ? nd.left : nd.right); }; walk(ROOT);
     // the things, from far to near, against the depth of every pixel
-    if (max > 1e6) { const L = THINGS.map(([x, y, s]) => ({ x, y, s, d: (x - e.x) * ca + (y - e.y) * sa, r: (x - e.x) * sa - (y - e.y) * ca })).filter((q) => q.d > 12).sort((a, b) => b.d - a.d); for (const q of L) { const sc = F / q.d, se = sectorAt(q.x, q.y), fl = SECT[se].f, bob = q.s === GUARD ? 1.5 * Math.abs(Math.sin(t * 3 + q.x)) : 0, x0 = cx + (q.r - q.s.w / 2) * sc, y1 = cy - (fl + bob - e.h) * sc, y0 = y1 - q.s.h * sc, k = q.s === LAMP ? 1 : shade(light(se), q.d); for (let y = Math.max(0, Math.ceil(y0)); y < Math.min(VH, y1); y++) for (let x = Math.max(0, Math.ceil(x0)); x < Math.min(VW, x0 + q.s.w * sc); x++) { const o = (((x - x0) / sc) | 0) + (((y - y0) / sc) | 0) * q.s.w, i = x + y * VW; if (!q.s.d[o * 4 + 3] || z[i] < q.d) continue; const g = q.s === GUARD && q.s.d[o * 4] === 255 && q.s.d[o * 4 + 1] === 236 ? 1 : k; px[i * 4] = q.s.d[o * 4] * g; px[i * 4 + 1] = q.s.d[o * 4 + 1] * g; px[i * 4 + 2] = q.s.d[o * 4 + 2] * g; z[i] = q.d; } } }
+    if (max > 1e6) { const L = [...THINGS, ...(this.extra || [])].map(([x, y, s, dir = 2.4 + x]) => ({ x, y, guard: !!s.guard, s: s.guard ? look(e, x, y, dir, s.step ?? 0, ca, sa) : s, d: (x - e.x) * ca + (y - e.y) * sa, r: (x - e.x) * sa - (y - e.y) * ca })).filter((q) => q.d > 12).sort((a, b) => b.d - a.d); for (const q of L) { const sc = F / q.d, se = sectorAt(q.x, q.y), fl = SECT[se].f, bob = q.guard ? 1.5 * Math.abs(Math.sin(t * 3 + q.x)) : 0, x0 = cx + (q.r - q.s.w / 2) * sc, y1 = cy - (fl + bob - e.h) * sc, y0 = y1 - q.s.h * sc, k = q.s === LAMP ? 1 : shade(light(se), q.d); for (let y = Math.max(0, Math.ceil(y0)); y < Math.min(VH, y1); y++) for (let x = Math.max(0, Math.ceil(x0)); x < Math.min(VW, x0 + q.s.w * sc); x++) { const o = (((x - x0) / sc) | 0) + (((y - y0) / sc) | 0) * q.s.w, i = x + y * VW; if (!q.s.d[o * 4 + 3] || z[i] < q.d) continue; const g = q.guard && q.s.d[o * 4] > 190 && q.s.d[o * 4 + 2] < 50 ? 1 : k; px[i * 4] = q.s.d[o * 4] * g; px[i * 4 + 1] = q.s.d[o * 4 + 1] * g; px[i * 4 + 2] = q.s.d[o * 4 + 2] * g; z[i] = q.d; } } }
     return order;
   }
 }
