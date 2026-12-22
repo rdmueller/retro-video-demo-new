@@ -33,9 +33,9 @@ export class Film {
       { t: bar(3), p: [0, 460, 0.01], a: [0, 0, 0], fov: 6.6, up: 0, ap: 0.0, stop: 1 },
       { t: bar(4), p: [-12, 150, 60], a: [0, 0, 0], fov: 20, up: 0.6, ap: 0.1 },
       { t: bar(5), p: [-20, 17, 37], a: B([0, 1, 0], 0.3), fov: 40, ap: 0.25, f: ball },
-      { t: bar(6.4), p: [-40, 4.6, 13], a: B([6, 1.5, 0], 0.4), fov: 40, ap: 0.32, f: ball },
-      { t: bar(8.2), p: B([-8, 2.6, 23], 0.45), a: B([0, 1.7, -4], 0.75), fov: 40, ap: 0.32, f: ball },
-      { t: bar(9.9), p: B([33, 3.2, 15], 0.2), a: B([0, 1.6, 0], 0.6), fov: 42, ap: 0.32, f: ball },
+      { t: bar(6.4), p: [-40, 4.6, 13], a: B([6, 1.5, 0], 0.55), fov: 40, ap: 0.28, f: ball },
+      { t: bar(8.2), p: B([-9, 5.4, 21], 0.72), a: B([2, 1.0, -1], 0.92), fov: 42, ap: 0.24, f: ball },
+      { t: bar(9.9), p: B([25, 4.0, 14], 0.5), a: B([-2, 1.2, 0], 0.88), fov: 42, ap: 0.26, f: ball },
       { t: bar(11.4), p: [36, 9, 44], a: (t) => v3.mix([0, 6, 0], ballSoft(t, 0.4), 0.7), fov: 42, ap: 0.2 },
       { t: bar(12.5), p: [8, 34, 66], a: [0, 43, 0], fov: 40, ap: 0.15 },
       { t: bar(13.7), p: [-46, 52, 62], a: [0, 44, 0], fov: 42, ap: 0.12 },
@@ -46,10 +46,10 @@ export class Film {
       { t: bar(20.2), p: [58, 66, 78], a: [0, 10, 0], fov: 44, ap: 0.05 },
       { t: bar(21.4), p: [0, 128, 84], a: [0, 0, 4], fov: 44, ap: 0.08 },
       { t: bar(22.4), p: [-34, 60, 74], a: run(0.1, 1), fov: 46, ap: 0.12 },
-      { t: bar(23.2), p: run(-0.85, 13), a: run(0.25, 1), fov: 56, ap: 0.1, f: run(0, 1) },
-      { t: bar(24.2), p: run(-0.72, 8.2), a: run(0.35, 1.2), fov: 62, ap: 0.12, f: run(0, 1) },
-      { t: bar(25.6), p: run(-0.72, 7.6), a: run(0.35, 1.4), fov: 64, ap: 0.12, f: run(0, 1) },
-      { t: bar(26.7), p: run(-0.9, 34), a: run(0.1, 0), fov: 54, up: 1, ap: 0.08 },
+      { t: bar(23.2), p: run(-0.75, 24), a: run(0.22, 0), fov: 52, ap: 0.1, f: run(0, 1) },
+      { t: bar(24.2), p: run(-0.55, 15), a: run(0.24, 0.5), fov: 60, ap: 0.12, f: run(0, 1) },
+      { t: bar(25.6), p: run(-0.5, 14), a: run(0.24, 0.5), fov: 62, ap: 0.12, f: run(0, 1) },
+      { t: bar(26.7), p: run(-0.8, 40), a: run(0.1, 0), fov: 52, ap: 0.08 },
       { t: bar(28), p: [0, 150, 70], a: [0, 0, 2], fov: 44, ap: 0.05 },
       { t: bar(29.2), p: [-6, 66, 176], a: [2, 52, 0], fov: 41, ap: 0.08 },
       { t: bar(30.5), p: H(16, 34, 176), a: H(20, 34, 0), fov: 36, ap: 0.14, f: H(0, 0, 0) },
@@ -129,7 +129,7 @@ export class Film {
     const lamps = land && t > T.poly ? this.world.lamps(t, land.glow) : null, near = lamps ? lamps.filter((l) => v3.len(l.light) > 0.01).sort((a, b) => v3.dist(a.p, cam.pos) - v3.dist(b.p, cam.pos)).slice(0, 12).map((l) => [toPx(l.p), l.r / PX, l.light]) : [];
     const O = ORIGIN, ls = [...st.lights, ...lv.lights, ...near].slice(0, 12); u.u_npl = ls.length; u.u_pl = new Float32Array(48); u.u_plc = new Float32Array(36); ls.forEach(([p, r, c], i) => { u.u_pl.set([...toWorld(p), r * PX], i * 4); u.u_plc.set(c, i * 3); });
     u.u_lf = [O[0], O[2], 26, O[1] + st.lfY * PX];
-    let planet = null; const b = t / BAR; if (cam.alt > 2000) { u.u_space = smooth(9000, 17000, cam.alt); planet = this.planet(t, cam); u.u_fade = 1; if (b > 81) { u.u_pix = b < 81.25 ? 540 : b < 81.5 ? 270 : b < 81.75 ? 135 : b < 82.25 ? 87 : 43; u.u_levels = b < 81.5 ? 63 : 31; } u.u_exposure = lerp(u.u_exposure, 1.6, u.u_space); u.u_bloom = lerp(u.u_bloom, 0.05, smooth(81, 82, b)); u.u_grain *= 1 - smooth(82, 82.5, b); u.u_blurK = 0; u.u_star = 1.4 * smooth(79.2, 80.4, b) * (1 - smooth(81, 81.5, b)); }
+    let planet = null; const b = t / BAR; if (cam.alt > 2000) { u.u_space = smooth(9000, 17000, cam.alt); planet = this.planet(t, cam); u.u_fade = 1; if (b > 81) { u.u_pix = b < 81.25 ? 540 : b < 81.5 ? 270 : b < 81.75 ? 135 : b < 82.25 ? 87 : 43; u.u_levels = b < 81.5 ? 63 : 31; } u.u_exposure = lerp(u.u_exposure, lerp(3.4, 1.5, smooth(80.1, 80.9, b)), u.u_space); u.u_bloom = lerp(u.u_bloom, 0.05, smooth(81, 82, b)); u.u_grain *= 1 - smooth(82, 82.5, b); u.u_blurK = 0; u.u_star = 1.4 * smooth(79.2, 80.4, b) * (1 - smooth(81, 81.5, b)); }
     const gone = u.u_space >= 1;
     return { t, cam, u, planet, blend: planet ? 0.25 : undefined, sets: [...st.sets, ...lv.sets], model: [...O, PX], land: gone ? null : land, lamps: gone ? null : lamps, mirror: t < bar(44.6), focus: land ? { p: v3.add(heroAt(t), [18, 0, 0]), r: 48 } : lv.hero ? { p: toWorld([lv.hero[0] + 20, 24, -20]), r: 22 } : { p: O, r: 12 } };
   }
