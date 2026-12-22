@@ -1,0 +1,60 @@
+@font-face { font-family: "Big Shoulders"; font-weight: 700; font-display: block; src: url(../fonts/big-shoulders-display-latin-700-normal.woff2) format("woff2"); }
+@font-face { font-family: "Big Shoulders"; font-weight: 900; font-display: block; src: url(../fonts/big-shoulders-display-latin-900-normal.woff2) format("woff2"); }
+@font-face { font-family: "Plex Sans"; font-weight: 500; font-display: block; src: url(../../beam/fonts/plex-sans-500.woff2) format("woff2"); }
+@font-face { font-family: "Plex Sans"; font-weight: 600; font-display: block; src: url(../../beam/fonts/plex-sans-600.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 500; font-display: block; src: url(../../beam/fonts/plex-mono-500.woff2) format("woff2"); }
+@font-face { font-family: "Plex Mono"; font-weight: 600; font-display: block; src: url(../../beam/fonts/plex-mono-600.woff2) format("woff2"); }
+:root { --bg: #07080c; --fg: #f4f6fa; --soft: #b6bdcb; --dim: #7c8596; --gold: #ffb52e; --red: #ff5236; --u: min(1vh, .5625vw); --sans: "Plex Sans", system-ui, sans-serif; --mono: "Plex Mono", ui-monospace, monospace; --big: "Big Shoulders", "Plex Sans", sans-serif; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); overflow: hidden; font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+#stage { position: fixed; inset: 0; overflow: hidden; }
+#stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+button { font: inherit; }
+
+#subs { position: absolute; left: 50%; bottom: calc(50% - 50 * var(--u) + 3.4 * var(--u)); transform: translateX(-50%); width: max-content; max-width: min(92vw, 150 * var(--u)); padding: .35em .8em; border-radius: .4em; background: rgba(5, 6, 10, .82); font-size: clamp(15px, calc(3.3 * var(--u)), 34px); line-height: 1.35; text-align: center; text-wrap: balance; z-index: 4; pointer-events: none; }
+#subs:empty { display: none; }
+@media (max-aspect-ratio: 1/1) { #subs { bottom: auto; top: calc(50% + 50 * var(--u) + 12px); } }
+
+#title { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: calc(2.2 * var(--u)); text-align: center; padding: 0 16px; pointer-events: none; z-index: 3; opacity: 0; transition: opacity 1.2s ease; }
+#title.show { opacity: 1; }
+#title h1, #boot h1 { margin: 0; font-family: var(--big); font-weight: 900; font-size: clamp(44px, calc(17 * var(--u)), 190px); line-height: .92; letter-spacing: .005em; text-transform: uppercase; text-wrap: balance; }
+#title p { margin: 0; font-size: clamp(14px, calc(2.6 * var(--u)), 28px); color: var(--soft); max-width: 62ch; text-wrap: balance; }
+#titlenote { font-size: clamp(12px, calc(1.9 * var(--u)), 19px) !important; color: var(--dim) !important; }
+.links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 22px; pointer-events: auto; margin-top: calc(2 * var(--u)) !important; }
+.links a { color: var(--fg); text-underline-offset: 5px; }
+
+#boot { position: absolute; inset: 0; display: grid; place-items: center; z-index: 5; background: radial-gradient(90% 70% at 50% 45%, rgba(7, 8, 12, .62), rgba(7, 8, 12, .93)); transition: opacity .7s ease; }
+#boot.fade { opacity: 0; pointer-events: none; }
+#boot .inner { display: grid; justify-items: center; gap: clamp(14px, calc(2.8 * var(--u)), 30px); padding: 0 20px; text-align: center; }
+#boot h1 { max-width: 9ch; color: var(--fg); }
+#boot h1 em { font-style: normal; color: var(--red); }
+#bootTag { margin: 0; color: var(--soft); font-size: clamp(15px, calc(2.6 * var(--u)), 27px); max-width: 46ch; text-wrap: balance; }
+.langs { display: flex; border: 1px solid #3a4152; border-radius: 999px; overflow: hidden; }
+.langs button { min-height: 40px; font-size: 15px; padding: .45em 1.4em; background: none; color: var(--soft); border: 0; cursor: pointer; }
+.langs button.on { background: var(--fg); color: #000; }
+#loader { width: min(340px, 70vw); }
+.bar { height: 4px; background: rgba(255, 255, 255, .14); border-radius: 2px; overflow: hidden; }
+.bar span { display: block; height: 100%; width: 0; background: var(--gold); transition: width .2s; }
+#loadtext { margin: 10px 0 0; font-size: 14px; color: var(--soft); }
+#start, #replay { font-weight: 600; font-size: clamp(17px, calc(2.6 * var(--u)), 26px); padding: .7em 1.7em; color: #130d00; background: var(--gold); border: 0; border-radius: 999px; cursor: pointer; }
+#start:hover, #start:focus-visible, #replay:hover, #replay:focus-visible { background: #fff; outline: none; }
+#bootHint { margin: 0; color: var(--dim); font-size: 14px; }
+
+#bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(980px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(12, 14, 20, .84); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 10; transition: opacity .5s ease, transform .5s ease; font-family: var(--mono); font-size: 14px; }
+#bar.idle { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }
+#bar button { background: none; border: 0; color: #fff; font-size: 17px; cursor: pointer; width: 38px; height: 38px; border-radius: 8px; display: grid; place-items: center; font-family: inherit; }
+#bar button.txt { font-size: 13px; font-weight: 600; }
+#bar button.off { opacity: .4; }
+#bar button:hover, #bar button:focus-visible { background: rgba(255, 255, 255, .16); outline: none; }
+#clock { white-space: nowrap; color: #c8cede; min-width: 98px; text-align: right; }
+#scrub { position: relative; flex: 1; height: 38px; cursor: pointer; touch-action: none; }
+#track { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: rgba(255, 255, 255, .2); border-radius: 2px; }
+#fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--gold); border-radius: 2px; }
+#knob { position: absolute; top: 50%; width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 50%; background: #fff; left: 0; }
+#marks { position: absolute; inset: 0; pointer-events: none; }
+#marks i { position: absolute; top: 50%; width: 2px; height: 12px; margin-top: -6px; background: rgba(255, 255, 255, .5); }
+#tip { position: absolute; bottom: 42px; transform: translateX(-50%); white-space: nowrap; background: rgba(0, 0, 0, .9); padding: 4px 8px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .15s; pointer-events: none; }
+#scrub:hover #tip { opacity: 1; }
+@media (max-width: 560px) { #bar { gap: 2px; padding: 5px 6px; bottom: 8px; } #clock { display: none; } }
+@media (max-height: 430px) { #boot h1 { font-size: 44px; max-width: none; } }

@@ -1,6 +1,6 @@
 # Films computed in the browser
 
-Five films that render live in the browser. No video files: every picture is computed by code while you watch.
+Six films that render live in the browser. No video files: every picture is computed by code while you watch.
 
 **▶ Watch them: https://rdmueller.github.io/retro-video-demo-new/**
 
@@ -10,10 +10,45 @@ Five films that render live in the browser. No video files: every picture is com
 | [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
 | [`resolution/` — RESOLUTION](https://rdmueller.github.io/retro-video-demo-new/resolution/) | Claude Opus 5.6 | The same prompt, a third take: one unbroken camera shot. A single lit square doubles until nobody sees the squares, and from far enough away the planet is one square again. |
 | [`nextpoint/` — NEXT POINT WINS](https://rdmueller.github.io/retro-video-demo-new/nextpoint/) | Claude Opus 5.6 | The same prompt, a fourth take, this time a story: a father, a daughter and one match that takes fifty years. Every era looks the way it did then. |
+| [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the trick with which each of them fools your eye. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
-The first four films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
-The fifth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+The first five films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
+The sixth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+
+## TEN BEAUTIFUL LIES — how ten classics fool your eye
+
+No machine could do what its games seem to show. So the people who built them cheated. In the dark each game runs as you remember it; then the light goes on, and the trick stands on the table as a model.
+
+| Year | Game | The lie | What is really going on | Source |
+|------|------|---------|-------------------------|--------|
+| 1972 | Pong | There is no ball | No processor, no program. The ball is a counter that runs slightly out of step with the television. | [IEEE Spectrum](https://spectrum.ieee.org/pong), [Falstad](https://www.falstad.com/pong/) |
+| 1978 | Space Invaders | Nobody programmed the panic | One invader moves per picture. Fewer invaders, shorter rounds. | [Computer Archeology](https://www.computerarcheology.com/Arcade/SpaceInvaders/) |
+| 1980 | Pac-Man | There is no plan | Four target squares, and at every crossing the exit that is nearest to them. | [The Pac-Man Dossier](https://pacman.holenet.info/) |
+| 1984 | Tetris | Nothing falls | A table of 10 × 20. Erase, test, write one row lower. | [Tetris Wiki](https://tetris.wiki/Tetris_(Electronika_60)) |
+| 1985 | Super Mario Bros. | The road is a belt | 40 KB: the bush is a green cloud. The level is a loop two screens long, repainted where nobody looks. | [Iwata Asks](https://www.nintendo.co.uk/Iwata-Asks/Super-Mario-Bros-25th-Anniversary/Vol-5-Original-Super-Mario-Developers/4-Designing-Levels-Together/4-Designing-Levels-Together-212908.html) |
+| 1992 | Super Mario Kart | The road is flat | One picture, turned and scaled anew for every line of the screen. | [SNESdev Wiki](https://snes.nesdev.org/wiki/Mode_7_transform) |
+| 1993 | Doom | The building is a floor plan | Walls are lines with a floor and a ceiling height. A tree of cuts gives the order from near to far. | [Doom Wiki](https://doomwiki.org/wiki/Doom_rendering_engine) |
+| 1996 | Super Mario 64 | The ball is cardboard | Iron balls and trees are flat pictures that always turn towards you. | [Super Mario Wiki](https://www.mariowiki.com/Gallery:Super_Mario_64) |
+| 2001 | Grand Theft Auto III | The city is a bubble | Only the blocks around you exist. Five per cent more drag gave the disc time to deliver the rest. | [GamesRadar](https://gamesradar.com/games/grand-theft-auto/gta-3-dev-says-that-the-open-world-games-hardest-technical-challenge-was-partially-solved-with-careful-city-planning-and-some-extra-windy-weather), [Hackaday](https://hackaday.com/2024/04/27/how-additional-aerodynamic-drag-helped-make-gta-iii-work-on-ps2) |
+| 2022 | The Witcher 3 (new version) | The pixels are guessed | With every trick switched on, seven of eight pixels come from a neural network. | [NVIDIA](https://www.nvidia.com/en-us/geforce/news/dlss3-ai-powered-neural-graphics-innovations/) |
+
+### How it is made
+
+- **The tricks are real.** The film does what it explains: a circuit of counters for 1972, one invader per picture, four ghosts with their four rules, a map turned line by line, a floor plan cut into a tree of 25 pieces, a meadow with cardboard trees. The model on the table and the picture on the screen read the same data.
+- **The pictures are new.** The games are named, their figures and graphics are not used. Everything is drawn for this film in the style of its time.
+- **The narration drives the clock.** `lies/js/script.js` holds the text in both languages with cue marks, as in the explainer. Every event hangs on a cue, so switching language keeps your place.
+- **One tune for ten machines.** In the dark each machine plays with what it had: three tones, four notes, two pulses and a triangle. When the light goes on, a small band takes over. The music is computed chapter by chapter while the film runs, and game sounds come from the same simulation as the picture.
+
+```
+lies/js/script.js          narration in two languages, with cues
+lies/js/scenes/            one file per game, and the wall of ten screens
+lies/js/gfx/studio.js      the studio: lamp, shadows, glowing screens
+lies/js/gfx/little.js      a small 3D machine for the pictures of 1996 and 2001
+lies/js/gfx/fjord.js       the open world of today: the island of RESOLUTION
+lies/js/heard.js           what can be heard of the games
+lies/js/score.js           the music
+```
 
 ## NEXT POINT WINS — a match that takes fifty years
 
@@ -175,7 +210,7 @@ fable/js/audio/             synthesizer, score, audio engine
 | `N` / `P` | Next / previous era |
 | `F` | Fullscreen |
 | `M` | Mute |
-| `L` / `C` | Explainer only: switch language / subtitles |
+| `L` / `C` | The two narrated films: switch language / subtitles |
 
 ## Run it locally
 
@@ -189,9 +224,10 @@ Then open http://localhost:8000. Add `?t=SECONDS` to a film's URL to render a si
 
 ## Credits
 
-Everything is original and procedural: no sprites, models, textures, fonts or samples from existing games. The scenes pay homage to genres and techniques, not to specific titles.
+Everything is original and procedural: no sprites, models, textures, fonts or samples from existing games. TEN BEAUTIFUL LIES names ten games to explain their technique; its figures and graphics are new drawings, and the names belong to their owners. The scenes of the other films pay homage to genres and techniques, not to specific titles.
 
 - [three.js](https://threejs.org/) (MIT license, see `vendor/THREE-LICENSE`). The first film also uses its `Sky`, `Water` and `Lensflare` add-ons.
 - The first film loads fonts from Google Fonts. The other films have no external requests.
 - NEXT POINT WINS uses [Newsreader](https://github.com/productiontype/Newsreader) (SIL Open Font License, see `nextpoint/fonts/LICENSE`).
-- NEXT POINT WINS, RESOLUTION and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
+- TEN BEAUTIFUL LIES uses [Big Shoulders](https://github.com/xotypeco/big_shoulders) (SIL Open Font License, see `lies/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/).
+- TEN BEAUTIFUL LIES, NEXT POINT WINS, RESOLUTION and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
