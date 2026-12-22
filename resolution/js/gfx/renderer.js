@@ -26,7 +26,7 @@ export class Renderer {
   init() { this.sky.init(); }
   resize(w, h) {                                    // w, h: render resolution
     w = Math.round(w); h = Math.round(h); if (this.w === w && this.h === h) return;
-    const gl = this.gl; for (const t of this.targets || []) t.free();
+    const gl = this.gl; for (const t of this.targets || []) t.free(); for (const k of ['t_refl', 't_d', 't_g0', 't_g1', 't_vel', 't_ao', 't_lit']) this.P.shared[k] = this.black;
     this.w = w; this.h = h; const w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2), t = this.targets = [], mk = (...a) => { const x = target(gl, ...a); t.push(x); return x; };
     this.gb = mk(w, h, ['rgba8', 'rgba16f', 'rg16f'], { depth: 'd32f', filter: 'nearest' }); this.ao0 = mk(w2, h2, ['rg16f']); this.ao1 = mk(w2, h2, ['rg16f']); this.lt = mk(w, h, ['rgba16f']); this.cp = mk(w, h, ['rgba16f']);
     this.hist = [mk(w, h, ['rgba16f', 'rg16f']), mk(w, h, ['rgba16f', 'rg16f'])]; this.cc = mk(w2, h2, ['rgba16f']); this.df = mk(w2, h2, ['rgba16f']); this.cl = mk(w2, h2, ['rgba16f']);

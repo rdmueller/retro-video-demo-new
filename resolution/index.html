@@ -1,1 +1,47 @@
-<!doctype html><html><head><meta charset="utf-8"><title>RESOLUTION</title><style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body><canvas id="screen"></canvas><script type="module" src="js/main.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>RESOLUTION · Fifty years of video games in one shot</title>
+  <meta name="description" content="A real-time film in one unbroken shot: from a single lit square in 1972 to an open world, and back to a single square. Computed live in your browser, sound included.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23fff'/%3E%3C/svg%3E">
+  <link rel="preload" href="../beam/fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/film.css">
+</head>
+<body>
+  <main id="stage">
+    <canvas id="screen"></canvas>
+    <div id="hud" aria-live="polite">
+      <div id="caption"><b></b><strong></strong><span></span></div>
+      <div id="count" aria-hidden="true"><b></b><span></span></div>
+    </div>
+
+    <section id="cover">
+      <div id="dot"></div>
+      <h1>RESOLUTION</h1>
+      <p id="tag">Fifty years of video games in one unbroken shot.</p>
+      <div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"></div>
+      <p id="step">Raising the island</p>
+      <button id="start" type="button" hidden>Play</button>
+      <p id="meta">3:06 · sound on · every picture and every note computed live</p>
+    </section>
+
+    <section id="end" hidden>
+      <h2>RESOLUTION</h2>
+      <p><button id="again" type="button">Play again</button><a href="../">The other films</a></p>
+    </section>
+
+    <nav id="bar" hidden>
+      <button id="play" type="button" aria-label="Pause"><svg viewBox="0 0 16 16"><path class="pa" d="M3 2h4v12H3zM9 2h4v12H9z"/><path class="pl" d="M4 2l10 6-10 6z"/></svg></button>
+      <div id="scrub" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0"><div id="marks"></div><output id="tip"></output></div>
+      <span id="clock"></span>
+      <button id="mute" type="button" aria-label="Mute"><svg viewBox="0 0 16 16"><path d="M1 6h3l4-4v12l-4-4H1z"/><path class="on" d="M10 5.2a4 4 0 010 5.6M12 3a7 7 0 010 10" fill="none" stroke="currentColor" stroke-width="1.4"/><path class="off" d="M10.5 6l4 4m0-4l-4 4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>
+      <button id="full" type="button" aria-label="Fullscreen"><svg viewBox="0 0 16 16"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+    </nav>
+  </main>
+  <noscript>This film is computed live and needs JavaScript and WebGL 2.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

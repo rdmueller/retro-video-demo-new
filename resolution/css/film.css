@@ -1,0 +1,67 @@
+@font-face { font-family: Plex Mono; font-weight: 400; src: url(../../beam/fonts/plex-mono-400.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Plex Mono; font-weight: 500; src: url(../../beam/fonts/plex-mono-500.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Plex Sans; font-weight: 400; src: url(../../beam/fonts/plex-sans-400.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Plex Sans; font-weight: 600; src: url(../../beam/fonts/plex-sans-600.woff2) format('woff2'); font-display: swap; }
+:root { --mono: 'Plex Mono', ui-monospace, Menlo, Consolas, monospace; --sans: 'Plex Sans', system-ui, sans-serif; --dim: #9aa0ad; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden; font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
+/* the stage follows the window between 16:10 and 21:9 */
+#stage { position: absolute; inset: 0; margin: auto; width: min(100vw, 100vh * 2.33); height: min(100vh, 100vw / 1.6); width: min(100dvw, 100dvh * 2.33); height: min(100dvh, 100dvw / 1.6); container-type: size; background: #000; overflow: hidden; }
+#stage.idle { cursor: none; }
+#screen { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* ---------- captions and counter ---------- */
+#hud { position: absolute; inset: 0; pointer-events: none; text-shadow: 0 0 1px #0009, 0 1px 14px #0008; transition: opacity .5s; }
+#caption { position: absolute; left: 4.4cqw; bottom: 9cqh; display: grid; gap: .7cqh; opacity: 0; transform: translateY(1.2cqh); transition: opacity .7s ease, transform .9s cubic-bezier(.2, .7, .2, 1); }
+#caption.on { opacity: 1; transform: none; }
+#caption b { font: 500 clamp(24px, 7.4cqh, 84px)/1 var(--mono); letter-spacing: -.045em; }
+#caption strong { font-weight: 600; font-size: clamp(14px, 3.1cqh, 34px); line-height: 1.15; }
+#caption span { font-size: clamp(12px, 2.4cqh, 27px); line-height: 1.3; color: #ffffffd9; max-width: 34em; }
+#caption :empty { display: none; }
+#count { position: absolute; right: 4.4cqw; bottom: 9cqh; text-align: right; opacity: 0; transition: opacity .8s; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#count.on { opacity: .92; }
+#count b { display: block; font-weight: 500; font-size: clamp(14px, 3.1cqh, 34px); line-height: 1.15; }
+#count span { font-size: clamp(11px, 1.9cqh, 21px); color: #ffffffbf; }
+
+/* ---------- cover: the first frame of the film with its title ---------- */
+#cover, #end { position: absolute; inset: 0; text-align: center; }
+#cover { background: #000; transition: opacity .5s ease; }
+#cover.gone { opacity: 0; pointer-events: none; }
+#dot { position: absolute; left: 50%; top: 50%; width: 2.33cqh; height: 2.33cqh; margin: -1.165cqh; background: #fff; box-shadow: 0 0 6cqh #ffffff30; }
+h1, h2 { position: absolute; left: 0; right: 0; top: 20cqh; margin: 0; font: 500 clamp(26px, min(9cqh, 9cqw), 110px)/1 var(--mono); letter-spacing: .2em; text-indent: .2em; }
+#tag { position: absolute; left: 16px; right: 16px; top: 33cqh; margin: 0; color: #c8ccd6; font-size: clamp(13px, 2.7cqh, 28px); }
+#load { position: absolute; left: 50%; top: 68cqh; transform: translateX(-50%); display: flex; gap: .7cqh; }
+#load i { width: 1.4cqh; height: 1.4cqh; background: #fff; opacity: .14; transition: opacity .2s; }
+#load i.on { opacity: 1; }
+#step { position: absolute; left: 0; right: 0; top: 72cqh; margin: 0; font: 400 clamp(11px, 2cqh, 20px) var(--mono); color: var(--dim); }
+#start { position: absolute; left: 50%; top: 66cqh; transform: translateX(-50%); padding: .55em 2.1em .6em; background: #fff; color: #000; font: 500 clamp(16px, 3cqh, 32px) var(--mono); }
+#start:hover, #again:hover { background: #ffd58a; }
+#meta { position: absolute; left: 16px; right: 16px; bottom: 6cqh; margin: 0; font: 400 clamp(11px, 1.9cqh, 19px) var(--mono); color: var(--dim); }
+#cover.error #load, #cover.error #start { display: none; }
+#cover.error #step { color: #ffb0a0; font-size: clamp(13px, 2.4cqh, 24px); padding: 0 20px; }
+#end { animation: in 1.4s ease both; }
+#end p { position: absolute; left: 0; right: 0; top: 66cqh; margin: 0; display: flex; gap: 2em; justify-content: center; align-items: center; font: 400 clamp(13px, 2.4cqh, 24px) var(--mono); }
+#again { padding: .55em 1.6em .6em; background: #fff; color: #000; font-weight: 500; }
+#end a { color: #fff; text-underline-offset: .3em; }
+@keyframes in { from { opacity: 0; } }
+
+/* ---------- controls ---------- */
+#bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 16px; padding: 26px 4.4cqw 14px; background: linear-gradient(transparent, #000a); transition: opacity .35s; }
+.idle #bar { opacity: 0; pointer-events: none; }
+#bar button { width: 24px; height: 32px; display: grid; place-items: center; opacity: .85; }
+#bar button:hover { opacity: 1; }
+#bar svg { width: 16px; height: 16px; fill: currentColor; display: block; }
+#play .pl, .paused #play .pa, #mute .off, .muted #mute .on { display: none; }
+.paused #play .pl, .muted #mute .off { display: block; }
+#clock { font: 400 13px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#scrub { position: relative; flex: 1; height: 32px; cursor: pointer; touch-action: none; }
+#marks { position: absolute; inset: 14px 0; display: flex; gap: 3px; }
+#marks i { height: 4px; background: linear-gradient(90deg, #fff var(--f, 0%), #ffffff45 var(--f, 0%)); transition: height .15s, margin .15s; }
+#marks i.over { height: 8px; margin-top: -2px; }
+#tip { position: absolute; bottom: 32px; transform: translateX(-50%); padding: 4px 9px; background: #000c; font: 400 12px/1.4 var(--mono); white-space: nowrap; opacity: 0; pointer-events: none; }
+#scrub:hover #tip { opacity: 1; }
+@media (max-width: 640px) { #bar { gap: 12px; padding: 20px 14px 8px; } #meta { font-size: 10.5px; } }
+@media (prefers-reduced-motion: reduce) { #caption, #count, #cover { transition: none; } }

@@ -34,8 +34,8 @@ export class Film {
       { t: bar(4), p: [-12, 150, 60], a: [0, 0, 0], fov: 20, up: 0.6, ap: 0.1 },
       { t: bar(5), p: [-20, 17, 37], a: B([0, 1, 0], 0.3), fov: 40, ap: 0.25, f: ball },
       { t: bar(6.4), p: [-40, 4.6, 13], a: B([6, 1.5, 0], 0.55), fov: 40, ap: 0.28, f: ball },
-      { t: bar(8.2), p: B([-9, 5.4, 21], 0.72), a: B([2, 1.0, -1], 0.92), fov: 42, ap: 0.24, f: ball },
-      { t: bar(9.9), p: B([25, 4.0, 14], 0.5), a: B([-2, 1.2, 0], 0.88), fov: 42, ap: 0.26, f: ball },
+      { t: bar(8.2), p: B([0, 9.5, 0], 0.6, [-7, 0, 25]), a: B([0, 0.5, 0], 0.85, [0, 0, -3]), fov: 46, ap: 0.16, f: ball },
+      { t: bar(9.9), p: B([0, 5.2, 0], 0.55, [18, 0, 21]), a: B([0, 1.0, 0], 0.88), fov: 46, ap: 0.18, f: ball },
       { t: bar(11.4), p: [36, 9, 44], a: (t) => v3.mix([0, 6, 0], ballSoft(t, 0.4), 0.7), fov: 42, ap: 0.2 },
       { t: bar(12.5), p: [8, 34, 66], a: [0, 43, 0], fov: 40, ap: 0.15 },
       { t: bar(13.7), p: [-46, 52, 62], a: [0, 44, 0], fov: 42, ap: 0.12 },
@@ -103,7 +103,7 @@ export class Film {
     const b = t / BAR, new_ = smooth(52.8, 56, b), o = { u_waterY: lerp(ORIGIN[1], 0, smoother(44.2, 47.4, b)), u_waterStyle: 1 - smooth(53, 55.4, b), u_skyFlat: 1 - smooth(53.2, 56.4, b), u_flat: lerp(0.22, 0, new_), u_apMix: smooth(53.5, 57, b), u_land: smooth(52, 54, b), u_sunDisc: smooth(54, 56, b), u_rippleAmp: 0.30, u_cloudShade: 0.5 * smooth(56, 60, b), u_cloudOn: smooth(54.5, 57, b) };
     const p90 = smooth(44, 46.6, b); o.u_skyA = v3.mix([0.06, 0.05, 0.30], [0.05, 0.22, 0.85], p90); o.u_skyB = v3.mix([1.35, 0.55, 0.32], [0.46, 0.76, 1.08], p90); o.u_waterC = v3.mix([0.05, 0.06, 0.14], v3.mix([0.05, 0.22, 0.40], [0.010, 0.045, 0.060], new_), p90); o.u_ambFlat = v3.mix([0.42, 0.34, 0.46], [0.36, 0.42, 0.52], p90);
     const far = lerp(1150, 30000, Math.pow(smooth(52.4, 57, b), 3)); o.u_fog = new_ < 1 ? [far * lerp(0.42, 0.16, smooth(52, 53, b)), far] : [0, 0]; o.u_fogC = o.u_skyB; o.u_bands = lerp(26, 0, 0);
-    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.22 * smooth(55, 57, b); o.u_hazeL = 0; o.u_exposure = lerp(1, lerp(1.0, 2.0, new_) * lerp(1, 1.9, smooth(73.5, 77, b)), p90);
+    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.22 * smooth(55, 57, b); o.u_hazeL = 0; o.u_rays = 0.26 * smooth(56, 59, b) * (1 - smooth(75.2, 76.2, b)); o.u_raysC = v3.mix([1.0, 0.86, 0.66], [1.0, 0.56, 0.26], smooth(60, 73, b)); o.u_exposure = lerp(1, lerp(1.0, 2.0, new_) * lerp(1, 1.9, smooth(73.5, 77, b)), p90);
     return o;
   }
   // one night passes over the planet while it shrinks: dusk, city lights, morning
@@ -129,7 +129,7 @@ export class Film {
     const lamps = land && t > T.poly ? this.world.lamps(t, land.glow) : null, near = lamps ? lamps.filter((l) => v3.len(l.light) > 0.01).sort((a, b) => v3.dist(a.p, cam.pos) - v3.dist(b.p, cam.pos)).slice(0, 12).map((l) => [toPx(l.p), l.r / PX, l.light]) : [];
     const O = ORIGIN, ls = [...st.lights, ...lv.lights, ...near].slice(0, 12); u.u_npl = ls.length; u.u_pl = new Float32Array(48); u.u_plc = new Float32Array(36); ls.forEach(([p, r, c], i) => { u.u_pl.set([...toWorld(p), r * PX], i * 4); u.u_plc.set(c, i * 3); });
     u.u_lf = [O[0], O[2], 26, O[1] + st.lfY * PX];
-    let planet = null; const b = t / BAR; if (cam.alt > 2000) { u.u_space = smooth(9000, 17000, cam.alt); planet = this.planet(t, cam); u.u_fade = 1; if (b > 81) { u.u_pix = b < 81.25 ? 540 : b < 81.5 ? 270 : b < 81.75 ? 135 : b < 82.25 ? 87 : 43; u.u_levels = b < 81.5 ? 63 : 31; } u.u_exposure = lerp(u.u_exposure, lerp(3.4, 1.5, smooth(80.1, 80.9, b)), u.u_space); u.u_bloom = lerp(u.u_bloom, 0.05, smooth(81, 82, b)); u.u_grain *= 1 - smooth(82, 82.5, b); u.u_blurK = 0; u.u_star = 1.4 * smooth(79.2, 80.4, b) * (1 - smooth(81, 81.5, b)); }
+    let planet = null; const b = t / BAR; if (cam.alt > 2000) { u.u_space = smooth(9000, 17000, cam.alt); planet = this.planet(t, cam); u.u_fade = 1; if (b > 81) { u.u_pix = b < 81.25 ? 540 : b < 81.5 ? 270 : b < 81.75 ? 135 : b < 82.25 ? 87 : 43; u.u_levels = b < 81.5 ? 63 : 31; } u.u_exposure = lerp(u.u_exposure, lerp(3.4, 1.5, smooth(80.1, 80.9, b)), u.u_space); u.u_bloom = lerp(u.u_bloom, 0, smooth(81, 82.2, b)); u.u_grain *= 1 - smooth(82, 82.5, b); u.u_blurK = 0; u.u_star = 1.4 * smooth(79.2, 80.4, b) * (1 - smooth(81, 81.5, b)); }
     const gone = u.u_space >= 1;
     return { t, cam, u, planet, blend: planet ? 0.25 : undefined, sets: [...st.sets, ...lv.sets], model: [...O, PX], land: gone ? null : land, lamps: gone ? null : lamps, mirror: t < bar(44.6), focus: land ? { p: v3.add(heroAt(t), [18, 0, 0]), r: 48 } : lv.hero ? { p: toWorld([lv.hero[0] + 20, 24, -20]), r: 22 } : { p: O, r: 12 } };
   }

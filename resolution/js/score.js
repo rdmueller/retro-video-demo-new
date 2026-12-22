@@ -9,11 +9,15 @@ const THEME = [[[0, 69, 1], [1, 74, 1], [2, 76, 1.5], [3.5, 78, 0.5]], [[0, 76, 
 const CH = [[38, [62, 66, 69, 76]], [37, [61, 64, 69, 73]], [35, [59, 62, 66, 69]], [31, [59, 62, 67, 69]], [42, [62, 66, 69, 74]], [43, [62, 67, 71, 74]], [45, [62, 64, 69, 74]], [45, [61, 64, 69, 76]]];
 const MIN = [[35, [59, 62, 66, 73]], [31, [59, 62, 67, 74]], [38, [57, 62, 66, 69]], [33, [57, 61, 64, 71]], [35, [59, 62, 66, 74]], [31, [59, 62, 66, 71]], [40, [59, 64, 67, 71]], [33, [57, 62, 64, 69]]];
 
-export function render(SR, cue, tick = () => {}) {
-  const N = Math.ceil((DURATION + 0.02) * SR), L = new Float32Array(N), R = new Float32Array(N), VL = new Float32Array(N), VR = new Float32Array(N), DL = new Float32Array(N), rnd = rng(77), NOI = new Float32Array(1 << 17); for (let i = 0; i < NOI.length; i++) NOI[i] = rnd() * 2 - 1;
+// The film is long and the listener is waiting: three workers play one part each, the hall included.
+export const PARTS = [[-1, bar(43.9)], [bar(43.9), bar(60.9)], [bar(60.9), 1e9]];
+export const LENGTH = (SR) => Math.ceil((DURATION + 0.02) * SR);
+
+export function play(SR, cue, [from, to], tick = () => {}) {
+  const A0 = Math.max(0, Math.floor(from * SR)), N = Math.min(LENGTH(SR), Math.ceil((to + 24) * SR)) - A0, L = new Float32Array(N), R = new Float32Array(N), VL = new Float32Array(N), VR = new Float32Array(N), DL = new Float32Array(N), rnd = rng(77), NOI = new Float32Array(1 << 17); for (let i = 0; i < NOI.length; i++) NOI[i] = rnd() * 2 - 1;
   const blep = (p, d) => (p < d ? ((p /= d), p + p - p * p - 1) : p > 1 - d ? ((p = (p - 1) / d), p * p + p + p + 1) : 0);
   // one voice: f(i, t) gives a sample; pan -1..1, v send to the hall, d send to the echo
-  const voice = (t0, dur, vol, pan, v, d, f) => { const a = Math.max(0, Math.round(t0 * SR)), n = Math.min(N - a, Math.round(dur * SR)), gl = vol * Math.cos((pan + 1) * Math.PI / 4) * 1.2, gr = vol * Math.sin((pan + 1) * Math.PI / 4) * 1.2; for (let i = 0; i < n; i++) { const s = f(i, i / SR), l = s * gl, r = s * gr; L[a + i] += l; R[a + i] += r; if (v) { VL[a + i] += l * v; VR[a + i] += r * v; } if (d) DL[a + i] += s * vol * d; } };
+  const voice = (t0, dur, vol, pan, v, d, f) => { if (t0 < from || t0 >= to) return; const a = Math.max(0, Math.round(t0 * SR) - A0), n = Math.min(N - a, Math.round(dur * SR)), gl = vol * Math.cos((pan + 1) * Math.PI / 4) * 1.2, gr = vol * Math.sin((pan + 1) * Math.PI / 4) * 1.2; for (let i = 0; i < n; i++) { const s = f(i, i / SR), l = s * gl, r = s * gr; L[a + i] += l; R[a + i] += r; if (v) { VL[a + i] += l * v; VR[a + i] += r * v; } if (d) DL[a + i] += s * vol * d; } };
   const env = (t, dur, a, r) => Math.min(1, t / a) * (t > dur - r ? Math.max(0, (dur - t) / r) : 1);
   const lp = () => { let a = 0, b = 0, g = 0, k = 1, c = 1, n = 0; return (x, fc, q = 0.7) => { if ((n++ & 15) === 0) { g = Math.tan(Math.PI * Math.min(fc, SR * 0.45) / SR); k = 1 / q; c = 1 / (1 + g * (g + k)); } const h = (x - (k + g) * a - b) * c, bp = g * h + a, l = g * bp + b; a = g * h + bp; b = g * bp + l; lp.bp = bp; lp.hp = h; return l; }; };
 
@@ -111,6 +115,12 @@ export function render(SR, cue, tick = () => {}) {
   // ---------- echo, hall, sum ----------
   const dl = Math.round(BEAT * 0.75 * SR); { const e = new Float32Array(N); let z = 0; for (let i = dl; i < N; i++) { z += 0.35 * (DL[i - dl] + e[i - dl] * 0.42 - z); e[i] = z; } for (let i = 0; i < N; i++) { const s = e[i], o = i >= dl ? e[i - dl] : 0; L[i] += s * 0.75; R[i] += o * 0.55 + s * 0.2; VL[i] += s * 0.25; VR[i] += o * 0.25; } }
   tick(0.91); { const D = [1557, 1617, 1491, 1422, 1277, 1356, 1188, 1116].map((v) => Math.round(v * 1.9 * SR / 44100)), B = D.map((d) => new Float32Array(d)), z = new Float64Array(8), ix = new Int32Array(8), o = new Float64Array(8), PD = Math.round(0.022 * SR), G = D.map((d) => Math.pow(10, -3 * d / SR / 3.1)); let hl = 0, hr = 0; for (let i = 0; i < N; i++) { const l = i >= PD ? VL[i - PD] : 0, r = i >= PD ? VR[i - PD] : 0; let sum = 0; for (let k = 0; k < 8; k++) { const x = B[k][ix[k]]; z[k] += 0.62 * (x - z[k]); o[k] = z[k] * G[k]; sum += o[k]; } sum *= 0.25; for (let k = 0; k < 8; k++) { B[k][ix[k]] = (k & 1 ? r : l) + o[k] - sum; if (++ix[k] >= D[k]) ix[k] = 0; } const a = (o[0] - o[2] + o[4] - o[6]) * 0.42, c = (o[1] - o[3] + o[5] - o[7]) * 0.42; hl += 0.012 * (a - hl); hr += 0.012 * (c - hr); L[i] += a - hl; R[i] += c - hr; } }
-  tick(0.96); { let e = 0, g = 1; const at = 1 - Math.exp(-1 / (0.006 * SR)), re = 1 - Math.exp(-1 / (0.22 * SR)), K = 1.55; let xl = 0, xr = 0, yl = 0, yr = 0, sl = 0, sr = 0; const sh = 1 - Math.exp(-TAU * 2600 / SR); for (let i = 0; i < N; i++) { yl = L[i] - xl + 0.9988 * yl; xl = L[i]; yr = R[i] - xr + 0.9988 * yr; xr = R[i]; sl += sh * (yl - sl); sr += sh * (yr - sr); let l = (yl + 0.55 * (yl - sl)) * K, r = (yr + 0.55 * (yr - sr)) * K; const p = Math.max(Math.abs(l), Math.abs(r)); e += (p - e) * (p > e ? at : re); g = e > 0.42 ? Math.pow(e / 0.42, -0.42) : 1; l *= g; r *= g; const s = (x) => (Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((Math.abs(x) - 0.6) / 0.28))); const f = i > N - SR * 0.4 ? (N - i) / (SR * 0.4) : 1; L[i] = s(l) * f; R[i] = s(r) * f; } }
-  tick(1); return [L, R];
+  tick(1); return { at: A0, l: L, r: R };
+}
+
+// sum of the parts, then loudness: a slow hand on the fader and a soft ceiling
+export function master(SR, parts) {
+  const N = LENGTH(SR), L = new Float32Array(N), R = new Float32Array(N); for (const q of parts) for (let i = 0; i < q.l.length; i++) { L[q.at + i] += q.l[i]; R[q.at + i] += q.r[i]; }
+  { let e = 0, g = 1; const at = 1 - Math.exp(-1 / (0.006 * SR)), re = 1 - Math.exp(-1 / (0.22 * SR)), K = 1.55; let xl = 0, xr = 0, yl = 0, yr = 0, sl = 0, sr = 0; const sh = 1 - Math.exp(-TAU * 2600 / SR); for (let i = 0; i < N; i++) { yl = L[i] - xl + 0.9988 * yl; xl = L[i]; yr = R[i] - xr + 0.9988 * yr; xr = R[i]; sl += sh * (yl - sl); sr += sh * (yr - sr); let l = (yl + 0.55 * (yl - sl)) * K, r = (yr + 0.55 * (yr - sr)) * K; const p = Math.max(Math.abs(l), Math.abs(r)); e += (p - e) * (p > e ? at : re); g = e > 0.42 ? Math.pow(e / 0.42, -0.42) : 1; l *= g; r *= g; const s = (x) => (Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((Math.abs(x) - 0.6) / 0.28))); const f = i > N - SR * 0.4 ? (N - i) / (SR * 0.4) : 1; L[i] = s(l) * f; R[i] = s(r) * f; } }
+  return [L, R];
 }

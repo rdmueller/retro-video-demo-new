@@ -76,7 +76,7 @@ in vec2 uv; out vec4 o;
 uniform sampler2D t_lit, t_refl, t_cloud, t_waves, t_tsh, t_land, t_hmap; uniform float u_waterY, u_plane, u_floor, u_time, u_sunOn, u_apMix, u_skyFlat, u_bands, u_hazeL, u_cloudOn, u_waterStyle, u_land, u_star, u_exposure, u_haze, u_rippleAmp, u_sunDisc; uniform vec3 u_skyA, u_skyB, u_fogC, u_waterC; uniform vec2 u_fog;
 vec3 flatSky(vec3 d){ float y = sat(d.y * 1.6 + 0.03); y = u_bands > 0.0 ? (floor(y * u_bands) + 0.5) / u_bands : y; return mix(u_skyB, u_skyA, y); }
 vec3 skyAt(vec3 d, bool disc){ vec3 s = vec3(0.0);
-  if (u_sunOn > 0.0){ s = skyLut(d); if (disc){ float c = dot(d, u_sun); vec3 T = transmittance(RG + max(u_alt, 0.002), d.y) * step(0.0, d.y + 0.004); s += T * u_sunI * u_sunDisc * (smoothstep(0.99992, 0.99996, c) * 900.0 + pow(sat(c), 1800.0) * 1.3); } s *= u_sunOn; }
+  if (u_sunOn > 0.0){ s = skyLut(d); if (disc){ float c = dot(d, u_sun); vec3 T = transmittance(RG + max(u_alt, 0.002), d.y) * step(0.0, d.y + 0.004); s += T * u_sunI * u_sunDisc * (smoothstep(0.99992, 0.99996, c) * 900.0 + pow(sat(c), 2600.0) * 3.2 + pow(sat(c), 420.0) * 0.55 + pow(sat(c), 60.0) * 0.10); } s *= u_sunOn; }
   if (u_star > 0.0) s += stars(d) * u_star * smoothstep(-0.02, 0.2, d.y + u_alt * 0.02);
   return mix(s, flatSky(d), u_skyFlat); }
 vec3 waveN(vec2 p, float dist){ vec2 q = p * 0.021, t = u_time * vec2(0.013, 0.009); float fade = 1.0 / (1.0 + dist * 0.004); vec2 g = texture(t_waves, q + t).xy * 0.55 + texture(t_waves, q.yx * 2.7 - t * 1.9 + 0.3).yx * 0.45 + texture(t_waves, q * 7.1 + t.yx * 4.0).xy * 0.42 + texture(t_waves, q.yx * 0.23 + t * 0.4).yx * 0.35; g *= u_rippleAmp * (0.35 + 0.65 * fade); return normalize(vec3(-g.x, 1.0, -g.y)); }
@@ -161,7 +161,7 @@ void main(){
   if (u_pix <= 0.0 && dot(v * u_res, v * u_res) > 1.0){ c = vec3(0.0); for (int i = 0; i < 9; i++) c += fetch(q + v * ((float(i) + n) / 9.0 - 0.5)); c /= 9.0; }
   else if (u_ca > 0.0 && u_pix <= 0.0){ vec2 e = (q - 0.5) * u_ca * dot(q - 0.5, q - 0.5); c = vec3(fetch(q + e).r, fetch(q).g, fetch(q - e).b); } else c = fetch(q);
   c = mix(c, textureLod(t_bloom, q, 0.0).rgb, u_bloom);
-  if (u_rays > 0.0){ vec2 dl = (u_sunS - q) / 28.0, s = q + dl * n; float a = 0.0, w = 1.0; for (int i = 0; i < 28; i++){ a += step(1.0, textureLod(t_d, s, 0.0).r) * w; w *= 0.965; s += dl; } vec2 e = (u_sunS - q) * vec2(u_out.x / u_out.y, 1.0); c += u_raysC * a / 18.0 * u_rays * exp(-dot(e, e) * 2.2); }
+  if (u_rays > 0.0){ vec2 dl = (u_sunS - q) / 28.0, s = q + dl * n; float a = 0.0, w = 1.0; for (int i = 0; i < 28; i++){ a += step(1.0, textureLod(t_d, s, 0.0).r) * w; w *= 0.965; s += dl; } vec2 e = (u_sunS - q) * vec2(u_out.x / u_out.y, 1.0); c += u_raysC * a / 18.0 * u_rays * (exp(-dot(e, e) * 14.0) + 0.45 * exp(-dot(e, e) * 3.0)); }
   c *= u_exposure * u_tint; vec2 vq = (uv - 0.5) * vec2(u_out.x / u_out.y, 1.0) * 0.75; c *= mix(1.0, 1.0 / sq(1.0 + dot(vq, vq)), u_vig);
   c = agx(c); if (u_levels > 0.0){ vec2 g = u_pix > 0.0 ? floor(uv * vec2(u_pix * u_out.x / u_out.y, u_pix)) : gl_FragCoord.xy; ivec2 b = ivec2(g) & 3; float m = float(((b.x ^ b.y) & 1) * 8 + (b.x & 1) * 4 + (((b.x ^ b.y) >> 1) & 1) * 2 + ((b.x >> 1) & 1)) / 16.0 - 0.47; c = floor(c * u_levels + 0.5 + m) / u_levels; }
   c += (h12(gl_FragCoord.xy + fract(u_time * 7.13) * 911.0) - 0.5) * u_grain * (0.4 + 0.6 * (1.0 - luma(c))); o = vec4(c * u_fade, 1.0);
