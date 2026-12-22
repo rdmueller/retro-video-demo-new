@@ -1,0 +1,49 @@
+// Instruments, echo and hall, computed sample by sample; the same bench as in RESOLUTION, on its own.
+import { lerp, rng, clamp } from '../../resolution/js/math.js';
+
+export const TAU = 6.283185307179586, hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+// from, to: which moments this part plays; seconds: length of the whole piece
+export function bench(SR, from, to, seconds, BEAT, tick = () => {}) {
+  const TOTAL = Math.ceil((seconds + 0.02) * SR);
+  const A0 = Math.max(0, Math.floor(from * SR)), N = Math.min(TOTAL, Math.ceil((to + 24) * SR)) - A0, L = new Float32Array(N), R = new Float32Array(N), VL = new Float32Array(N), VR = new Float32Array(N), DL = new Float32Array(N), rnd = rng(77), NOI = new Float32Array(1 << 17); for (let i = 0; i < NOI.length; i++) NOI[i] = rnd() * 2 - 1;
+  const blep = (p, d) => (p < d ? ((p /= d), p + p - p * p - 1) : p > 1 - d ? ((p = (p - 1) / d), p * p + p + p + 1) : 0);
+  // one voice: f(i, t) gives a sample; pan -1..1, v send to the hall, d send to the echo
+  const voice = (t0, dur, vol, pan, v, d, f) => { if (t0 < from || t0 >= to) return; const a = Math.max(0, Math.round(t0 * SR) - A0), n = Math.min(N - a, Math.round(dur * SR)), gl = vol * Math.cos((pan + 1) * Math.PI / 4) * 1.2, gr = vol * Math.sin((pan + 1) * Math.PI / 4) * 1.2; for (let i = 0; i < n; i++) { const s = f(i, i / SR), l = s * gl, r = s * gr; L[a + i] += l; R[a + i] += r; if (v) { VL[a + i] += l * v; VR[a + i] += r * v; } if (d) DL[a + i] += s * vol * d; } };
+  const env = (t, dur, a, r) => Math.min(1, t / a) * (t > dur - r ? Math.max(0, (dur - t) / r) : 1);
+  const lp = () => { let a = 0, b = 0, g = 0, k = 1, c = 1, n = 0; return (x, fc, q = 0.7) => { if ((n++ & 15) === 0) { g = Math.tan(Math.PI * Math.min(fc, SR * 0.45) / SR); k = 1 / q; c = 1 / (1 + g * (g + k)); } const h = (x - (k + g) * a - b) * c, bp = g * h + a, l = g * bp + b; a = g * h + bp; b = g * bp + l; lp.bp = bp; lp.hp = h; return l; }; };
+
+  // ---------- instruments ----------
+  const gated = (t, m, dur, vol, o = {}) => { const f = hz(m), dt0 = f / SR; let p = 0; const { duty = 0.5, a = 0.002, r = 0.02, dec = 0, pan = 0, v = 0, d = 0, vib = 0, slide = 0, arp = null, rate = 60 } = o, L0 = arp ? arp.map((x) => Math.pow(2, x / 12)) : null; voice(t, dur, vol, pan, v, d, (i, s) => { let dt = dt0; if (vib && s > 0.16) dt *= 1 + vib * Math.sin(s * 36); if (slide) dt *= Math.pow(2, slide * s); if (L0) dt *= L0[Math.floor(s * rate) % L0.length]; p += dt; if (p >= 1) p -= 1; let q = p + 1 - duty; if (q >= 1) q -= 1; const x = (p < duty ? 0.5 : -0.5) + (blep(p, dt) - blep(q, dt)) * 0.5 - (duty - 0.5); return x * env(s, dur, a, r) * (dec ? Math.exp(-s * dec) : 1); }); };
+  const tri = (t, m, dur, vol, o = {}) => { const dt = hz(m) / SR; let p = 0; const { step = true, pan = 0, v = 0, d = 0, dec = 0, slide = 0 } = o; voice(t, dur, vol, pan, v, d, (i, s) => { p += dt * (slide ? Math.pow(2, slide * s) : 1); p -= Math.floor(p); let x = 1 - 4 * Math.abs(p - 0.5); if (step) x = Math.round(x * 7.5) / 7.5; return x * env(s, dur, 0.002, 0.015) * (dec ? Math.exp(-s * dec) : 1); }); };
+  const sine = (t, m, dur, vol, o = {}) => { const { a = 0.01, r = 0.1, dec = 0, pan = 0, v = 0, d = 0, h = 0 } = o, w = TAU * hz(m) / SR; voice(t, dur, vol, pan, v, d, (i, s) => (Math.sin(w * i) + (h ? h * Math.sin(2 * w * i) + h * 0.4 * Math.sin(3 * w * i) : 0)) * env(s, dur, a, r) * (dec ? Math.exp(-s * dec) : 1)); };
+  const fm = (t, m, dur, vol, o = {}) => { const { ratio = 1, idx = 3, id = 6, a = 0.003, r = 0.05, dec = 3, pan = 0, v = 0.1, d = 0, fb = 0 } = o, w = TAU * hz(m) / SR; let y = 0; voice(t, dur, vol, pan, v, d, (i, s) => { y = Math.sin(w * i + (idx * Math.exp(-s * id) + 0.15) * Math.sin(w * ratio * i + fb * y)); return y * env(s, dur, a, r) * Math.exp(-s * dec); }); };
+  // a section of strings or horns: detuned saws through a filter that opens with the bow
+  const saws = (t, m, dur, vol, o = {}) => {
+    const { n = 5, det = 0.0045, a = 0.12, r = 0.25, cut = 2200, q = 0.7, pan = 0, w = 0.8, v = 0.35, vib = 0.004, open = 0.5, sub = 0 } = o, f = hz(m), len = dur + r;
+    for (const side of [-1, 1]) { const P = Array.from({ length: n }, () => rnd()), D = P.map((_, k) => f / SR * (1 + det * ((k / Math.max(1, n - 1)) * 2 - 1) + (rnd() - 0.5) * det * 0.6)), F = lp(), ph = rnd() * 6; let lf = 1; voice(t, len, vol * 0.55, clamp(pan + side * w, -1, 1), v, 0, (i, s) => { if ((i & 31) === 0) lf = 1 + vib * Math.sin(s * 34 + ph) * Math.min(1, s * 2); let x = 0; for (let k = 0; k < n; k++) { const d = D[k] * lf; let p = P[k] + d; if (p >= 1) p -= 1; P[k] = p; x += p * 2 - 1 - blep(p, d); } const e = env(s, len, a, r); return F(x / Math.sqrt(n), cut * (open + (1 - open) * e) + f, q) * e; }); }
+  };
+  const horn = (t, m, dur, vol, o = {}) => saws(t, m, dur, vol, { n: 3, det: 0.0025, a: 0.06, r: 0.16, cut: 1500, open: 0.25, q: 0.8, w: 0.35, v: 0.45, vib: 0.005, ...o });
+  const piano = (t, m, dur, vol, o = {}) => { const { pan = (m - 66) / 40, v = 0.35, d = 0 } = o, f = hz(m), B = 0.0004, H = [1, 0.62, 0.34, 0.24, 0.13, 0.09, 0.05], len = Math.min(5, dur + 1.6), W = H.map((_, k) => TAU * f * (k + 1) * Math.sqrt(1 + B * (k + 1) ** 2) / SR); const c = W.map((w) => 2 * Math.cos(w)), y1 = W.map(() => 0), y2 = W.map((w) => -Math.sin(w)); voice(t, len, vol, clamp(pan, -0.7, 0.7), v, d, (i, s) => { let x = 0; for (let k = 0; k < W.length; k++) { const y = c[k] * y1[k] - y2[k]; y2[k] = y1[k]; y1[k] = y; if (f * (k + 1) < 9000) x += y * H[k] * Math.exp(-s * (0.9 + k * 0.9 + f * 0.0012)); } return (x + NOI[i & 131071] * 0.10 * Math.exp(-s * 90)) * Math.min(1, s * 500) * (s > dur ? Math.exp(-(s - dur) * 5) : 1); }); };
+  const nz = (t, dur, vol, o = {}) => { const { f0 = 4000, f1 = f0, q = 0.7, type = 'bp', a = 0.001, dec = 0, r = 0.02, pan = 0, pan1 = pan, v = 0, crush = 0 } = o, F = lp(); let hold = 0, off = Math.floor(rnd() * 131071); const A = Math.round(t * SR); voice(t, dur, vol, 0, v, 0, (i, s) => { if (crush) { if (i % crush === 0) hold = NOI[(off + i * 7) & 131071] > 0 ? 1 : -1; } else hold = NOI[(off + i) & 131071]; const k = s / dur, l = F(hold, f0 * Math.pow(f1 / f0, k), q); return (type === 'lp' ? l : type === 'hp' ? lp.hp : lp.bp) * env(s, dur, a, r) * (dec ? Math.exp(-s * dec) : 1); }); };
+  const kick = (t, vol, o = {}) => { const { f0 = 150, f1 = 46, dec = 7, v = 0, len = 0.42 } = o; let p = 0; voice(t, len, vol, 0, v, 0, (i, s) => { p += TAU * (f1 + (f0 - f1) * Math.exp(-s * 32)) / SR; return Math.sin(p) * Math.exp(-s * dec) * Math.min(1, s * 800) * (s > len - 0.03 ? (len - s) / 0.03 : 1); }); };
+  const taiko = (t, vol, o = {}) => { kick(t, vol, { f0: 120, f1: 58, dec: 5, v: 0.5, len: 0.8, ...o }); nz(t, 0.12, vol * 0.35, { f0: 700, f1: 260, type: 'lp', dec: 30, v: 0.5 }); };
+  const snare = (t, vol, o = {}) => { nz(t, 0.2, vol * 0.8, { f0: 2600, q: 0.6, dec: 16, v: 0.15, ...o }); kick(t, vol * 0.5, { f0: 260, f1: 180, dec: 24, len: 0.12 }); };
+  const hat = (t, vol, dec = 60, pan = 0.2) => nz(t, Math.min(0.5, 5 / dec), vol, { f0: 8500, type: 'hp', dec, pan });
+  const crash = (t, vol, dec = 1.6) => nz(t, 3.2, vol, { f0: 6000, type: 'hp', dec, v: 0.4, a: 0.002 });
+  const boom = (t, vol) => { kick(t, vol, { f0: 90, f1: 32, dec: 1.7, len: 2.6, v: 0.4 }); nz(t, 1.6, vol * 0.4, { f0: 900, f1: 90, type: 'lp', dec: 2.6, v: 0.5 }); };
+  const mix = () => {
+    // ---------- echo, hall, sum ----------
+    const dl = Math.round(BEAT * 0.75 * SR); { const e = new Float32Array(N); let z = 0; for (let i = dl; i < N; i++) { z += 0.35 * (DL[i - dl] + e[i - dl] * 0.42 - z); e[i] = z; } for (let i = 0; i < N; i++) { const s = e[i], o = i >= dl ? e[i - dl] : 0; L[i] += s * 0.75; R[i] += o * 0.55 + s * 0.2; VL[i] += s * 0.25; VR[i] += o * 0.25; } }
+    tick(0.94); { const D = [1557, 1617, 1491, 1422, 1277, 1356, 1188, 1116].map((v) => Math.round(v * 1.9 * SR / 44100)), B = D.map((d) => new Float32Array(d)), z = new Float64Array(8), ix = new Int32Array(8), o = new Float64Array(8), PD = Math.round(0.022 * SR), G = D.map((d) => Math.pow(10, -3 * d / SR / 3.1)); let hl = 0, hr = 0; for (let i = 0; i < N; i++) { const l = i >= PD ? VL[i - PD] : 0, r = i >= PD ? VR[i - PD] : 0; let sum = 0; for (let k = 0; k < 8; k++) { const x = B[k][ix[k]]; z[k] += 0.62 * (x - z[k]); o[k] = z[k] * G[k]; sum += o[k]; } sum *= 0.25; for (let k = 0; k < 8; k++) { B[k][ix[k]] = (k & 1 ? r : l) + o[k] - sum; if (++ix[k] >= D[k]) ix[k] = 0; } const a = (o[0] - o[2] + o[4] - o[6]) * 0.42, c = (o[1] - o[3] + o[5] - o[7]) * 0.42; hl += 0.012 * (a - hl); hr += 0.012 * (c - hr); L[i] += a - hl; R[i] += c - hr; } }
+    tick(1); return { at: A0, l: L, r: R };
+  };
+  return { voice, env, lp, gated, tri, sine, fm, saws, horn, piano, nz, kick, taiko, snare, hat, crash, boom, mix };
+}
+
+// sum of the parts, then loudness: a slow hand on the fader and a soft ceiling
+export function master(SR, seconds, parts) {
+  const N = Math.ceil((seconds + 0.02) * SR), L = new Float32Array(N), R = new Float32Array(N); for (const q of parts) for (let i = 0; i < q.l.length; i++) { L[q.at + i] += q.l[i]; R[q.at + i] += q.r[i]; }
+  { let e = 0, g = 1; const at = 1 - Math.exp(-1 / (0.006 * SR)), re = 1 - Math.exp(-1 / (0.22 * SR)), K = 1.55; let xl = 0, xr = 0, yl = 0, yr = 0, sl = 0, sr = 0; const sh = 1 - Math.exp(-TAU * 2600 / SR); for (let i = 0; i < N; i++) { yl = L[i] - xl + 0.9988 * yl; xl = L[i]; yr = R[i] - xr + 0.9988 * yr; xr = R[i]; sl += sh * (yl - sl); sr += sh * (yr - sr); let l = (yl + 0.55 * (yl - sl)) * K, r = (yr + 0.55 * (yr - sr)) * K; const p = Math.max(Math.abs(l), Math.abs(r)); e += (p - e) * (p > e ? at : re); g = e > 0.42 ? Math.pow(e / 0.42, -0.42) : 1; l *= g; r *= g; const s = (x) => (Math.abs(x) < 0.6 ? x : Math.sign(x) * (0.6 + 0.28 * Math.tanh((Math.abs(x) - 0.6) / 0.28))); const f = i > N - SR * 0.4 ? (N - i) / (SR * 0.4) : 1; L[i] = s(l) * f; R[i] = s(r) * f; } }
+  return [L, R];
+}
