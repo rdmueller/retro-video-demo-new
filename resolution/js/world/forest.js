@@ -39,7 +39,7 @@ const TVERT = HEAD + LANDH + /* glsl */`
 in vec3 a0, a1; in vec4 a2, a3, a4; uniform mat4 u_VP, u_pVP, u_jVP; uniform float u_time, u_ptime, u_wind; uniform vec3 u_cam; out vec3 v_n; out vec4 v_u; flat out vec3 v_t; out vec4 v_c1, v_c0;
 vec3 sway(vec3 p, float t){ float k = p.y * p.y * u_wind; return p + k * vec3(sin(t * 1.3 + a3.x * 0.05 + a4.x) * 0.014 + sin(t * 4.1 + p.x * 9.0 + a3.z) * 0.003, sin(t * 5.3 + p.z * 11.0) * 0.002, cos(t * 1.1 + a3.z * 0.05) * 0.010); }
 void main(){ mat2 R = rot2(a4.x); vec3 p = sway(a0, u_time), q = sway(a0, u_ptime); p.xz = R * p.xz; q.xz = R * q.xz; vec3 w = a3.xyz + p * a3.w, w0 = a3.xyz + q * a3.w; v_n = a1; v_n.xz = R * v_n.xz; v_u = a2; v_t = vec3(a4.y, distance(a3.xyz, u_cam), a4.z); v_c1 = u_VP * vec4(w, 1.0); v_c0 = u_pVP * vec4(w0, 1.0); gl_Position = u_jVP * vec4(w, 1.0); }`;
-const TINT = /* glsl */`vec3 tint(vec3 c, float t, float kind){ vec3 k = kind < 0.5 ? mix(vec3(0.62, 0.80, 0.62), vec3(1.05, 1.05, 0.72), t) : mix(vec3(0.80, 1.0, 0.62), vec3(1.55, 1.12, 0.42), t * t); return c * k; }`;
+const TINT = /* glsl */`vec3 tint(vec3 c, float t, float kind){ vec3 k = kind < 0.5 ? mix(vec3(0.50, 0.68, 0.56), vec3(0.85, 0.92, 0.62), t) : mix(vec3(0.42, 0.62, 0.36), vec3(1.05, 0.86, 0.30), t * t * t); return c * k; }`;
 const TFRAG = HEAD + GOUT + LEAF + TINT + /* glsl */`
 in vec3 v_n; in vec4 v_u; flat in vec3 v_t; uniform float u_frame;
 void main(){ vec4 c = leaf(v_u.xy); if (c.a < 0.5) discard; if (ign(gl_FragCoord.xy, u_frame) < smoothstep(${NEAR - 14}.0, ${NEAR}.0, v_t.y)) discard; vec3 a = c.rgb * c.rgb; if (v_u.w > 0.5) a = tint(a, v_t.x, v_t.z); gout(a * v_u.z, 0.75 * v_u.w, v_n, 0.85, 0.0); }`;

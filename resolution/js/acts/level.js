@@ -1,6 +1,6 @@
 // 1985 and 1991: a side-scroller built like a stage set. Parallax is real here: the hills
 // stand behind the ground, the mountains behind the hills. Jumps sit on the beat.
-import { T, BEAT, BAR, bar, PX } from '../time.js';
+import { T, BEAT, BAR, bar, PX, ORIGIN } from '../time.js';
 import { clamp, lerp, sat, smooth, smoother, backOut, hash, noise2, quat, v3, mod } from '../math.js';
 import { Morph, Dyn } from '../gfx/cubes.js';
 import { digits } from './glyphs.js';
@@ -94,7 +94,7 @@ export class Level {
   update(t, tp, mode) {                                    // mode: 'cubes' while the hero is made of cubes
     const D = this.dyn.begin(), sets = [], lights = [], x = heroX(t), y = heroY(t), x0 = heroX(tp), y0 = heroY(tp), fineOn = t >= T.split, end = T.swing + BAR * 2.5;
     if (t >= T.lift + BAR * 1.1 && t < T.split + BAR * 0.5) { const c = this.coarse; Object.assign(c.u, { u_ease: [T.lift + BAR * 1.2, 0.95, 1.1], u_arc: 16, u_pop: 12, u_flash: 0.4 }); c.range(x - 260, x + 330); if (!fineOn) sets.push(c); }
-    if (fineOn && t < T.poly + BAR * 0.6) { const f = this.fine; Object.assign(f.u, { u_ease: [T.split, 0.8, 0.35], u_wave: [heroX(T.split) - 110, 1 / 260, 0, 1], u_arc: 1.2, u_pop: 3.4, u_flash: 0.10 }); f.range(x - 230, x + lerp(230, 900, smooth(T.swing - BAR * 0.6, T.swing + BAR * 0.6, t))); sets.push(f); }
+    if (fineOn && t < T.poly + BAR * 0.6) { const f = this.fine; const low = (q) => [ORIGIN[0], ORIGIN[1] - 22 * smoother(bar(45.4), bar(47.1), q), ORIGIN[2], PX]; Object.assign(f.u, { u_model: low(t), u_pmodel: low(tp), u_ease: [T.split, 0.8, 0.35], u_wave: [heroX(T.split) - 110, 1 / 260, 0, 1], u_arc: 1.2, u_pop: 3.4, u_flash: 0.10 }); f.range(x - 230, x + lerp(230, 900, smooth(T.swing - BAR * 0.6, T.swing + BAR * 0.6, t))); sets.push(f); }
     if (mode === 'cubes' && t > T.lift + BAR * 1.6) {
       const grow = smooth(T.lift + BAR * 1.6, T.level, t), fine = fineOn, jmp = jumping(t), fr = fine ? (jmp ? this.jump16 : this.frames16[Math.floor(mod(t * 2.6, 1) * 10)]) : jmp ? this.jump8 : this.frames8[Math.floor(mod(t * 2.6, 1) * 6)], s = (fine ? 0.5 : 1) * 0.99, pop = fine ? Math.exp(-(t - T.split) * 3.5) : 0, X = t < T.level ? 0 : x, X0 = t < T.level ? 0 : x0, run = t >= T.level - 0.05 ? fr : this.frames8[1];
       run.forEach((q, i) => { const g = sat(grow * 1.6 - hash(i, 2) * 0.6); if (g <= 0) return; const o = pop * 9 * hash(i, 4), a = hash(i, 5) * 6.28, e = 1 - g; D.add(X + q[0] + Math.cos(a) * (o + e * 24), y + q[1] + o * 0.8 + e * 20 * hash(i, 6), q[2] + Math.sin(a) * (o + e * 24), s * g, q[3], q[4], q[5], q[6] * 7, X0 + q[0] + Math.cos(a) * (o + e * 24), y0 + q[1] + o * 0.8 + e * 20 * hash(i, 6), q[2] + Math.sin(a) * (o + e * 24)); });

@@ -84,7 +84,7 @@ export class Renderer {
     this.ao0.bind(); this.ao.pass(); this.ao1.bind(); this.aob.pass({ t_ao0: this.ao0[0], u_px: [1 / this.ao0.w, 1 / this.ao0.h] }); sh.t_ao = this.ao1[0];
     if (world) world.clouds(s, this.cl);
     this.lt.bind(); this.lit.pass(); sh.t_lit = this.lt[0];
-    this.cp.bind(); (world && world.space && s.u.u_space > 0 ? world.space : this.comp).pass(); if (world) world.glow(s);
+    this.cp.bind(); if (!(s.u.u_space >= 1)) { this.comp.pass(); if (world) world.glow(s); } if (world && s.u.u_space > 0) world.planet(s);
 
     const [H0, H1] = this.hist; this.hist = [H1, H0];       // write H1, read H0
     H1.bind(); this.taa.pass({ t_cur: this.cp[0], t_hist: H0[0], u_reset: this.reset ? 1 : 0, u_blend: s.blend || 0.09 }); this.reset = false;

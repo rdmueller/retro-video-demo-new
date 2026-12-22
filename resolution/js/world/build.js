@@ -49,6 +49,12 @@ export function aqueduct(I) {
   return B;
 }
 
+// 1996: gates over the last stretch of the plateau, and the plank at its edge
+export function gates(I) {
+  const B = new Builder(), A = hex(0xb0a48e), C = hex(0x968a74), P = hex(0x9a7448); for (const [x, h, w] of [[-968, 6.5, 3.6], [-946, 7.5, 3.9], [-924, 8.5, 4.2]]) { const y = I.at(x, 0); B.at([x, y, 0]); for (const s of [-1, 1]) { B.box(-1.1, -1, s * w - 1.1, 1.1, 0.8, s * w + 1.1, C); B.box(-0.8, 0.8, s * w - 0.8, 0.8, h, s * w + 0.8, A); B.box(-1.1, h, s * w - 1.1, 1.1, h + 0.6, s * w + 1.1, C); } B.box(-0.95, h + 0.6, -w - 1.9, 0.95, h + 1.8, w + 1.9, A); B.box(-1.2, h + 1.8, -w - 2.3, 1.2, h + 2.3, w + 2.3, C); }
+  B.at([-897, 231.95, 0]); for (let i = 0; i < 6; i++) B.box(-4 + i * 1.3, -0.12, -1.1, -4 + i * 1.3 + 1.22, 0.04, 1.1, i % 2 ? P : hex(0x86623a)); B.box(-4, -0.5, -0.9, 3.8, -0.12, -0.6, BEAM); B.box(-4, -0.5, 0.6, 3.8, -0.12, 0.9, BEAM); return B;
+}
+
 // the glider: a striped sail on a light frame, in cubes of 1985 like the hero; q = how finely the cloth is divided
 export function glider(q) {
   const S = new Builder(), F = new Builder(), C = [hex(0xf6efe0), hex(0xf08a24), hex(0xd8432e), hex(0xf6efe0), hex(0x2f7f86)], nu = [6, 14, 44][q], nv = [2, 4, 12][q];

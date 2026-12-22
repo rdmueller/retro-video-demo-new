@@ -16,7 +16,7 @@ void main(){
   if (u_retro > 0.0){ // the look of a 90s texture: few texels, few colours
     float tx = 2.0; vec3 q = P; if (abs(g.y) > 0.5) q.xz = (floor(P.xz * tx) + 0.5) / tx; else { q.y = (floor(P.y * tx) + 0.5) / tx; if (abs(g.x) > abs(g.z)) q.z = (floor(P.z * tx) + 0.5) / tx; else q.x = (floor(P.x * tx) + 0.5) / tx; }
     float r = h13(floor(q * tx) + 0.5), r2 = h13(floor(q * 0.5) + 7.0); vec3 top = mix(vec3(0.085, 0.235, 0.040), vec3(0.150, 0.330, 0.050), r) * (0.9 + 0.2 * r2), side = mix(vec3(0.210, 0.125, 0.070), vec3(0.310, 0.195, 0.110), r) * (0.75 + 0.45 * step(0.5, fract(q.y * 0.125 + r2 * 0.2))); vec3 snow = vec3(0.75, 0.80, 0.90) * (0.9 + 0.1 * r), sand = vec3(0.50, 0.40, 0.22) * (0.85 + 0.2 * r);
-    vec3 c = mix(side, top, smoothstep(0.62, 0.72, g.y)); c = mix(c, sand, step(P.y + r * 2.0, 5.0) * step(0.6, g.y)); c = mix(c, snow, step(620.0 + r2 * 90.0, P.y) * step(0.4, g.y)); if (g.y < 0.5) c = mix(c, top, step(v_blk.x - 1.0 - r2 * 1.5, P.y) * v_blk.y);
+    vec3 c = mix(side, top, smoothstep(0.62, 0.72, g.y)); c = mix(c, sand, step(P.y + r * 2.0, 5.0) * step(0.6, g.y)); float way = abs(P.z + 0.35 * sin(floor(P.x) * 0.7)) - 1.5 - r * 0.5; c = mix(c, vec3(0.42, 0.29, 0.16) * (0.8 + 0.4 * r), step(way, 0.0) * step(231.0, P.y) * step(0.8, g.y) * step(P.x, -893.0)); c = mix(c, snow, step(620.0 + r2 * 90.0, P.y) * step(0.4, g.y)); if (g.y < 0.5) c = mix(c, top, step(v_blk.x - 1.0 - r2 * 1.5, P.y) * v_blk.y);
     if (u_retro >= 1.0){ gout(c, 0.0, g, 0.95, 0.0); return; }
     Ground m = ground(P, 0.0); gout(mix(m.alb, c, u_retro), m.trans * (1.0 - u_retro), mix(m.n, g, u_facet), mix(m.rough, 0.95, u_retro), 0.0); return; }
   Ground m = ground(P, 0.0); gout(m.alb, m.trans, normalize(mix(m.n, g, u_facet)), m.rough, 0.0); }`;
@@ -31,7 +31,7 @@ void main(){ vec2 p = a1.xy + a0 * a1.z; float h = landH(p), k = smoothstep(0.62
 const BLOCKS = HEAD + LANDH + /* glsl */`
 in vec3 a0; uniform mat4 u_VP, u_pVP, u_jVP; uniform float u_time, u_ptime; uniform vec4 u_rise, u_tilt; uniform vec2 u_mid; out vec3 v_p; flat out vec2 v_blk; out vec4 v_c1, v_c0;
 float spring(float x){ x = sat(x); return 1.0 - exp(-5.5 * x) * cos(9.0 * x) * (1.0 - x); }
-void main(){ float S = ${BLOCK}.0; vec2 c = vec2(gl_InstanceID % 128, gl_InstanceID / 128) * S - 2048.0, m = c + S * 0.5, r = h22(c * 0.31); float d = distance(m, u_mid), hc = (landH(m) * 2.0 + landH(c) + landH(c + S) + landH(c + vec2(S, 0)) + landH(c + vec2(0, S))) / 6.0; hc = floor(hc / 4.0 + 0.5) * 4.0;
+void main(){ float S = ${BLOCK}.0; vec2 c = vec2(gl_InstanceID % 64, gl_InstanceID / 64) * S - vec2(2048.0, 1024.0), m = c + S * 0.5, r = h22(c * 0.31); float d = distance(m, u_mid), hc = (landH(m) * 2.0 + landH(c) + landH(c + S) + landH(c + vec2(S, 0)) + landH(c + vec2(0, S))) / 6.0; hc = floor(hc / 4.0 + 0.5) * 4.0;
   vec2 p = c + a0.xz * S; float h = landH(p), e1 = spring((u_time - u_rise.x - d * u_rise.y - r.x * u_rise.w) / u_rise.z), e0 = spring((u_ptime - u_rise.x - d * u_rise.y - r.x * u_rise.w) / u_rise.z), k = smoothstep(0.0, 1.0, (u_time - u_tilt.x - d * u_tilt.y - r.y * u_tilt.w) / u_tilt.z);
   float low = -90.0, top = mix(hc, h, k); vec3 w1 = vec3(p.x, a0.y > 0.5 ? mix(low, top, e1) : low - 10.0, p.y), w0 = vec3(p.x, a0.y > 0.5 ? mix(low, top, e0) : low - 10.0, p.y); v_p = w1; v_blk = vec2(mix(low, top, e1), 1.0); v_c1 = u_VP * vec4(w1, 1.0); v_c0 = u_pVP * vec4(w0, 1.0); gl_Position = u_jVP * vec4(w1, 1.0); }`;
 
@@ -73,7 +73,7 @@ export class Terrain {
     const gl = this.gl; gl.bindBuffer(gl.ARRAY_BUFFER, this.inst); gl.bufferSubData(gl.ARRAY_BUFFER, 0, D, 0, n * 4); return n;
   }
   draw(s, cam, L) {
-    const gl = this.gl; if (L.blocks) { this.b.use({ u_rise: L.rise, u_tilt: L.tilt, u_mid: L.mid, u_facet: 1, u_retro: L.retro }); gl.bindVertexArray(this.bvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, 128 * 128); return L.land * 10; }
+    const gl = this.gl; if (L.blocks) { this.b.use({ u_rise: L.rise, u_tilt: L.tilt, u_mid: L.mid, u_facet: 1, u_retro: L.retro }); gl.bindVertexArray(this.bvao); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, 4096); this.blocks = 4096; return 40960; }
     const n = this.select(s.cam.pos, cam.VP, L.lod); this.g.use({ u_step: L.lod % 1, u_facet: L.facet, u_retro: L.retro }); gl.bindVertexArray(this.vao); gl.drawElementsInstanced(gl.TRIANGLES, this.n, gl.UNSIGNED_SHORT, 0, n); return n * M * M * 2;
   }
 }

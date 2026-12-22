@@ -65,12 +65,15 @@ void main(){
   o = vec4(c, 1.0);
 }`;
 
+export const STARS = /* glsl */`
+vec3 stars(vec3 d){ vec3 a = abs(d); vec2 p; float f; if (a.x > a.y && a.x > a.z){ p = d.yz / a.x; f = d.x > 0.0 ? 1.0 : 2.0; } else if (a.y > a.z){ p = d.xz / a.y; f = d.y > 0.0 ? 3.0 : 4.0; } else { p = d.xy / a.z; f = d.z > 0.0 ? 5.0 : 6.0; }
+  vec3 s = vec3(0.0); for (int k = 0; k < 2; k++){ float n = k == 0 ? 90.0 : 210.0; vec2 q = p * n, i = floor(q); vec2 r = h22(i + f * 71.0 + float(k) * 13.0); float m = h12(i * 1.7 + f * 31.0); vec2 e = q - i - 0.2 - 0.6 * r; float b = pow(m, 60.0) * (k == 0 ? 9.0 : 3.0); s += b * exp(-dot(e, e) * (k == 0 ? 90.0 : 40.0)) * mix(vec3(1.0, 0.8, 0.62), vec3(0.7, 0.84, 1.0), r.x); } return s; }
+`;
+
 // everything the light meets between surface and lens: mirror floor or water, air, sky, clouds
-export const COMP = HEAD + ATMO + SKYLOOK + BRDF + POS + BICUBIC + LIGHTS + /* glsl */`
+export const COMP = HEAD + ATMO + SKYLOOK + BRDF + POS + BICUBIC + LIGHTS + STARS + /* glsl */`
 in vec2 uv; out vec4 o;
 uniform sampler2D t_lit, t_refl, t_cloud, t_waves, t_tsh, t_land, t_hmap; uniform float u_waterY, u_plane, u_floor, u_time, u_sunOn, u_apMix, u_skyFlat, u_bands, u_hazeL, u_cloudOn, u_waterStyle, u_land, u_star, u_exposure, u_haze, u_rippleAmp, u_sunDisc; uniform vec3 u_skyA, u_skyB, u_fogC, u_waterC; uniform vec2 u_fog;
-vec3 stars(vec3 d){ vec3 a = abs(d); vec2 p; float f; if (a.x > a.y && a.x > a.z){ p = d.yz / a.x; f = d.x > 0.0 ? 1.0 : 2.0; } else if (a.y > a.z){ p = d.xz / a.y; f = d.y > 0.0 ? 3.0 : 4.0; } else { p = d.xy / a.z; f = d.z > 0.0 ? 5.0 : 6.0; }
-  vec3 s = vec3(0.0); for (int k = 0; k < 2; k++){ float n = k == 0 ? 90.0 : 210.0; vec2 q = p * n, i = floor(q); vec2 r = h22(i + f * 71.0 + float(k) * 13.0); float m = h12(i * 1.7 + f * 31.0); vec2 e = q - i - 0.2 - 0.6 * r; float b = pow(m, 14.0) * (k == 0 ? 6.0 : 2.0); s += b * exp(-dot(e, e) * (k == 0 ? 60.0 : 28.0)) * mix(vec3(1.0, 0.8, 0.62), vec3(0.7, 0.84, 1.0), r.x); } return s; }
 vec3 flatSky(vec3 d){ float y = sat(d.y * 1.6 + 0.03); y = u_bands > 0.0 ? (floor(y * u_bands) + 0.5) / u_bands : y; return mix(u_skyB, u_skyA, y); }
 vec3 skyAt(vec3 d, bool disc){ vec3 s = vec3(0.0);
   if (u_sunOn > 0.0){ s = skyLut(d); if (disc){ float c = dot(d, u_sun); vec3 T = transmittance(RG + max(u_alt, 0.002), d.y) * step(0.0, d.y + 0.004); s += T * u_sunI * u_sunDisc * (smoothstep(0.99992, 0.99996, c) * 900.0 + pow(sat(c), 1800.0) * 1.3); } s *= u_sunOn; }
@@ -111,7 +114,7 @@ void main(){
 
 // temporal anti-aliasing with variance clipping
 export const TAA = HEAD + POS + /* glsl */`
-in vec2 uv; layout(location = 0) out vec4 o; layout(location = 1) out vec2 ov; uniform sampler2D t_cur, t_hist, t_vel; uniform float u_reset, u_blend; uniform vec2 u_jit;
+in vec2 uv; layout(location = 0) out vec4 o; layout(location = 1) out vec2 ov; uniform sampler2D t_cur, t_hist, t_vel; uniform float u_reset, u_blend, u_space; uniform vec2 u_jit;
 vec3 ycc(vec3 c){ c = c / (1.0 + luma(c)); return vec3(dot(c, vec3(0.25, 0.5, 0.25)), dot(c, vec3(0.5, 0.0, -0.5)), dot(c, vec3(-0.25, 0.5, -0.25))); }
 vec3 rgb(vec3 y){ vec3 c = max(vec3(y.x + y.y - y.z, y.x + y.z, y.x - y.y - y.z), 0.0); return c / max(1.0 - luma(c), 1e-3); }
 vec3 hist(vec2 q){ vec2 s = u_res, p = q * s, c = floor(p - 0.5) + 0.5, f = p - c, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2.0 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f), w12 = w1 + w2, t0 = (c - 1.0) / s, t3 = (c + 2.0) / s, t12 = (c + w2 / w12) / s;
@@ -121,7 +124,7 @@ void main(){
   vec2 px = 1.0 / u_res; vec4 cur = textureLod(t_cur, uv, 0.0); vec3 m = vec3(0.0), m2 = vec3(0.0); float dmin = 1.0; vec2 dq = uv;
   for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++){ vec2 q = uv + vec2(x, y) * px; vec3 c = ycc(textureLod(t_cur, q, 0.0).rgb); m += c; m2 += c * c; float d = textureLod(t_d, q, 0.0).r; if (d < dmin){ dmin = d; dq = q; } }
   m /= 9.0; vec3 sg = sqrt(max(m2 / 9.0 - m * m, 0.0)); vec2 v;
-  if (cur.a >= 0.0){ vec4 w = u_ijVP * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rd = normalize(w.xyz / w.w - u_cam), P = u_cam + rd * (cur.a > 0.0 ? cur.a : 1e5); vec4 a = u_VP * vec4(P, 1.0), b = u_pVP * vec4(P, 1.0); v = (a.xy / a.w - b.xy / b.w) * 0.5; } else v = textureLod(t_vel, dq, 0.0).xy;
+  if (cur.a >= 0.0){ vec4 w = u_ijVP * vec4(uv * 2.0 - 1.0, 1.0, 1.0); vec3 rd = normalize(w.xyz / w.w - u_cam), P = u_cam + rd * (cur.a > 0.0 ? cur.a : 1e5); vec4 a = u_VP * vec4(P, 1.0), b = u_pVP * vec4(P, 1.0); v = (a.xy / a.w - b.xy / b.w) * 0.5; } else v = textureLod(t_vel, dq, 0.0).xy; if (u_space >= 1.0) v = vec2(0.0);
   vec2 q = uv - v; vec3 h = ycc(hist(q)), e = sg * 1.2 + 1e-4, dl = h - m, a = abs(dl / e); float k = max(a.x, max(a.y, a.z)); if (k > 1.0) h = m + dl / k;
   float bl = (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || u_reset > 0.0) ? 1.0 : mix(u_blend, 0.3, sat(length(v * u_res) / 60.0));
   o = vec4(rgb(mix(h, ycc(cur.rgb), bl)), 1.0); ov = v;
@@ -153,7 +156,7 @@ vec3 agx(vec3 c){ c = mat3(0.842479, 0.0423283, 0.0423756, 0.0784336, 0.878469, 
   float l = luma(c); c = pow(max(c, 0.0), vec3(u_contrast)); l = luma(c); c = l + (c - l) * u_sat; c = mat3(1.19688, -0.0528969, -0.0529716, -0.0980209, 1.1519, -0.0980435, -0.0990297, -0.0989612, 1.15107) * c; return clamp(c, 0.0, 1.0); }
 vec3 fetch(vec2 q){ vec3 c = textureLod(t_col, q, 0.0).rgb; if (u_dofOn > 0.0){ vec4 b = textureLod(t_dof, q, 0.0); float k = max(abs(textureLod(t_coc, q, 0.0).a), b.a); c = mix(c, b.rgb, smoothstep(0.02, 0.14, k)); } return c; }
 void main(){
-  vec2 q = uv; if (u_pix > 0.0){ vec2 g = vec2(u_pix * u_out.x / u_out.y, u_pix); g = floor(g + 0.5); q = (floor(uv * g) + 0.5) / g; }
+  vec2 q = uv; if (u_pix > 0.0){ vec2 g = vec2(u_pix * u_out.x / u_out.y, u_pix); g = floor(g + 0.5); if (u_pix < 100.0) g = 2.0 * floor(g * 0.5) + 1.0; q = (floor(uv * g) + 0.5) / g; }
   vec3 c; float n = ign(gl_FragCoord.xy, floor(u_time * 60.0)); vec2 v = clamp(textureLod(t_vel, q, 0.0).xy, -0.05, 0.05) * u_blurK;
   if (u_pix <= 0.0 && dot(v * u_res, v * u_res) > 1.0){ c = vec3(0.0); for (int i = 0; i < 9; i++) c += fetch(q + v * ((float(i) + n) / 9.0 - 0.5)); c /= 9.0; }
   else if (u_ca > 0.0 && u_pix <= 0.0){ vec2 e = (q - 0.5) * u_ca * dot(q - 0.5, q - 0.5); c = vec3(fetch(q + e).r, fetch(q).g, fetch(q - e).b); } else c = fetch(q);

@@ -6,7 +6,7 @@ const NORTH = [[-1800, -420, 430], [-1420, -760, 740], [-820, -900, 1060], [-160
 const SOUTH = [[-1800, 480, 380], [-1300, 740, 560], [-620, 880, 700], [40, 960, 520], [560, 900, 300], [960, 760, 90]];
 const WEST = [[-1800, -420, 430], [-1760, 40, 470], [-1800, 480, 380]];
 export const FJORD = [[-800, 10, 78, 95], [-560, -50, 44, 105], [-330, 10, 17, 130], [-90, -20, -7, 175], [300, -20, -30, 215], [800, 10, -46, 280], [1300, 0, -60, 390], [2050, 0, -90, 640]];
-export const PLATEAU = { x: -1080, z: 0, hx: 187, hz: 58, y: 232 }, MEADOW = { x: 150, z: 232, rx: 260, rz: 92, y: 9 }, CAPE = { x: 905, z: 262, r: 150, h: 74 };
+export const PLATEAU = { x: -1080, z: 0, hx: 191, hz: 58, y: 232 }, MEADOW = { x: 150, z: 232, rx: 260, rz: 92, y: 9 }, CAPE = { x: 905, z: 262, r: 150, h: 74 };
 
 function polyline(P, x, z) {               // distance to a polyline and the interpolated remaining values
   let best = 1e9, out = null; for (let i = 0; i + 1 < P.length; i++) { const a = P[i], b = P[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)), d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); if (d < best) { best = d; out = [d, lerp(a[2], b[2], t), a[3] === undefined ? 0 : lerp(a[3], b[3], t)]; } } return out;
