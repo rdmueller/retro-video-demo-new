@@ -23,10 +23,10 @@ export class Film {
     ink.text(String(S.ch.year), x, 330, { big: true, size: 236, color: INK.white, alpha: a }); lines.forEach((l, i) => ink.text(l, x + 4, 424 + i * 84, { big: true, weight: 700, size: 86, color: '#ffb52e', alpha: a * smooth((S.t - S.ch.t - 1.0 - i * 0.1) / 0.5) }));
   }
   // the moment the light goes on
-  cut(S) { return `${{ pong: 'pong1', inv: 'inv1', pac: 'pac1', tet: 'tet1', smb: 'smb1', kart: 'kart1', doom: 'doom1', sm64: 'sm641', gta: 'gta1', now: 'now2' }[S.ch.id]}.lie`; }
+  cut(S) { return { pong: 'pong1.lie', inv: 'inv1.lie', pac: 'pac1.lie', tet: 'tet1.lie', smb: 'smb1.size', kart: 'kart1.lie', doom: 'doom1.lie', sm64: 'sm641.lie', gta: 'gta1.lie', now: 'now2.lie' }[S.ch.id]; }
   lie(S, ink) {
     const id = S.ch.id, on = { inv: 'inv1.slow', pac: 'pac1.none', smb: 'smb2.belt', sm64: 'sm641.round' }[id] || this.cut(S), a = S.k(on, 0.5, 0.35) * (1 - S.k(S.t1 - 0.9, 0.3)); if (a <= 0) return; const y = 96 - 14 * (1 - a);
-    ink.text(S.L(`LIE ${S.ci}`, `LÜGE ${S.ci}`), 84, y, { big: true, size: 44, color: INK.red, alpha: a, track: 3 }); const lines = []; for (const w of S.ch.lie.split(' ')) { const l = lines[lines.length - 1]; if (l && (l + ' ' + w).length <= 11) lines[lines.length - 1] += ' ' + w; else lines.push(w); }
+    ink.text(S.L(`LIE ${S.ci}`, `LÜGE ${S.ci}`), 84, y, { big: true, size: 44, color: INK.red, alpha: a, track: 3 }); const lines = []; for (const w of S.ch.lie.split(' ')) { const l = lines[lines.length - 1]; if (l && (l + ' ' + w).length <= 12) lines[lines.length - 1] += ' ' + w; else lines.push(w); }
     lines.forEach((l, i) => ink.text(l, 82, y + 84 + i * 82, { big: true, size: 88, color: this.st.lamp > 0.5 ? INK.text : INK.white, alpha: a * smooth((S.t - S.M(on) - 0.35 - i * 0.12) / 0.4) }));
   }
 }
