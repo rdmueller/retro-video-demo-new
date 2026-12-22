@@ -15,7 +15,7 @@ export class Sound {
     from = Math.max(0, from); this.tend(tl, from); const c0 = tl.chapters.findIndex((c) => c.id === tl.takes[from].ch); this.ask(tl, c0, c0); this.ask(tl, c0 + 1, c0); const L = [...tl.takes.slice(from), ...tl.takes.slice(0, from)]; if (this.busy[lang]) return Promise.all(L.slice(0, 1).map(one));
     const first = Promise.all(L.slice(0, 2).map((k, i) => one(k).then(() => step?.((i + 1) / 2)))); this.busy[lang] = first.then(async () => { for (const k of L.slice(2)) { try { await one(k); } catch (e) { console.warn('take', k.id, e); } } }); return first;
   }
-  // Nineteen minutes of speech are 200 MB when unpacked. So the files stay as they are, and only the takes around the one that is on are opened.
+  // A quarter of an hour of speech is 170 MB when unpacked. So the files stay as they are, and only the takes around the one that is on are opened.
   async open(tl, k) {
     const { lang } = tl, map = this.takes[lang], file = this.files[lang].get(k.id), key = lang + k.id; if (!file || map.has(k.id) || this.opening.has(key)) return; this.opening.add(key);
     try { map.set(k.id, await this.ctx.decodeAudioData(file.slice(0))); if (this.playing && this.tl.lang === lang) this.say(k, this.ctx.currentTime, this.now()); } finally { this.opening.delete(key); }

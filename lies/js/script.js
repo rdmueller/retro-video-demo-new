@@ -4,7 +4,8 @@
 // after a moment in the dark in which the game simply runs, a second trick and the way to the next game.
 import { VOICE as KAMAL, parseTake } from '../../beam/js/script.js';
 export { parseTake };
-export const VOICE = { ...KAMAL, id: '6eK6wHSeLxyFPGMGtWZp', settings: { ...KAMAL.settings, stability: 0.45, similarity_boost: 0.8, style: 0, speed: 0.98 } };
+export const VOICE = { ...KAMAL, settings: { ...KAMAL.settings, stability: 0.45, speed: 1.0 } };
+export const BREATH = 0.25;            // seconds of air after a sentence, so that the many facts do not turn into a list
 
 export const TITLE = { en: 'Ten beautiful lies', de: 'Zehn schöne Lügen' };
 // lie: what the chapter reveals, short enough for the wall of pictures at the end; also: what its second half reveals
@@ -134,7 +135,7 @@ export const SCRIPT = [
   { id: 'now2', ch: 'now', gap: 1.2,
     en: '{lie}So the machine doesn’t. {+0.4}{quarter}It computes one pixel in four. {+0.3}{half}It skips every other picture entirely. {+0.3}{guess}A neural network fills in the rest. {+0.4}{seven}With all the tricks switched on, seven out of eight pixels were never computed. {+0.5}{guessed}They were guessed.',
     de: '{lie}Also lässt die Maschine es bleiben. {+0.4}{quarter}Sie berechnet nur jedes vierte Pixel. {+0.3}{half}Jedes zweite Bild überspringt sie ganz. {+0.3}{guess}Den Rest ergänzt ein neuronales Netz. {+0.4}{seven}Sind alle Tricks eingeschaltet, wurden sieben von acht Pixeln nie berechnet. {+0.5}{guessed}Sie sind geraten.' },
-  { id: 'now3', ch: 'now', gap: 3.4,
+  { id: 'now3', seed: { en: 2 }, ch: 'now', gap: 3.4,
     en: '{back}Guessed: that sounds bad. But the network is a good guesser. {lie}Because it looks back. {last}What could be seen in the last picture doesn’t have to be invented again. {arrow}For every pixel, the game tells the network where it has moved. {+0.3}{learn}And the network has practiced, on pictures that somebody took all the time in the world to compute. {+0.6}{ghost}Only when something rushes past too quickly does it guess wrong. {trail}Then you can see the lie: a pale shadow, trailing behind. {+0.9}{fifty}Fifty years after Pong. The machines are millions of times faster, {same}and the people who build the games are still cheating.',
     de: '{back}Geraten, das klingt schlimm. Aber das Netz rät gut. {lie}Es schaut nämlich zurück. {last}Was im letzten Bild schon zu sehen war, muss es nicht neu erfinden. {arrow}Zu jedem Pixel sagt ihm das Spiel, wohin es gewandert ist. {+0.3}{learn}Und das Netz hat geübt, an Bildern, die in aller Ruhe fertig gerechnet wurden. {+0.6}{ghost}Nur wenn etwas zu schnell vorbeihuscht, rät es daneben. {trail}Dann siehst du die Lüge: einen blassen Schatten, der nachzieht. {+0.9}{fifty}Fünfzig Jahre nach Pong. Die Maschinen sind millionenfach schneller, {same}und geschummelt wird immer noch.' },
 

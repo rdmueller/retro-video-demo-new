@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? true; };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', opt('--film') || 'beam');
-const { SCRIPT, VOICE, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
+const { SCRIPT, VOICE, BREATH = 0, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
 const CACHE = path.join(ROOT, 'tools', '.cache');
 const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
@@ -58,6 +58,10 @@ function quietPoint(pcm, t0, t1) {
   }
   if (!best || (best.to - best.from + 1) * hop / SR < 0.07) return null;
   return ((best.from + best.to + 1) / 2) * hop / SR;
+}
+// a film may leave more air after its sentences (BREATH, in seconds): all of it after a long one, less after a short one
+function breath(text, at) {
+  const m = text.slice(0, at).match(/([^.?!]*)[.?!]["”“]?\s*$/); return m ? +(BREATH * Math.min(1, m[1].trim().length / 60)).toFixed(3) : 0;
 }
 async function transcribe(file, lang) {
   const form = new FormData();
@@ -107,7 +111,7 @@ for (const lang of LANGS) {
       let k2 = Math.min(starts.length - 1, Math.round(pz.at * scale)); while (k2 < starts.length - 1 && al.characters[k2] === ' ') k2++;
       const c = quietPoint(pcm, ends[k1], starts[k2]);
       if (c === null) console.warn(`  ! ${lang}/${take.id}: no silence to cut at "${p.spoken.slice(Math.max(0, pz.at - 18), pz.at + 12)}"`);
-      else cuts.push({ c, add: pz.add });
+      else cuts.push({ c, add: pz.add + breath(p.spoken, pz.at) });
     }
     cuts.sort((x, y) => x.c - y.c);
     const shift = (t) => { let s = 0; for (const q of cuts) if (q.c <= t + 1e-4) s += q.add; return t + s; };

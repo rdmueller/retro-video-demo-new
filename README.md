@@ -10,7 +10,7 @@ Six films that render live in the browser. No video files: every picture is comp
 | [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
 | [`resolution/` — RESOLUTION](https://rdmueller.github.io/retro-video-demo-new/resolution/) | Claude Opus 5.6 | The same prompt, a third take: one unbroken camera shot. A single lit square doubles until nobody sees the squares, and from far enough away the planet is one square again. |
 | [`nextpoint/` — NEXT POINT WINS](https://rdmueller.github.io/retro-video-demo-new/nextpoint/) | Claude Opus 5.6 | The same prompt, a fourth take, this time a story: a father, a daughter and one match that takes fifty years. Every era looks the way it did then. |
-| [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the tricks with which each of them fools your eye. 19 minutes. |
+| [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the tricks with which each of them fools your eye. 17 minutes. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
 The first five films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
@@ -18,7 +18,7 @@ The sixth answers a second prompt: explain how an Atari 2600 builds a picture wi
 
 ## TEN BEAUTIFUL LIES — how ten classics fool your eye
 
-No machine could do what its games seem to show. So the people who built them cheated. In the dark each game runs as you remember it; then the light goes on, and the trick stands on the table as a model. Then the light goes on once more, because every game has a second one. 19 minutes, in chapters: `N` and `P` jump from game to game.
+No machine could do what its games seem to show. So the people who built them cheated. In the dark each game runs as you remember it; then the light goes on, and the trick stands on the table as a model. Then the light goes on once more, because every game has a second one. 17 minutes (16 in English), in chapters: `N` and `P` jump from game to game.
 
 | Year | Game | The lie | What is really going on | Source |
 |------|------|---------|-------------------------|--------|
