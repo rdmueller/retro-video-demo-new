@@ -1,6 +1,6 @@
 # Films computed in the browser
 
-Four films that render live in the browser. No video files: every picture is computed by code while you watch.
+Five films that render live in the browser. No video files: every picture is computed by code while you watch.
 
 **▶ Watch them: https://rdmueller.github.io/retro-video-demo-new/**
 
@@ -9,10 +9,44 @@ Four films that render live in the browser. No video files: every picture is com
 | [`opus/` — PRESS START](https://rdmueller.github.io/retro-video-demo-new/opus/) | Claude Opus 5.5 | From Pong to open worlds: eleven eras as a sequence of scenes. From 1992 on, one landscape and one camera flight while the rendering technology changes. |
 | [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
 | [`resolution/` — RESOLUTION](https://rdmueller.github.io/retro-video-demo-new/resolution/) | Claude Opus 5.6 | The same prompt, a third take: one unbroken camera shot. A single lit square doubles until nobody sees the squares, and from far enough away the planet is one square again. |
+| [`nextpoint/` — NEXT POINT WINS](https://rdmueller.github.io/retro-video-demo-new/nextpoint/) | Claude Opus 5.6 | The same prompt, a fourth take, this time a story: a father, a daughter and one match that takes fifty years. Every era looks the way it did then. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
-The first three films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
-The fourth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+The first four films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
+The fifth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+
+## NEXT POINT WINS — a match that takes fifty years
+
+Ten all, next point wins. Then it is bedtime, the television goes off, and the daughter keeps the ball. The rules of each era tell why the match stays unfinished:
+
+| Time | Era | Picture | What the rules say |
+|------|-----|---------|--------------------|
+| 0:00 | 1972 | Black and white | Two paddles need each other. |
+| 0:32 | 1978 | 224 × 256, one bit | He is the shield in front of her, and she outgrows it. |
+| 0:50 | 1980 | 224 × 288, 16 colours | One maze, two timetables. They miss each other at every corner. |
+| 1:05 | 1985 | 256 × 240, 25 colours | The world scrolls one way only, and he is not fast enough. |
+| 1:32 | 1991 | 256 × 224, 256 colours | On the world map she is an aeroplane, and "Later" is a menu item. |
+| 1:50 | 1996 | 320 × 240, 3D | Split screen at Christmas. His half never presses start. |
+| 2:10 | 2004 | 1024 × 768 | He is online, she is not. |
+| 2:35 | Today | Open world | They meet, and the match goes on. |
+
+### How it is made
+
+- **The old screens are computed at their old size.** 1972 to 1996 are drawn pixel by pixel on the CPU, with the resolution and palette in the table; 1996 has its own software rasteriser with vertices that snap and textures that warp, as they did then. One shader turns the pictures into a tube with scan lines, glow and the reflection of the two people in front of it.
+- **The last court is the first one.** The meadow uses the coordinates of 1972 at six centimetres per pixel. When the camera looks straight down, the world and the first picture coincide.
+- **The melody is a conversation.** She has the first half of every bar, he has the second. Whoever is missing in the picture is missing in the music.
+- **It does not end.** After the last bar the match goes on until you leave.
+
+```
+nextpoint/js/story.js      the dialogue
+nextpoint/js/scenes/       one file per era
+nextpoint/js/raster.js     3D as in 1996
+nextpoint/js/tube.js       the television
+nextpoint/js/valley.js     the court and the players of today
+nextpoint/js/score.js      the music
+```
+
+The open world and the maths come from `resolution/`, the sans-serif fonts from `beam/`.
 
 ## RESOLUTION — one shot, one square
 
@@ -158,5 +192,6 @@ Then open http://localhost:8000. Add `?t=SECONDS` to a film's URL to render a si
 Everything is original and procedural: no sprites, models, textures, fonts or samples from existing games. The scenes pay homage to genres and techniques, not to specific titles.
 
 - [three.js](https://threejs.org/) (MIT license, see `vendor/THREE-LICENSE`). The first film also uses its `Sky`, `Water` and `Lensflare` add-ons.
-- The first film loads fonts from Google Fonts. The second and the third film have no external requests.
-- The third film and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
+- The first film loads fonts from Google Fonts. The other films have no external requests.
+- NEXT POINT WINS uses [Newsreader](https://github.com/productiontype/Newsreader) (SIL Open Font License, see `nextpoint/fonts/LICENSE`).
+- NEXT POINT WINS, RESOLUTION and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.

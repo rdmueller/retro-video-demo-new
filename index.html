@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Films computed in the browser · From Pong to open worlds, and how an Atari paints</title>
-  <meta name="description" content="Three AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a film that renders live in the browser. Plus: a narrated explainer on how an Atari 2600 paints a picture without a frame buffer.">
+  <meta name="description" content="Three AI models got the same prompt: show how video games evolved from Pong to open worlds. The result is four films that render live in the browser. Plus: a narrated explainer on how an Atari 2600 paints a picture without a frame buffer.">
   <meta name="theme-color" content="#07080c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='2' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='12' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='7' y='7' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E">
   <style>
@@ -31,7 +31,7 @@
     .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 6px; }
     .cta { margin-top: 10px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--c); }
     .encore { margin-top: 56px; }
-    :root { --c0: #ff9d7a; --c3: #ffb45c; } a.card.first { grid-column: 1 / -1; } @media (min-width: 760px) { .films.history { grid-template-columns: 1fr 1fr; } }
+    :root { --c0: #ff9d7a; --c4: #62dfe4; --c3: #ffb45c; } a.card.first { grid-column: 1 / -1; } @media (min-width: 760px) { .films.history { grid-template-columns: 1fr 1fr; } } @media (min-width: 1000px) { .films.history { grid-template-columns: 1fr 1fr 1fr; } } @media (max-width: 999px) { a.card.mid { grid-column: 1 / -1; } }
     @media (min-width: 760px) { a.card.wide { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto; align-items: center; background: #090c13; } a.card.wide .poster { background-color: transparent; } a.card.wide .body { align-content: center; padding: 26px 28px; } }
     footer { margin-top: 34px; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
     footer a { color: #c9cee0; }
@@ -39,7 +39,7 @@
 </head>
 <body>
   <main>
-    <p class="eyebrow">One prompt · three models · three films</p>
+    <p class="eyebrow">One prompt · three models · four films</p>
     <h1>From <b>Pong</b> to <b>open worlds</b>,<br>rendered live in your browser.</h1>
     <blockquote>
       „Erstelle ein Video, welches in einem sauberen Übergang vom ersten Pong bis zu aktuellen Open-World-Spielen zeigt, wie sich Videospiele entwickelt haben. Zeige, was du kannst. Mache es super. Mache es awesome.“
@@ -47,7 +47,17 @@
     </blockquote>
 
     <div class="films history">
-      <a class="card wide first" href="resolution/" style="--c: var(--c0)">
+      <a class="card wide first" href="nextpoint/" style="--c: var(--c4)">
+        <div class="poster" style="background-image: url(posters/nextpoint.jpg)"></div>
+        <div class="body">
+          <span class="model">Claude Opus 5.6</span>
+          <h2 class="title">NEXT POINT WINS</h2>
+          <p>1972, ten all, and a father switches the television off: bedtime. His daughter keeps the ball. It takes them fifty years to finish the match, and every era of video games tells why with its own pictures and its own rules. Each screen looks the way it did then.</p>
+          <span class="meta">3:30 · the fourth take · a story</span>
+          <span class="cta">▶ WATCH</span>
+        </div>
+      </a>
+      <a class="card mid" href="resolution/" style="--c: var(--c0)">
         <div class="poster" style="background-image: url(posters/resolution.jpg)"></div>
         <div class="body">
           <span class="model">Claude Opus 5.6</span>
