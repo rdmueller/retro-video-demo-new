@@ -1,5 +1,5 @@
 // The director: one camera, one take. Turns a moment in time into everything the renderer needs.
-import { T, bar, BAR, BEAT, ORIGIN, PX, toWorld, DURATION } from './time.js';
+import { T, bar, BAR, BEAT, ORIGIN, PX, toWorld, DURATION, toPx } from './time.js';
 import { lerp, sat, smooth, smoother, track, v3, noise2 } from './math.js';
 import { Studio, ball, ballSoft } from './acts/studio.js';
 import { Level, heroX, heroY } from './acts/level.js';
@@ -92,17 +92,17 @@ export class Film {
     const b = t / BAR, new_ = smooth(52.8, 56, b), o = { u_waterY: lerp(ORIGIN[1], 0, smoother(44.2, 47.4, b)), u_waterStyle: 1 - smooth(53, 55.4, b), u_skyFlat: 1 - smooth(53.2, 56.4, b), u_flat: lerp(0.22, 0, new_), u_apMix: smooth(53.5, 57, b), u_land: smooth(52, 54, b), u_sunDisc: smooth(54, 56, b), u_rippleAmp: 0.30, u_cloudShade: 0.5 * smooth(56, 60, b), u_cloudOn: smooth(54.5, 57, b) };
     const p90 = smooth(44, 46.6, b); o.u_skyA = v3.mix([0.06, 0.05, 0.30], [0.10, 0.28, 0.72], p90); o.u_skyB = v3.mix([1.35, 0.55, 0.32], [0.62, 0.78, 0.92], p90); o.u_waterC = v3.mix([0.05, 0.06, 0.14], v3.mix([0.05, 0.22, 0.40], [0.010, 0.045, 0.060], new_), p90); o.u_ambFlat = v3.mix([0.42, 0.34, 0.46], [0.36, 0.42, 0.52], p90);
     const far = lerp(lerp(1500, 620, p90), 30000, Math.pow(smooth(52.4, 57, b), 3)); o.u_fog = new_ < 1 ? [far * 0.35, far] : [0, 0]; o.u_fogC = o.u_skyB; o.u_bands = lerp(26, 0, 0);
-    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.6 * smooth(55, 57, b); o.u_exposure = lerp(1, lerp(1.0, 2.1, new_), p90);
+    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.35 * smooth(55, 57, b); o.u_hazeL = 0; o.u_exposure = lerp(1, lerp(1.0, 2.1, new_), p90);
     return o;
   }
   // what the island looks like in each era, from coloured blocks to today
   land(t) {
     if (t < T.swing - BAR * 0.5) return null; const d = this.world.island, beats = (t - T.jump) / BAR;
     const lod = t < T.jump ? 5 : 5 - [0.8, 1.8, 2.8, 3.8, 4.8].reduce((a, b) => a + smooth(b - 0.35, b + 0.1, beats), 0);
-    return { blocks: t < bar(50.2), rise: [T.swing - BAR * 0.2, 0.0016, 1.5, 0.35], tilt: [bar(48.4), 0.0011, 0.9, 0.4], mid: [-985, 0], land: 7000, retro: 1 - smooth(1.6, 4.2, beats), lod, facet: 1 - smooth(1.8, 4.0, beats), trees: t < bar(47) ? 0 : lerp(0.12, 1, Math.pow(smooth(0, 5, beats), 2)), grass: smooth(4.5, 6, beats) };
+    return { blocks: t < bar(50.2), rise: [T.swing - BAR * 0.2, 0.0016, 1.5, 0.35], tilt: [bar(48.4), 0.0011, 0.9, 0.4], mid: [-985, 0], land: 7000, retro: 1 - smooth(1.6, 4.2, beats), lod, facet: 1 - smooth(1.8, 4.0, beats), trees: t < bar(47) ? 0 : lerp(0.12, 1, Math.pow(smooth(0, 5, beats), 2)), grass: smooth(4.5, 6, beats), glow: smooth(bar(66), bar(73), t) };
   }
   state(t, dt = 1 / 60) {
-    const tp = t - dt, cam = this.camera(t), st = t < T.level ? this.studio.update(t, tp) : { sets: [], lights: [], lfY: 0 }, lv = t > T.lift + BAR ? this.level.update(t, tp, 'cubes') : { sets: [], lights: [] };
+    const tp = t - dt, cam = this.camera(t), st = t < T.level ? this.studio.update(t, tp) : { sets: [], lights: [], lfY: 0 }, lv = t > T.lift + BAR ? this.level.update(t, tp, t < T.poly ? 'cubes' : 'mesh') : { sets: [], lights: [] };
     const day = smooth(T.lift + BAR * 0.35, T.level + BAR * 0.2, t), late = smooth(T.split, T.split + BAR * 1.2, t), u = {
       u_sun: v3.norm(SUN(t)), u_sunI: v3.mix([5, 5, 5], [6.4, 5.6, 4.9], late), u_sunOn: day, u_flat: 0.35 * (1 - late * 0.6), u_land: 0, u_cloudShade: 0, u_ambFlat: v3.mix([0.34, 0.42, 0.60], [0.42, 0.34, 0.46], late), u_ground: [0.1, 0.1, 0.1], u_haze: 1,
       u_studio: smooth(bar(3), bar(4.5), t) * 0.9 * (1 - day), u_lfOn: 1 - day, u_waterY: ORIGIN[1], u_plane: 1, u_floor: 1 - day, u_waterC: v3.mix([0.02, 0.10, 0.22], [0.05, 0.06, 0.14], late), u_waterStyle: 0, u_rippleAmp: 0.30, u_apMix: 0, u_skyFlat: 1, u_bands: lerp(9, 26, smooth(T.split, T.split + BAR, t)), u_skyA: v3.mul(v3.mix([0.045, 0.20, 0.85], [0.06, 0.05, 0.30], late), day), u_skyB: v3.mul(v3.mix([0.30, 0.66, 1.05], [1.35, 0.55, 0.32], late), day), u_fogC: [0, 0, 0], u_fog: [0, 0], u_cloudOn: 0, u_star: 0, u_sunDisc: 0, u_space: 0,
@@ -110,8 +110,9 @@ export class Film {
       u_exposure: 1.0, u_bloom: 0.10, u_grain: 0.035, u_pix: 0, u_levels: 0, u_vig: 0.55, u_blurK: 0.6, u_fade: 1, u_sat: 1.18, u_contrast: 1.12, u_rays: 0, u_raysC: [0, 0, 0], u_ca: 0.006, u_scan: 0, u_tint: [1, 1, 1],
     };
     const land = this.land(t); if (land) Object.assign(u, this.outdoors(t));
-    const O = ORIGIN, ls = [...st.lights, ...lv.lights].slice(0, 12); u.u_npl = ls.length; u.u_pl = new Float32Array(48); u.u_plc = new Float32Array(36); ls.forEach(([p, r, c], i) => { u.u_pl.set([...toWorld(p), r * PX], i * 4); u.u_plc.set(c, i * 3); });
+    const lamps = land && t > T.poly ? this.world.lamps(t, land.glow) : null, near = lamps ? lamps.filter((l) => v3.len(l.light) > 0.01).sort((a, b) => v3.dist(a.p, cam.pos) - v3.dist(b.p, cam.pos)).slice(0, 12).map((l) => [toPx(l.p), l.r / PX, l.light]) : [];
+    const O = ORIGIN, ls = [...st.lights, ...lv.lights, ...near].slice(0, 12); u.u_npl = ls.length; u.u_pl = new Float32Array(48); u.u_plc = new Float32Array(36); ls.forEach(([p, r, c], i) => { u.u_pl.set([...toWorld(p), r * PX], i * 4); u.u_plc.set(c, i * 3); });
     u.u_lf = [O[0], O[2], 26, O[1] + st.lfY * PX];
-    return { t, cam, u, sets: [...st.sets, ...lv.sets], model: [O[0], O[1] - 22 * smoother(bar(45.2), bar(47), t), O[2], PX], land, mirror: t < bar(44.6), focus: land ? { p: v3.add(heroAt(t), [18, 0, 0]), r: 48 } : lv.hero ? { p: toWorld([lv.hero[0] + 20, 24, -20]), r: 22 } : { p: O, r: 12 } };
+    return { t, cam, u, sets: [...st.sets, ...lv.sets], model: [O[0], O[1] - 22 * smoother(bar(45.2), bar(47), t), O[2], PX], land, lamps, mirror: t < bar(44.6), focus: land ? { p: v3.add(heroAt(t), [18, 0, 0]), r: 48 } : lv.hero ? { p: toWorld([lv.hero[0] + 20, 24, -20]), r: 22 } : { p: O, r: 12 } };
   }
 }

@@ -64,7 +64,7 @@ export class Renderer {
       const M = m4.mul(m4.ortho(R, R, 0.1, R * 6), V); sh.u_shM = M; sh.u_shR = R; sh.u_near = R;
       this.shadow.bind(); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
       for (const c of s.sets) if (c.shadow !== false) this.cubes.draw('s', c, { u_jVP: M, u_eye: [...L, 0] });
-      if (world) world.shadow(s, M); gl.disable(gl.POLYGON_OFFSET_FILL);
+      if (world) world.shadow(s, M, p); gl.disable(gl.POLYGON_OFFSET_FILL);
     }
     // mirror image for the floor and for the still water of the 2D worlds
     if (s.mirror) {
@@ -84,7 +84,7 @@ export class Renderer {
     this.ao0.bind(); this.ao.pass(); this.ao1.bind(); this.aob.pass({ t_ao0: this.ao0[0], u_px: [1 / this.ao0.w, 1 / this.ao0.h] }); sh.t_ao = this.ao1[0];
     if (world) world.clouds(s, this.cl);
     this.lt.bind(); this.lit.pass(); sh.t_lit = this.lt[0];
-    this.cp.bind(); (world && world.space && s.u.u_space > 0 ? world.space : this.comp).pass();
+    this.cp.bind(); (world && world.space && s.u.u_space > 0 ? world.space : this.comp).pass(); if (world) world.glow(s);
 
     const [H0, H1] = this.hist; this.hist = [H1, H0];       // write H1, read H0
     H1.bind(); this.taa.pass({ t_cur: this.cp[0], t_hist: H0[0], u_reset: this.reset ? 1 : 0, u_blend: s.blend || 0.09 }); this.reset = false;

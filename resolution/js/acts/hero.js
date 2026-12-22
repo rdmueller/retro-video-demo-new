@@ -9,8 +9,8 @@ const cone = (x, y, z, a, b, ra, rb) => { const px = x - a[0], py = y - a[1], pz
 const ell = (x, y, z, c, r) => { const k = Math.hypot((x - c[0]) / r[0], (y - c[1]) / r[1], (z - c[2]) / r[2]); return (k - 1) * Math.min(r[0], r[1], r[2]); };
 const rbox = (x, y, z, c, b, r) => { const qx = Math.abs(x - c[0]) - b[0], qy = Math.abs(y - c[1]) - b[1], qz = Math.abs(z - c[2]) - b[2]; return Math.hypot(Math.max(qx, 0), Math.max(qy, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qy, qz), 0) - r; };
 
-// phase: 0..1 through the run; mode: 'run', 'jump', 'glide', 'stand'
-export function heroField(phase, mode = 'run') {
+// joints of one pose; phase: 0..1 through the run
+function pose(phase, mode) {
   const a = phase * 6.2831853, legs = [], arms = [];
   for (const s of [-1, 1]) {
     const q = a + (s > 0 ? Math.PI : 0); let foot, knee, hand, elbow; const hip = [0, 5.4, s * 1.2], sh = [0.1, 10.2, s * 2.1];
@@ -19,9 +19,13 @@ export function heroField(phase, mode = 'run') {
     else if (mode === 'glide') { const w = Math.sin(a + s) * 0.25; foot = [-5.6 + w, 2.6 + w, s * 1.1]; knee = [-2.8, 3.8, s * 1.3]; hand = [2.2, 15.8, s * 3.0]; elbow = [1.6, 13.0, s * 3.2]; }
     else { foot = [0.3, 0.8, s * 1.4]; knee = [0.5, 3.1, s * 1.4]; hand = [0.5, 6.2, s * 3.0]; elbow = [-0.3, 8.0, s * 2.9]; }
     legs.push([hip, knee, foot]); arms.push([sh, elbow, hand]);
-  }
-  const lean = mode === 'run' ? 0.09 : mode === 'glide' ? 0.30 : 0.03, gl = mode === 'glide', sc = []; let p = [-1.0, 11.2, 0.4];
-  for (let i = 0; i < 5; i++) { const n = [p[0] - 1.35, p[1] + 0.35 * Math.sin(a * 1 - i * 1.1) + (gl ? 0.12 : -0.05), p[2] + 0.30 * Math.cos(a - i * 0.9)]; sc.push([p, n]); p = n; }
+  } return { legs, arms, lean: { run: 0.09, jump: 0.05, glide: 0.30, stand: 0.02 }[mode], wind: { run: -0.05, jump: 0.25, glide: 0.12, stand: -0.35 }[mode] };
+}
+// the figure in a pose, or part of the way (k) to a second pose
+export function heroField(phase, mode = 'run', mode2, k = 0) {
+  const a = phase * 6.2831853, A = pose(phase, mode), sc = []; if (mode2) { const B = pose(phase, mode2), mx = (p, q) => p.map((l, i) => l.map((v, j) => v.map((x, m) => lerp(x, q[i][j][m], k)))); A.legs = mx(A.legs, B.legs); A.arms = mx(A.arms, B.arms); A.lean = lerp(A.lean, B.lean, k); A.wind = lerp(A.wind, B.wind, k); }
+  const { legs, arms, lean } = A; let p = [-1.0, 11.2, 0.4];
+  for (let i = 0; i < 5; i++) { const n = [p[0] - 1.35 * (A.wind < -0.1 ? 0.7 : 1), p[1] + 0.35 * Math.sin(a - i * 1.1) + A.wind, p[2] + 0.30 * Math.cos(a - i * 0.9)]; sc.push([p, n]); p = n; }
   return (x, y, z) => {
     let d = 1e9, c = YEL, e = 0; const put = (v, k, em = 0) => { if (v < d) { d = v; c = k; e = em; } };
     for (const [h, k, f] of legs) { put(cap(x, y, z, h, k, 0.95), NAVY); put(cap(x, y, z, k, f, 0.8), NAVY); put(ell(x, y, z, [f[0] + 0.4, f[1], f[2]], [1.45, 0.85, 0.95]), BOOT); }
