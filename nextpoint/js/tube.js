@@ -80,7 +80,7 @@ void main(){
 }`;
 
 export class Tube {
-  constructor(gl, P) { this.gl = gl; this.p = P.make('tube', FRAG); this.tex = {}; }
+  constructor(gl, P) { this.gl = gl; this.P = P; this.p = P.make('tube', FRAG); this.tex = {}; }
   // the texture for a picture of this size
   upload(key, w, h, rgba) {
     const gl = this.gl; let t = this.tex[key]; if (!t) { t = this.tex[key] = texture(gl, w, h, 'rgba8', { mips: Math.floor(Math.log2(Math.max(w, h))) + 1 }); }

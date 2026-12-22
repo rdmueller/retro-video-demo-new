@@ -7,20 +7,21 @@ import { Maze } from './scenes/maze.js';
 import { Scroller } from './scenes/scroller.js';
 import { WorldMap } from './scenes/map.js';
 import { Split } from './scenes/split.js';
+import { Online } from './scenes/online.js';
 
 // the tube of each era
 const TUBE = { u_scan: 0.55, u_curve: 0.018, u_soft: 0.10, u_halo: 0.10, u_round: 0.07, u_room: 1, u_noise: 0, u_gain: 1.05 };
 const LOOK = {
   tennis: { ...TUBE, u_curve: 0.035, u_soft: 0.35, u_halo: 0.16, u_round: 0.13, u_noise: 1, u_scan: 0.5 },
-  invaders: { ...TUBE, u_scan: 0.5, u_soft: 0.15 }, maze: { ...TUBE, u_scan: 0.5 }, scroller: { ...TUBE, u_soft: 0.3, u_round: 0.09, u_curve: 0.025 }, map: { ...TUBE, u_soft: 0.15, u_round: 0.09, u_curve: 0.02 }, split: { ...TUBE, u_soft: 0.15, u_round: 0.09, u_curve: 0.02 },
+  invaders: { ...TUBE, u_scan: 0.5, u_soft: 0.15 }, maze: { ...TUBE, u_scan: 0.5 }, scroller: { ...TUBE, u_soft: 0.3, u_round: 0.09, u_curve: 0.025 }, map: { ...TUBE, u_soft: 0.15, u_round: 0.09, u_curve: 0.02 }, online: { ...TUBE, u_scan: 0, u_soft: 0.05, u_halo: 0.03, u_round: 0.02, u_curve: 0, u_gain: 1 }, split: { ...TUBE, u_soft: 0.15, u_round: 0.09, u_curve: 0.02 },
 };
 const NONE = [0, 0, 0, 0];
 
 export class Director {
   constructor(tube) {
-    this.tube = tube; this.scenes = { tennis: new Tennis(), invaders: new Invaders(), maze: new Maze(), scroller: new Scroller(), map: new WorldMap(), split: new Split() };
+    this.tube = tube; this.scenes = { tennis: new Tennis(), invaders: new Invaders(), maze: new Maze(), scroller: new Scroller(), map: new WorldMap(), split: new Split(), online: new Online(tube.gl, tube.P) };
     // name, from which bar
-    this.plan = [['tennis', 0], ['invaders', 12.95], ['maze', B.maze], ['scroller', 25.95], ['map', B.map - 0.05], ['split', B.split]];
+    this.plan = [['tennis', 0], ['invaders', 12.95], ['maze', B.maze], ['scroller', 25.95], ['map', B.map - 0.05], ['split', B.split], ['online', B.online - 0.05]];
   }
   pick(t) { const b = t / BAR; let i = 0; while (i + 1 < this.plan.length && b >= this.plan[i + 1][1]) i++; return i; }
   // the place of the picture on the stage, in pixels
@@ -49,7 +50,7 @@ export class Director {
     return abs(i, t);
   }
   frame(t) {
-    const i = this.pick(t), name = this.plan[i][0], sc = this.scenes[name], s = sc.screen, R = this.box = this.rect(sc), b = t / BAR; sc.draw(t); const tex = this.tube.upload(name, s.w, s.h, sc.show ? sc.show() : s.show());
+    const i = this.pick(t), name = this.plan[i][0], sc = this.scenes[name], s = sc.screen, R = this.box = this.rect(sc), b = t / BAR; sc.draw(t); const tex = sc.render ? sc.render(t) : this.tube.upload(name, s.w, s.h, sc.show ? sc.show() : s.show());
     const pw = this.power(t), g = this.glass(t), p = this.ball(t, i), dark = 1 - sat(pw[0] * pw[1] * 40), fly = dark > 0 || (b > 25.3 && b < 26.35) || (b > 12.9 && b < 13.15) ? 1 : 0, n = [(p[0] - R[0]) / R[2], (p[1] - R[1]) / R[3]];
     this.tube.draw(tex, s.w, s.h, { ...LOOK[name], u_rect: R, u_time: t, u_open: [pw[0], pw[1], ...n], u_gain: LOOK[name].u_gain * pw[2], u_ball: [...n, 4 / 240, Math.max(dark, fly)], u_him: g.him, u_her: g.her, u_style: g.style, u_glass: [g.on, 1, g.half || 0, Math.max(dark, g.half ? 0.8 : 0)], u_lamp: 1 });
   }
