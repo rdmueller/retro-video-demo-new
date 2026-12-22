@@ -40,7 +40,7 @@ export class Paddle {
       const say = (str, a, c) => ink.label(str, 84, 640, { size: 50, alpha: a * big, color: c }); say(L('middle:\nstraight back', 'Mitte: gerade\nzurück'), S.win(mid, edge, 0.4, 0.2), INK.blue); say(L('edge:\nat an angle', 'Rand:\nschräg weg'), S.win(edge, quick, 0.4, 0.2), INK.red); say(L('and faster\nand faster', 'und immer\nschneller'), S.win(quick, top - 0.4, 0.4, 0.2), INK.text);
     }
     // ---------- the gap at the top ----------
-    const gp = S.win(T('pong3.top', 1.4), bar - 0.2, 0.5, 0.3) * out; if (gp > 0) { const yy = (v) => py + 1.2 - v / 240 * 2.4, h = 24 / 240 * 2.4, x = 292 / 320 * 3.2 - 1.6; st.box([x, yy(12), 0.05], [0.30, h, 0.02], { c: COL.red, own: 0.6, a: 0.55 * gp, shade: false }); ink.label(L('no way up:\na gap remains', 'höher geht es\nnicht: ein Spalt\nbleibt frei'), 84, 620, { size: 50, color: INK.red, alpha: gp }); }
+    const gp = S.win(T('pong3.top', 1.4), bar - 0.2, 0.5, 0.3) * out; if (gp > 0) { const yy = (v) => py + 1.2 - v / 240 * 2.4, h = 24 / 240 * 2.4, x = 292 / 320 * 3.2 - 1.6; st.box([x, yy(12), 0.05], [0.30, h, 0.02], { c: COL.red, own: 0.6, a: 0.55 * gp, shade: false }); ink.label(L('no way up:\na gap remains', 'höher geht\nes nicht: ein\nSpalt bleibt'), 84, 620, { size: 50, color: INK.red, alpha: gp }); }
 
     // ---------- the machine in the bar ----------
     const cb = kd * out; if (cb > 0.01) {

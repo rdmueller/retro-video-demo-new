@@ -2,3330 +2,3315 @@
 export const TIMING = {
  "en": {
   "hook1": {
-   "dur": 26.084,
-   "lufs": -24.3,
+   "dur": 18.61,
+   "lufs": -19.7,
    "segs": [
     [
      0,
-     2.405,
+     1.685,
      0
     ],
     [
-     2.405,
-     5.435,
-     2.905
+     1.685,
+     3.485,
+     2.314
     ],
     [
-     5.435,
-     9.655,
-     6.435
+     3.485,
+     6.23,
+     4.768
     ],
     [
-     9.655,
-     13.09,
-     10.855
+     6.23,
+     8.33,
+     7.938
     ],
     [
-     13.09,
-     14.21,
-     14.69
+     8.33,
+     9.225,
+     10.609
     ],
     [
-     14.21,
-     16.255,
-     16.61
+     9.225,
+     10.59,
+     12.35
     ],
     [
-     16.255,
-     23.484,
-     18.855
+     10.59,
+     15.177,
+     14.023
     ]
    ],
    "marks": {
     "grid": 0,
-    "lie": 3.124,
-    "why": 6.875,
-    "so": 11.266,
-    "fine": 14.928,
-    "walk": 16.843,
-    "light": 21.884
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.277,
-     "text": "Ten games the whole world knows."
-    },
-    {
-     "t0": 3.124,
-     "t1": 5.749,
-     "text": "And every one of them is lying to you."
-    },
-    {
-     "t0": 6.875,
-     "t1": 10.348,
-     "text": "None of these machines could do what you think you see."
-    },
-    {
-     "t0": 11.266,
-     "t1": 14.182,
-     "text": "So the people who built the games cheated."
-    },
-    {
-     "t0": 14.928,
-     "t1": 15.696,
-     "text": "Beautifully."
-    },
-    {
-     "t0": 16.843,
-     "t1": 18.505,
-     "text": "Let’s walk along this wall."
-    },
-    {
-     "t0": 19.167,
-     "t1": 26.042,
-     "text": "First, each game simply runs, then the light goes on, and we look at how it’s done."
-    }
-   ]
-  },
-  "pong1": {
-   "dur": 38.127,
-   "lufs": -23,
-   "segs": [
-    [
-     0,
-     2.45,
-     0
-    ],
-    [
-     2.45,
-     5.035,
-     2.65
-    ],
-    [
-     5.035,
-     7.86,
-     5.635
-    ],
-    [
-     7.86,
-     13.405,
-     8.66
-    ],
-    [
-     13.405,
-     18.275,
-     14.405
-    ],
-    [
-     18.275,
-     20.765,
-     20.075
-    ],
-    [
-     20.765,
-     26.005,
-     23.165
-    ],
-    [
-     26.005,
-     35.527,
-     28.605
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 2.963,
-    "task": 6.033,
-    "fun": 14.758,
-    "lie": 20.422,
-    "nocode": 23.553,
-    "chips": 28.977,
-    "beam": 33.517
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.231,
-     "text": "Pong, 1972."
-    },
-    {
-     "t0": 2.963,
-     "t1": 5.008,
-     "text": "Two paddles, one ball."
-    },
-    {
-     "t0": 6.033,
-     "t1": 8.078,
-     "text": "It was only meant as an exercise."
-    },
-    {
-     "t0": 9.113,
-     "t1": 14.025,
-     "text": "Nolan Bushnell of Atari gave it to his new engineer, Allan Alcorn, to warm up."
-    },
-    {
-     "t0": 14.758,
-     "t1": 18.997,
-     "text": "But the exercise was so much fun that it became an arcade machine."
-    },
-    {
-     "t0": 20.422,
-     "t1": 22.328,
-     "text": "The lie: there is no ball."
-    },
-    {
-     "t0": 23.553,
-     "t1": 28.059,
-     "text": "There isn’t even a program, and no computer that could run one."
-    },
-    {
-     "t0": 28.977,
-     "t1": 38.069,
-     "text": "There are just about seventy chips, wired to a television, and all they do is count along with its beam."
-    }
-   ]
-  },
-  "pong2": {
-   "dur": 31.6,
-   "lufs": -25.3,
-   "segs": [
-    [
-     0,
-     1.605,
-     0
-    ],
-    [
-     1.605,
-     7.115,
-     1.805
-    ],
-    [
-     7.115,
-     11.51,
-     7.615
-    ],
-    [
-     11.51,
-     12.87,
-     12.21
-    ],
-    [
-     12.87,
-     15.4,
-     13.77
-    ],
-    [
-     15.4,
-     16.67,
-     16.7
-    ],
-    [
-     16.67,
-     20.695,
-     18.17
-    ],
-    [
-     20.695,
-     25.91,
-     22.395
-    ],
-    [
-     25.91,
-     27.595,
-     28.21
-    ],
-    [
-     27.595,
-     29.1,
-     30.095
-    ]
-   ],
-   "marks": {
-    "slow": 0,
-    "row": 2.081,
-    "net": 7.896,
-    "paddle": 14.008,
-    "ball": 16.915,
-    "drift": 22.644,
-    "roll": 25.152,
-    "moment": 28.573
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.418,
-     "text": "Let’s slow the beam down."
-    },
-    {
-     "t0": 2.081,
-     "t1": 7.133,
-     "text": "It paints the picture line by line, from top to bottom, sixty times a second."
-    },
-    {
-     "t0": 7.896,
-     "t1": 11.775,
-     "text": "When the count says: middle of the line, the circuit sends white."
-    },
-    {
-     "t0": 12.507,
-     "t1": 13.461,
-     "text": "That’s the net."
-    },
-    {
-     "t0": 14.008,
-     "t1": 16.111,
-     "text": "White again, here: a paddle."
-    },
-    {
-     "t0": 16.915,
-     "t1": 17.707,
-     "text": "And the ball?"
-    },
-    {
-     "t0": 18.532,
-     "t1": 22.098,
-     "text": "The ball is a second counter, running slightly out of step."
-    },
-    {
-     "t0": 22.644,
-     "t1": 27.348,
-     "text": "So its white dot drifts across the screen, like the picture on a badly tuned television."
-    },
-    {
-     "t0": 28.573,
-     "t1": 29.794,
-     "text": "The ball is not a thing."
-    },
-    {
-     "t0": 30.341,
-     "t1": 31.561,
-     "text": "It’s a moment."
-    }
-   ]
-  },
-  "inv1": {
-   "dur": 26.137,
-   "lufs": -24,
-   "segs": [
-    [
-     0,
-     2.795,
-     0
-    ],
-    [
-     2.795,
-     7.725,
-     2.995
-    ],
-    [
-     7.725,
-     10.57,
-     8.125
-    ],
-    [
-     10.57,
-     13.57,
-     11.17
-    ],
-    [
-     13.57,
-     16.88,
-     14.57
-    ],
-    [
-     16.88,
-     20.145,
-     18.08
-    ],
-    [
-     20.145,
-     22.145,
-     21.545
-    ],
-    [
-     22.145,
-     24.137,
-     24.145
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "maker": 3.242,
-    "alien": 8.341,
-    "play": 14.851,
-    "fast": 19.428,
-    "lie": 21.868,
-    "slow": 24.465
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.637,
-     "text": "Space Invaders, 1978."
-    },
-    {
-     "t0": 3.242,
-     "t1": 7.795,
-     "text": "Tomohiro Nishikado built it on his own, including the machine it runs on."
-    },
-    {
-     "t0": 8.341,
-     "t1": 10.816,
-     "text": "Human enemies would have been easier to animate."
-    },
-    {
-     "t0": 11.362,
-     "t1": 14.046,
-     "text": "But shooting at people, he thought, was immoral."
-    },
-    {
-     "t0": 14.851,
-     "t1": 17.767,
-     "text": "So here come the aliens, fifty-five of them."
-    },
-    {
-     "t0": 18.313,
-     "t1": 21.136,
-     "text": "The more you shoot, the faster the rest come at you."
-    },
-    {
-     "t0": 21.868,
-     "t1": 23.24,
-     "text": "It feels like rage."
-    },
-    {
-     "t0": 24.465,
-     "t1": 26.092,
-     "text": "It’s a slow computer."
-    }
-   ]
-  },
-  "inv2": {
-   "dur": 30.6,
-   "lufs": -23.3,
-   "segs": [
-    [
-     0,
-     2.775,
-     0
-    ],
-    [
-     2.775,
-     4.785,
-     2.975
-    ],
-    [
-     4.785,
-     8.565,
-     5.385
-    ],
-    [
-     8.565,
-     10.93,
-     9.365
-    ],
-    [
-     10.93,
-     14.745,
-     11.93
-    ],
-    [
-     14.745,
-     17.255,
-     16.245
-    ],
-    [
-     17.255,
-     20.835,
-     18.955
-    ],
-    [
-     20.835,
-     24.255,
-     22.735
-    ],
-    [
-     24.255,
-     28.5,
-     26.355
-    ]
-   ],
-   "marks": {
-    "one": 0,
-    "walk": 3.126,
-    "full": 5.604,
-    "ten": 9.566,
-    "last": 12.111,
-    "nobody": 16.883,
-    "kept": 19.115,
-    "stay": 23.239,
-    "heart": 26.631
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.707,
-     "text": "The program moves exactly one invader per picture."
-    },
-    {
-     "t0": 3.126,
-     "t1": 4.857,
-     "text": "One, then the next, then the next."
-    },
-    {
-     "t0": 5.604,
-     "t1": 9.019,
-     "text": "With fifty-five of them, a single step takes almost a second."
-    },
-    {
-     "t0": 9.566,
-     "t1": 11.622,
-     "text": "With ten, a sixth of a second."
-    },
-    {
-     "t0": 12.111,
-     "t1": 16.35,
-     "text": "The last one moves in every single picture, and it races."
-    },
-    {
-     "t0": 16.883,
-     "t1": 18.51,
-     "text": "Nobody programmed the panic."
-    },
-    {
-     "t0": 19.115,
-     "t1": 22.204,
-     "text": "It’s what happens when a machine has less and less to do."
-    },
-    {
-     "t0": 23.239,
-     "t1": 26.027,
-     "text": "Nishikado noticed, and he left it that way."
-    },
-    {
-     "t0": 26.631,
-     "t1": 30.557,
-     "text": "He even let the music speed up with it, like a heartbeat."
-    }
-   ]
-  },
-  "pac1": {
-   "dur": 23.36,
-   "lufs": -21.1,
-   "segs": [
-    [
-     0,
-     2.425,
-     0
-    ],
-    [
-     2.425,
-     9.465,
-     2.625
-    ],
-    [
-     9.465,
-     11.355,
-     9.865
-    ],
-    [
-     11.355,
-     14.175,
-     11.955
-    ],
-    [
-     14.175,
-     17.785,
-     14.975
-    ],
-    [
-     17.785,
-     19.63,
-     18.785
-    ],
-    [
-     19.63,
-     21.76,
-     21.23
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "aim": 3.079,
-    "play": 10.222,
-    "trap": 15.336,
-    "lie": 19.088,
-    "none": 21.627
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.161,
-     "text": "Pac-Man, 1980."
-    },
-    {
-     "t0": 3.079,
-     "t1": 9.49,
-     "text": "Toru Iwatani wanted a game for women as well as men: cheerful, and without a single shot."
-    },
-    {
-     "t0": 10.222,
-     "t1": 11.57,
-     "text": "So here, you eat."
-    },
-    {
-     "t0": 12.303,
-     "t1": 14.603,
-     "text": "And four ghosts hunt you as a pack."
-    },
-    {
-     "t0": 15.336,
-     "t1": 18.426,
-     "text": "They cut you off, they close in from both sides."
-    },
-    {
-     "t0": 19.088,
-     "t1": 20.402,
-     "text": "It looks like a plan."
-    },
-    {
-     "t0": 21.627,
-     "t1": 23.324,
-     "text": "There is no plan."
-    }
-   ]
-  },
-  "pac2": {
-   "dur": 32.183,
-   "lufs": -23.2,
-   "segs": [
-    [
-     0,
-     2.16,
-     0
-    ],
-    [
-     2.16,
-     5.24,
-     2.56
-    ],
-    [
-     5.24,
-     10.525,
-     6.04
-    ],
-    [
-     10.525,
-     13.8,
-     11.725
-    ],
-    [
-     13.8,
-     15.61,
-     15.2
-    ],
-    [
-     15.61,
-     23.165,
-     17.51
-    ],
-    [
-     23.165,
-     25.305,
-     25.465
-    ],
-    [
-     25.305,
-     26.975,
-     28.005
-    ],
-    [
-     26.975,
-     29.283,
-     29.875
-    ]
-   ],
-   "marks": {
-    "red": 0,
-    "pink": 2.78,
-    "blue": 6.338,
-    "orange": 12.044,
-    "fork": 17.713,
-    "crow": 23.414,
-    "no": 26.054,
-    "pack": 28.324
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.033,
-     "text": "Red heads for the square you are on."
-    },
-    {
-     "t0": 2.78,
-     "t1": 5.475,
-     "text": "Pink heads for the square four steps ahead of you."
-    },
-    {
-     "t0": 6.338,
-     "t1": 11.111,
-     "text": "Light blue draws a line from Red to a point just in front of you, and doubles it."
-    },
-    {
-     "t0": 12.044,
-     "t1": 14.844,
-     "text": "Orange comes after you, too, until it gets close."
-    },
-    {
-     "t0": 15.39,
-     "t1": 16.867,
-     "text": "Then it loses its nerve."
-    },
-    {
-     "t0": 17.713,
-     "t1": 24.669,
-     "text": "And at every junction, a ghost only asks: which exit is nearer to my target, as the crow flies?"
-    },
-    {
-     "t0": 26.054,
-     "t1": 27.391,
-     "text": "It doesn’t think any further."
-    },
-    {
-     "t0": 28.324,
-     "t1": 29.626,
-     "text": "Four little rules."
-    },
-    {
-     "t0": 30.114,
-     "t1": 32.148,
-     "text": "The pack is in your head."
-    }
-   ]
-  },
-  "tet1": {
-   "dur": 31.456,
-   "lufs": -23.9,
-   "segs": [
-    [
-     0,
-     1.835,
-     0
-    ],
-    [
-     1.835,
-     3.795,
-     2.035
-    ],
-    [
-     3.795,
-     10.475,
-     4.195
-    ],
-    [
-     10.475,
-     12.255,
-     11.075
-    ],
-    [
-     12.255,
-     14.54,
-     13.055
-    ],
-    [
-     14.54,
-     15.74,
-     15.94
-    ],
-    [
-     15.74,
-     17.785,
-     17.34
-    ],
-    [
-     17.785,
-     19.53,
-     19.585
-    ],
-    [
-     19.53,
-     21.335,
-     21.93
-    ],
-    [
-     21.335,
-     23.1,
-     23.935
-    ],
-    [
-     23.1,
-     28.656,
-     25.9
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 2.278,
-    "puzzle": 4.394,
-    "seven": 11.258,
-    "lie": 16.11,
-    "term": 22.218,
-    "brack": 26.287
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.673,
-     "text": "Tetris, 1984."
-    },
-    {
-     "t0": 2.278,
-     "t1": 3.905,
-     "text": "Blocks falling from the sky."
-    },
-    {
-     "t0": 4.394,
-     "t1": 10.804,
-     "text": "In Moscow, Alexey Pajitnov had a puzzle on his desk: twelve pieces, each made of five squares."
-    },
-    {
-     "t0": 11.258,
-     "t1": 12.699,
-     "text": "Twelve were too many for him."
-    },
-    {
-     "t0": 13.304,
-     "t1": 15.256,
-     "text": "With four squares, there are only seven."
-    },
-    {
-     "t0": 16.11,
-     "t1": 17.017,
-     "text": "And those fall."
-    },
-    {
-     "t0": 17.621,
-     "t1": 19.156,
-     "text": "Except that nothing falls here."
-    },
-    {
-     "t0": 19.888,
-     "t1": 21.155,
-     "text": "And there are no blocks."
-    },
-    {
-     "t0": 22.218,
-     "t1": 23.601,
-     "text": "His computer couldn’t draw."
-    },
-    {
-     "t0": 24.206,
-     "t1": 25.368,
-     "text": "It could only write."
-    },
-    {
-     "t0": 26.287,
-     "t1": 31.397,
-     "text": "So his blocks are made of characters, like the letters in this sentence."
-    }
-   ]
-  },
-  "tet2": {
-   "dur": 31.174,
-   "lufs": -24.2,
-   "segs": [
-    [
-     0,
-     4.125,
-     0
-    ],
-    [
-     4.125,
-     6.76,
-     4.325
-    ],
-    [
-     6.76,
-     12.095,
-     7.26
-    ],
-    [
-     12.095,
-     16.02,
-     12.995
-    ],
-    [
-     16.02,
-     18.78,
-     17.12
-    ],
-    [
-     18.78,
-     23.205,
-     20.18
-    ],
-    [
-     23.205,
-     26.405,
-     25.105
-    ],
-    [
-     26.405,
-     29.074,
-     28.505
-    ]
-   ],
-   "marks": {
-    "table": 0,
-    "step": 7.629,
-    "ask": 13.508,
-    "no": 17.366,
-    "full": 20.51,
-    "all": 25.41,
-    "you": 28.815
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.972,
-     "text": "The game itself is a table: ten columns, twenty rows."
-    },
-    {
-     "t0": 4.635,
-     "t1": 6.703,
-     "text": "Every cell is either empty or taken."
-    },
-    {
-     "t0": 7.629,
-     "t1": 12.274,
-     "text": "To move a piece, the program erases it and writes it back, one row lower."
-    },
-    {
-     "t0": 13.508,
-     "t1": 16.761,
-     "text": "But first it asks: are those four cells free?"
-    },
-    {
-     "t0": 17.366,
-     "t1": 19.747,
-     "text": "If not, the piece stays where it is."
-    },
-    {
-     "t0": 20.51,
-     "t1": 24.448,
-     "text": "A full row is deleted, and everything above it is copied down."
-    },
-    {
-     "t0": 25.41,
-     "t1": 28.152,
-     "text": "Two hundred cells: that’s the whole world."
-    },
-    {
-     "t0": 28.815,
-     "t1": 31.115,
-     "text": "The falling is done by you."
-    }
-   ]
-  },
-  "smb1": {
-   "dur": 23.311,
-   "lufs": -22.3,
-   "segs": [
-    [
-     0,
-     2.845,
-     0
-    ],
-    [
-     2.845,
-     7.585,
-     3.045
-    ],
-    [
-     7.585,
-     9.975,
-     8.185
-    ],
-    [
-     9.975,
-     13.8,
-     10.775
-    ],
-    [
-     13.8,
-     15.34,
-     14.9
-    ],
-    [
-     15.34,
-     16.6,
-     16.64
-    ],
-    [
-     16.6,
-     18.045,
-     18.1
-    ],
-    [
-     18.045,
-     21.211,
-     20.145
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 3.311,
-    "size": 8.367,
-    "look": 15.206,
-    "bush": 16.892,
-    "cloud": 18.276,
-    "same": 20.42
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.649,
-     "text": "Super Mario Bros., 1985."
-    },
-    {
-     "t0": 3.311,
-     "t1": 7.678,
-     "text": "A whole kingdom to run through: hills, castles, clouds, thirty-two levels."
-    },
-    {
-     "t0": 8.367,
-     "t1": 10.354,
-     "text": "It had to fit into forty kilobytes."
-    },
-    {
-     "t0": 11.086,
-     "t1": 14.374,
-     "text": "A single photo on your phone is fifty times that size."
-    },
-    {
-     "t0": 15.206,
-     "t1": 16.287,
-     "text": "So look closely."
-    },
-    {
-     "t0": 16.892,
-     "t1": 17.822,
-     "text": "This is a bush."
-    },
-    {
-     "t0": 18.276,
-     "t1": 19.357,
-     "text": "And this is a cloud."
-    },
-    {
-     "t0": 20.42,
-     "t1": 23.266,
-     "text": "It’s the same drawing, in a different color."
-    }
-   ]
-  },
-  "smb2": {
-   "dur": 20.056,
-   "lufs": -24.2,
-   "segs": [
-    [
-     0,
-     1.415,
-     0
-    ],
-    [
-     1.415,
-     3.285,
-     1.615
-    ],
-    [
-     3.285,
-     7.84,
-     3.785
-    ],
-    [
-     7.84,
-     13.435,
-     8.64
-    ],
-    [
-     13.435,
-     18.756,
-     14.735
-    ]
-   ],
-   "marks": {
-    "belt": 0,
-    "two": 4.053,
-    "run": 8.892,
-    "col": 9.995,
-    "drum": 15.127,
-    "spot": 17.496
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.128,
-     "text": "And the road ahead?"
-    },
-    {
-     "t0": 2.046,
-     "t1": 3.29,
-     "text": "It doesn’t exist yet."
-    },
-    {
-     "t0": 4.053,
-     "t1": 8.129,
-     "text": "The console remembers two screens, side by side, and no more."
-    },
-    {
-     "t0": 8.892,
-     "t1": 14.002,
-     "text": "While you run, the strip you have just left behind is painted over with whatever comes next."
-    },
-    {
-     "t0": 15.127,
-     "t1": 20.005,
-     "text": "The kingdom is a conveyor belt, and you are running on the spot."
-    }
-   ]
-  },
-  "kart1": {
-   "dur": 21.68,
-   "lufs": -22.5,
-   "segs": [
-    [
-     0,
-     2.26,
-     0
-    ],
-    [
-     2.26,
-     6.795,
-     2.46
-    ],
-    [
-     6.795,
-     9.94,
-     7.195
-    ],
-    [
-     9.94,
-     13.845,
-     10.74
-    ],
-    [
-     13.845,
-     18.96,
-     14.845
-    ],
-    [
-     18.96,
-     20.48,
-     20.16
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 2.65,
-    "two": 5.157,
-    "lie": 11.005,
-    "can": 15.153,
-    "rot": 17.463,
-    "zoom": 18.461
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.196,
-     "text": "Super Mario Kart, 1992."
-    },
-    {
-     "t0": 2.65,
-     "t1": 6.866,
-     "text": "A race track, stretching to the horizon, and room for two on one screen."
-    },
-    {
-     "t0": 7.47,
-     "t1": 10.142,
-     "text": "The picture is split even when you race alone."
-    },
-    {
-     "t0": 11.005,
-     "t1": 14.49,
-     "text": "Only, this console has no idea what a horizon is."
-    },
-    {
-     "t0": 15.153,
-     "t1": 19.902,
-     "text": "Its chip can take one flat picture, turn it, and make it bigger or smaller."
-    },
-    {
-     "t0": 20.287,
-     "t1": 21.623,
-     "text": "That’s all."
-    }
-   ]
-  },
-  "kart2": {
-   "dur": 24.336,
-   "lufs": -24,
-   "segs": [
-    [
-     0,
-     2.055,
-     0
-    ],
-    [
-     2.055,
-     6.37,
-     2.255
-    ],
-    [
-     6.37,
-     8.59,
-     6.77
-    ],
-    [
-     8.59,
-     10.77,
-     9.19
-    ],
-    [
-     10.77,
-     17.745,
-     11.67
-    ],
-    [
-     17.745,
-     22.936,
-     19.145
-    ]
-   ],
-   "marks": {
-    "line": 0,
-    "each": 2.534,
-    "far": 7.203,
-    "near": 9.412,
-    "strip": 12.08,
-    "road": 16.841,
-    "karts": 19.396
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.929,
-     "text": "The trick happens between the lines."
-    },
-    {
-     "t0": 2.534,
-     "t1": 6.169,
-     "text": "Before every single line of the picture, the game changes the size."
-    },
-    {
-     "t0": 7.203,
-     "t1": 8.923,
-     "text": "Far lines: small."
-    },
-    {
-     "t0": 9.412,
-     "t1": 11.062,
-     "text": "Near lines: large."
-    },
-    {
-     "t0": 12.08,
-     "t1": 18.491,
-     "text": "A hundred strips of one flat map, each stretched a little more than the last, and your eye says: road."
-    },
-    {
-     "t0": 19.396,
-     "t1": 24.285,
-     "text": "The drivers are flat, too: drawings, made in advance from every side."
-    }
-   ]
-  },
-  "doom1": {
-   "dur": 29.529,
-   "lufs": -22.4,
-   "segs": [
-    [
-     0,
-     2.505,
-     0
-    ],
-    [
-     2.505,
-     6.335,
-     2.705
-    ],
-    [
-     6.335,
-     10.39,
-     6.735
-    ],
-    [
-     10.39,
-     12.805,
-     10.99
-    ],
-    [
-     12.805,
-     14.945,
-     13.905
-    ],
-    [
-     14.945,
-     17.565,
-     16.645
-    ],
-    [
-     17.565,
-     23.42,
-     19.465
-    ],
-    [
-     23.42,
-     27.429,
-     25.52
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "pc": 3.068,
-    "play": 7.099,
-    "deep": 11.188,
-    "lie": 14.173,
-    "plan": 16.851,
-    "floor": 22.507,
-    "ceil": 23.796,
-    "room": 25.877
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.242,
-     "text": "Doom, 1993."
-    },
-    {
-     "t0": 3.068,
-     "t1": 6.367,
-     "text": "An office computer, with no chip for three dimensions."
-    },
-    {
-     "t0": 7.099,
-     "t1": 10.734,
-     "text": "And then this: stairs, pits, dark corridors."
-    },
-    {
-     "t0": 11.188,
-     "t1": 13.268,
-     "text": "You’d swear you were inside a building."
-    },
-    {
-     "t0": 14.173,
-     "t1": 15.962,
-     "text": "You’re standing on a floor plan."
-    },
-    {
-     "t0": 16.851,
-     "t1": 19.023,
-     "text": "Doom’s world is a flat drawing."
-    },
-    {
-     "t0": 19.849,
-     "t1": 25.051,
-     "text": "Every area carries just two heights: one for its floor and one for its ceiling."
-    },
-    {
-     "t0": 25.877,
-     "t1": 29.489,
-     "text": "That’s why no room in Doom ever lies above another."
-    }
-   ]
-  },
-  "doom2": {
-   "dur": 28.746,
-   "lufs": -26.3,
-   "segs": [
-    [
-     0,
-     6.205,
-     0
-    ],
-    [
-     6.205,
-     10.49,
-     6.505
-    ],
-    [
-     10.49,
-     17.03,
-     11.09
-    ],
-    [
-     17.03,
-     19.97,
-     18.13
-    ],
-    [
-     19.97,
-     22.765,
-     21.27
-    ],
-    [
-     22.765,
-     27.246,
-     24.265
-    ]
-   ],
-   "marks": {
-    "cut": 0,
-    "again": 2.844,
-    "again2": 3.704,
-    "ask": 6.883,
-    "front": 11.455,
-    "stop": 15.066,
-    "never": 18.585,
-    "paper": 21.676
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 5.958,
-     "text": "Long before you play, that plan is cut in two, and again, and again, until it’s a tree."
-    },
-    {
-     "t0": 6.883,
-     "t1": 10.623,
-     "text": "Wherever you stand, the tree knows which wall is nearest."
-    },
-    {
-     "t0": 11.455,
-     "t1": 17.367,
-     "text": "So Doom draws from front to back, column by column, and stops as soon as the screen is full."
-    },
-    {
-     "t0": 18.585,
-     "t1": 20.851,
-     "text": "What you can’t see is never drawn."
-    },
-    {
-     "t0": 21.676,
-     "t1": 23.709,
-     "text": "The idea didn’t come from a game."
-    },
-    {
-     "t0": 24.744,
-     "t1": 28.704,
-     "text": "It had been sitting in a research paper for thirteen years."
-    }
-   ]
-  },
-  "sm641": {
-   "dur": 17.33,
-   "lufs": -22.7,
-   "segs": [
-    [
-     0,
-     4.185,
-     0
-    ],
-    [
-     4.185,
-     6.97,
-     4.385
-    ],
-    [
-     6.97,
-     11.47,
-     7.37
-    ],
-    [
-     11.47,
-     13.145,
-     12.37
-    ],
-    [
-     13.145,
-     15.83,
-     14.645
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 4.798,
-    "free": 7.761,
-    "lie": 12.673,
-    "round": 14.921
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.972,
-     "text": "Super Mario 64, 1996."
-    },
-    {
-     "t0": 4.798,
-     "t1": 6.935,
-     "text": "Now the world really is three-dimensional."
-    },
-    {
-     "t0": 7.761,
-     "t1": 11.71,
-     "text": "You can walk wherever you like, all the way around everything."
-    },
-    {
-     "t0": 12.673,
-     "t1": 13.858,
-     "text": "So where’s the lie?"
-    },
-    {
-     "t0": 14.921,
-     "t1": 17.28,
-     "text": "In the things that look round."
-    }
-   ]
-  },
-  "sm642": {
-   "dur": 27.309,
-   "lufs": -23.7,
-   "segs": [
-    [
-     0,
-     6.51,
-     0
-    ],
-    [
-     6.51,
-     8.74,
-     6.81
-    ],
-    [
-     8.74,
-     10.41,
-     9.24
-    ],
-    [
-     10.41,
-     14.47,
-     11.21
-    ],
-    [
-     14.47,
-     18.95,
-     15.47
-    ],
-    [
-     18.95,
-     25.809,
-     20.45
-    ]
-   ],
-   "marks": {
-    "tri": 0,
-    "flat": 7.254,
-    "tree": 9.579,
-    "turn": 11.551,
-    "walk": 15.919,
-    "out": 21.121,
-    "see": 23.513
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 6.236,
-     "text": "A smooth ball takes hundreds of triangles, and the console can afford only a few thousand for the whole picture."
-    },
-    {
-     "t0": 7.254,
-     "t1": 8.916,
-     "text": "So the ball is a drawing."
-    },
-    {
-     "t0": 9.579,
-     "t1": 10.718,
-     "text": "So is the tree."
-    },
-    {
-     "t0": 11.551,
-     "t1": 15.001,
-     "text": "Flat as cardboard, and always facing the camera."
-    },
-    {
-     "t0": 15.919,
-     "t1": 19.474,
-     "text": "Walk around them, and they turn with you."
-    },
-    {
-     "t0": 21.121,
-     "t1": 27.265,
-     "text": "Only when we leave the camera do we see what is really standing there."
-    }
-   ]
-  },
-  "gta1": {
-   "dur": 19.707,
-   "lufs": -23,
-   "segs": [
-    [
-     0,
-     2.76,
-     0
-    ],
-    [
-     2.76,
-     9.075,
-     2.96
-    ],
-    [
-     9.075,
-     11.1,
-     9.775
-    ],
-    [
-     11.1,
-     14.85,
-     12.4
-    ],
-    [
-     14.85,
-     18.207,
-     16.35
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 3.102,
-    "free": 7.503,
-    "lie": 10.046,
-    "mem": 12.504,
-    "bubble": 16.64
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.649,
-     "text": "Grand Theft Auto III, 2001."
-    },
-    {
-     "t0": 3.102,
-     "t1": 9.083,
-     "text": "A whole city: three islands, traffic, weather, radio, and you can drive wherever you want."
-    },
-    {
-     "t0": 10.046,
-     "t1": 11.499,
-     "text": "That city doesn’t exist."
-    },
-    {
-     "t0": 12.504,
-     "t1": 15.977,
-     "text": "It’s far too big for the thirty-two megabytes of the PlayStation 2."
-    },
-    {
-     "t0": 16.64,
-     "t1": 19.648,
-     "text": "What exists is a bubble around your car."
-    }
-   ]
-  },
-  "gta2": {
-   "dur": 22.516,
-   "lufs": -24.1,
-   "segs": [
-    [
-     0,
-     3.895,
-     0
-    ],
-    [
-     3.895,
-     6.5,
-     4.095
-    ],
-    [
-     6.5,
-     10.53,
-     7
-    ],
-    [
-     10.53,
-     19.06,
-     11.53
-    ],
-    [
-     19.06,
-     21.316,
-     20.26
-    ]
-   ],
-   "marks": {
-    "ahead": 0,
-    "behind": 4.496,
-    "cars": 7.327,
-    "fast": 11.832,
-    "air": 15.106,
-    "nobody": 20.717
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.577,
-     "text": "What lies ahead is fetched from the disc while you drive."
-    },
-    {
-     "t0": 4.496,
-     "t1": 6.564,
-     "text": "What lies behind is thrown away."
-    },
-    {
-     "t0": 7.327,
-     "t1": 10.8,
-     "text": "Turn around, and the car you have just passed is gone."
-    },
-    {
-     "t0": 11.832,
-     "t1": 19.798,
-     "text": "And because the disc couldn’t keep up with fast drivers, the developers quietly made the air thicker: five percent more drag."
-    },
-    {
-     "t0": 20.717,
-     "t1": 22.46,
-     "text": "Hardly anyone noticed."
-    }
-   ]
-  },
-  "now1": {
-   "dur": 20.461,
-   "lufs": -26.6,
-   "segs": [
-    [
-     0,
-     1.01,
-     0
-    ],
-    [
-     1.01,
-     9.43,
-     1.21
-    ],
-    [
-     9.43,
-     15.87,
-     10.23
-    ],
-    [
-     15.87,
-     19.461,
-     16.87
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 1.454,
-    "count": 10.541,
-    "sixty": 14.268,
-    "many": 17.115
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 0.907,
-     "text": "And today?"
-    },
-    {
-     "t0": 1.454,
-     "t1": 9.478,
-     "text": "Take The Witcher 3, in its version of 2022: mountains, weather, light that is traced ray by ray."
-    },
-    {
-     "t0": 10.541,
-     "t1": 16.568,
-     "text": "A sharp 4K picture has eight million pixels, and your eye wants sixty of those a second."
-    },
-    {
-     "t0": 17.115,
-     "t1": 20.402,
-     "text": "Real light is too expensive to work out for all of them."
-    }
-   ]
-  },
-  "now2": {
-   "dur": 18.932,
-   "lufs": -20.9,
-   "segs": [
-    [
-     0,
-     1.62,
-     0
-    ],
-    [
-     1.62,
-     4.22,
-     2.02
-    ],
-    [
-     4.22,
-     6.99,
-     4.92
-    ],
-    [
-     6.99,
-     9.99,
-     7.99
-    ],
-    [
-     9.99,
-     15.25,
-     11.39
-    ],
-    [
-     15.25,
-     17.032,
-     17.15
-    ]
-   ],
-   "marks": {
-    "lie": 0,
-    "quarter": 2.501,
-    "half": 5.193,
-    "guess": 8.326,
-    "seven": 11.768,
-    "guessed": 17.306
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.267,
-     "text": "So the machine doesn’t."
-    },
-    {
-     "t0": 2.501,
-     "t1": 4.488,
-     "text": "It computes one pixel in four."
-    },
-    {
-     "t0": 5.193,
-     "t1": 7.493,
-     "text": "It skips every other picture entirely."
-    },
-    {
-     "t0": 8.326,
-     "t1": 10.742,
-     "text": "A neural network fills in the rest."
-    },
-    {
-     "t0": 11.768,
-     "t1": 16.587,
-     "text": "With all the tricks switched on, seven out of eight pixels were never computed."
-    },
-    {
-     "t0": 17.306,
-     "t1": 18.887,
-     "text": "They were guessed."
-    }
-   ]
-  },
-  "end1": {
-   "dur": 40.993,
-   "lufs": -25.4,
-   "segs": [
-    [
-     0,
-     1.915,
-     0
-    ],
-    [
-     1.915,
-     5.355,
-     2.415
-    ],
-    [
-     5.355,
-     10.765,
-     6.355
-    ],
-    [
-     10.765,
-     15.72,
-     12.165
-    ],
-    [
-     15.72,
-     20.27,
-     17.52
-    ],
-    [
-     20.27,
-     26.335,
-     22.97
-    ],
-    [
-     26.335,
-     31.765,
-     29.235
-    ],
-    [
-     31.765,
-     34.26,
-     35.465
-    ],
-    [
-     34.26,
-     36.493,
-     38.76
-    ]
-   ],
-   "marks": {
-    "grid": 0,
-    "three": 2.601,
-    "one": 6.84,
-    "two": 12.662,
-    "third": 18.089,
-    "never": 23.668,
-    "idea": 29.905,
-    "know": 36.162,
-    "again": 39.214
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.882,
-     "text": "Ten games, ten lies."
-    },
-    {
-     "t0": 2.601,
-     "t1": 5.506,
-     "text": "And if you look closely, there are only three."
-    },
-    {
-     "t0": 6.84,
-     "t1": 11.427,
-     "text": "The first: take what you already have, and use it again."
-    },
-    {
-     "t0": 12.662,
-     "t1": 16.704,
-     "text": "The second: build only what somebody is looking at."
-    },
-    {
-     "t0": 18.089,
-     "t1": 21.435,
-     "text": "And the third: leave the rest to the eye."
-    },
-    {
-     "t0": 23.668,
-     "t1": 28.557,
-     "text": "There was never enough memory, never enough time, never enough triangles."
-    },
-    {
-     "t0": 29.905,
-     "t1": 34.214,
-     "text": "But there was always somebody who knew what your eye would fill in."
-    },
-    {
-     "t0": 36.162,
-     "t1": 37.58,
-     "text": "Now you know how it’s done."
-    },
-    {
-     "t0": 39.214,
-     "t1": 40.946,
-     "text": "And you’ll fall for it again."
-    }
-   ]
-  },
-  "pong3": {
-   "dur": 48.786,
-   "lufs": -24.5,
-   "segs": [
-    [
-     0,
-     2.82,
-     0
-    ],
-    [
-     2.82,
-     5.55,
-     3.02
-    ],
-    [
-     5.55,
-     9.47,
-     6.35
-    ],
-    [
-     9.47,
-     13.3,
-     10.47
-    ],
-    [
-     13.3,
-     17.045,
-     14.5
-    ],
-    [
-     17.045,
-     20.635,
-     18.445
-    ],
-    [
-     20.635,
-     24.255,
-     22.635
-    ],
-    [
-     24.255,
-     26.34,
-     26.455
-    ],
-    [
-     26.34,
-     28.13,
-     28.74
-    ],
-    [
-     28.13,
-     31.455,
-     30.73
-    ],
-    [
-     31.455,
-     36.735,
-     34.755
-    ],
-    [
-     36.735,
-     38.295,
-     40.335
-    ],
-    [
-     38.295,
-     40.475,
-     42.795
-    ],
-    [
-     40.475,
-     42.16,
-     45.175
-    ],
-    [
-     42.16,
-     43.886,
-     47.06
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "flat": 3.277,
-    "lie": 6.651,
-    "mid": 10.787,
-    "edge": 14.784,
-    "quick": 18.583,
-    "top": 22.875,
-    "keep": 29.068,
-    "bar": 35.146,
-    "coins": 40.531,
-    "next": 43.057,
-    "slow": 47.23
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.614,
-     "text": "And why does it bounce differently every time?"
-    },
-    {
-     "t0": 3.277,
-     "t1": 5.589,
-     "text": "The paddle is just a straight bar."
-    },
-    {
-     "t0": 6.651,
-     "t1": 10.124,
-     "text": "But secretly, it’s divided into eight pieces."
-    },
-    {
-     "t0": 10.787,
-     "t1": 14.121,
-     "text": "Hit the ball with the middle, and it flies straight back."
-    },
-    {
-     "t0": 14.784,
-     "t1": 18.129,
-     "text": "Hit it with the edge, and it goes off at an angle."
-    },
-    {
-     "t0": 18.583,
-     "t1": 21.928,
-     "text": "And the longer you both keep it up, the faster it gets."
-    },
-    {
-     "t0": 22.875,
-     "t1": 26.162,
-     "text": "By the way, the paddle can’t quite reach the top."
-    },
-    {
-     "t0": 26.709,
-     "t1": 28.336,
-     "text": "That was a flaw in the circuit."
-    },
-    {
-     "t0": 29.068,
-     "t1": 30.428,
-     "text": "Alcorn left it in."
-    },
-    {
-     "t0": 30.975,
-     "t1": 33.821,
-     "text": "Otherwise, two good players might have gone on forever."
-    },
-    {
-     "t0": 35.146,
-     "t1": 39.943,
-     "text": "The first machine stood in a bar, and soon, the story goes, it broke down."
-    },
-    {
-     "t0": 40.531,
-     "t1": 41.81,
-     "text": "The coin box was full."
-    },
-    {
-     "t0": 43.057,
-     "t1": 44.73,
-     "text": "Pong got by without a computer."
-    },
-    {
-     "t0": 45.556,
-     "t1": 46.741,
-     "text": "The next game has one."
-    },
-    {
-     "t0": 47.23,
-     "t1": 48.729,
-     "text": "Only, it’s too slow."
-    }
-   ]
-  },
-  "inv3": {
-   "dur": 49.084,
-   "lufs": -23.5,
-   "segs": [
-    [
-     0,
-     3.65,
-     0
-    ],
-    [
-     3.65,
-     7.595,
-     3.85
-    ],
-    [
-     7.595,
-     10.555,
-     8.395
-    ],
-    [
-     10.555,
-     15.545,
-     11.555
-    ],
-    [
-     15.545,
-     20.66,
-     16.745
-    ],
-    [
-     20.66,
-     23.845,
-     22.46
-    ],
-    [
-     23.845,
-     29.23,
-     25.845
-    ],
-    [
-     29.23,
-     35.12,
-     31.43
-    ],
-    [
-     35.12,
-     40.885,
-     38.22
-    ],
-    [
-     40.885,
-     43.72,
-     44.185
-    ],
-    [
-     43.72,
-     45.584,
-     47.22
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "see": 4.217,
-    "lie": 8.985,
-    "foil": 11.82,
-    "through": 17.21,
-    "box": 22.791,
-    "moon": 26.126,
-    "mirror": 31.806,
-    "next": 38.662,
-    "four": 44.423
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.392,
-     "text": "And something else about this picture isn’t true: its color."
-    },
-    {
-     "t0": 4.217,
-     "t1": 7.4,
-     "text": "Green at the bottom, a band of orange at the top."
-    },
-    {
-     "t0": 8.985,
-     "t1": 11.158,
-     "text": "But this screen can only do black and white."
-    },
-    {
-     "t0": 11.82,
-     "t1": 16.176,
-     "text": "The color is foil: strips of cellophane, stuck over the picture."
-    },
-    {
-     "t0": 17.21,
-     "t1": 21.728,
-     "text": "A white shot leaves the green strip, and it turns white again."
-    },
-    {
-     "t0": 22.791,
-     "t1": 25.463,
-     "text": "Even outer space is a piece of handicraft."
-    },
-    {
-     "t0": 26.126,
-     "t1": 30.98,
-     "text": "At the very back of the cabinet, a plastic moon hangs in front of painted stars."
-    },
-    {
-     "t0": 31.806,
-     "t1": 37.044,
-     "text": "The screen is hidden, and a half-transparent mirror lays its picture over the scenery."
-    },
-    {
-     "t0": 38.662,
-     "t1": 43.76,
-     "text": "Fifty-five enemies, marching in step: that’s as much as the machine can manage."
-    },
-    {
-     "t0": 44.423,
-     "t1": 46.863,
-     "text": "Two years later, there are only four."
-    },
-    {
-     "t0": 47.525,
-     "t1": 49.048,
-     "text": "But they seem to think."
-    }
-   ]
-  },
-  "pac3": {
-   "dur": 48.87,
-   "lufs": -24,
-   "segs": [
-    [
-     0,
-     3.305,
-     0
-    ],
-    [
-     3.305,
-     5.065,
-     3.505
-    ],
-    [
-     5.065,
-     6.105,
-     5.465
-    ],
-    [
-     6.105,
-     11.04,
-     6.705
-    ],
-    [
-     11.04,
-     15.465,
-     11.84
-    ],
-    [
-     15.465,
-     17.68,
-     16.465
-    ],
-    [
-     17.68,
-     21.06,
-     18.88
-    ],
-    [
-     21.06,
-     22.935,
-     22.96
-    ],
-    [
-     22.935,
-     24.705,
-     25.035
-    ],
-    [
-     24.705,
-     32.055,
-     27.005
-    ],
-    [
-     32.055,
-     38.71,
-     34.555
-    ],
-    [
-     38.71,
-     41.665,
-     42.11
-    ],
-    [
-     41.665,
-     45.27,
-     45.265
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "lie": 3.59,
-    "home": 6.893,
-    "chase": 12.062,
-    "again": 14.802,
-    "four": 16.604,
-    "end": 23.379,
-    "byte": 27.262,
-    "over": 34.823,
-    "split": 37.446,
-    "next": 42.317,
-    "pen": 45.64
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.229,
-     "text": "And now and then, they let you go, all four at once."
-    },
-    {
-     "t0": 3.59,
-     "t1": 5.124,
-     "text": "That isn’t mercy, either."
-    },
-    {
-     "t0": 5.671,
-     "t1": 6.404,
-     "text": "It’s a clock."
-    },
-    {
-     "t0": 6.893,
-     "t1": 11.573,
-     "text": "For seven seconds, they run to their corners and go around in circles."
-    },
-    {
-     "t0": 12.062,
-     "t1": 16.185,
-     "text": "Then they hunt you for twenty seconds, then back to the corners."
-    },
-    {
-     "t0": 16.604,
-     "t1": 18.545,
-     "text": "Four times in the first level."
-    },
-    {
-     "t0": 19.579,
-     "t1": 21.961,
-     "text": "After that, there’s no more rest."
-    },
-    {
-     "t0": 23.379,
-     "t1": 24.646,
-     "text": "And if you’re really good?"
-    },
-    {
-     "t0": 25.471,
-     "t1": 26.657,
-     "text": "Nobody built an ending."
-    },
-    {
-     "t0": 27.262,
-     "t1": 34.16,
-     "text": "The number of the level sits in eight little switches, and they only go up to two hundred and fifty-five."
-    },
-    {
-     "t0": 34.823,
-     "t1": 41.128,
-     "text": "In the next level, the counter runs over, and half the maze falls apart into letters and digits."
-    },
-    {
-     "t0": 42.317,
-     "t1": 44.815,
-     "text": "That’s what happens when every switch counts."
-    },
-    {
-     "t0": 45.64,
-     "t1": 48.823,
-     "text": "The next game comes from a computer that can’t even draw."
-    }
-   ]
-  },
-  "tet3": {
-   "dur": 50.811,
-   "lufs": -24.7,
-   "segs": [
-    [
-     0,
-     3.495,
-     0
-    ],
-    [
-     3.495,
-     8.35,
-     3.695
-    ],
-    [
-     8.35,
-     14.445,
-     8.75
-    ],
-    [
-     14.445,
-     19.575,
-     15.045
-    ],
-    [
-     19.575,
-     22.725,
-     20.575
-    ],
-    [
-     22.725,
-     25.43,
-     23.925
-    ],
-    [
-     25.43,
-     27.34,
-     27.13
-    ],
-    [
-     27.34,
-     30.06,
-     29.84
-    ],
-    [
-     30.06,
-     32.745,
-     32.76
-    ],
-    [
-     32.745,
-     39.255,
-     35.645
-    ],
-    [
-     39.255,
-     42.275,
-     43.055
-    ],
-    [
-     42.275,
-     46.811,
-     46.275
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "lie": 4.136,
-    "lab": 9.177,
-    "seventeen": 15.576,
-    "amnesia": 21.131,
-    "forgot": 24.315,
-    "still": 27.543,
-    "disk": 30.108,
-    "hand": 35.883,
-    "world": 40.713,
-    "next": 43.389,
-    "king": 46.666
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.31,
-     "text": "And if you play it long enough, it doesn’t let you go."
-    },
-    {
-     "t0": 4.136,
-     "t1": 8.352,
-     "text": "It keeps falling when the computer has long been switched off."
-    },
-    {
-     "t0": 9.177,
-     "t1": 14.542,
-     "text": "In the year 2000, sleep researchers had twenty-seven people play Tetris."
-    },
-    {
-     "t0": 15.576,
-     "t1": 19.746,
-     "text": "Seventeen of them saw falling pieces as they drifted off to sleep."
-    },
-    {
-     "t0": 21.131,
-     "t1": 23.49,
-     "text": "Three of those had severe memory loss."
-    },
-    {
-     "t0": 24.315,
-     "t1": 26.325,
-     "text": "They didn’t even know that they had played."
-    },
-    {
-     "t0": 27.543,
-     "t1": 28.903,
-     "text": "The pieces fell anyway."
-    },
-    {
-     "t0": 30.108,
-     "t1": 32.339,
-     "text": "Pajitnov didn’t sell his game."
-    },
-    {
-     "t0": 33.002,
-     "t1": 35.395,
-     "text": "He gave it away, on floppy disks."
-    },
-    {
-     "t0": 35.883,
-     "t1": 41.957,
-     "text": "It went from hand to hand through Moscow, then on to Eastern Europe, then around the world."
-    },
-    {
-     "t0": 43.389,
-     "t1": 45.841,
-     "text": "A whole world in two hundred cells."
-    },
-    {
-     "t0": 46.666,
-     "t1": 50.754,
-     "text": "The next game wants a kingdom, and gets forty kilobytes."
-    }
-   ]
-  },
-  "smb3": {
-   "dur": 49.537,
-   "lufs": -24.9,
-   "segs": [
-    [
-     0,
-     2.75,
-     0
-    ],
-    [
-     2.75,
-     5.695,
-     2.95
-    ],
-    [
-     5.695,
-     7.055,
-     6.095
-    ],
-    [
-     7.055,
-     9.86,
-     7.655
-    ],
-    [
-     9.86,
-     19.28,
-     10.66
-    ],
-    [
-     19.28,
-     23.925,
-     20.28
-    ],
-    [
-     23.925,
-     28.84,
-     25.525
-    ],
-    [
-     28.84,
-     31.865,
-     30.64
-    ],
-    [
-     31.865,
-     35.1,
-     33.865
-    ],
-    [
-     35.1,
-     37.365,
-     37.3
-    ],
-    [
-     37.365,
-     41.535,
-     40.465
-    ],
-    [
-     41.535,
-     46.237,
-     44.835
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "lie": 3.346,
-    "pair": 7.938,
-    "where": 10.982,
-    "what": 13.408,
-    "pipe": 16.485,
-    "stair": 17.553,
-    "hole": 18.761,
-    "build": 20.516,
-    "again": 25.737,
-    "same": 30.836,
-    "twice": 34.032,
-    "hard": 37.971,
-    "next": 40.856,
-    "deep": 45.421
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.521,
-     "text": "And how does the console know what comes next?"
-    },
-    {
-     "t0": 3.346,
-     "t1": 5.705,
-     "text": "The kingdom isn’t stored as a picture."
-    },
-    {
-     "t0": 6.368,
-     "t1": 7.275,
-     "text": "It’s a list."
-    },
-    {
-     "t0": 7.938,
-     "t1": 10.249,
-     "text": "Every thing in it costs two bytes."
-    },
-    {
-     "t0": 10.982,
-     "t1": 19.912,
-     "text": "The first one says where it stands, the second one says what it is, and how big: a pipe, a staircase, a gap in the ground."
-    },
-    {
-     "t0": 20.516,
-     "t1": 24.79,
-     "text": "As you run, the console reads the list and builds the land from it."
-    },
-    {
-     "t0": 25.737,
-     "t1": 30.29,
-     "text": "And because even lists take up space, some of them are used twice."
-    },
-    {
-     "t0": 30.836,
-     "t1": 33.579,
-     "text": "Level 5-3 is level 1-3."
-    },
-    {
-     "t0": 34.032,
-     "t1": 36.623,
-     "text": "Level 7-2 is level 2-2."
-    },
-    {
-     "t0": 37.971,
-     "t1": 39.331,
-     "text": "Just made a little harder."
-    },
-    {
-     "t0": 40.856,
-     "t1": 44.236,
-     "text": "A kingdom made of lists, as flat as paper."
-    },
-    {
-     "t0": 45.421,
-     "t1": 49.498,
-     "text": "Seven years later, the same characters want to go into the distance."
-    }
-   ]
-  },
-  "kart3": {
-   "dur": 44.461,
-   "lufs": -24.2,
-   "segs": [
-    [
-     0,
-     3.47,
-     0
-    ],
-    [
-     3.47,
-     5.915,
-     3.67
-    ],
-    [
-     5.915,
-     8.395,
-     6.315
-    ],
-    [
-     8.395,
-     14.075,
-     8.995
-    ],
-    [
-     14.075,
-     21.92,
-     15.275
-    ],
-    [
-     21.92,
-     25.03,
-     23.32
-    ],
-    [
-     25.03,
-     30.995,
-     26.63
-    ],
-    [
-     30.995,
-     35.435,
-     32.795
-    ],
-    [
-     35.435,
-     38.045,
-     38.135
-    ],
-    [
-     38.045,
-     41.561,
-     40.945
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "flat": 3.973,
-    "lie": 6.588,
-    "jump": 9.493,
-    "shadow": 12.013,
-    "math": 15.677,
-    "cant": 23.586,
-    "open": 27.072,
-    "dsp": 30.16,
-    "buy": 33.089,
-    "next": 38.412,
-    "pc": 41.317
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.369,
-     "text": "Look at the track for a moment: there isn’t a single hill."
-    },
-    {
-     "t0": 3.973,
-     "t1": 5.925,
-     "text": "A flat map can’t have one."
-    },
-    {
-     "t0": 6.588,
-     "t1": 8.459,
-     "text": "Even the jumps are painted."
-    },
-    {
-     "t0": 9.493,
-     "t1": 14.452,
-     "text": "The driver slides up the picture, and only the shadow stays on the road."
-    },
-    {
-     "t0": 15.677,
-     "t1": 22.982,
-     "text": "All this takes a lot of arithmetic: turning, stretching, dividing, for every line and every driver."
-    },
-    {
-     "t0": 23.586,
-     "t1": 26.154,
-     "text": "And that’s not what this console is good at."
-    },
-    {
-     "t0": 27.072,
-     "t1": 32.484,
-     "text": "So there’s another chip inside the cartridge, and it does little else but mathematics."
-    },
-    {
-     "t0": 33.089,
-     "t1": 37.049,
-     "text": "If you bought the game, you bought a calculating machine along with it."
-    },
-    {
-     "t0": 38.412,
-     "t1": 40.492,
-     "text": "And what if there is no extra chip?"
-    },
-    {
-     "t0": 41.317,
-     "t1": 44.407,
-     "text": "The next game runs on an ordinary office computer."
-    }
-   ]
-  },
-  "doom3": {
-   "dur": 40.246,
-   "lufs": -27.1,
-   "segs": [
-    [
-     0,
-     1.55,
-     0
-    ],
-    [
-     1.55,
-     7.23,
-     1.75
-    ],
-    [
-     7.23,
-     12.905,
-     7.63
-    ],
-    [
-     12.905,
-     18.36,
-     13.805
-    ],
-    [
-     18.36,
-     23.69,
-     19.46
-    ],
-    [
-     23.69,
-     25.83,
-     24.99
-    ],
-    [
-     25.83,
-     28.98,
-     27.43
-    ],
-    [
-     28.98,
-     34.16,
-     31.48
-    ],
-    [
-     34.16,
-     36.06,
-     36.86
-    ],
-    [
-     36.06,
-     37.146,
-     39.16
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "lie": 2.069,
-    "photo": 8.039,
-    "eight": 11.65,
-    "flat": 14.135,
-    "turn": 19.688,
-    "swap": 25.275,
-    "card": 27.7,
-    "next": 31.769,
-    "truth": 37.17
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.337,
-     "text": "And who lives down here?"
-    },
-    {
-     "t0": 2.069,
-     "t1": 7.214,
-     "text": "Some of the monsters once stood on a real table, as figures made of clay."
-    },
-    {
-     "t0": 8.039,
-     "t1": 13.173,
-     "text": "The artists photographed them, pose by pose, from up to eight sides."
-    },
-    {
-     "t0": 14.135,
-     "t1": 19.141,
-     "text": "In the game, that’s all there is: a flat picture that always faces you."
-    },
-    {
-     "t0": 19.688,
-     "t1": 24.543,
-     "text": "When a monster turns around, Doom simply swaps the picture."
-    },
-    {
-     "t0": 25.275,
-     "t1": 26.995,
-     "text": "Front, side, back."
-    },
-    {
-     "t0": 27.7,
-     "t1": 30.406,
-     "text": "Your eye turns eight photographs into a body."
-    },
-    {
-     "t0": 31.769,
-     "t1": 36.507,
-     "text": "Three years later, there’s a console in the living room that can build real rooms."
-    },
-    {
-     "t0": 37.17,
-     "t1": 38.658,
-     "text": "So is that the end of the cheating?"
-    },
-    {
-     "t0": 39.346,
-     "t1": 40.195,
-     "text": "Not quite."
-    }
-   ]
-  },
-  "sm643": {
-   "dur": 46.079,
-   "lufs": -24.2,
-   "segs": [
-    [
-     0,
-     1.85,
-     0
-    ],
-    [
-     1.85,
-     4.465,
-     2.05
-    ],
-    [
-     4.465,
-     7.905,
-     4.865
-    ],
-    [
-     7.905,
-     10.155,
-     8.505
-    ],
-    [
-     10.155,
-     12.755,
-     10.955
-    ],
-    [
-     12.755,
-     15.29,
-     13.755
-    ],
-    [
-     15.29,
-     18.265,
-     16.79
-    ],
-    [
-     18.265,
-     21.61,
-     19.965
-    ],
-    [
-     21.61,
-     26.025,
-     23.51
-    ],
-    [
-     26.025,
-     27.785,
-     28.625
-    ],
-    [
-     27.785,
-     30.795,
-     30.585
-    ],
-    [
-     30.795,
-     33.795,
-     33.795
-    ],
-    [
-     33.795,
-     36.205,
-     37.695
-    ],
-    [
-     36.205,
-     41.979,
-     40.305
-    ]
-   ],
-   "marks": {
-    "back": 0,
-    "lie": 2.359,
-    "above": 8.785,
-    "front": 11.284,
-    "hill": 13.968,
-    "man": 17.104,
-    "mirror": 23.727,
-    "door": 28.955,
-    "in": 33.999,
-    "next": 37.894,
-    "city": 40.544
+    "lie": 2.382,
+    "why": 4.929,
+    "so": 8.012,
+    "fine": 10.778,
+    "walk": 12.483,
+    "light": 15.983
    },
    "subs": [
     {
      "t0": 0,
      "t1": 1.627,
-     "text": "But whose eyes are we looking through?"
+     "text": "Ten games the whole world knows."
     },
     {
-     "t0": 2.359,
-     "t1": 4.404,
-     "text": "A flat game never had to ask that."
+     "t0": 2.382,
+     "t1": 4.09,
+     "text": "And every one of them is lying to you."
     },
     {
-     "t0": 5.23,
-     "t1": 8.122,
-     "text": "In a real room, somebody has to hold the camera."
+     "t0": 4.929,
+     "t1": 7.45,
+     "text": "None of these machines could do what you think you see."
     },
     {
-     "t0": 8.785,
-     "t1": 10.551,
-     "text": "From above, you can’t see the hill."
+     "t0": 8.012,
+     "t1": 10.617,
+     "text": "So the people who built the games cheated."
     },
     {
-     "t0": 11.284,
-     "t1": 13.422,
-     "text": "From the front, you can’t see where you’re going."
+     "t0": 10.778,
+     "t1": 11.452,
+     "text": "Beautifully."
     },
     {
-     "t0": 13.968,
-     "t1": 16.141,
-     "text": "And sometimes there’s a tower in the way."
+     "t0": 12.483,
+     "t1": 13.668,
+     "text": "Let’s walk along this wall."
     },
     {
-     "t0": 17.104,
-     "t1": 19.683,
-     "text": "So Nintendo put a cameraman into the game."
-    },
-    {
-     "t0": 20.067,
-     "t1": 23.122,
-     "text": "He rides on a cloud and films every step you take."
-    },
-    {
-     "t0": 23.727,
-     "t1": 27.723,
-     "text": "There’s a mirror in the castle, and if you look into it, you can see him."
-    },
-    {
-     "t0": 28.955,
-     "t1": 30.327,
-     "text": "And the other worlds?"
-    },
-    {
-     "t0": 30.873,
-     "t1": 33.545,
-     "text": "Most of them hang on the wall, as paintings."
-    },
-    {
-     "t0": 33.999,
-     "t1": 36.648,
-     "text": "You jump into the picture, and you’re there."
-    },
-    {
-     "t0": 37.894,
-     "t1": 39.939,
-     "text": "Fifteen worlds in one castle."
-    },
-    {
-     "t0": 40.544,
-     "t1": 46.026,
-     "text": "Five years later, everything is supposed to be in one: a whole city."
+     "t0": 14.161,
+     "t1": 18.562,
+     "text": "First, each game simply runs, then the light goes on, and we look at how it’s done."
     }
    ]
   },
-  "gta3": {
-   "dur": 41.382,
-   "lufs": -26.6,
+  "pong1": {
+   "dur": 25.464,
+   "lufs": -21,
    "segs": [
     [
      0,
-     1.73,
+     1.49,
      0
     ],
     [
-     1.73,
-     3.665,
-     1.93
+     1.49,
+     3.15,
+     1.798
     ],
     [
-     3.665,
-     8.265,
-     4.065
+     3.15,
+     4.635,
+     3.945
     ],
     [
-     8.265,
-     10.135,
-     8.865
+     4.635,
+     8.51,
+     5.763
     ],
     [
-     10.135,
-     14.44,
-     10.935
+     8.51,
+     11.685,
+     10.088
     ],
     [
-     14.44,
-     21.815,
-     15.74
+     11.685,
+     13.425,
+     14.313
     ],
     [
-     21.815,
-     23.6,
-     23.715
+     13.425,
+     16.36,
+     16.757
     ],
     [
-     23.6,
-     27.485,
-     25.7
-    ],
-    [
-     27.485,
-     31.46,
-     29.785
-    ],
-    [
-     31.46,
-     34.285,
-     34.66
-    ],
-    [
-     34.285,
-     37.982,
-     37.685
+     16.36,
+     21.682,
+     20.142
     ]
    ],
    "marks": {
-    "back": 0,
-    "lie": 2.22,
-    "drag": 4.313,
-    "race": 9.075,
-    "bend": 11.133,
-    "copies": 16.01,
-    "plane": 23.993,
-    "low": 25.981,
-    "gap": 30.106,
-    "next": 35.232,
-    "time": 37.963
+    "name": 0,
+    "play": 1.899,
+    "task": 4.034,
+    "fun": 10.169,
+    "lie": 14.4,
+    "nocode": 16.822,
+    "chips": 20.233,
+    "beam": 23.159
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.406,
+     "text": "Pong, 1972."
+    },
+    {
+     "t0": 1.899,
+     "t1": 3.386,
+     "text": "Two paddles, one ball."
+    },
+    {
+     "t0": 4.034,
+     "t1": 5.359,
+     "text": "It was only meant as an exercise."
+    },
+    {
+     "t0": 5.876,
+     "t1": 9.582,
+     "text": "Nolan Bushnell of Atari gave it to his new engineer, Allan Alcorn, to warm up."
+    },
+    {
+     "t0": 10.169,
+     "t1": 13.212,
+     "text": "But the exercise was so much fun that it became an arcade machine."
+    },
+    {
+     "t0": 14.4,
+     "t1": 15.992,
+     "text": "The lie: there is no ball."
+    },
+    {
+     "t0": 16.822,
+     "t1": 19.599,
+     "text": "There isn’t even a program, and no computer that could run one."
+    },
+    {
+     "t0": 20.233,
+     "t1": 25.413,
+     "text": "There are just about seventy chips, wired to a television, and all they do is count along with its beam."
+    }
+   ]
+  },
+  "pong2": {
+   "dur": 26.923,
+   "lufs": -19,
+   "segs": [
+    [
+     0,
+     1.315,
+     0
+    ],
+    [
+     1.315,
+     5.31,
+     1.615
+    ],
+    [
+     5.31,
+     8.77,
+     6.16
+    ],
+    [
+     8.77,
+     9.62,
+     10.07
+    ],
+    [
+     9.62,
+     11.63,
+     11.178
+    ],
+    [
+     11.63,
+     12.615,
+     13.701
+    ],
+    [
+     12.615,
+     15.585,
+     14.936
+    ],
+    [
+     15.585,
+     20.445,
+     18.348
+    ],
+    [
+     20.445,
+     21.82,
+     24.058
+    ],
+    [
+     21.82,
+     23.014,
+     25.729
+    ]
+   ],
+   "marks": {
+    "slow": 0,
+    "row": 1.728,
+    "net": 6.272,
+    "paddle": 11.299,
+    "ball": 13.832,
+    "drift": 18.541,
+    "roll": 20.829,
+    "moment": 24.244
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.209,
+     "text": "Let’s slow the beam down."
+    },
+    {
+     "t0": 1.728,
+     "t1": 5.503,
+     "text": "It paints the picture line by line, from top to bottom, sixty times a second."
+    },
+    {
+     "t0": 6.272,
+     "t1": 9.547,
+     "text": "When the count says: middle of the line, the circuit sends white."
+    },
+    {
+     "t0": 10.158,
+     "t1": 10.857,
+     "text": "That’s the net."
+    },
+    {
+     "t0": 11.299,
+     "t1": 13.031,
+     "text": "White again, here: a paddle."
+    },
+    {
+     "t0": 13.832,
+     "t1": 14.612,
+     "text": "And the ball?"
+    },
+    {
+     "t0": 15.116,
+     "t1": 17.846,
+     "text": "The ball is a second counter, running slightly out of step."
+    },
+    {
+     "t0": 18.541,
+     "t1": 23.106,
+     "text": "So its white dot drifts across the screen, like the picture on a badly tuned television."
+    },
+    {
+     "t0": 24.244,
+     "t1": 25.43,
+     "text": "The ball is not a thing."
+    },
+    {
+     "t0": 25.759,
+     "t1": 26.887,
+     "text": "It’s a moment."
+    }
+   ]
+  },
+  "inv1": {
+   "dur": 20.585,
+   "lufs": -19.2,
+   "segs": [
+    [
+     0,
+     1.98,
+     0
+    ],
+    [
+     1.98,
+     5.63,
+     2.338
+    ],
+    [
+     5.63,
+     7.98,
+     6.438
+    ],
+    [
+     7.98,
+     10.36,
+     9.184
+    ],
+    [
+     10.36,
+     12.54,
+     12.16
+    ],
+    [
+     12.54,
+     14.945,
+     14.719
+    ],
+    [
+     14.945,
+     16.06,
+     17.536
+    ],
+    [
+     16.06,
+     17.319,
+     19.326
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "maker": 2.401,
+    "alien": 6.567,
+    "play": 12.272,
+    "fast": 15.693,
+    "lie": 17.66,
+    "slow": 19.392
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.94,
+     "text": "Space Invaders, 1978."
+    },
+    {
+     "t0": 2.401,
+     "t1": 5.932,
+     "text": "Tomohiro Nishikado built it on his own, including the machine it runs on."
+    },
+    {
+     "t0": 6.567,
+     "t1": 8.728,
+     "text": "Human enemies would have been easier to animate."
+    },
+    {
+     "t0": 9.261,
+     "t1": 11.55,
+     "text": "But shooting at people, he thought, was immoral."
+    },
+    {
+     "t0": 12.272,
+     "t1": 14.27,
+     "text": "So here come the aliens, fifty-five of them."
+    },
+    {
+     "t0": 14.834,
+     "t1": 17.03,
+     "text": "The more you shoot, the faster the rest come at you."
+    },
+    {
+     "t0": 17.66,
+     "t1": 18.556,
+     "text": "It feels like rage."
+    },
+    {
+     "t0": 19.392,
+     "t1": 20.531,
+     "text": "It’s a slow computer."
+    }
+   ]
+  },
+  "inv2": {
+   "dur": 28.227,
+   "lufs": -24.3,
+   "segs": [
+    [
+     0,
+     2.745,
+     0
+    ],
+    [
+     2.745,
+     5.215,
+     3.149
+    ],
+    [
+     5.215,
+     8.68,
+     6.157
+    ],
+    [
+     8.68,
+     10.815,
+     10.072
+    ],
+    [
+     10.815,
+     14.075,
+     12.528
+    ],
+    [
+     14.075,
+     15.505,
+     16.521
+    ],
+    [
+     15.505,
+     19.02,
+     18.264
+    ],
+    [
+     19.02,
+     21.325,
+     22.212
+    ],
+    [
+     21.325,
+     24.66,
+     24.892
+    ]
+   ],
+   "marks": {
+    "one": 0,
+    "walk": 3.306,
+    "full": 6.271,
+    "ten": 10.181,
+    "last": 12.626,
+    "nobody": 16.645,
+    "kept": 18.397,
+    "stay": 22.429,
+    "heart": 25.022
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.649,
+     "text": "The program moves exactly one invader per picture."
+    },
+    {
+     "t0": 3.306,
+     "t1": 5.549,
+     "text": "One, then the next, then the next."
+    },
+    {
+     "t0": 6.271,
+     "t1": 9.547,
+     "text": "With fifty-five of them, a single step takes almost a second."
+    },
+    {
+     "t0": 10.181,
+     "t1": 12.144,
+     "text": "With ten, a sixth of a second."
+    },
+    {
+     "t0": 12.626,
+     "t1": 15.786,
+     "text": "The last one moves in every single picture, and it races."
+    },
+    {
+     "t0": 16.645,
+     "t1": 17.9,
+     "text": "Nobody programmed the panic."
+    },
+    {
+     "t0": 18.397,
+     "t1": 21.743,
+     "text": "It’s what happens when a machine has less and less to do."
+    },
+    {
+     "t0": 22.429,
+     "t1": 24.486,
+     "text": "Nishikado noticed, and he left it that way."
+    },
+    {
+     "t0": 25.022,
+     "t1": 28.17,
+     "text": "He even let the music speed up with it, like a heartbeat."
+    }
+   ]
+  },
+  "pac1": {
+   "dur": 16.048,
+   "lufs": -21.8,
+   "segs": [
+    [
+     0,
+     1.255,
+     0
+    ],
+    [
+     1.255,
+     5.85,
+     1.555
+    ],
+    [
+     5.85,
+     7.195,
+     6.6
+    ],
+    [
+     7.195,
+     8.84,
+     8.212
+    ],
+    [
+     8.84,
+     11.26,
+     10.199
+    ],
+    [
+     11.26,
+     12.375,
+     13.015
+    ],
+    [
+     12.375,
+     13.61,
+     14.813
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "aim": 1.647,
+    "play": 6.729,
+    "trap": 10.334,
+    "lie": 13.11,
+    "none": 14.895
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.221,
+     "text": "Pac-Man, 1980."
+    },
+    {
+     "t0": 1.647,
+     "t1": 6.118,
+     "text": "Toru Iwatani wanted a game for women as well as men: cheerful, and without a single shot."
+    },
+    {
+     "t0": 6.729,
+     "t1": 7.869,
+     "text": "So here, you eat."
+    },
+    {
+     "t0": 8.32,
+     "t1": 9.831,
+     "text": "And four ghosts hunt you as a pack."
+    },
+    {
+     "t0": 10.334,
+     "t1": 12.553,
+     "text": "They cut you off, they close in from both sides."
+    },
+    {
+     "t0": 13.11,
+     "t1": 14.086,
+     "text": "It looks like a plan."
+    },
+    {
+     "t0": 14.895,
+     "t1": 15.988,
+     "text": "There is no plan."
+    }
+   ]
+  },
+  "pac2": {
+   "dur": 26.987,
+   "lufs": -22.5,
+   "segs": [
+    [
+     0,
+     1.495,
+     0
+    ],
+    [
+     1.495,
+     3.805,
+     2.041
+    ],
+    [
+     3.805,
+     8.185,
+     4.955
+    ],
+    [
+     8.185,
+     11.015,
+     9.985
+    ],
+    [
+     11.015,
+     12.625,
+     13.215
+    ],
+    [
+     12.625,
+     18.58,
+     15.421
+    ],
+    [
+     18.58,
+     19.99,
+     22.026
+    ],
+    [
+     19.99,
+     21.195,
+     23.953
+    ],
+    [
+     21.195,
+     22.753,
+     25.429
+    ]
+   ],
+   "marks": {
+    "red": 0,
+    "pink": 2.183,
+    "blue": 5.167,
+    "orange": 10.101,
+    "fork": 15.555,
+    "crow": 20.234,
+    "no": 22.138,
+    "pack": 24.106
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.418,
+     "text": "Red heads for the square you are on."
+    },
+    {
+     "t0": 2.183,
+     "t1": 4.274,
+     "text": "Pink heads for the square four steps ahead of you."
+    },
+    {
+     "t0": 5.167,
+     "t1": 9.267,
+     "text": "Light blue draws a line from Red to a point just in front of you, and doubles it."
+    },
+    {
+     "t0": 10.101,
+     "t1": 12.68,
+     "text": "Orange comes after you, too, until it gets close."
+    },
+    {
+     "t0": 13.368,
+     "t1": 14.705,
+     "text": "Then it loses its nerve."
+    },
+    {
+     "t0": 15.555,
+     "t1": 21.327,
+     "text": "And at every junction, a ghost only asks: which exit is nearer to my target, as the crow flies?"
+    },
+    {
+     "t0": 22.138,
+     "t1": 23.37,
+     "text": "It doesn’t think any further."
+    },
+    {
+     "t0": 24.106,
+     "t1": 25.083,
+     "text": "Four little rules."
+    },
+    {
+     "t0": 25.573,
+     "t1": 26.933,
+     "text": "The pack is in your head."
+    }
+   ]
+  },
+  "tet1": {
+   "dur": 26.439,
+   "lufs": -19,
+   "segs": [
+    [
+     0,
+     1.305,
+     0
+    ],
+    [
+     1.305,
+     2.905,
+     1.622
+    ],
+    [
+     2.905,
+     8.29,
+     3.535
+    ],
+    [
+     8.29,
+     10,
+     9.37
+    ],
+    [
+     10,
+     12.195,
+     11.397
+    ],
+    [
+     12.195,
+     13.25,
+     14.355
+    ],
+    [
+     13.25,
+     14.835,
+     15.668
+    ],
+    [
+     14.835,
+     16.23,
+     17.578
+    ],
+    [
+     16.23,
+     17.64,
+     19.669
+    ],
+    [
+     17.64,
+     18.84,
+     21.387
+    ],
+    [
+     18.84,
+     22.413,
+     22.866
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 1.908,
+    "puzzle": 3.649,
+    "seven": 9.497,
+    "lie": 14.432,
+    "term": 19.774,
+    "brack": 22.973
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.302,
+     "text": "Tetris, 1984."
+    },
+    {
+     "t0": 1.908,
+     "t1": 3.151,
+     "text": "Blocks falling from the sky."
+    },
+    {
+     "t0": 3.649,
+     "t1": 8.828,
+     "text": "In Moscow, Alexey Pajitnov had a puzzle on his desk: twelve pieces, each made of five squares."
+    },
+    {
+     "t0": 9.497,
+     "t1": 11.418,
+     "text": "Twelve were too many for him."
+    },
+    {
+     "t0": 11.637,
+     "t1": 13.543,
+     "text": "With four squares, there are only seven."
+    },
+    {
+     "t0": 14.432,
+     "t1": 15.327,
+     "text": "And those fall."
+    },
+    {
+     "t0": 15.839,
+     "t1": 17.176,
+     "text": "Except that nothing falls here."
+    },
+    {
+     "t0": 17.662,
+     "t1": 18.894,
+     "text": "And there are no blocks."
+    },
+    {
+     "t0": 19.774,
+     "t1": 21.018,
+     "text": "His computer couldn’t draw."
+    },
+    {
+     "t0": 21.545,
+     "t1": 22.51,
+     "text": "It could only write."
+    },
+    {
+     "t0": 22.973,
+     "t1": 26.4,
+     "text": "So his blocks are made of characters, like the letters in this sentence."
+    }
+   ]
+  },
+  "tet2": {
+   "dur": 23.185,
+   "lufs": -21,
+   "segs": [
+    [
+     0,
+     2.85,
+     0
+    ],
+    [
+     2.85,
+     5.03,
+     3.267
+    ],
+    [
+     5.03,
+     8.99,
+     5.893
+    ],
+    [
+     8.99,
+     11.65,
+     10.503
+    ],
+    [
+     11.65,
+     13.495,
+     13.546
+    ],
+    [
+     13.495,
+     16.405,
+     15.837
+    ],
+    [
+     16.405,
+     18.43,
+     19.497
+    ],
+    [
+     18.43,
+     19.722,
+     21.893
+    ]
+   ],
+   "marks": {
+    "table": 0,
+    "step": 5.983,
+    "ask": 10.592,
+    "no": 13.657,
+    "full": 15.868,
+    "all": 19.613,
+    "you": 21.981
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.765,
+     "text": "The game itself is a table: ten columns, twenty rows."
+    },
+    {
+     "t0": 3.401,
+     "t1": 5.376,
+     "text": "Every cell is either empty or taken."
+    },
+    {
+     "t0": 5.983,
+     "t1": 9.816,
+     "text": "To move a piece, the program erases it and writes it back, one row lower."
+    },
+    {
+     "t0": 10.592,
+     "t1": 13.09,
+     "text": "But first it asks: are those four cells free?"
+    },
+    {
+     "t0": 13.657,
+     "t1": 15.377,
+     "text": "If not, the piece stays where it is."
+    },
+    {
+     "t0": 15.868,
+     "t1": 18.679,
+     "text": "A full row is deleted, and everything above it is copied down."
+    },
+    {
+     "t0": 19.613,
+     "t1": 21.449,
+     "text": "Two hundred cells: that’s the whole world."
+    },
+    {
+     "t0": 21.981,
+     "t1": 23.144,
+     "text": "The falling is done by you."
+    }
+   ]
+  },
+  "smb1": {
+   "dur": 20.816,
+   "lufs": -20.3,
+   "segs": [
+    [
+     0,
+     7.28,
+     0
+    ],
+    [
+     7.28,
+     9.335,
+     7.93
+    ],
+    [
+     9.335,
+     12.535,
+     10.327
+    ],
+    [
+     12.535,
+     13.59,
+     14.048
+    ],
+    [
+     13.59,
+     14.54,
+     15.366
+    ],
+    [
+     14.54,
+     16.02,
+     16.574
+    ],
+    [
+     16.02,
+     18.103,
+     18.733
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 2.055,
+    "size": 8.022,
+    "look": 14.168,
+    "bush": 15.452,
+    "cloud": 16.685,
+    "same": 18.827
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.022,
+     "text": "Super Mario Bros., 1985."
+    },
+    {
+     "t0": 2.055,
+     "t1": 7.211,
+     "text": "A whole kingdom to run through: hills, castles, clouds, thirty-two levels."
+    },
+    {
+     "t0": 8.022,
+     "t1": 9.94,
+     "text": "It had to fit into forty kilobytes."
+    },
+    {
+     "t0": 10.443,
+     "t1": 13.463,
+     "text": "A single photo on your phone is fifty times that size."
+    },
+    {
+     "t0": 14.168,
+     "t1": 15.063,
+     "text": "So look closely."
+    },
+    {
+     "t0": 15.452,
+     "t1": 16.243,
+     "text": "This is a bush."
+    },
+    {
+     "t0": 16.685,
+     "t1": 17.987,
+     "text": "And this is a cloud."
+    },
+    {
+     "t0": 18.827,
+     "t1": 20.768,
+     "text": "It’s the same drawing, in a different color."
+    }
+   ]
+  },
+  "smb2": {
+   "dur": 16.064,
+   "lufs": -18.8,
+   "segs": [
+    [
+     0,
+     1.19,
+     0
+    ],
+    [
+     1.19,
+     2.465,
+     1.465
+    ],
+    [
+     2.465,
+     6.325,
+     3.123
+    ],
+    [
+     6.325,
+     10.81,
+     7.533
+    ],
+    [
+     10.81,
+     14.106,
+     12.768
+    ]
+   ],
+   "marks": {
+    "belt": 0,
+    "two": 3.212,
+    "run": 7.628,
+    "col": 8.36,
+    "drum": 12.883,
+    "spot": 14.462
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.012,
+     "text": "And the road ahead?"
+    },
+    {
+     "t0": 1.68,
+     "t1": 2.668,
+     "text": "It doesn’t exist yet."
+    },
+    {
+     "t0": 3.212,
+     "t1": 6.894,
+     "text": "The console remembers two screens, side by side, and no more."
+    },
+    {
+     "t0": 7.628,
+     "t1": 11.949,
+     "text": "While you run, the strip you have just left behind is painted over with whatever comes next."
+    },
+    {
+     "t0": 12.883,
+     "t1": 16.02,
+     "text": "The kingdom is a conveyor belt, and you are running on the spot."
+    }
+   ]
+  },
+  "kart1": {
+   "dur": 17.614,
+   "lufs": -21.7,
+   "segs": [
+    [
+     0,
+     5.605,
+     0
+    ],
+    [
+     5.605,
+     7.79,
+     6.055
+    ],
+    [
+     7.79,
+     10.465,
+     8.828
+    ],
+    [
+     10.465,
+     14.835,
+     11.903
+    ],
+    [
+     14.835,
+     15.726,
+     16.723
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 1.672,
+    "two": 3.82,
+    "lie": 8.944,
+    "can": 12.026,
+    "rot": 13.965,
+    "zoom": 14.615
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.627,
+     "text": "Super Mario Kart, 1992."
+    },
+    {
+     "t0": 1.672,
+     "t1": 5.54,
+     "text": "A race track, stretching to the horizon, and room for two on one screen."
+    },
+    {
+     "t0": 6.15,
+     "t1": 8.172,
+     "text": "The picture is split even when you race alone."
+    },
+    {
+     "t0": 8.944,
+     "t1": 11.442,
+     "text": "Only, this console has no idea what a horizon is."
+    },
+    {
+     "t0": 12.026,
+     "t1": 16.231,
+     "text": "Its chip can take one flat picture, turn it, and make it bigger or smaller."
+    },
+    {
+     "t0": 16.807,
+     "t1": 17.575,
+     "text": "That’s all."
+    }
+   ]
+  },
+  "kart2": {
+   "dur": 21.436,
+   "lufs": -20,
+   "segs": [
+    [
+     0,
+     1.665,
+     0
+    ],
+    [
+     1.665,
+     5.33,
+     2.011
+    ],
+    [
+     5.33,
+     7.01,
+     6.126
+    ],
+    [
+     7.01,
+     8.68,
+     8.073
+    ],
+    [
+     8.68,
+     14.5,
+     10.114
+    ],
+    [
+     14.5,
+     19.252,
+     16.684
+    ]
+   ],
+   "marks": {
+    "line": 0,
+    "each": 2.146,
+    "far": 6.241,
+    "near": 8.203,
+    "strip": 10.211,
+    "road": 14.379,
+    "karts": 16.906
    },
    "subs": [
     {
      "t0": 0,
      "t1": 1.615,
+     "text": "The trick happens between the lines."
+    },
+    {
+     "t0": 2.146,
+     "t1": 5.607,
+     "text": "Before every single line of the picture, the game changes the size."
+    },
+    {
+     "t0": 6.241,
+     "t1": 7.717,
+     "text": "Far lines: small."
+    },
+    {
+     "t0": 8.203,
+     "t1": 9.656,
+     "text": "Near lines: large."
+    },
+    {
+     "t0": 10.211,
+     "t1": 15.821,
+     "text": "A hundred strips of one flat map, each stretched a little more than the last, and your eye says: road."
+    },
+    {
+     "t0": 16.906,
+     "t1": 21.4,
+     "text": "The drivers are flat, too: drawings, made in advance from every side."
+    }
+   ]
+  },
+  "doom1": {
+   "dur": 22.945,
+   "lufs": -17.9,
+   "segs": [
+    [
+     0,
+     1.785,
+     0
+    ],
+    [
+     1.785,
+     4.44,
+     2.098
+    ],
+    [
+     4.44,
+     7.65,
+     5.174
+    ],
+    [
+     7.65,
+     9.41,
+     8.763
+    ],
+    [
+     9.41,
+     11.085,
+     11.181
+    ],
+    [
+     11.085,
+     12.66,
+     13.585
+    ],
+    [
+     12.66,
+     16.795,
+     15.485
+    ],
+    [
+     16.795,
+     19.67,
+     20.07
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "pc": 2.113,
+    "play": 5.239,
+    "deep": 8.834,
+    "lie": 11.28,
+    "plan": 13.738,
+    "floor": 17.453,
+    "ceil": 18.429,
+    "room": 20.132
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.766,
+     "text": "Doom, 1993."
+    },
+    {
+     "t0": 2.113,
+     "t1": 4.715,
+     "text": "An office computer, with no chip for three dimensions."
+    },
+    {
+     "t0": 5.239,
+     "t1": 8.294,
+     "text": "And then this: stairs, pits, dark corridors."
+    },
+    {
+     "t0": 8.834,
+     "t1": 10.437,
+     "text": "You’d swear you were inside a building."
+    },
+    {
+     "t0": 11.28,
+     "t1": 12.79,
+     "text": "You’re standing on a floor plan."
+    },
+    {
+     "t0": 13.738,
+     "t1": 15.121,
+     "text": "Doom’s world is a flat drawing."
+    },
+    {
+     "t0": 15.584,
+     "t1": 19.556,
+     "text": "Every area carries just two heights: one for its floor and one for its ceiling."
+    },
+    {
+     "t0": 20.132,
+     "t1": 22.909,
+     "text": "That’s why no room in Doom ever lies above another."
+    }
+   ]
+  },
+  "doom2": {
+   "dur": 23.435,
+   "lufs": -16.9,
+   "segs": [
+    [
+     0,
+     5.54,
+     0
+    ],
+    [
+     5.54,
+     8.795,
+     6.09
+    ],
+    [
+     8.795,
+     14.395,
+     9.878
+    ],
+    [
+     14.395,
+     16.525,
+     16.228
+    ],
+    [
+     16.525,
+     21.264,
+     18.696
+    ]
+   ],
+   "marks": {
+    "cut": 0,
+    "again": 2.868,
+    "again2": 3.704,
+    "ask": 6.25,
+    "front": 10.046,
+    "stop": 13.018,
+    "never": 16.474,
+    "paper": 18.901
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.412,
+     "text": "Long before you play, that plan is cut in two, and again, and again, until it’s a tree."
+    },
+    {
+     "t0": 6.25,
+     "t1": 9.259,
+     "text": "Wherever you stand, the tree knows which wall is nearest."
+    },
+    {
+     "t0": 10.046,
+     "t1": 15.33,
+     "text": "So Doom draws from front to back, column by column, and stops as soon as the screen is full."
+    },
+    {
+     "t0": 16.474,
+     "t1": 18.228,
+     "text": "What you can’t see is never drawn."
+    },
+    {
+     "t0": 18.901,
+     "t1": 20.285,
+     "text": "The idea didn’t come from a game."
+    },
+    {
+     "t0": 20.411,
+     "t1": 23.384,
+     "text": "It had been sitting in a research paper for thirteen years."
+    }
+   ]
+  },
+  "sm641": {
+   "dur": 13.173,
+   "lufs": -18.2,
+   "segs": [
+    [
+     0,
+     2.67,
+     0
+    ],
+    [
+     2.67,
+     4.96,
+     3.049
+    ],
+    [
+     4.96,
+     7.95,
+     5.71
+    ],
+    [
+     7.95,
+     9.555,
+     9.45
+    ],
+    [
+     9.555,
+     10.998,
+     11.73
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 3.258,
+    "free": 5.742,
+    "lie": 9.534,
+    "round": 11.8
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.544,
+     "text": "Super Mario 64, 1996."
+    },
+    {
+     "t0": 3.258,
+     "t1": 5.326,
+     "text": "Now the world really is three-dimensional."
+    },
+    {
+     "t0": 5.742,
+     "t1": 8.681,
+     "text": "You can walk wherever you like, all the way around everything."
+    },
+    {
+     "t0": 9.534,
+     "t1": 10.999,
+     "text": "So where’s the lie?"
+    },
+    {
+     "t0": 11.8,
+     "t1": 13.125,
+     "text": "In the things that look round."
+    }
+   ]
+  },
+  "sm642": {
+   "dur": 19.068,
+   "lufs": -18.6,
+   "segs": [
+    [
+     0,
+     5.6,
+     0
+    ],
+    [
+     5.6,
+     6.755,
+     6.15
+    ],
+    [
+     6.755,
+     7.995,
+     7.605
+    ],
+    [
+     7.995,
+     10.655,
+     9.203
+    ],
+    [
+     10.655,
+     12.915,
+     12.259
+    ],
+    [
+     12.915,
+     16.797,
+     15.186
+    ]
+   ],
+   "marks": {
+    "tri": 0,
+    "flat": 6.192,
+    "tree": 7.711,
+    "turn": 9.289,
+    "walk": 12.402,
+    "out": 15.344,
+    "see": 16.819
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.586,
+     "text": "A smooth ball takes hundreds of triangles, and the console can afford only a few thousand for the whole picture."
+    },
+    {
+     "t0": 6.192,
+     "t1": 7.285,
+     "text": "So the ball is a drawing."
+    },
+    {
+     "t0": 7.711,
+     "t1": 8.793,
+     "text": "So is the tree."
+    },
+    {
+     "t0": 9.289,
+     "t1": 11.821,
+     "text": "Flat as cardboard, and always facing the camera."
+    },
+    {
+     "t0": 12.402,
+     "t1": 14.493,
+     "text": "Walk around them, and they turn with you."
+    },
+    {
+     "t0": 15.344,
+     "t1": 19.026,
+     "text": "Only when we leave the camera do we see what is really standing there."
+    }
+   ]
+  },
+  "gta1": {
+   "dur": 18.057,
+   "lufs": -22.7,
+   "segs": [
+    [
+     0,
+     2.535,
+     0
+    ],
+    [
+     2.535,
+     8.23,
+     2.918
+    ],
+    [
+     8.23,
+     9.72,
+     9.363
+    ],
+    [
+     9.72,
+     13.045,
+     11.549
+    ],
+    [
+     13.045,
+     15.778,
+     15.324
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 3.018,
+    "free": 6.943,
+    "lie": 9.504,
+    "mem": 11.663,
+    "bubble": 15.433
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.451,
+     "text": "Grand Theft Auto III, 2001."
+    },
+    {
+     "t0": 3.018,
+     "t1": 8.535,
+     "text": "A whole city: three islands, traffic, weather, radio, and you can drive wherever you want."
+    },
+    {
+     "t0": 9.504,
+     "t1": 10.782,
+     "text": "That city doesn’t exist."
+    },
+    {
+     "t0": 11.663,
+     "t1": 14.799,
+     "text": "It’s far too big for the thirty-two megabytes of the PlayStation 2."
+    },
+    {
+     "t0": 15.433,
+     "t1": 18.012,
+     "text": "What exists is a bubble around your car."
+    }
+   ]
+  },
+  "gta2": {
+   "dur": 17.994,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     3.085,
+     0
+    ],
+    [
+     3.085,
+     5.005,
+     3.518
+    ],
+    [
+     5.005,
+     7.835,
+     5.867
+    ],
+    [
+     7.835,
+     14.31,
+     9.418
+    ],
+    [
+     14.31,
+     15.961,
+     16.343
+    ]
+   ],
+   "marks": {
+    "ahead": 0,
+    "behind": 3.614,
+    "cars": 6.017,
+    "fast": 9.501,
+    "air": 11.973,
+    "nobody": 16.475
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.997,
+     "text": "What lies ahead is fetched from the disc while you drive."
+    },
+    {
+     "t0": 3.614,
+     "t1": 5.334,
+     "text": "What lies behind is thrown away."
+    },
+    {
+     "t0": 6.017,
+     "t1": 8.619,
+     "text": "Turn around, and the car you have just passed is gone."
+    },
+    {
+     "t0": 9.501,
+     "t1": 15.841,
+     "text": "And because the disc couldn’t keep up with fast drivers, the developers quietly made the air thicker: five percent more drag."
+    },
+    {
+     "t0": 16.475,
+     "t1": 17.951,
+     "text": "Hardly anyone noticed."
+    }
+   ]
+  },
+  "now1": {
+   "dur": 18.151,
+   "lufs": -18.2,
+   "segs": [
+    [
+     0,
+     0.75,
+     0
+    ],
+    [
+     0.75,
+     8.415,
+     0.987
+    ],
+    [
+     8.415,
+     13.785,
+     9.502
+    ],
+    [
+     13.785,
+     16.614,
+     15.322
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 1.096,
+    "count": 9.574,
+    "sixty": 12.5,
+    "many": 15.539
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 0.675,
+     "text": "And today?"
+    },
+    {
+     "t0": 1.096,
+     "t1": 8.621,
+     "text": "Take The Witcher 3, in its version of 2022: mountains, weather, light that is traced ray by ray."
+    },
+    {
+     "t0": 9.574,
+     "t1": 14.754,
+     "text": "A sharp 4K picture has eight million pixels, and your eye wants sixty of those a second."
+    },
+    {
+     "t0": 15.539,
+     "t1": 18.106,
+     "text": "Real light is too expensive to work out for all of them."
+    }
+   ]
+  },
+  "now2": {
+   "dur": 15.146,
+   "lufs": -19.4,
+   "segs": [
+    [
+     0,
+     1.125,
+     0
+    ],
+    [
+     1.125,
+     2.835,
+     1.617
+    ],
+    [
+     2.835,
+     5.215,
+     3.748
+    ],
+    [
+     5.215,
+     7.3,
+     6.582
+    ],
+    [
+     7.3,
+     11.405,
+     9.209
+    ],
+    [
+     11.405,
+     12.487,
+     14.064
+    ]
+   ],
+   "marks": {
+    "lie": 0,
+    "quarter": 1.699,
+    "half": 3.862,
+    "guess": 6.742,
+    "seven": 9.316,
+    "guessed": 14.188
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.047,
+     "text": "So the machine doesn’t."
+    },
+    {
+     "t0": 1.699,
+     "t1": 3.257,
+     "text": "It computes one pixel in four."
+    },
+    {
+     "t0": 3.862,
+     "t1": 6.069,
+     "text": "It skips every other picture entirely."
+    },
+    {
+     "t0": 6.742,
+     "t1": 8.59,
+     "text": "A neural network fills in the rest."
+    },
+    {
+     "t0": 9.316,
+     "t1": 13.254,
+     "text": "With all the tricks switched on, seven out of eight pixels were never computed."
+    },
+    {
+     "t0": 14.188,
+     "t1": 15.095,
+     "text": "They were guessed."
+    }
+   ]
+  },
+  "end1": {
+   "dur": 30.482,
+   "lufs": -17.9,
+   "segs": [
+    [
+     0,
+     1.795,
+     0
+    ],
+    [
+     1.795,
+     4.165,
+     2.374
+    ],
+    [
+     4.165,
+     7.505,
+     5.432
+    ],
+    [
+     7.505,
+     10.99,
+     9.401
+    ],
+    [
+     10.99,
+     13.865,
+     13.494
+    ],
+    [
+     13.865,
+     18.28,
+     17.436
+    ],
+    [
+     18.28,
+     21.185,
+     22.301
+    ],
+    [
+     21.185,
+     22.755,
+     26.256
+    ],
+    [
+     22.755,
+     24.503,
+     28.734
+    ]
+   ],
+   "marks": {
+    "grid": 0,
+    "three": 2.471,
+    "one": 5.493,
+    "two": 9.501,
+    "third": 13.65,
+    "never": 17.549,
+    "idea": 22.458,
+    "know": 26.468,
+    "again": 28.932
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.731,
+     "text": "Ten games, ten lies."
+    },
+    {
+     "t0": 2.471,
+     "t1": 4.679,
+     "text": "And if you look closely, there are only three."
+    },
+    {
+     "t0": 5.493,
+     "t1": 8.745,
+     "text": "The first: take what you already have, and use it again."
+    },
+    {
+     "t0": 9.501,
+     "t1": 12.823,
+     "text": "The second: build only what somebody is looking at."
+    },
+    {
+     "t0": 13.65,
+     "t1": 16.263,
+     "text": "And the third: leave the rest to the eye."
+    },
+    {
+     "t0": 17.549,
+     "t1": 21.823,
+     "text": "There was never enough memory, never enough time, never enough triangles."
+    },
+    {
+     "t0": 22.458,
+     "t1": 25.164,
+     "text": "But there was always somebody who knew what your eye would fill in."
+    },
+    {
+     "t0": 26.468,
+     "t1": 27.689,
+     "text": "Now you know how it’s done."
+    },
+    {
+     "t0": 28.932,
+     "t1": 30.443,
+     "text": "And you’ll fall for it again."
+    }
+   ]
+  },
+  "pong3": {
+   "dur": 41.409,
+   "lufs": -25.4,
+   "segs": [
+    [
+     0,
+     2.09,
+     0
+    ],
+    [
+     2.09,
+     3.655,
+     2.478
+    ],
+    [
+     3.655,
+     6.96,
+     4.781
+    ],
+    [
+     6.96,
+     9.695,
+     8.469
+    ],
+    [
+     9.695,
+     12.19,
+     11.637
+    ],
+    [
+     12.19,
+     15.095,
+     14.536
+    ],
+    [
+     15.095,
+     17.715,
+     18.266
+    ],
+    [
+     17.715,
+     19.37,
+     21.286
+    ],
+    [
+     19.37,
+     20.5,
+     23.266
+    ],
+    [
+     20.5,
+     23.635,
+     24.667
+    ],
+    [
+     23.635,
+     27.785,
+     28.727
+    ],
+    [
+     27.785,
+     29.115,
+     33.427
+    ],
+    [
+     29.115,
+     31.145,
+     35.744
+    ],
+    [
+     31.145,
+     32.685,
+     38.099
+    ],
+    [
+     32.685,
+     34.168,
+     39.926
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "flat": 2.594,
+    "lie": 4.946,
+    "mid": 8.568,
+    "edge": 11.764,
+    "quick": 14.664,
+    "top": 18.403,
+    "keep": 23.319,
+    "bar": 28.858,
+    "coins": 33.564,
+    "next": 35.968,
+    "slow": 40.004
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.987,
+     "text": "And why does it bounce differently every time?"
+    },
+    {
+     "t0": 2.594,
+     "t1": 4.024,
+     "text": "The paddle is just a straight bar."
+    },
+    {
+     "t0": 4.946,
+     "t1": 8.047,
+     "text": "But secretly, it’s divided into eight pieces."
+    },
+    {
+     "t0": 8.568,
+     "t1": 11.147,
+     "text": "Hit the ball with the middle, and it flies straight back."
+    },
+    {
+     "t0": 11.764,
+     "t1": 14.006,
+     "text": "Hit it with the edge, and it goes off at an angle."
+    },
+    {
+     "t0": 14.664,
+     "t1": 17.359,
+     "text": "And the longer you both keep it up, the faster it gets."
+    },
+    {
+     "t0": 18.403,
+     "t1": 20.785,
+     "text": "By the way, the paddle can’t quite reach the top."
+    },
+    {
+     "t0": 21.52,
+     "t1": 22.926,
+     "text": "That was a flaw in the circuit."
+    },
+    {
+     "t0": 23.319,
+     "t1": 24.308,
+     "text": "Alcorn left it in."
+    },
+    {
+     "t0": 24.833,
+     "t1": 27.714,
+     "text": "Otherwise, two good players might have gone on forever."
+    },
+    {
+     "t0": 28.858,
+     "t1": 32.76,
+     "text": "The first machine stood in a bar, and soon, the story goes, it broke down."
+    },
+    {
+     "t0": 33.564,
+     "t1": 34.645,
+     "text": "The coin box was full."
+    },
+    {
+     "t0": 35.968,
+     "t1": 37.653,
+     "text": "Pong got by without a computer."
+    },
+    {
+     "t0": 38.266,
+     "t1": 39.591,
+     "text": "The next game has one."
+    },
+    {
+     "t0": 40.004,
+     "t1": 41.364,
+     "text": "Only, it’s too slow."
+    }
+   ]
+  },
+  "inv3": {
+   "dur": 43.443,
+   "lufs": -17.7,
+   "segs": [
+    [
+     0,
+     3.39,
+     0
+    ],
+    [
+     3.39,
+     6.625,
+     3.836
+    ],
+    [
+     6.625,
+     9.705,
+     7.871
+    ],
+    [
+     9.705,
+     13.67,
+     11.33
+    ],
+    [
+     13.67,
+     17.54,
+     15.745
+    ],
+    [
+     17.54,
+     20.375,
+     20.465
+    ],
+    [
+     20.375,
+     25.48,
+     23.671
+    ],
+    [
+     25.48,
+     30.05,
+     29.226
+    ],
+    [
+     30.05,
+     34.335,
+     34.946
+    ],
+    [
+     34.335,
+     36.55,
+     39.681
+    ],
+    [
+     36.55,
+     37.747,
+     42.246
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "see": 3.999,
+    "lie": 8.003,
+    "foil": 11.47,
+    "through": 15.798,
+    "box": 20.619,
+    "moon": 23.857,
+    "mirror": 29.346,
+    "next": 35.083,
+    "four": 39.793
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.334,
+     "text": "And something else about this picture isn’t true: its color."
+    },
+    {
+     "t0": 3.999,
+     "t1": 6.949,
+     "text": "Green at the bottom, a band of orange at the top."
+    },
+    {
+     "t0": 8.003,
+     "t1": 10.837,
+     "text": "But this screen can only do black and white."
+    },
+    {
+     "t0": 11.47,
+     "t1": 15.257,
+     "text": "The color is foil: strips of cellophane, stuck over the picture."
+    },
+    {
+     "t0": 15.798,
+     "t1": 19.515,
+     "text": "A white shot leaves the green strip, and it turns white again."
+    },
+    {
+     "t0": 20.619,
+     "t1": 23.151,
+     "text": "Even outer space is a piece of handicraft."
+    },
+    {
+     "t0": 23.857,
+     "t1": 28.677,
+     "text": "At the very back of the cabinet, a plastic moon hangs in front of painted stars."
+    },
+    {
+     "t0": 29.346,
+     "t1": 33.714,
+     "text": "The screen is hidden, and a half-transparent mirror lays its picture over the scenery."
+    },
+    {
+     "t0": 35.083,
+     "t1": 39.124,
+     "text": "Fifty-five enemies, marching in step: that’s as much as the machine can manage."
+    },
+    {
+     "t0": 39.793,
+     "t1": 41.815,
+     "text": "Two years later, there are only four."
+    },
+    {
+     "t0": 42.349,
+     "t1": 43.396,
+     "text": "But they seem to think."
+    }
+   ]
+  },
+  "pac3": {
+   "dur": 38.326,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     2.87,
+     0
+    ],
+    [
+     2.87,
+     4.055,
+     3.282
+    ],
+    [
+     4.055,
+     4.845,
+     4.767
+    ],
+    [
+     4.845,
+     8.33,
+     5.807
+    ],
+    [
+     8.33,
+     11.24,
+     9.742
+    ],
+    [
+     11.24,
+     12.67,
+     13.102
+    ],
+    [
+     12.67,
+     14.555,
+     14.853
+    ],
+    [
+     14.555,
+     15.94,
+     17.571
+    ],
+    [
+     15.94,
+     17.475,
+     19.26
+    ],
+    [
+     17.475,
+     22.235,
+     21.087
+    ],
+    [
+     22.235,
+     27.555,
+     26.297
+    ],
+    [
+     27.555,
+     29.985,
+     32.767
+    ],
+    [
+     29.985,
+     32.731,
+     35.58
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 3.407,
+    "home": 6.001,
+    "chase": 9.876,
+    "again": 11.501,
+    "four": 13.216,
+    "end": 17.667,
+    "byte": 21.224,
+    "over": 26.364,
+    "split": 28.57,
+    "next": 32.901,
+    "pen": 35.78
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.742,
+     "text": "And now and then, they let you go, all four at once."
+    },
+    {
+     "t0": 3.407,
+     "t1": 4.442,
+     "text": "That isn’t mercy, either."
+    },
+    {
+     "t0": 4.787,
+     "t1": 5.416,
+     "text": "It’s a clock."
+    },
+    {
+     "t0": 6.001,
+     "t1": 9.207,
+     "text": "For seven seconds, they run to their corners and go around in circles."
+    },
+    {
+     "t0": 9.876,
+     "t1": 12.582,
+     "text": "Then they hunt you for twenty seconds, then back to the corners."
+    },
+    {
+     "t0": 13.216,
+     "t1": 14.507,
+     "text": "Four times in the first level."
+    },
+    {
+     "t0": 15.012,
+     "t1": 16.674,
+     "text": "After that, there’s no more rest."
+    },
+    {
+     "t0": 17.667,
+     "t1": 18.807,
+     "text": "And if you’re really good?"
+    },
+    {
+     "t0": 19.504,
+     "t1": 20.713,
+     "text": "Nobody built an ending."
+    },
+    {
+     "t0": 21.224,
+     "t1": 25.788,
+     "text": "The number of the level sits in eight little switches, and they only go up to two hundred and fifty-five."
+    },
+    {
+     "t0": 26.364,
+     "t1": 31.497,
+     "text": "In the next level, the counter runs over, and half the maze falls apart into letters and digits."
+    },
+    {
+     "t0": 32.901,
+     "t1": 35.062,
+     "text": "That’s what happens when every switch counts."
+    },
+    {
+     "t0": 35.78,
+     "t1": 38.278,
+     "text": "The next game comes from a computer that can’t even draw."
+    }
+   ]
+  },
+  "tet3": {
+   "dur": 40.311,
+   "lufs": -23.9,
+   "segs": [
+    [
+     0,
+     2.32,
+     0
+    ],
+    [
+     2.32,
+     5.525,
+     2.741
+    ],
+    [
+     5.525,
+     9.865,
+     6.396
+    ],
+    [
+     9.865,
+     13.785,
+     11.186
+    ],
+    [
+     13.785,
+     16.45,
+     15.756
+    ],
+    [
+     16.45,
+     18.7,
+     18.775
+    ],
+    [
+     18.7,
+     20.185,
+     21.7
+    ],
+    [
+     20.185,
+     21.995,
+     24.077
+    ],
+    [
+     21.995,
+     24.255,
+     26.208
+    ],
+    [
+     24.255,
+     28.875,
+     28.801
+    ],
+    [
+     28.875,
+     30.81,
+     34.571
+    ],
+    [
+     30.81,
+     34.273,
+     36.848
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 2.906,
+    "lab": 6.63,
+    "seventeen": 11.387,
+    "amnesia": 15.961,
+    "forgot": 18.892,
+    "still": 21.866,
+    "disk": 24.198,
+    "hand": 28.938,
+    "world": 32.293,
+    "next": 34.697,
+    "king": 36.955
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.196,
+     "text": "And if you play it long enough, it doesn’t let you go."
+    },
+    {
+     "t0": 2.906,
+     "t1": 5.844,
+     "text": "It keeps falling when the computer has long been switched off."
+    },
+    {
+     "t0": 6.63,
+     "t1": 10.648,
+     "text": "In the year 2000, sleep researchers had twenty-seven people play Tetris."
+    },
+    {
+     "t0": 11.387,
+     "t1": 14.976,
+     "text": "Seventeen of them saw falling pieces as they drifted off to sleep."
+    },
+    {
+     "t0": 15.961,
+     "t1": 18.354,
+     "text": "Three of those had severe memory loss."
+    },
+    {
+     "t0": 18.892,
+     "t1": 20.937,
+     "text": "They didn’t even know that they had played."
+    },
+    {
+     "t0": 21.866,
+     "t1": 23.121,
+     "text": "The pieces fell anyway."
+    },
+    {
+     "t0": 24.198,
+     "t1": 25.743,
+     "text": "Pajitnov didn’t sell his game."
+    },
+    {
+     "t0": 26.353,
+     "t1": 28.351,
+     "text": "He gave it away, on floppy disks."
+    },
+    {
+     "t0": 28.938,
+     "t1": 33.328,
+     "text": "It went from hand to hand through Moscow, then on to Eastern Europe, then around the world."
+    },
+    {
+     "t0": 34.697,
+     "t1": 36.429,
+     "text": "A whole world in two hundred cells."
+    },
+    {
+     "t0": 36.955,
+     "t1": 40.253,
+     "text": "The next game wants a kingdom, and gets forty kilobytes."
+    }
+   ]
+  },
+  "smb3": {
+   "dur": 42.328,
+   "lufs": -21.6,
+   "segs": [
+    [
+     0,
+     2.315,
+     0
+    ],
+    [
+     2.315,
+     4.18,
+     2.703
+    ],
+    [
+     4.18,
+     5.225,
+     4.922
+    ],
+    [
+     5.225,
+     7.625,
+     6.213
+    ],
+    [
+     7.625,
+     15.62,
+     8.951
+    ],
+    [
+     15.62,
+     19.75,
+     17.396
+    ],
+    [
+     19.75,
+     23.78,
+     22.376
+    ],
+    [
+     23.78,
+     26.365,
+     26.856
+    ],
+    [
+     26.365,
+     28.785,
+     29.787
+    ],
+    [
+     28.785,
+     30.15,
+     32.54
+    ],
+    [
+     30.15,
+     33.695,
+     34.909
+    ],
+    [
+     33.695,
+     37.198,
+     38.825
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 2.849,
+    "pair": 6.363,
+    "where": 9.081,
+    "what": 10.893,
+    "pipe": 13.899,
+    "stair": 14.701,
+    "hole": 15.734,
+    "build": 17.612,
+    "again": 22.549,
+    "same": 27.039,
+    "twice": 29.904,
+    "hard": 32.687,
+    "next": 35.095,
+    "deep": 39.066
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.173,
+     "text": "And how does the console know what comes next?"
+    },
+    {
+     "t0": 2.849,
+     "t1": 4.488,
+     "text": "The kingdom isn’t stored as a picture."
+    },
+    {
+     "t0": 5.026,
+     "t1": 5.864,
+     "text": "It’s a list."
+    },
+    {
+     "t0": 6.363,
+     "t1": 8.524,
+     "text": "Every thing in it costs two bytes."
+    },
+    {
+     "t0": 9.081,
+     "t1": 16.827,
+     "text": "The first one says where it stands, the second one says what it is, and how big: a pipe, a staircase, a gap in the ground."
+    },
+    {
+     "t0": 17.612,
+     "t1": 21.445,
+     "text": "As you run, the console reads the list and builds the land from it."
+    },
+    {
+     "t0": 22.549,
+     "t1": 26.254,
+     "text": "And because even lists take up space, some of them are used twice."
+    },
+    {
+     "t0": 27.039,
+     "t1": 29.374,
+     "text": "Level 5-3 is level 1-3."
+    },
+    {
+     "t0": 29.904,
+     "t1": 32.135,
+     "text": "Level 7-2 is level 2-2."
+    },
+    {
+     "t0": 32.687,
+     "t1": 33.803,
+     "text": "Just made a little harder."
+    },
+    {
+     "t0": 35.095,
+     "t1": 38.359,
+     "text": "A kingdom made of lists, as flat as paper."
+    },
+    {
+     "t0": 39.066,
+     "t1": 42.272,
+     "text": "Seven years later, the same characters want to go into the distance."
+    }
+   ]
+  },
+  "kart3": {
+   "dur": 35.86,
+   "lufs": -21.8,
+   "segs": [
+    [
+     0,
+     2.85,
+     0
+    ],
+    [
+     2.85,
+     4.65,
+     3.287
+    ],
+    [
+     4.65,
+     6.17,
+     5.391
+    ],
+    [
+     6.17,
+     9.685,
+     7.219
+    ],
+    [
+     9.685,
+     16.29,
+     11.584
+    ],
+    [
+     16.29,
+     18.285,
+     18.639
+    ],
+    [
+     18.285,
+     23.275,
+     21.013
+    ],
+    [
+     23.275,
+     26.74,
+     26.453
+    ],
+    [
+     26.74,
+     28.725,
+     31.068
+    ],
+    [
+     28.725,
+     31.19,
+     33.395
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "flat": 3.409,
+    "lie": 5.489,
+    "jump": 7.376,
+    "shadow": 8.955,
+    "math": 11.687,
+    "cant": 18.754,
+    "open": 21.177,
+    "dsp": 23.441,
+    "buy": 26.584,
+    "next": 31.171,
+    "pc": 33.475
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.811,
+     "text": "Look at the track for a moment: there isn’t a single hill."
+    },
+    {
+     "t0": 3.409,
+     "t1": 5.025,
+     "text": "A flat map can’t have one."
+    },
+    {
+     "t0": 5.489,
+     "t1": 6.815,
+     "text": "Even the jumps are painted."
+    },
+    {
+     "t0": 7.376,
+     "t1": 10.711,
+     "text": "The driver slides up the picture, and only the shadow stays on the road."
+    },
+    {
+     "t0": 11.687,
+     "t1": 18.167,
+     "text": "All this takes a lot of arithmetic: turning, stretching, dividing, for every line and every driver."
+    },
+    {
+     "t0": 18.754,
+     "t1": 20.579,
+     "text": "And that’s not what this console is good at."
+    },
+    {
+     "t0": 21.177,
+     "t1": 25.95,
+     "text": "So there’s another chip inside the cartridge, and it does little else but mathematics."
+    },
+    {
+     "t0": 26.584,
+     "t1": 29.837,
+     "text": "If you bought the game, you bought a calculating machine along with it."
+    },
+    {
+     "t0": 31.171,
+     "t1": 32.914,
+     "text": "And what if there is no extra chip?"
+    },
+    {
+     "t0": 33.475,
+     "t1": 35.822,
+     "text": "The next game runs on an ordinary office computer."
+    }
+   ]
+  },
+  "doom3": {
+   "dur": 32.001,
+   "lufs": -22.7,
+   "segs": [
+    [
+     0,
+     1.305,
+     0
+    ],
+    [
+     1.305,
+     5.335,
+     1.601
+    ],
+    [
+     5.335,
+     8.84,
+     6.081
+    ],
+    [
+     8.84,
+     12.54,
+     10.336
+    ],
+    [
+     12.54,
+     16.03,
+     14.486
+    ],
+    [
+     16.03,
+     17.805,
+     18.418
+    ],
+    [
+     17.805,
+     20.355,
+     20.564
+    ],
+    [
+     20.355,
+     24.72,
+     24.197
+    ],
+    [
+     24.72,
+     26.175,
+     29.012
+    ],
+    [
+     26.175,
+     27.167,
+     31.009
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 1.689,
+    "photo": 6.214,
+    "eight": 8.42,
+    "flat": 10.459,
+    "turn": 14.636,
+    "swap": 18.479,
+    "card": 20.673,
+    "next": 24.31,
+    "truth": 29.126
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.232,
+     "text": "And who lives down here?"
+    },
+    {
+     "t0": 1.689,
+     "t1": 5.545,
+     "text": "Some of the monsters once stood on a real table, as figures made of clay."
+    },
+    {
+     "t0": 6.214,
+     "t1": 9.49,
+     "text": "The artists photographed them, pose by pose, from up to eight sides."
+    },
+    {
+     "t0": 10.459,
+     "t1": 13.967,
+     "text": "In the game, that’s all there is: a flat picture that always faces you."
+    },
+    {
+     "t0": 14.636,
+     "t1": 17.911,
+     "text": "When a monster turns around, Doom simply swaps the picture."
+    },
+    {
+     "t0": 18.479,
+     "t1": 20.141,
+     "text": "Front, side, back."
+    },
+    {
+     "t0": 20.673,
+     "t1": 23.066,
+     "text": "Your eye turns eight photographs into a body."
+    },
+    {
+     "t0": 24.31,
+     "t1": 28.492,
+     "text": "Three years later, there’s a console in the living room that can build real rooms."
+    },
+    {
+     "t0": 29.126,
+     "t1": 30.405,
+     "text": "So is that the end of the cheating?"
+    },
+    {
+     "t0": 31.201,
+     "t1": 31.945,
+     "text": "Not quite."
+    }
+   ]
+  },
+  "sm643": {
+   "dur": 41.206,
+   "lufs": -20.2,
+   "segs": [
+    [
+     0,
+     1.82,
+     0
+    ],
+    [
+     1.82,
+     3.795,
+     2.174
+    ],
+    [
+     3.795,
+     6.685,
+     4.487
+    ],
+    [
+     6.685,
+     8.78,
+     7.773
+    ],
+    [
+     8.78,
+     11.24,
+     10.21
+    ],
+    [
+     11.24,
+     13.415,
+     13.07
+    ],
+    [
+     13.415,
+     15.67,
+     15.912
+    ],
+    [
+     15.67,
+     18.885,
+     18.538
+    ],
+    [
+     18.885,
+     22.83,
+     22.157
+    ],
+    [
+     22.83,
+     24.015,
+     27.052
+    ],
+    [
+     24.015,
+     26.55,
+     28.52
+    ],
+    [
+     26.55,
+     28.94,
+     31.434
+    ],
+    [
+     28.94,
+     30.785,
+     34.903
+    ],
+    [
+     30.785,
+     34.926,
+     37.065
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 2.281,
+    "above": 7.926,
+    "front": 10.346,
+    "hill": 13.172,
+    "man": 16.057,
+    "mirror": 22.265,
+    "door": 27.186,
+    "in": 31.528,
+    "next": 35.057,
+    "city": 37.22
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.743,
+     "text": "But whose eyes are we looking through?"
+    },
+    {
+     "t0": 2.281,
+     "t1": 4.071,
+     "text": "A flat game never had to ask that."
+    },
+    {
+     "t0": 4.593,
+     "t1": 7.276,
+     "text": "In a real room, somebody has to hold the camera."
+    },
+    {
+     "t0": 7.926,
+     "t1": 9.785,
+     "text": "From above, you can’t see the hill."
+    },
+    {
+     "t0": 10.346,
+     "t1": 12.588,
+     "text": "From the front, you can’t see where you’re going."
+    },
+    {
+     "t0": 13.172,
+     "t1": 15.206,
+     "text": "And sometimes there’s a tower in the way."
+    },
+    {
+     "t0": 16.057,
+     "t1": 18.032,
+     "text": "So Nintendo put a cameraman into the game."
+    },
+    {
+     "t0": 18.657,
+     "t1": 21.642,
+     "text": "He rides on a cloud and films every step you take."
+    },
+    {
+     "t0": 22.265,
+     "t1": 26.017,
+     "text": "There’s a mirror in the castle, and if you look into it, you can see him."
+    },
+    {
+     "t0": 27.186,
+     "t1": 28.151,
+     "text": "And the other worlds?"
+    },
+    {
+     "t0": 28.688,
+     "t1": 30.965,
+     "text": "Most of them hang on the wall, as paintings."
+    },
+    {
+     "t0": 31.528,
+     "t1": 33.69,
+     "text": "You jump into the picture, and you’re there."
+    },
+    {
+     "t0": 35.057,
+     "t1": 36.615,
+     "text": "Fifteen worlds in one castle."
+    },
+    {
+     "t0": 37.22,
+     "t1": 41.146,
+     "text": "Five years later, everything is supposed to be in one: a whole city."
+    }
+   ]
+  },
+  "gta3": {
+   "dur": 36.207,
+   "lufs": -20.2,
+   "segs": [
+    [
+     0,
+     1.475,
+     0
+    ],
+    [
+     1.475,
+     2.87,
+     1.808
+    ],
+    [
+     2.87,
+     7.055,
+     3.516
+    ],
+    [
+     7.055,
+     8.385,
+     8.151
+    ],
+    [
+     8.385,
+     11.86,
+     9.789
+    ],
+    [
+     11.86,
+     17.845,
+     14.006
+    ],
+    [
+     17.845,
+     19.11,
+     20.841
+    ],
+    [
+     19.11,
+     22.46,
+     22.406
+    ],
+    [
+     22.46,
+     25.675,
+     26.206
+    ],
+    [
+     25.675,
+     27.79,
+     30.533
+    ],
+    [
+     27.79,
+     31.007,
+     32.99
+    ]
+   ],
+   "marks": {
+    "back": 0,
+    "lie": 1.958,
+    "drag": 3.56,
+    "race": 8.283,
+    "bend": 9.914,
+    "copies": 14.081,
+    "plane": 20.968,
+    "low": 22.499,
+    "gap": 26.374,
+    "next": 30.644,
+    "time": 33.146
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.406,
      "text": "And that wasn’t their only trick."
     },
     {
-     "t0": 2.22,
-     "t1": 3.824,
+     "t0": 1.958,
+     "t1": 3.179,
      "text": "Even the streets are brakes."
     },
     {
-     "t0": 4.313,
-     "t1": 8.587,
+     "t0": 3.56,
+     "t1": 7.648,
      "text": "On the first island, one long, straight road ran from end to end."
     },
     {
-     "t0": 9.075,
-     "t1": 10.644,
+     "t0": 8.283,
+     "t1": 9.445,
      "text": "Much too fast for the disc."
     },
     {
-     "t0": 11.133,
-     "t1": 15.163,
+     "t0": 9.914,
+     "t1": 13.213,
      "text": "So the artists rebuilt the streets, with detours and bends."
     },
     {
-     "t0": 16.01,
-     "t1": 22.989,
+     "t0": 14.081,
+     "t1": 19.934,
      "text": "And whatever is needed all the time is on the disc more than once, so that the laser doesn’t have to jump so far."
     },
     {
-     "t0": 23.993,
-     "t1": 25.319,
+     "t0": 20.968,
+     "t1": 22.015,
      "text": "There’s even an airplane."
     },
     {
-     "t0": 25.981,
-     "t1": 29.443,
+     "t0": 22.499,
+     "t1": 25.636,
      "text": "It flies just slowly enough for the city to keep up underneath."
     },
     {
-     "t0": 30.106,
-     "t1": 33.347,
+     "t0": 26.374,
+     "t1": 29.348,
      "text": "Any faster, and you’d be flying over nothing at all."
     },
     {
-     "t0": 35.232,
-     "t1": 37.358,
+     "t0": 30.644,
+     "t1": 32.55,
      "text": "Today, everybody has enough memory."
     },
     {
-     "t0": 37.963,
-     "t1": 41.331,
+     "t0": 33.146,
+     "t1": 36.166,
      "text": "What’s scarce now is something else: time."
     }
    ]
   },
   "now3": {
-   "dur": 44.979,
-   "lufs": -23.6,
+   "dur": 35.187,
+   "lufs": -21.8,
    "segs": [
     [
      0,
-     2.015,
+     1.5,
      0
     ],
     [
-     2.015,
-     4.47,
-     2.215
+     1.5,
+     4.04,
+     1.8
     ],
     [
-     4.47,
-     6.245,
-     4.87
+     4.04,
+     5.44,
+     4.678
     ],
     [
-     6.245,
-     10.995,
-     6.845
+     5.44,
+     9.07,
+     6.365
     ],
     [
-     10.995,
-     15.765,
-     11.795
+     9.07,
+     12.525,
+     10.445
     ],
     [
-     15.765,
-     22.27,
-     16.865
+     12.525,
+     17.225,
+     14.45
     ],
     [
-     22.27,
-     27.465,
-     23.97
+     17.225,
+     20.74,
+     20
     ],
     [
-     27.465,
-     32.5,
-     29.365
+     20.74,
+     23.95,
+     23.965
     ],
     [
-     32.5,
-     34.695,
-     35.3
+     23.95,
+     25.33,
+     28.308
     ],
     [
-     34.695,
-     41.979,
-     37.695
+     25.33,
+     30.537,
+     29.98
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 5.137,
-    "last": 7.241,
-    "arrow": 12.178,
-    "learn": 17.133,
-    "ghost": 24.304,
-    "trail": 29.694,
-    "fifty": 35.796,
-    "same": 41.232
+    "lie": 4.945,
+    "last": 6.498,
+    "arrow": 10.756,
+    "learn": 14.545,
+    "ghost": 20.109,
+    "trail": 23.996,
+    "fifty": 28.414,
+    "same": 32.119
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.859,
+     "t1": 1.348,
      "text": "Guessed: that sounds bad."
     },
     {
-     "t0": 2.522,
-     "t1": 4.532,
+     "t0": 2.041,
+     "t1": 4.214,
      "text": "But the network is a good guesser."
     },
     {
-     "t0": 5.137,
-     "t1": 6.416,
+     "t0": 4.945,
+     "t1": 6.027,
      "text": "Because it looks back."
     },
     {
-     "t0": 7.241,
-     "t1": 11.352,
+     "t0": 6.498,
+     "t1": 9.785,
      "text": "What could be seen in the last picture doesn’t have to be invented again."
     },
     {
-     "t0": 12.178,
-     "t1": 16.37,
+     "t0": 10.756,
+     "t1": 13.835,
      "text": "For every pixel, the game tells the network where it has moved."
     },
     {
-     "t0": 17.133,
-     "t1": 23.079,
+     "t0": 14.545,
+     "t1": 19.098,
      "text": "And the network has practiced, on pictures that somebody took all the time in the world to compute."
     },
     {
-     "t0": 24.304,
-     "t1": 28.962,
+     "t0": 20.109,
+     "t1": 23.489,
      "text": "Only when something rushes past too quickly does it guess wrong."
     },
     {
-     "t0": 29.694,
-     "t1": 34.061,
+     "t0": 23.996,
+     "t1": 27.12,
      "text": "Then you can see the lie: a pale shadow, trailing behind."
     },
     {
-     "t0": 35.796,
-     "t1": 37.225,
+     "t0": 28.414,
+     "t1": 29.576,
      "text": "Fifty years after Pong."
     },
     {
-     "t0": 38.051,
-     "t1": 44.925,
+     "t0": 30.122,
+     "t1": 35.151,
      "text": "The machines are millions of times faster, and the people who build the games are still cheating."
     }
    ]
@@ -3333,3320 +3318,3305 @@ export const TIMING = {
  },
  "de": {
   "hook1": {
-   "dur": 26.659,
-   "lufs": -23,
+   "dur": 20.393,
+   "lufs": -17.6,
    "segs": [
     [
      0,
-     2.195,
+     1.865,
      0
     ],
     [
-     2.195,
-     4.385,
-     2.695
+     1.865,
+     3.63,
+     2.482
     ],
     [
-     4.385,
-     8.95,
-     5.385
+     3.63,
+     6.71,
+     4.864
     ],
     [
-     8.95,
-     12.335,
-     10.15
+     6.71,
+     8.625,
+     8.369
     ],
     [
-     12.335,
-     14.42,
-     13.935
+     8.625,
+     10.085,
+     10.838
     ],
     [
-     14.42,
-     16.34,
-     16.82
+     10.085,
+     11.495,
+     13.181
     ],
     [
-     16.34,
-     24.059,
-     18.94
+     11.495,
+     16.98,
+     14.908
     ]
    ],
    "marks": {
     "grid": 0,
-    "lie": 3.077,
-    "why": 5.574,
-    "so": 10.651,
-    "fine": 14.081,
-    "walk": 17.145,
-    "light": 21.768
+    "lie": 2.579,
+    "why": 4.984,
+    "so": 8.497,
+    "fine": 10.897,
+    "walk": 13.336,
+    "light": 16.962
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.952,
+     "t1": 1.824,
      "text": "Zehn Spiele, die jeder kennt."
     },
     {
-     "t0": 3.077,
-     "t1": 4.821,
+     "t0": 2.579,
+     "t1": 4.206,
      "text": "Und jedes davon lügt dich an."
     },
     {
-     "t0": 5.574,
-     "t1": 9.616,
+     "t0": 4.984,
+     "t1": 7.911,
      "text": "Keine dieser Maschinen konnte, was du zu sehen glaubst."
     },
     {
-     "t0": 10.651,
-     "t1": 13.497,
+     "t0": 8.497,
+     "t1": 10.275,
      "text": "Also haben die Entwickler geschummelt."
     },
     {
-     "t0": 14.081,
-     "t1": 15.812,
+     "t0": 10.897,
+     "t1": 12.199,
      "text": "Und zwar wunderschön."
     },
     {
-     "t0": 17.145,
-     "t1": 18.609,
+     "t0": 13.336,
+     "t1": 14.568,
      "text": "Gehen wir diese Wand entlang."
     },
     {
-     "t0": 19.214,
-     "t1": 26.599,
+     "t0": 15.069,
+     "t1": 20.354,
      "text": "Erst läuft jedes Spiel einfach nur, dann geht das Licht an, und wir sehen nach, wie es gemacht ist."
     }
    ]
   },
   "pong1": {
-   "dur": 35.697,
-   "lufs": -23,
+   "dur": 31.913,
+   "lufs": -21.9,
    "segs": [
     [
      0,
-     2.195,
+     2.255,
      0
     ],
     [
-     2.195,
-     4.195,
-     2.395
+     2.255,
+     4.125,
+     2.601
     ],
     [
-     4.195,
-     7.115,
-     4.795
+     4.125,
+     6.535,
+     4.967
     ],
     [
-     7.115,
-     13.805,
-     7.915
+     6.535,
+     11.89,
+     7.748
     ],
     [
-     13.805,
-     18.765,
-     14.805
+     11.89,
+     15.97,
+     13.553
     ],
     [
-     18.765,
-     21.465,
-     20.565
+     15.97,
+     17.9,
+     18.683
     ],
     [
-     21.465,
-     26.73,
-     23.865
+     17.9,
+     22.535,
+     21.334
     ],
     [
-     26.73,
-     33.097,
-     29.33
+     22.535,
+     28.029,
+     26.419
     ]
    ],
    "marks": {
     "name": 0,
-    "play": 2.696,
-    "task": 5.151,
-    "fun": 15.153,
-    "lie": 20.922,
-    "nocode": 24.111,
-    "chips": 29.57,
-    "beam": 33.309
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.964,
-     "text": "Pong, 1972."
-    },
-    {
-     "t0": 2.696,
-     "t1": 4.126,
-     "text": "Zwei Schläger, ein Ball."
-    },
-    {
-     "t0": 5.151,
-     "t1": 7.37,
-     "text": "Eigentlich war das nur eine Übungsaufgabe."
-    },
-    {
-     "t0": 8.405,
-     "t1": 14.327,
-     "text": "Nolan Bushnell von Atari gab sie seinem neuen Ingenieur Allan Alcorn, zum Warmwerden."
-    },
-    {
-     "t0": 15.153,
-     "t1": 19.497,
-     "text": "Aber die Übung machte so viel Spaß, dass daraus ein Automat wurde."
-    },
-    {
-     "t0": 20.922,
-     "t1": 23.164,
-     "text": "Die Lüge: Es gibt keinen Ball."
-    },
-    {
-     "t0": 24.111,
-     "t1": 29.024,
-     "text": "Es gibt nicht einmal ein Programm und auch keinen Computer, auf dem eines laufen könnte."
-    },
-    {
-     "t0": 29.57,
-     "t1": 35.656,
-     "text": "Nur rund siebzig Chips an einem Fernseher, und die zählen mit seinem Strahl mit."
-    }
-   ]
-  },
-  "pong2": {
-   "dur": 36.485,
-   "lufs": -24.7,
-   "segs": [
-    [
-     0,
-     1.75,
-     0
-    ],
-    [
-     1.75,
-     7.755,
-     1.95
-    ],
-    [
-     7.755,
-     11.79,
-     8.255
-    ],
-    [
-     11.79,
-     13.235,
-     12.49
-    ],
-    [
-     13.235,
-     15.725,
-     14.135
-    ],
-    [
-     15.725,
-     17.08,
-     17.025
-    ],
-    [
-     17.08,
-     22.185,
-     18.58
-    ],
-    [
-     22.185,
-     29.7,
-     23.885
-    ],
-    [
-     29.7,
-     31.63,
-     32
-    ],
-    [
-     31.63,
-     33.985,
-     34.13
-    ]
-   ],
-   "marks": {
-    "slow": 0,
-    "row": 2.185,
-    "net": 8.673,
-    "paddle": 14.46,
-    "ball": 17.264,
-    "drift": 24.246,
-    "roll": 28.066,
-    "moment": 32.404
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.639,
-     "text": "Bremsen wir den Strahl ab."
-    },
-    {
-     "t0": 2.185,
-     "t1": 7.655,
-     "text": "Er malt das Bild Zeile für Zeile, von oben nach unten, sechzigmal in der Sekunde."
-    },
-    {
-     "t0": 8.673,
-     "t1": 12.204,
-     "text": "Sagt der Zähler: Mitte der Zeile, dann wird es weiß."
-    },
-    {
-     "t0": 12.693,
-     "t1": 13.798,
-     "text": "Das ist das Netz."
-    },
-    {
-     "t0": 14.46,
-     "t1": 16.459,
-     "text": "Noch einmal Weiß: ein Schläger."
-    },
-    {
-     "t0": 17.264,
-     "t1": 18.055,
-     "text": "Und der Ball?"
-    },
-    {
-     "t0": 18.973,
-     "t1": 23.421,
-     "text": "Der ist ein zweiter Zähler, der ein klein wenig aus dem Takt läuft."
-    },
-    {
-     "t0": 24.246,
-     "t1": 31.086,
-     "text": "Darum wandert sein Punkt über den Schirm, wie das Bild auf einem schlecht eingestellten Fernseher."
-    },
-    {
-     "t0": 32.404,
-     "t1": 33.765,
-     "text": "Der Ball ist kein Ding."
-    },
-    {
-     "t0": 34.428,
-     "t1": 36.438,
-     "text": "Er ist ein Zeitpunkt."
-    }
-   ]
-  },
-  "inv1": {
-   "dur": 30.186,
-   "lufs": -23.9,
-   "segs": [
-    [
-     0,
-     3.42,
-     0
-    ],
-    [
-     3.42,
-     8.225,
-     3.62
-    ],
-    [
-     8.225,
-     11.57,
-     8.625
-    ],
-    [
-     11.57,
-     15.48,
-     12.17
-    ],
-    [
-     15.48,
-     19.225,
-     16.48
-    ],
-    [
-     19.225,
-     23.06,
-     20.425
-    ],
-    [
-     23.06,
-     25.455,
-     24.46
-    ],
-    [
-     25.455,
-     28.186,
-     27.455
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "maker": 3.857,
-    "alien": 8.864,
-    "play": 16.708,
-    "fast": 22.319,
-    "lie": 24.748,
-    "slow": 27.844
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.252,
-     "text": "Space Invaders, 1978."
-    },
-    {
-     "t0": 3.857,
-     "t1": 8.317,
-     "text": "Tomohiro Nishikado hat es allein gebaut, samt der Maschine, auf der es läuft."
-    },
-    {
-     "t0": 8.864,
-     "t1": 11.837,
-     "text": "Menschen als Gegner wären leichter zu animieren gewesen."
-    },
-    {
-     "t0": 12.384,
-     "t1": 15.962,
-     "text": "Aber auf Menschen zu schießen fand er unmoralisch."
-    },
-    {
-     "t0": 16.708,
-     "t1": 20.088,
-     "text": "Also kommen Außerirdische, fünfundfünfzig Stück."
-    },
-    {
-     "t0": 20.751,
-     "t1": 24.085,
-     "text": "Je mehr du abschießt, desto schneller kommt der Rest."
-    },
-    {
-     "t0": 24.748,
-     "t1": 26.619,
-     "text": "Das fühlt sich an wie Wut."
-    },
-    {
-     "t0": 27.844,
-     "t1": 30.133,
-     "text": "Es ist ein langsamer Computer."
-    }
-   ]
-  },
-  "inv2": {
-   "dur": 32.071,
-   "lufs": -24.5,
-   "segs": [
-    [
-     0,
-     3.305,
-     0
-    ],
-    [
-     3.305,
-     6.81,
-     3.505
-    ],
-    [
-     6.81,
-     14.18,
-     7.41
-    ],
-    [
-     14.18,
-     17.665,
-     14.98
-    ],
-    [
-     17.665,
-     20.1,
-     18.965
-    ],
-    [
-     20.1,
-     22.785,
-     21.6
-    ],
-    [
-     22.785,
-     25.69,
-     24.485
-    ],
-    [
-     25.69,
-     30.171,
-     27.59
-    ]
-   ],
-   "marks": {
-    "one": 0,
-    "walk": 3.822,
-    "full": 7.694,
-    "ten": 12.198,
-    "last": 15.208,
-    "nobody": 19.133,
-    "kept": 21.771,
-    "stay": 24.688,
-    "heart": 27.756
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.16,
-     "text": "Das Programm bewegt pro Bild genau einen Angreifer."
-    },
-    {
-     "t0": 3.822,
-     "t1": 6.889,
-     "text": "Einen, dann den nächsten, dann den nächsten."
-    },
-    {
-     "t0": 7.694,
-     "t1": 14.604,
-     "text": "Bei fünfundfünfzig dauert ein Schritt fast eine Sekunde, bei zehn eine sechstel Sekunde."
-    },
-    {
-     "t0": 15.208,
-     "t1": 18.38,
-     "text": "Der letzte bewegt sich in jedem Bild: Er rast."
-    },
-    {
-     "t0": 19.133,
-     "t1": 21.318,
-     "text": "Diese Panik hat niemand programmiert."
-    },
-    {
-     "t0": 21.771,
-     "t1": 24.2,
-     "text": "Die Maschine hat nur immer weniger zu tun."
-    },
-    {
-     "t0": 24.688,
-     "t1": 27.337,
-     "text": "Nishikado merkte es und ließ es so."
-    },
-    {
-     "t0": 27.756,
-     "t1": 32.03,
-     "text": "Er ließ sogar die Musik mit schneller werden, wie einen Herzschlag."
-    }
-   ]
-  },
-  "pac1": {
-   "dur": 22.446,
-   "lufs": -22.9,
-   "segs": [
-    [
-     0,
-     2.195,
-     0
-    ],
-    [
-     2.195,
-     9.37,
-     2.395
-    ],
-    [
-     9.37,
-     11,
-     9.77
-    ],
-    [
-     11,
-     13.555,
-     11.6
-    ],
-    [
-     13.555,
-     17,
-     14.355
-    ],
-    [
-     17,
-     19.13,
-     18
-    ],
-    [
-     19.13,
-     20.846,
-     20.73
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "aim": 2.673,
-    "play": 10.059,
-    "trap": 14.604,
-    "lie": 18.171,
-    "none": 20.884
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.01,
-     "text": "Pac-Man, 1980."
-    },
-    {
-     "t0": 2.673,
-     "t1": 9.455,
-     "text": "Toru Iwatani wollte ein Spiel, das Frauen genauso gefällt wie Männern: fröhlich und ohne einen einzigen Schuss."
-    },
-    {
-     "t0": 10.059,
-     "t1": 11.222,
-     "text": "Also wird hier gefressen."
-    },
-    {
-     "t0": 11.885,
-     "t1": 14,
-     "text": "Und vier Geister jagen dich im Rudel."
-    },
-    {
-     "t0": 14.604,
-     "t1": 17.717,
-     "text": "Sie schneiden dir den Weg ab, sie kommen von zwei Seiten."
-    },
-    {
-     "t0": 18.171,
-     "t1": 20.1,
-     "text": "Das sieht nach einem Plan aus."
-    },
-    {
-     "t0": 20.884,
-     "t1": 22.395,
-     "text": "Es gibt keinen Plan."
-    }
-   ]
-  },
-  "pac2": {
-   "dur": 34.282,
-   "lufs": -23,
-   "segs": [
-    [
-     0,
-     1.88,
-     0
-    ],
-    [
-     1.88,
-     5.57,
-     2.28
-    ],
-    [
-     5.57,
-     13.86,
-     6.37
-    ],
-    [
-     13.86,
-     18.945,
-     15.06
-    ],
-    [
-     18.945,
-     25.98,
-     20.645
-    ],
-    [
-     25.98,
-     27.545,
-     28.08
-    ],
-    [
-     27.545,
-     29.065,
-     30.045
-    ],
-    [
-     29.065,
-     31.582,
-     31.765
-    ]
-   ],
-   "marks": {
-    "red": 0,
-    "pink": 2.559,
-    "blue": 6.744,
-    "orange": 15.41,
-    "fork": 20.984,
-    "crow": 26.382,
-    "no": 28.361,
-    "pack": 30.259
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.755,
-     "text": "Rot will auf dein Feld."
-    },
-    {
-     "t0": 2.559,
-     "t1": 5.719,
-     "text": "Rosa auf das Feld vier Schritte vor dir."
-    },
-    {
-     "t0": 6.744,
-     "t1": 14.385,
-     "text": "Hellblau zieht eine Linie von Rot zu einem Punkt knapp vor dir und verdoppelt sie."
-    },
-    {
-     "t0": 15.41,
-     "t1": 20.137,
-     "text": "Orange verfolgt dich auch, aber kurz vor dir verlässt es der Mut."
-    },
-    {
-     "t0": 20.984,
-     "t1": 27.499,
-     "text": "An jeder Kreuzung fragt ein Geist nur: Welcher Ausgang liegt näher an meinem Ziel, und zwar Luftlinie?"
-    },
-    {
-     "t0": 28.361,
-     "t1": 29.512,
-     "text": "Weiter denkt er nicht."
-    },
-    {
-     "t0": 30.259,
-     "t1": 31.48,
-     "text": "Vier kleine Regeln."
-    },
-    {
-     "t0": 31.899,
-     "t1": 34.222,
-     "text": "Das Rudel entsteht in deinem Kopf."
-    }
-   ]
-  },
-  "tet1": {
-   "dur": 33.755,
-   "lufs": -25.2,
-   "segs": [
-    [
-     0,
-     2.475,
-     0
-    ],
-    [
-     2.475,
-     4.41,
-     2.675
-    ],
-    [
-     4.41,
-     11.575,
-     4.81
-    ],
-    [
-     11.575,
-     13.825,
-     12.175
-    ],
-    [
-     13.825,
-     16.125,
-     14.625
-    ],
-    [
-     16.125,
-     17.43,
-     17.525
-    ],
-    [
-     17.43,
-     18.895,
-     19.03
-    ],
-    [
-     18.895,
-     20.675,
-     20.695
-    ],
-    [
-     20.675,
-     23.06,
-     23.075
-    ],
-    [
-     23.06,
-     24.845,
-     25.66
-    ],
-    [
-     24.845,
-     30.955,
-     27.645
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 2.963,
-    "puzzle": 5.172,
-    "seven": 12.442,
-    "lie": 17.759,
-    "term": 23.287,
-    "brack": 28.04
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 2.3,
-     "text": "Tetris, 1984."
-    },
-    {
-     "t0": 2.963,
-     "t1": 4.346,
-     "text": "Klötze fallen vom Himmel."
-    },
-    {
-     "t0": 5.172,
-     "t1": 11.837,
-     "text": "In Moskau hatte Alexei Paschitnow ein Puzzle auf dem Tisch: zwölf Teile, jedes aus fünf Quadraten."
-    },
-    {
-     "t0": 12.442,
-     "t1": 14.278,
-     "text": "Zwölf waren ihm zu viele."
-    },
-    {
-     "t0": 14.825,
-     "t1": 16.812,
-     "text": "Mit vier Quadraten sind es nur sieben."
-    },
-    {
-     "t0": 17.759,
-     "t1": 18.747,
-     "text": "Und die fallen."
-    },
-    {
-     "t0": 19.236,
-     "t1": 20.703,
-     "text": "Nur fällt hier nichts."
-    },
-    {
-     "t0": 20.806,
-     "t1": 22.398,
-     "text": "Und Klötze gibt es auch nicht."
-    },
-    {
-     "t0": 23.287,
-     "t1": 25.378,
-     "text": "Sein Computer konnte nicht zeichnen."
-    },
-    {
-     "t0": 25.867,
-     "t1": 27.215,
-     "text": "Er konnte nur schreiben."
-    },
-    {
-     "t0": 28.04,
-     "t1": 33.719,
-     "text": "Also sind seine Klötze Schriftzeichen, wie die Buchstaben in diesem Satz."
-    }
-   ]
-  },
-  "tet2": {
-   "dur": 28.431,
-   "lufs": -23.1,
-   "segs": [
-    [
-     0,
-     4.065,
-     0
-    ],
-    [
-     4.065,
-     6.44,
-     4.265
-    ],
-    [
-     6.44,
-     12.575,
-     6.94
-    ],
-    [
-     12.575,
-     16.06,
-     13.475
-    ],
-    [
-     16.06,
-     18,
-     17.16
-    ],
-    [
-     18,
-     21.94,
-     19.4
-    ],
-    [
-     21.94,
-     24.515,
-     23.84
-    ],
-    [
-     24.515,
-     26.331,
-     26.615
-    ]
-   ],
-   "marks": {
-    "table": 0,
-    "step": 7.164,
-    "ask": 13.764,
-    "no": 17.423,
-    "full": 19.628,
-    "all": 24.005,
-    "you": 26.736
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.984,
-     "text": "Das Spiel ist eine Tabelle: zehn Spalten, zwanzig Zeilen."
-    },
-    {
-     "t0": 4.472,
-     "t1": 6.517,
-     "text": "Jedes Feld ist leer oder belegt."
-    },
-    {
-     "t0": 7.164,
-     "t1": 12.901,
-     "text": "Um einen Stein zu bewegen, löscht das Programm ihn und schreibt ihn eine Zeile tiefer wieder hin."
-    },
-    {
-     "t0": 13.764,
-     "t1": 16.819,
-     "text": "Vorher fragt es: Sind die vier Felder frei?"
-    },
-    {
-     "t0": 17.423,
-     "t1": 18.981,
-     "text": "Wenn nicht, bleibt er liegen."
-    },
-    {
-     "t0": 19.628,
-     "t1": 23.286,
-     "text": "Eine volle Zeile wird gelöscht, und alles darüber rückt nach."
-    },
-    {
-     "t0": 24.005,
-     "t1": 26.352,
-     "text": "Zweihundert Felder, das ist die ganze Welt."
-    },
-    {
-     "t0": 26.736,
-     "t1": 28.375,
-     "text": "Das Fallen siehst nur du."
-    }
-   ]
-  },
-  "smb1": {
-   "dur": 24.435,
-   "lufs": -22.1,
-   "segs": [
-    [
-     0,
-     3.42,
-     0
-    ],
-    [
-     3.42,
-     8.855,
-     3.62
-    ],
-    [
-     8.855,
-     11.16,
-     9.455
-    ],
-    [
-     11.16,
-     13.925,
-     11.96
-    ],
-    [
-     13.925,
-     15.175,
-     15.025
-    ],
-    [
-     15.175,
-     16.29,
-     16.475
-    ],
-    [
-     16.29,
-     18.27,
-     17.79
-    ],
-    [
-     18.27,
-     22.335,
-     20.37
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 3.753,
-    "size": 9.644,
-    "look": 15.183,
-    "bush": 16.59,
-    "cloud": 17.986,
-    "same": 20.514
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.334,
-     "text": "Super Mario Bros., 1985."
-    },
-    {
-     "t0": 3.753,
-     "t1": 8.956,
-     "text": "Ein ganzes Königreich zum Durchlaufen: Hügel, Burgen, Wolken, zweiunddreißig Level."
-    },
-    {
-     "t0": 9.644,
-     "t1": 11.654,
-     "text": "Es musste in vierzig Kilobyte passen."
-    },
-    {
-     "t0": 12.201,
-     "t1": 14.699,
-     "text": "Ein Handyfoto ist fünfzigmal so groß."
-    },
-    {
-     "t0": 15.183,
-     "t1": 16.23,
-     "text": "Also sieh genau hin."
-    },
-    {
-     "t0": 16.59,
-     "t1": 17.532,
-     "text": "Das ist ein Busch."
-    },
-    {
-     "t0": 17.986,
-     "t1": 19.695,
-     "text": "Und das ist eine Wolke."
-    },
-    {
-     "t0": 20.514,
-     "t1": 24.381,
-     "text": "Es ist dieselbe Zeichnung, nur in einer anderen Farbe."
-    }
-   ]
-  },
-  "smb2": {
-   "dur": 18.097,
-   "lufs": -22.7,
-   "segs": [
-    [
-     0,
-     1.425,
-     0
-    ],
-    [
-     1.425,
-     3.095,
-     1.625
-    ],
-    [
-     3.095,
-     7.26,
-     3.595
-    ],
-    [
-     7.26,
-     13.24,
-     8.06
-    ],
-    [
-     13.24,
-     16.797,
-     14.54
-    ]
-   ],
-   "marks": {
-    "belt": 0,
-    "two": 3.844,
-    "run": 8.358,
-    "col": 9.624,
-    "drum": 14.78,
-    "spot": 16.649
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 1.221,
-     "text": "Und der Weg vor dir?"
-    },
-    {
-     "t0": 1.953,
-     "t1": 3.197,
-     "text": "Den gibt es noch nicht."
-    },
-    {
-     "t0": 3.844,
-     "t1": 7.595,
-     "text": "Die Konsole merkt sich zwei Bildschirme nebeneinander, mehr nicht."
-    },
-    {
-     "t0": 8.358,
-     "t1": 13.933,
-     "text": "Während du läufst, wird der Streifen hinter dir mit dem übermalt, was als Nächstes kommt."
-    },
-    {
-     "t0": 14.78,
-     "t1": 18.055,
-     "text": "Das Königreich ist ein Laufband, und du rennst auf der Stelle."
-    }
-   ]
-  },
-  "kart1": {
-   "dur": 21.993,
-   "lufs": -22.3,
-   "segs": [
-    [
-     0,
-     3.115,
-     0
-    ],
-    [
-     3.115,
-     7.81,
-     3.315
-    ],
-    [
-     7.81,
-     10.94,
-     8.21
-    ],
-    [
-     10.94,
-     14.7,
-     11.74
-    ],
-    [
-     14.7,
-     19.505,
-     15.7
-    ],
-    [
-     19.505,
-     20.793,
-     20.705
-    ]
-   ],
-   "marks": {
-    "name": 0,
-    "play": 3.497,
-    "two": 5.645,
-    "lie": 11.911,
-    "can": 15.872,
-    "rot": 18.067,
-    "zoom": 18.752
-   },
-   "subs": [
-    {
-     "t0": 0,
-     "t1": 3.009,
-     "text": "Super Mario Kart, 1992."
-    },
-    {
-     "t0": 3.497,
-     "t1": 7.911,
-     "text": "Eine Rennstrecke bis zum Horizont, und Platz für zwei auf einem Schirm."
-    },
-    {
-     "t0": 8.399,
-     "t1": 11.292,
-     "text": "Geteilt ist das Bild sogar, wenn du allein fährst."
-    },
-    {
-     "t0": 11.911,
-     "t1": 15.384,
-     "text": "Nur weiß diese Konsole gar nicht, was ein Horizont ist."
-    },
-    {
-     "t0": 15.872,
-     "t1": 20.367,
-     "text": "Ihr Chip kann ein flaches Bild nehmen, es drehen und es größer oder kleiner machen."
-    },
-    {
-     "t0": 20.972,
-     "t1": 21.949,
-     "text": "Mehr nicht."
-    }
-   ]
-  },
-  "kart2": {
-   "dur": 26.086,
-   "lufs": -22.4,
-   "segs": [
-    [
-     0,
-     2.315,
-     0
-    ],
-    [
-     2.315,
-     6.415,
-     2.515
-    ],
-    [
-     6.415,
-     8.255,
-     6.815
-    ],
-    [
-     8.255,
-     9.97,
-     8.855
-    ],
-    [
-     9.97,
-     19.375,
-     10.87
-    ],
-    [
-     19.375,
-     24.686,
-     20.775
-    ]
-   ],
-   "marks": {
-    "line": 0,
-    "each": 2.731,
-    "far": 7.029,
-    "near": 9.099,
-    "strip": 11.047,
-    "road": 16.98,
-    "karts": 21.161
+    "play": 2.714,
+    "task": 5.103,
+    "fun": 13.656,
+    "lie": 18.723,
+    "nocode": 21.441,
+    "chips": 26.535,
+    "beam": 29.379
    },
    "subs": [
     {
      "t0": 0,
      "t1": 2.184,
+     "text": "Pong, 1972."
+    },
+    {
+     "t0": 2.714,
+     "t1": 4.388,
+     "text": "Zwei Schläger, ein Ball."
+    },
+    {
+     "t0": 5.103,
+     "t1": 7.287,
+     "text": "Eigentlich war das nur eine Übungsaufgabe."
+    },
+    {
+     "t0": 7.877,
+     "t1": 13.08,
+     "text": "Nolan Bushnell von Atari gab sie seinem neuen Ingenieur Allan Alcorn, zum Warmwerden."
+    },
+    {
+     "t0": 13.656,
+     "t1": 17.605,
+     "text": "Aber die Übung machte so viel Spaß, dass daraus ein Automat wurde."
+    },
+    {
+     "t0": 18.723,
+     "t1": 20.535,
+     "text": "Die Lüge: Es gibt keinen Ball."
+    },
+    {
+     "t0": 21.441,
+     "t1": 25.947,
+     "text": "Es gibt nicht einmal ein Programm und auch keinen Computer, auf dem eines laufen könnte."
+    },
+    {
+     "t0": 26.535,
+     "t1": 31.877,
+     "text": "Nur rund siebzig Chips an einem Fernseher, und die zählen mit seinem Strahl mit."
+    }
+   ]
+  },
+  "pong2": {
+   "dur": 31.511,
+   "lufs": -18,
+   "segs": [
+    [
+     0,
+     1.535,
+     0
+    ],
+    [
+     1.535,
+     7.36,
+     1.839
+    ],
+    [
+     7.36,
+     11.11,
+     8.214
+    ],
+    [
+     11.11,
+     12.375,
+     12.376
+    ],
+    [
+     12.375,
+     14.45,
+     13.908
+    ],
+    [
+     14.45,
+     15.29,
+     16.508
+    ],
+    [
+     15.29,
+     19.08,
+     17.598
+    ],
+    [
+     19.08,
+     24.365,
+     21.838
+    ],
+    [
+     24.365,
+     25.965,
+     27.973
+    ],
+    [
+     25.965,
+     27.611,
+     29.865
+    ]
+   ],
+   "marks": {
+    "slow": 0,
+    "row": 1.953,
+    "net": 8.354,
+    "paddle": 14.06,
+    "ball": 16.582,
+    "drift": 21.961,
+    "roll": 24.271,
+    "moment": 28.105
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.488,
+     "text": "Bremsen wir den Strahl ab."
+    },
+    {
+     "t0": 1.953,
+     "t1": 7.62,
+     "text": "Er malt das Bild Zeile für Zeile, von oben nach unten, sechzigmal in der Sekunde."
+    },
+    {
+     "t0": 8.354,
+     "t1": 11.955,
+     "text": "Sagt der Zähler: Mitte der Zeile, dann wird es weiß."
+    },
+    {
+     "t0": 12.528,
+     "t1": 13.609,
+     "text": "Das ist das Netz."
+    },
+    {
+     "t0": 14.06,
+     "t1": 15.977,
+     "text": "Noch einmal Weiß: ein Schläger."
+    },
+    {
+     "t0": 16.582,
+     "t1": 17.257,
+     "text": "Und der Ball?"
+    },
+    {
+     "t0": 17.668,
+     "t1": 21.35,
+     "text": "Der ist ein zweiter Zähler, der ein klein wenig aus dem Takt läuft."
+    },
+    {
+     "t0": 21.961,
+     "t1": 27.094,
+     "text": "Darum wandert sein Punkt über den Schirm, wie das Bild auf einem schlecht eingestellten Fernseher."
+    },
+    {
+     "t0": 28.105,
+     "t1": 29.546,
+     "text": "Der Ball ist kein Ding."
+    },
+    {
+     "t0": 29.964,
+     "t1": 31.475,
+     "text": "Er ist ein Zeitpunkt."
+    }
+   ]
+  },
+  "inv1": {
+   "dur": 26.924,
+   "lufs": -17.1,
+   "segs": [
+    [
+     0,
+     2.91,
+     0
+    ],
+    [
+     2.91,
+     7.13,
+     3.298
+    ],
+    [
+     7.13,
+     10.17,
+     7.968
+    ],
+    [
+     10.17,
+     13.585,
+     11.437
+    ],
+    [
+     13.585,
+     16.86,
+     15.456
+    ],
+    [
+     16.86,
+     19.765,
+     19.127
+    ],
+    [
+     19.765,
+     21.735,
+     22.449
+    ],
+    [
+     21.735,
+     23.536,
+     25.123
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "maker": 3.36,
+    "alien": 8.117,
+    "play": 15.501,
+    "fast": 20.425,
+    "lie": 22.525,
+    "slow": 25.226
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.846,
+     "text": "Space Invaders, 1978."
+    },
+    {
+     "t0": 3.36,
+     "t1": 7.483,
+     "text": "Tomohiro Nishikado hat es allein gebaut, samt der Maschine, auf der es läuft."
+    },
+    {
+     "t0": 8.117,
+     "t1": 10.952,
+     "text": "Menschen als Gegner wären leichter zu animieren gewesen."
+    },
+    {
+     "t0": 11.565,
+     "t1": 14.84,
+     "text": "Aber auf Menschen zu schießen fand er unmoralisch."
+    },
+    {
+     "t0": 15.501,
+     "t1": 18.66,
+     "text": "Also kommen Außerirdische, fünfundfünfzig Stück."
+    },
+    {
+     "t0": 19.217,
+     "t1": 21.924,
+     "text": "Je mehr du abschießt, desto schneller kommt der Rest."
+    },
+    {
+     "t0": 22.525,
+     "t1": 24.361,
+     "text": "Das fühlt sich an wie Wut."
+    },
+    {
+     "t0": 25.226,
+     "t1": 26.876,
+     "text": "Es ist ein langsamer Computer."
+    }
+   ]
+  },
+  "inv2": {
+   "dur": 27.713,
+   "lufs": -18.7,
+   "segs": [
+    [
+     0,
+     3.09,
+     0
+    ],
+    [
+     3.09,
+     11.355,
+     3.498
+    ],
+    [
+     11.355,
+     14.79,
+     12.213
+    ],
+    [
+     14.79,
+     17.125,
+     16.336
+    ],
+    [
+     17.125,
+     19.34,
+     19.021
+    ],
+    [
+     19.34,
+     21.575,
+     21.607
+    ],
+    [
+     21.575,
+     25.104,
+     24.184
+    ]
+   ],
+   "marks": {
+    "one": 0,
+    "walk": 3.578,
+    "full": 6.573,
+    "ten": 9.777,
+    "last": 12.282,
+    "nobody": 16.453,
+    "kept": 19.113,
+    "stay": 21.737,
+    "heart": 24.389
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.078,
+     "text": "Das Programm bewegt pro Bild genau einen Angreifer."
+    },
+    {
+     "t0": 3.578,
+     "t1": 6.528,
+     "text": "Einen, dann den nächsten, dann den nächsten."
+    },
+    {
+     "t0": 6.573,
+     "t1": 11.729,
+     "text": "Bei fünfundfünfzig dauert ein Schritt fast eine Sekunde, bei zehn eine sechstel Sekunde."
+    },
+    {
+     "t0": 12.282,
+     "t1": 15.604,
+     "text": "Der letzte bewegt sich in jedem Bild: Er rast."
+    },
+    {
+     "t0": 16.453,
+     "t1": 18.544,
+     "text": "Diese Panik hat niemand programmiert."
+    },
+    {
+     "t0": 19.113,
+     "t1": 21.147,
+     "text": "Die Maschine hat nur immer weniger zu tun."
+    },
+    {
+     "t0": 21.737,
+     "t1": 23.758,
+     "text": "Nishikado merkte es und ließ es so."
+    },
+    {
+     "t0": 24.389,
+     "t1": 27.676,
+     "text": "Er ließ sogar die Musik mit schneller werden, wie einen Herzschlag."
+    }
+   ]
+  },
+  "pac1": {
+   "dur": 21.652,
+   "lufs": -22.7,
+   "segs": [
+    [
+     0,
+     1.92,
+     0
+    ],
+    [
+     1.92,
+     8.67,
+     2.249
+    ],
+    [
+     8.67,
+     10.275,
+     9.449
+    ],
+    [
+     10.275,
+     12.575,
+     11.354
+    ],
+    [
+     12.575,
+     15.65,
+     14.004
+    ],
+    [
+     15.65,
+     17.54,
+     17.512
+    ],
+    [
+     17.54,
+     19.069,
+     20.123
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "aim": 2.279,
+    "play": 9.556,
+    "trap": 14.13,
+    "lie": 17.594,
+    "none": 20.242
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.894,
+     "text": "Pac-Man, 1980."
+    },
+    {
+     "t0": 2.279,
+     "t1": 9.453,
+     "text": "Toru Iwatani wollte ein Spiel, das Frauen genauso gefällt wie Männern: fröhlich und ohne einen einzigen Schuss."
+    },
+    {
+     "t0": 9.556,
+     "t1": 11.044,
+     "text": "Also wird hier gefressen."
+    },
+    {
+     "t0": 11.435,
+     "t1": 13.596,
+     "text": "Und vier Geister jagen dich im Rudel."
+    },
+    {
+     "t0": 14.13,
+     "t1": 17.035,
+     "text": "Sie schneiden dir den Weg ab, sie kommen von zwei Seiten."
+    },
+    {
+     "t0": 17.594,
+     "t1": 19.337,
+     "text": "Das sieht nach einem Plan aus."
+    },
+    {
+     "t0": 20.242,
+     "t1": 21.614,
+     "text": "Es gibt keinen Plan."
+    }
+   ]
+  },
+  "pac2": {
+   "dur": 30.747,
+   "lufs": -20.5,
+   "segs": [
+    [
+     0,
+     1.735,
+     0
+    ],
+    [
+     1.735,
+     4.875,
+     2.227
+    ],
+    [
+     4.875,
+     10.44,
+     5.93
+    ],
+    [
+     10.44,
+     14.945,
+     12.145
+    ],
+    [
+     14.945,
+     21.495,
+     17.4
+    ],
+    [
+     21.495,
+     23.05,
+     24.6
+    ],
+    [
+     23.05,
+     24.295,
+     26.642
+    ],
+    [
+     24.295,
+     26.88,
+     28.162
+    ]
+   ],
+   "marks": {
+    "red": 0,
+    "pink": 2.384,
+    "blue": 6.059,
+    "orange": 12.235,
+    "fork": 17.559,
+    "crow": 22.308,
+    "no": 24.78,
+    "pack": 26.765
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.708,
+     "text": "Rot will auf dein Feld."
+    },
+    {
+     "t0": 2.384,
+     "t1": 5.312,
+     "text": "Rosa auf das Feld vier Schritte vor dir."
+    },
+    {
+     "t0": 6.059,
+     "t1": 11.448,
+     "text": "Hellblau zieht eine Linie von Rot zu einem Punkt knapp vor dir und verdoppelt sie."
+    },
+    {
+     "t0": 12.235,
+     "t1": 16.555,
+     "text": "Orange verfolgt dich auch, aber kurz vor dir verlässt es der Mut."
+    },
+    {
+     "t0": 17.559,
+     "t1": 23.877,
+     "text": "An jeder Kreuzung fragt ein Geist nur: Welcher Ausgang liegt näher an meinem Ziel, und zwar Luftlinie?"
+    },
+    {
+     "t0": 24.78,
+     "t1": 26.094,
+     "text": "Weiter denkt er nicht."
+    },
+    {
+     "t0": 26.765,
+     "t1": 27.8,
+     "text": "Vier kleine Regeln."
+    },
+    {
+     "t0": 28.294,
+     "t1": 30.699,
+     "text": "Das Rudel entsteht in deinem Kopf."
+    }
+   ]
+  },
+  "tet1": {
+   "dur": 31.677,
+   "lufs": -21.6,
+   "segs": [
+    [
+     0,
+     2.62,
+     0
+    ],
+    [
+     2.62,
+     4.09,
+     2.974
+    ],
+    [
+     4.09,
+     10.285,
+     4.744
+    ],
+    [
+     10.285,
+     12.23,
+     11.389
+    ],
+    [
+     12.23,
+     14.375,
+     13.634
+    ],
+    [
+     14.375,
+     15.65,
+     16.533
+    ],
+    [
+     15.65,
+     17.21,
+     18.066
+    ],
+    [
+     17.21,
+     19.17,
+     19.913
+    ],
+    [
+     19.17,
+     21.235,
+     22.594
+    ],
+    [
+     21.235,
+     22.53,
+     25.005
+    ],
+    [
+     22.53,
+     27.611,
+     26.596
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 3.21,
+    "puzzle": 4.868,
+    "seven": 11.611,
+    "lie": 16.624,
+    "term": 22.72,
+    "brack": 26.764
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.463,
+     "text": "Tetris, 1984."
+    },
+    {
+     "t0": 3.21,
+     "t1": 4.384,
+     "text": "Klötze fallen vom Himmel."
+    },
+    {
+     "t0": 4.868,
+     "t1": 10.826,
+     "text": "In Moskau hatte Alexei Paschitnow ein Puzzle auf dem Tisch: zwölf Teile, jedes aus fünf Quadraten."
+    },
+    {
+     "t0": 11.611,
+     "t1": 13.319,
+     "text": "Zwölf waren ihm zu viele."
+    },
+    {
+     "t0": 13.78,
+     "t1": 16.533,
+     "text": "Mit vier Quadraten sind es nur sieben."
+    },
+    {
+     "t0": 16.624,
+     "t1": 17.787,
+     "text": "Und die fallen."
+    },
+    {
+     "t0": 18.171,
+     "t1": 19.624,
+     "text": "Nur fällt hier nichts."
+    },
+    {
+     "t0": 19.99,
+     "t1": 21.78,
+     "text": "Und Klötze gibt es auch nicht."
+    },
+    {
+     "t0": 22.72,
+     "t1": 24.614,
+     "text": "Sein Computer konnte nicht zeichnen."
+    },
+    {
+     "t0": 25.144,
+     "t1": 26.249,
+     "text": "Er konnte nur schreiben."
+    },
+    {
+     "t0": 26.764,
+     "t1": 31.641,
+     "text": "Also sind seine Klötze Schriftzeichen, wie die Buchstaben in diesem Satz."
+    }
+   ]
+  },
+  "tet2": {
+   "dur": 28.219,
+   "lufs": -20,
+   "segs": [
+    [
+     0,
+     4.345,
+     0
+    ],
+    [
+     4.345,
+     6.655,
+     4.778
+    ],
+    [
+     6.655,
+     11.785,
+     7.517
+    ],
+    [
+     11.785,
+     14.95,
+     13.297
+    ],
+    [
+     14.95,
+     16.655,
+     16.837
+    ],
+    [
+     16.655,
+     20.155,
+     18.959
+    ],
+    [
+     20.155,
+     22.985,
+     23.209
+    ],
+    [
+     22.985,
+     24.79,
+     26.414
+    ]
+   ],
+   "marks": {
+    "table": 0,
+    "step": 7.584,
+    "ask": 13.435,
+    "no": 17.003,
+    "full": 19.092,
+    "all": 23.348,
+    "you": 26.556
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.239,
+     "text": "Das Spiel ist eine Tabelle: zehn Spalten, zwanzig Zeilen."
+    },
+    {
+     "t0": 5.007,
+     "t1": 7.076,
+     "text": "Jedes Feld ist leer oder belegt."
+    },
+    {
+     "t0": 7.584,
+     "t1": 12.601,
+     "text": "Um einen Stein zu bewegen, löscht das Programm ihn und schreibt ihn eine Zeile tiefer wieder hin."
+    },
+    {
+     "t0": 13.435,
+     "t1": 16.409,
+     "text": "Vorher fragt es: Sind die vier Felder frei?"
+    },
+    {
+     "t0": 17.003,
+     "t1": 18.491,
+     "text": "Wenn nicht, bleibt er liegen."
+    },
+    {
+     "t0": 19.092,
+     "t1": 22.379,
+     "text": "Eine volle Zeile wird gelöscht, und alles darüber rückt nach."
+    },
+    {
+     "t0": 23.348,
+     "t1": 25.962,
+     "text": "Zweihundert Felder, das ist die ganze Welt."
+    },
+    {
+     "t0": 26.556,
+     "t1": 28.171,
+     "text": "Das Fallen siehst nur du."
+    }
+   ]
+  },
+  "smb1": {
+   "dur": 24.237,
+   "lufs": -19.1,
+   "segs": [
+    [
+     0,
+     2.82,
+     0
+    ],
+    [
+     2.82,
+     7.89,
+     3.232
+    ],
+    [
+     7.89,
+     9.99,
+     8.952
+    ],
+    [
+     9.99,
+     12.78,
+     11.402
+    ],
+    [
+     12.78,
+     14.53,
+     14.642
+    ],
+    [
+     14.53,
+     16.065,
+     16.671
+    ],
+    [
+     16.065,
+     17.795,
+     18.477
+    ],
+    [
+     17.795,
+     21.133,
+     20.899
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 3.338,
+    "size": 9.084,
+    "look": 14.784,
+    "bush": 16.712,
+    "cloud": 18.573,
+    "same": 20.96
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.742,
+     "text": "Super Mario Bros., 1985."
+    },
+    {
+     "t0": 3.338,
+     "t1": 8.274,
+     "text": "Ein ganzes Königreich zum Durchlaufen: Hügel, Burgen, Wolken, zweiunddreißig Level."
+    },
+    {
+     "t0": 9.084,
+     "t1": 10.955,
+     "text": "Es musste in vierzig Kilobyte passen."
+    },
+    {
+     "t0": 11.594,
+     "t1": 14.15,
+     "text": "Ein Handyfoto ist fünfzigmal so groß."
+    },
+    {
+     "t0": 14.784,
+     "t1": 16.33,
+     "text": "Also sieh genau hin."
+    },
+    {
+     "t0": 16.712,
+     "t1": 18.494,
+     "text": "Das ist ein Busch."
+    },
+    {
+     "t0": 18.573,
+     "t1": 20.166,
+     "text": "Und das ist eine Wolke."
+    },
+    {
+     "t0": 20.96,
+     "t1": 24.178,
+     "text": "Es ist dieselbe Zeichnung, nur in einer anderen Farbe."
+    }
+   ]
+  },
+  "smb2": {
+   "dur": 17.148,
+   "lufs": -16.6,
+   "segs": [
+    [
+     0,
+     1.305,
+     0
+    ],
+    [
+     1.305,
+     2.485,
+     1.584
+    ],
+    [
+     2.485,
+     6.58,
+     3.156
+    ],
+    [
+     6.58,
+     11.71,
+     7.801
+    ],
+    [
+     11.71,
+     15.177,
+     13.681
+    ]
+   ],
+   "marks": {
+    "belt": 0,
+    "two": 3.179,
+    "run": 7.874,
+    "col": 8.93,
+    "drum": 13.778,
+    "spot": 15.473
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.255,
+     "text": "Und der Weg vor dir?"
+    },
+    {
+     "t0": 1.719,
+     "t1": 2.73,
+     "text": "Den gibt es noch nicht."
+    },
+    {
+     "t0": 3.179,
+     "t1": 7.197,
+     "text": "Die Konsole merkt sich zwei Bildschirme nebeneinander, mehr nicht."
+    },
+    {
+     "t0": 7.874,
+     "t1": 12.867,
+     "text": "Während du läufst, wird der Streifen hinter dir mit dem übermalt, was als Nächstes kommt."
+    },
+    {
+     "t0": 13.778,
+     "t1": 17.1,
+     "text": "Das Königreich ist ein Laufband, und du rennst auf der Stelle."
+    }
+   ]
+  },
+  "kart1": {
+   "dur": 21.338,
+   "lufs": -18.1,
+   "segs": [
+    [
+     0,
+     6.755,
+     0
+    ],
+    [
+     6.755,
+     9.985,
+     7.205
+    ],
+    [
+     9.985,
+     12.985,
+     11.039
+    ],
+    [
+     12.985,
+     18.08,
+     14.464
+    ],
+    [
+     18.08,
+     19.409,
+     20.009
+    ]
+   ],
+   "marks": {
+    "name": 0,
+    "play": 2.705,
+    "two": 4.54,
+    "lie": 11.248,
+    "can": 14.575,
+    "rot": 16.688,
+    "zoom": 17.465
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.672,
+     "text": "Super Mario Kart, 1992."
+    },
+    {
+     "t0": 2.705,
+     "t1": 6.689,
+     "text": "Eine Rennstrecke bis zum Horizont, und Platz für zwei auf einem Schirm."
+    },
+    {
+     "t0": 7.358,
+     "t1": 10.308,
+     "text": "Geteilt ist das Bild sogar, wenn du allein fährst."
+    },
+    {
+     "t0": 11.248,
+     "t1": 13.965,
+     "text": "Nur weiß diese Konsole gar nicht, was ein Horizont ist."
+    },
+    {
+     "t0": 14.575,
+     "t1": 19.534,
+     "text": "Ihr Chip kann ein flaches Bild nehmen, es drehen und es größer oder kleiner machen."
+    },
+    {
+     "t0": 20.145,
+     "t1": 21.284,
+     "text": "Mehr nicht."
+    }
+   ]
+  },
+  "kart2": {
+   "dur": 21.559,
+   "lufs": -21.8,
+   "segs": [
+    [
+     0,
+     1.875,
+     0
+    ],
+    [
+     1.875,
+     4.825,
+     2.233
+    ],
+    [
+     4.825,
+     6.63,
+     5.575
+    ],
+    [
+     6.63,
+     8.525,
+     7.659
+    ],
+    [
+     8.525,
+     15.73,
+     9.925
+    ],
+    [
+     15.73,
+     19.409,
+     17.88
+    ]
+   ],
+   "marks": {
+    "line": 0,
+    "each": 2.343,
+    "far": 5.754,
+    "near": 7.879,
+    "strip": 10.073,
+    "road": 14.914,
+    "karts": 17.928
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.848,
      "text": "Der Trick passiert zwischen den Zeilen."
     },
     {
-     "t0": 2.731,
-     "t1": 6.483,
+     "t0": 2.343,
+     "t1": 5.108,
      "text": "Vor jeder Bildzeile ändert das Spiel die Größe."
     },
     {
-     "t0": 7.029,
-     "t1": 8.552,
+     "t0": 5.754,
+     "t1": 7.346,
      "text": "Ferne Zeilen: klein."
     },
     {
-     "t0": 9.099,
-     "t1": 10.458,
+     "t0": 7.879,
+     "t1": 9.483,
      "text": "Nahe Zeilen: groß."
     },
     {
-     "t0": 11.047,
-     "t1": 20.035,
+     "t0": 10.073,
+     "t1": 17.11,
      "text": "Hundert Streifen einer flachen Karte, jeder etwas stärker gestreckt als der vorige, und dein Auge sagt: Straße."
     },
     {
-     "t0": 21.161,
-     "t1": 26.05,
+     "t0": 17.928,
+     "t1": 21.505,
      "text": "Auch die Fahrer sind flach: vorab gezeichnet, von allen Seiten."
     }
    ]
   },
   "doom1": {
-   "dur": 30.129,
-   "lufs": -23,
+   "dur": 26.968,
+   "lufs": -18,
    "segs": [
     [
      0,
-     2.815,
+     1.94,
      0
     ],
     [
-     2.815,
-     6.51,
-     3.015
+     1.94,
+     5.18,
+     2.286
     ],
     [
-     6.51,
-     10.295,
-     6.91
+     5.18,
+     8.67,
+     5.93
     ],
     [
-     10.295,
-     13.455,
-     10.895
+     8.67,
+     11.325,
+     9.803
     ],
     [
-     13.455,
-     15.455,
-     14.555
+     11.325,
+     12.9,
+     13.154
     ],
     [
-     15.455,
-     18.2,
-     17.155
+     12.9,
+     15.43,
+     15.45
     ],
     [
-     18.2,
-     23.455,
-     20.1
+     15.43,
+     20.075,
+     18.359
     ],
     [
-     23.455,
-     28.029,
-     25.555
+     20.075,
+     23.589,
+     23.454
     ]
    ],
    "marks": {
     "name": 0,
-    "pc": 3.346,
-    "play": 7.076,
-    "deep": 11.142,
-    "lie": 14.73,
-    "plan": 17.397,
-    "floor": 22.671,
-    "ceil": 23.901,
-    "room": 25.912
+    "pc": 2.401,
+    "play": 6.021,
+    "deep": 9.968,
+    "lie": 13.276,
+    "plan": 15.507,
+    "floor": 20.693,
+    "ceil": 21.831,
+    "room": 23.569
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.614,
+     "t1": 1.871,
      "text": "Doom, 1993."
     },
     {
-     "t0": 3.346,
-     "t1": 6.657,
+     "t0": 2.401,
+     "t1": 5.514,
      "text": "Ein Büro-PC, ohne jeden Chip für drei Dimensionen."
     },
     {
-     "t0": 7.076,
-     "t1": 10.595,
+     "t0": 6.021,
+     "t1": 9.401,
      "text": "Und dann das: Treppen, Gruben, dunkle Hallen."
     },
     {
-     "t0": 11.142,
-     "t1": 13.976,
+     "t0": 9.968,
+     "t1": 12.396,
      "text": "Du würdest schwören, du stehst in einem Gebäude."
     },
     {
-     "t0": 14.73,
-     "t1": 16.45,
+     "t0": 13.276,
+     "t1": 14.706,
      "text": "Du stehst auf einem Grundriss."
     },
     {
-     "t0": 17.397,
-     "t1": 19.732,
+     "t0": 15.507,
+     "t1": 17.924,
      "text": "Die Welt von Doom ist eine flache Zeichnung."
     },
     {
-     "t0": 20.395,
-     "t1": 25.087,
+     "t0": 18.487,
+     "t1": 22.935,
      "text": "Jeder Bereich hat nur zwei Höhen: eine für den Boden und eine für die Decke."
     },
     {
-     "t0": 25.912,
-     "t1": 30.094,
+     "t0": 23.569,
+     "t1": 26.915,
      "text": "Darum liegt in Doom nie ein Raum über einem anderen."
     }
    ]
   },
   "doom2": {
-   "dur": 29.869,
-   "lufs": -22.7,
+   "dur": 27.779,
+   "lufs": -19,
    "segs": [
     [
      0,
-     6.23,
+     6.555,
      0
     ],
     [
-     6.23,
-     10.38,
-     6.53
+     6.555,
+     10.54,
+     7.105
     ],
     [
-     10.38,
-     18.035,
-     10.98
+     10.54,
+     17.21,
+     11.64
     ],
     [
-     18.035,
-     20.775,
-     19.135
+     17.21,
+     19.565,
+     19.06
     ],
     [
-     20.775,
-     24.01,
-     22.075
+     19.565,
+     21.52,
+     21.782
     ],
     [
-     24.01,
-     28.369,
-     25.51
+     21.52,
+     25.208,
+     24.091
     ]
    ],
    "marks": {
     "cut": 0,
-    "again": 3.379,
-    "again2": 4.133,
-    "ask": 6.79,
-    "front": 11.258,
-    "stop": 16.367,
-    "never": 19.432,
-    "paper": 22.396
+    "again": 3.216,
+    "again2": 4.191,
+    "ask": 7.214,
+    "front": 11.816,
+    "stop": 15.636,
+    "never": 19.184,
+    "paper": 21.826
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 6.085,
+     "t1": 6.48,
      "text": "Lange bevor du spielst, wird dieser Plan zerschnitten, und wieder, und wieder, bis er ein Baum ist."
     },
     {
-     "t0": 6.79,
-     "t1": 10.553,
+     "t0": 7.214,
+     "t1": 10.931,
      "text": "Wo immer du stehst: Der Baum weiß, welche Wand am nächsten ist."
     },
     {
-     "t0": 11.258,
-     "t1": 18.4,
+     "t0": 11.816,
+     "t1": 18.215,
      "text": "Also zeichnet Doom von vorn nach hinten, Spalte für Spalte, und hört auf, sobald der Schirm voll ist."
     },
     {
-     "t0": 19.432,
-     "t1": 21.791,
+     "t0": 19.184,
+     "t1": 21.38,
      "text": "Was du nicht siehst, wird nie gezeichnet."
     },
     {
-     "t0": 22.396,
-     "t1": 25.079,
+     "t0": 21.826,
+     "t1": 23.604,
      "text": "Die Idee stammt nicht aus einem Spiel."
     },
     {
-     "t0": 25.812,
-     "t1": 29.819,
+     "t0": 24.293,
+     "t1": 27.732,
      "text": "Sie stand seit dreizehn Jahren in einer Forschungsarbeit."
     }
    ]
   },
   "sm641": {
-   "dur": 17.618,
-   "lufs": -21.9,
+   "dur": 15.329,
+   "lufs": -20.9,
    "segs": [
     [
      0,
-     4.1,
+     3.555,
      0
     ],
     [
-     4.1,
-     6.95,
-     4.3
+     3.555,
+     5.9,
+     3.997
     ],
     [
-     6.95,
-     11.48,
-     7.35
+     5.9,
+     9.315,
+     6.721
     ],
     [
-     11.48,
-     13.67,
-     12.38
+     9.315,
+     11.05,
+     10.861
     ],
     [
-     13.67,
-     16.118,
-     15.17
+     11.05,
+     13.087,
+     13.292
     ]
    ],
    "marks": {
     "name": 0,
-    "play": 4.554,
-    "free": 7.517,
-    "lie": 12.765,
-    "round": 15.513
+    "play": 4.134,
+    "free": 6.858,
+    "lie": 11.078,
+    "round": 13.434
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.949,
+     "t1": 3.473,
      "text": "Super Mario 64, 1996."
     },
     {
-     "t0": 4.554,
-     "t1": 7.098,
+     "t0": 4.134,
+     "t1": 6.318,
      "text": "Jetzt ist die Welt wirklich dreidimensional."
     },
     {
-     "t0": 7.517,
-     "t1": 11.64,
+     "t0": 6.858,
+     "t1": 10.064,
      "text": "Du kannst laufen, wohin du willst, um alles ganz herum."
     },
     {
-     "t0": 12.765,
-     "t1": 14.381,
+     "t0": 11.078,
+     "t1": 12.519,
      "text": "Wo also steckt die Lüge?"
     },
     {
-     "t0": 15.513,
-     "t1": 17.558,
+     "t0": 13.434,
+     "t1": 15.282,
      "text": "In den Dingen, die rund aussehen."
     }
    ]
   },
   "sm642": {
-   "dur": 24.531,
-   "lufs": -22.8,
+   "dur": 21.627,
+   "lufs": -16.8,
    "segs": [
     [
      0,
-     3.155,
+     2.64,
      0
     ],
     [
-     3.155,
-     7.275,
-     3.355
+     2.64,
+     5.995,
+     3.019
     ],
     [
-     7.275,
-     9.61,
-     7.775
+     5.995,
+     7.74,
+     6.92
     ],
     [
-     9.61,
-     11.125,
-     10.31
+     7.74,
+     9.105,
+     9.003
     ],
     [
-     11.125,
-     14.69,
-     12.125
+     9.105,
+     11.96,
+     10.739
     ],
     [
-     14.69,
-     17.72,
-     15.89
+     11.96,
+     14.705,
+     13.973
     ],
     [
-     17.72,
-     22.831,
-     19.42
+     14.705,
+     18.939,
+     17.393
     ]
    ],
    "marks": {
     "tri": 0,
-    "flat": 8.093,
-    "tree": 10.592,
-    "turn": 12.598,
-    "walk": 16.107,
-    "out": 19.603,
-    "see": 21.785
+    "flat": 6.997,
+    "tree": 9.123,
+    "turn": 10.887,
+    "walk": 14.134,
+    "out": 17.526,
+    "see": 19.291
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.951,
+     "t1": 2.579,
      "text": "Eine glatte Kugel braucht Hunderte Dreiecke."
     },
     {
-     "t0": 3.683,
-     "t1": 7.26,
+     "t0": 3.119,
+     "t1": 6.325,
      "text": "Die Konsole schafft für das ganze Bild nur ein paar Tausend."
     },
     {
-     "t0": 8.093,
-     "t1": 9.929,
+     "t0": 6.997,
+     "t1": 8.624,
      "text": "Also ist die Kugel eine Zeichnung."
     },
     {
-     "t0": 10.592,
-     "t1": 11.58,
+     "t0": 9.123,
+     "t1": 10.332,
      "text": "Und der Baum auch."
     },
     {
-     "t0": 12.598,
-     "t1": 15.561,
+     "t0": 10.887,
+     "t1": 13.536,
      "text": "Flach wie Pappe, immer der Kamera zugewandt."
     },
     {
-     "t0": 16.107,
-     "t1": 18.849,
+     "t0": 14.134,
+     "t1": 16.632,
      "text": "Gehst du um sie herum, drehen sie sich mit."
     },
     {
-     "t0": 19.603,
-     "t1": 24.492,
+     "t0": 17.526,
+     "t1": 21.579,
      "text": "Erst wenn wir die Kamera verlassen, sehen wir, was da wirklich steht."
     }
    ]
   },
   "gta1": {
-   "dur": 18.871,
-   "lufs": -22.9,
+   "dur": 19.764,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     2.6,
+     2.79,
      0
     ],
     [
-     2.6,
-     8.665,
-     2.8
+     2.79,
+     9.63,
+     3.148
     ],
     [
-     8.665,
-     10.365,
-     9.365
+     9.63,
+     11.09,
+     10.738
     ],
     [
-     10.365,
-     14.41,
-     11.665
+     11.09,
+     14.98,
+     12.902
     ],
     [
-     14.41,
-     17.371,
-     15.91
+     14.98,
+     17.502,
+     17.242
     ]
    ],
    "marks": {
     "name": 0,
-    "play": 2.917,
-    "free": 6.794,
-    "lie": 9.524,
-    "mem": 11.842,
-    "bubble": 16.093
+    "play": 3.249,
+    "free": 7.428,
+    "lie": 10.86,
+    "mem": 13.039,
+    "bubble": 17.32
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.591,
+     "t1": 2.73,
      "text": "Grand Theft Auto III, 2001."
     },
     {
-     "t0": 2.917,
-     "t1": 8.677,
+     "t0": 3.249,
+     "t1": 9.926,
      "text": "Eine ganze Stadt: drei Inseln, Verkehr, Wetter, Radio, und du kannst fahren, wohin du willst."
     },
     {
-     "t0": 9.524,
-     "t1": 10.953,
+     "t0": 10.86,
+     "t1": 12.116,
      "text": "Diese Stadt gibt es nicht."
     },
     {
-     "t0": 11.842,
-     "t1": 15.64,
+     "t0": 13.039,
+     "t1": 16.79,
      "text": "Sie ist viel zu groß für die zweiunddreißig Megabyte der PlayStation 2."
     },
     {
-     "t0": 16.093,
-     "t1": 18.812,
+     "t0": 17.32,
+     "t1": 19.713,
      "text": "Es gibt nur eine Blase rund um dein Auto."
     }
    ]
   },
   "gta2": {
-   "dur": 21.915,
-   "lufs": -24.5,
+   "dur": 19.995,
+   "lufs": -18.3,
    "segs": [
     [
      0,
-     3.51,
+     3.215,
      0
     ],
     [
-     3.51,
-     6.495,
-     3.71
+     3.215,
+     5.51,
+     3.665
     ],
     [
-     6.495,
-     10.4,
-     6.995
+     5.51,
+     8.865,
+     6.418
     ],
     [
-     10.4,
-     18.625,
-     11.4
+     8.865,
+     15.89,
+     10.49
     ],
     [
-     18.625,
-     20.715,
-     19.825
+     15.89,
+     17.92,
+     17.965
     ]
    ],
    "marks": {
     "ahead": 0,
-    "behind": 3.996,
-    "cars": 7.478,
-    "fast": 11.704,
-    "air": 15.338,
-    "nobody": 20.02
+    "behind": 3.805,
+    "cars": 6.585,
+    "fast": 10.576,
+    "air": 13.212,
+    "nobody": 18.097
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.334,
+     "t1": 3.171,
      "text": "Was vor dir liegt, wird während der Fahrt von der Disc geholt."
     },
     {
-     "t0": 3.996,
-     "t1": 6.343,
+     "t0": 3.805,
+     "t1": 5.873,
      "text": "Was hinter dir liegt, wird weggeworfen."
     },
     {
-     "t0": 7.478,
-     "t1": 10.742,
+     "t0": 6.585,
+     "t1": 9.733,
      "text": "Dreh dich um, und das Auto von eben ist verschwunden."
     },
     {
-     "t0": 11.704,
-     "t1": 19.601,
+     "t0": 10.576,
+     "t1": 17.428,
      "text": "Und weil die Disc bei schnellen Fahrern nicht mitkam, machten die Entwickler heimlich die Luft dicker: fünf Prozent mehr Widerstand."
     },
     {
-     "t0": 20.02,
-     "t1": 21.856,
+     "t0": 18.097,
+     "t1": 19.944,
      "text": "Gemerkt hat es kaum jemand."
     }
    ]
   },
   "now1": {
-   "dur": 21.428,
-   "lufs": -26.2,
+   "dur": 20.58,
+   "lufs": -18.7,
    "segs": [
     [
      0,
-     1.11,
+     0.94,
      0
     ],
     [
-     1.11,
-     10.055,
-     1.31
+     0.94,
+     9.53,
+     1.177
     ],
     [
-     10.055,
-     15.875,
-     10.855
+     9.53,
+     15.53,
+     10.617
     ],
     [
-     15.875,
-     20.428,
-     16.875
+     15.53,
+     19.043,
+     17.067
     ]
    ],
    "marks": {
     "name": 0,
-    "play": 1.744,
-    "count": 11.144,
-    "sixty": 14.059,
-    "many": 17.138
+    "play": 1.305,
+    "count": 10.735,
+    "sixty": 13.765,
+    "many": 17.188
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 0.826,
+     "t1": 0.849,
      "text": "Und heute?"
     },
     {
-     "t0": 1.744,
-     "t1": 10.082,
+     "t0": 1.305,
+     "t1": 9.724,
      "text": "Nehmen wir The Witcher 3 in der Fassung von 2022: Berge, Wetter, Licht, Strahl für Strahl verfolgt."
     },
     {
-     "t0": 11.144,
-     "t1": 16.475,
+     "t0": 10.735,
+     "t1": 16.553,
      "text": "Ein Bild in 4K hat acht Millionen Pixel, und dein Auge will sechzig davon in der Sekunde."
     },
     {
-     "t0": 17.138,
-     "t1": 21.377,
+     "t0": 17.188,
+     "t1": 20.521,
      "text": "Echtes Licht ist zu teuer, um es für jedes Pixel auszurechnen."
     }
    ]
   },
   "now2": {
-   "dur": 20.003,
-   "lufs": -22.3,
+   "dur": 18.032,
+   "lufs": -20.1,
    "segs": [
     [
      0,
-     2.15,
+     2.17,
      0
     ],
     [
-     2.15,
-     4.985,
-     2.55
+     2.17,
+     4.335,
+     2.712
     ],
     [
-     4.985,
-     8.495,
-     5.685
+     4.335,
+     6.945,
+     5.327
     ],
     [
-     8.495,
-     11.355,
-     9.495
+     6.945,
+     9.275,
+     8.395
     ],
     [
-     11.355,
-     16.575,
-     12.755
+     9.275,
+     13.92,
+     11.275
     ],
     [
-     16.575,
-     18.103,
-     18.475
+     13.92,
+     15.282,
+     16.67
     ]
    ],
    "marks": {
     "lie": 0,
-    "quarter": 2.664,
-    "half": 5.866,
-    "guess": 9.638,
-    "seven": 12.987,
-    "guessed": 18.63
+    "quarter": 2.783,
+    "half": 5.462,
+    "guess": 8.509,
+    "seven": 11.416,
+    "guessed": 16.787
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.801,
+     "t1": 2.103,
      "text": "Also lässt die Maschine es bleiben."
     },
     {
-     "t0": 2.664,
-     "t1": 5.313,
+     "t0": 2.783,
+     "t1": 4.828,
      "text": "Sie berechnet nur jedes vierte Pixel."
     },
     {
-     "t0": 5.866,
-     "t1": 9.154,
+     "t0": 5.462,
+     "t1": 7.832,
      "text": "Jedes zweite Bild überspringt sie ganz."
     },
     {
-     "t0": 9.638,
-     "t1": 12.24,
+     "t0": 8.509,
+     "t1": 10.647,
      "text": "Den Rest ergänzt ein neuronales Netz."
     },
     {
-     "t0": 12.987,
-     "t1": 17.876,
+     "t0": 11.416,
+     "t1": 15.852,
      "text": "Sind alle Tricks eingeschaltet, wurden sieben von acht Pixeln nie berechnet."
     },
     {
-     "t0": 18.63,
-     "t1": 19.955,
+     "t0": 16.787,
+     "t1": 17.972,
      "text": "Sie sind geraten."
     }
    ]
   },
   "end1": {
-   "dur": 36.526,
-   "lufs": -23.5,
+   "dur": 31.513,
+   "lufs": -17.2,
    "segs": [
     [
      0,
-     2.045,
+     1.68,
      0
     ],
     [
-     2.045,
-     5.39,
-     2.545
+     1.68,
+     3.95,
+     2.276
     ],
     [
-     5.39,
-     10.17,
-     6.39
+     3.95,
+     10.57,
+     5.234
     ],
     [
-     10.17,
-     14.55,
-     11.57
+     10.57,
+     13.1,
+     12.45
     ],
     [
-     14.55,
-     17.82,
-     16.35
+     13.1,
+     17.415,
+     16.055
     ],
     [
-     17.82,
-     22.81,
-     20.52
+     17.415,
+     21.735,
+     20.82
     ],
     [
-     22.81,
-     26.895,
-     25.71
+     21.735,
+     23.935,
+     26.186
     ],
     [
-     26.895,
-     29.1,
-     30.595
-    ],
-    [
-     29.1,
-     32.026,
-     33.6
+     23.935,
+     26.149,
+     29.299
     ]
    ],
    "marks": {
     "grid": 0,
-    "three": 2.857,
-    "one": 6.689,
-    "two": 11.849,
-    "third": 16.649,
-    "never": 20.754,
-    "idea": 25.911,
-    "know": 30.914,
-    "again": 33.838
+    "three": 1.672,
+    "one": 5.324,
+    "two": 8.633,
+    "third": 12.573,
+    "never": 16.167,
+    "idea": 20.994,
+    "know": 26.452,
+    "again": 29.548
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.824,
+     "t1": 1.627,
      "text": "Zehn Spiele, zehn Lügen."
     },
     {
-     "t0": 2.857,
-     "t1": 5.726,
+     "t0": 1.672,
+     "t1": 4.533,
      "text": "Und wenn du genau hinsiehst, sind es nur drei."
     },
     {
-     "t0": 6.689,
-     "t1": 10.986,
+     "t0": 5.324,
+     "t1": 8.6,
      "text": "Die erste: Nimm, was du schon hast, und benutze es noch einmal."
     },
     {
-     "t0": 11.849,
-     "t1": 15.786,
+     "t0": 8.633,
+     "t1": 11.793,
      "text": "Die zweite: Baue nur, was gerade jemand ansieht."
     },
     {
-     "t0": 16.649,
-     "t1": 19.507,
+     "t0": 12.573,
+     "t1": 14.931,
      "text": "Und die dritte: Überlass den Rest dem Auge."
     },
     {
-     "t0": 20.754,
-     "t1": 25.364,
+     "t0": 16.167,
+     "t1": 20.291,
      "text": "Nie war genug Speicher da, nie genug Zeit, nie genug Dreiecke."
     },
     {
-     "t0": 25.911,
-     "t1": 29.651,
+     "t0": 20.994,
+     "t1": 24.955,
      "text": "Aber immer war jemand da, der wusste, was dein Auge ergänzt."
     },
     {
-     "t0": 30.914,
-     "t1": 32.692,
+     "t0": 26.452,
+     "t1": 28.184,
      "text": "Jetzt weißt du, wie es geht."
     },
     {
-     "t0": 33.838,
-     "t1": 36.487,
+     "t0": 29.548,
+     "t1": 31.453,
      "text": "Und du wirst wieder darauf hereinfallen."
     }
    ]
   },
   "pong3": {
-   "dur": 49.622,
-   "lufs": -24.1,
+   "dur": 44.587,
+   "lufs": -21.8,
    "segs": [
     [
      0,
-     2.955,
+     2.27,
      0
     ],
     [
-     2.955,
-     6.025,
-     3.155
+     2.27,
+     4.85,
+     2.645
     ],
     [
-     6.025,
-     8.875,
-     6.825
+     4.85,
+     7.385,
+     6.008
     ],
     [
-     8.875,
-     12.665,
-     9.875
+     7.385,
+     10.75,
+     8.918
     ],
     [
-     12.665,
-     15.79,
-     13.865
+     10.75,
+     13.3,
+     12.725
     ],
     [
-     15.79,
-     19.66,
-     17.19
+     13.3,
+     16.255,
+     15.654
     ],
     [
-     19.66,
-     22.89,
-     21.66
+     16.255,
+     18.81,
+     19.434
     ],
     [
-     22.89,
-     25.165,
-     25.09
+     18.81,
+     20.85,
+     22.389
     ],
     [
-     25.165,
-     26.99,
-     27.565
+     20.85,
+     22.225,
+     24.775
     ],
     [
-     26.99,
-     30.26,
-     29.59
+     22.225,
+     24.95,
+     26.433
     ],
     [
-     30.26,
-     35.85,
-     33.56
+     24.95,
+     29.85,
+     30.041
     ],
     [
-     35.85,
-     37.945,
-     39.45
+     29.85,
+     31.405,
+     35.491
     ],
     [
-     37.945,
-     40.49,
-     42.445
+     31.405,
+     33.58,
+     38.042
     ],
     [
-     40.49,
-     42.78,
-     45.19
+     33.58,
+     35.435,
+     40.525
     ],
     [
-     42.78,
-     44.722,
-     47.68
+     35.435,
+     37.329,
+     42.693
     ]
    ],
    "marks": {
     "back": 0,
-    "flat": 3.579,
-    "lie": 7.174,
-    "mid": 10.16,
-    "edge": 14.133,
-    "quick": 17.491,
-    "top": 21.934,
-    "keep": 27.849,
-    "bar": 33.81,
-    "coins": 39.799,
-    "next": 42.87,
-    "slow": 48.1
+    "flat": 2.767,
+    "lie": 6.162,
+    "mid": 9.056,
+    "edge": 12.865,
+    "quick": 15.752,
+    "top": 19.549,
+    "keep": 24.985,
+    "bar": 30.145,
+    "coins": 35.606,
+    "next": 38.193,
+    "slow": 42.808
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.66,
+     "t1": 2.231,
      "text": "Und warum fliegt er jedes Mal anders davon?"
     },
     {
-     "t0": 3.579,
-     "t1": 6.041,
+     "t0": 2.767,
+     "t1": 5.16,
      "text": "Der Schläger ist doch nur ein gerader Strich."
     },
     {
-     "t0": 7.174,
-     "t1": 9.497,
+     "t0": 6.162,
+     "t1": 8.462,
      "text": "Heimlich ist er aber in acht Teile geteilt."
     },
     {
-     "t0": 10.16,
-     "t1": 13.528,
+     "t0": 9.056,
+     "t1": 12.239,
      "text": "Triffst du mit der Mitte, fliegt der Ball geradeaus zurück."
     },
     {
-     "t0": 14.133,
-     "t1": 16.886,
+     "t0": 12.865,
+     "t1": 15.235,
      "text": "Triffst du mit dem Rand, geht er schräg weg."
     },
     {
-     "t0": 17.491,
-     "t1": 20.929,
+     "t0": 15.752,
+     "t1": 18.563,
      "text": "Und je länger ihr durchhaltet, desto schneller wird er."
     },
     {
-     "t0": 21.934,
-     "t1": 24.722,
+     "t0": 19.549,
+     "t1": 21.896,
      "text": "Ganz nach oben kommt der Schläger übrigens nicht."
     },
     {
-     "t0": 25.385,
-     "t1": 27.186,
+     "t0": 22.549,
+     "t1": 24.351,
      "text": "Das war ein Fehler in der Schaltung."
     },
     {
-     "t0": 27.849,
-     "t1": 29.232,
+     "t0": 24.985,
+     "t1": 26.078,
      "text": "Alcorn ließ ihn drin."
     },
     {
-     "t0": 29.895,
-     "t1": 32.706,
+     "t0": 26.522,
+     "t1": 29.078,
      "text": "Zwei gute Spieler hätten sonst ewig gespielt."
     },
     {
-     "t0": 33.81,
-     "t1": 38.874,
+     "t0": 30.145,
+     "t1": 34.872,
      "text": "Das erste Gerät stand in einer Kneipe, und bald, so erzählt man, war es kaputt."
     },
     {
-     "t0": 39.799,
-     "t1": 41.252,
+     "t0": 35.606,
+     "t1": 36.978,
      "text": "Der Münzkasten war voll."
     },
     {
-     "t0": 42.87,
-     "t1": 44.741,
+     "t0": 38.193,
+     "t1": 40.157,
      "text": "Pong kam ohne Computer aus."
     },
     {
-     "t0": 45.566,
-     "t1": 47.182,
+     "t0": 40.626,
+     "t1": 42.369,
      "text": "Das nächste Spiel hat einen."
     },
     {
-     "t0": 48.1,
-     "t1": 49.564,
+     "t0": 42.808,
+     "t1": 44.539,
      "text": "Nur ist er zu langsam."
     }
    ]
   },
   "inv3": {
-   "dur": 50.729,
-   "lufs": -23.7,
+   "dur": 45.873,
+   "lufs": -17.3,
    "segs": [
     [
      0,
-     4.045,
+     3.58,
      0
     ],
     [
-     4.045,
-     8.395,
-     4.245
+     3.58,
+     7.52,
+     4.001
     ],
     [
-     8.395,
-     11.985,
-     9.195
+     7.52,
+     10.625,
+     8.77
     ],
     [
-     11.985,
-     17.88,
-     12.985
+     10.625,
+     16.06,
+     12.275
     ],
     [
-     17.88,
-     22.06,
-     19.08
+     16.06,
+     19.39,
+     18.16
     ],
     [
-     22.06,
-     24.37,
-     23.86
+     19.39,
+     21.345,
+     22.336
     ],
     [
-     24.37,
-     29.635,
-     26.37
+     21.345,
+     25.93,
+     24.624
     ],
     [
-     29.635,
-     36.8,
-     31.835
+     25.93,
+     31.545,
+     29.659
     ],
     [
-     36.8,
-     42.12,
-     39.9
+     31.545,
+     35.975,
+     36.424
     ],
     [
-     42.12,
-     44.82,
-     45.42
+     35.975,
+     38.355,
+     41.304
     ],
     [
-     44.82,
-     47.229,
-     48.32
+     38.355,
+     40.202,
+     44.026
     ]
    ],
    "marks": {
     "back": 0,
-    "see": 4.705,
-    "lie": 9.542,
-    "foil": 13.272,
-    "through": 19.428,
-    "box": 24.138,
-    "moon": 26.625,
-    "mirror": 32.06,
-    "next": 40.379,
-    "four": 45.792
+    "see": 4.078,
+    "lie": 8.889,
+    "foil": 12.436,
+    "through": 18.284,
+    "box": 22.474,
+    "moon": 24.722,
+    "mirror": 29.781,
+    "next": 36.515,
+    "four": 41.493
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.67,
+     "t1": 3.531,
      "text": "Und noch etwas an diesem Bild stimmt nicht: die Farbe."
     },
     {
-     "t0": 4.705,
-     "t1": 8.317,
+     "t0": 4.078,
+     "t1": 7.841,
      "text": "Unten ist alles grün, oben leuchtet ein Streifen orange."
     },
     {
-     "t0": 9.542,
-     "t1": 12.667,
+     "t0": 8.889,
+     "t1": 11.817,
      "text": "Aber dieser Bildschirm kann nur Schwarz und Weiß."
     },
     {
-     "t0": 13.272,
-     "t1": 18.695,
+     "t0": 12.436,
+     "t1": 17.615,
      "text": "Die Farbe ist Folie: Streifen aus buntem Cellophan, über das Bild geklebt."
     },
     {
-     "t0": 19.428,
-     "t1": 23.133,
+     "t0": 18.284,
+     "t1": 21.409,
      "text": "Verlässt ein Schuss den grünen Streifen, ist er wieder weiß."
     },
     {
-     "t0": 24.138,
-     "t1": 26.02,
+     "t0": 22.474,
+     "t1": 24.17,
      "text": "Sogar der Weltraum ist gebastelt."
     },
     {
-     "t0": 26.625,
-     "t1": 31.514,
+     "t0": 24.722,
+     "t1": 29.147,
      "text": "Ganz hinten im Gehäuse hängt ein Mond aus Plastik vor gemalten Sternen."
     },
     {
-     "t0": 32.06,
-     "t1": 38.645,
+     "t0": 29.781,
+     "t1": 35.239,
      "text": "Der Bildschirm liegt versteckt, und ein halb durchlässiger Spiegel legt sein Bild über die Kulisse."
     },
     {
-     "t0": 40.379,
-     "t1": 44.967,
+     "t0": 36.515,
+     "t1": 40.708,
      "text": "Fünfundfünfzig Gegner im Gleichschritt, mehr schafft die Maschine nicht."
     },
     {
-     "t0": 45.792,
-     "t1": 47.86,
+     "t0": 41.493,
+     "t1": 43.654,
      "text": "Zwei Jahre später sind es nur vier."
     },
     {
-     "t0": 48.685,
-     "t1": 50.672,
+     "t0": 44.18,
+     "t1": 45.831,
      "text": "Aber die scheinen zu denken."
     }
    ]
   },
   "pac3": {
-   "dur": 51.326,
-   "lufs": -24.3,
+   "dur": 48.044,
+   "lufs": -21.4,
    "segs": [
     [
      0,
-     3.895,
+     3.625,
      0
     ],
     [
-     3.895,
-     5.655,
-     4.095
+     3.625,
+     5.42,
+     4.054
     ],
     [
-     5.655,
-     6.975,
-     6.055
+     5.42,
+     6.51,
+     6.149
     ],
     [
-     6.975,
-     11.26,
-     7.575
+     6.51,
+     10.765,
+     7.502
     ],
     [
-     11.26,
-     15.855,
-     12.06
+     10.765,
+     15.8,
+     12.207
     ],
     [
-     15.855,
-     17.75,
-     16.855
+     15.8,
+     17.355,
+     17.692
     ],
     [
-     17.75,
-     20.445,
-     18.95
+     17.355,
+     19.615,
+     19.543
     ],
     [
-     20.445,
-     22.145,
-     22.345
+     19.615,
+     21.65,
+     22.653
     ],
     [
-     22.145,
-     24.14,
-     24.245
+     21.65,
+     23.605,
+     25.005
     ],
     [
-     24.14,
-     31.895,
-     26.44
+     23.605,
+     29.705,
+     27.285
     ],
     [
-     31.895,
-     39.37,
-     34.395
+     29.705,
+     35.73,
+     33.835
     ],
     [
-     39.37,
-     42.235,
-     42.77
+     35.73,
+     38.285,
+     41.01
     ],
     [
-     42.235,
-     47.726,
-     45.835
+     38.285,
+     42.397,
+     43.932
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 4.322,
-    "home": 7.798,
-    "chase": 12.34,
-    "again": 14.906,
-    "four": 17.045,
-    "end": 22.554,
-    "byte": 26.657,
-    "over": 34.775,
-    "split": 37.69,
-    "next": 43.199,
-    "pen": 46.092
+    "lie": 4.214,
+    "home": 7.703,
+    "chase": 12.344,
+    "again": 15.327,
+    "four": 17.809,
+    "end": 22.856,
+    "byte": 27.422,
+    "over": 33.863,
+    "split": 36.464,
+    "next": 41.085,
+    "pen": 44.03
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.775,
+     "t1": 3.566,
      "text": "Und ab und zu lassen sie von dir ab, alle vier zugleich."
     },
     {
-     "t0": 4.322,
-     "t1": 5.763,
+     "t0": 4.214,
+     "t1": 5.783,
      "text": "Auch das ist keine Gnade."
     },
     {
-     "t0": 6.251,
-     "t1": 7.251,
+     "t0": 6.267,
+     "t1": 7.186,
      "text": "Es ist eine Uhr."
     },
     {
-     "t0": 7.798,
-     "t1": 11.678,
+     "t0": 7.703,
+     "t1": 11.71,
      "text": "Sieben Sekunden lang laufen sie in ihre Ecken und drehen dort Runden."
     },
     {
-     "t0": 12.34,
-     "t1": 16.591,
+     "t0": 12.344,
+     "t1": 17.198,
      "text": "Dann jagen sie dich zwanzig Sekunden lang, dann geht es zurück in die Ecken."
     },
     {
-     "t0": 17.045,
-     "t1": 18.614,
+     "t0": 17.809,
+     "t1": 19.593,
      "text": "Viermal im ersten Level."
     },
     {
-     "t0": 19.218,
-     "t1": 21.507,
+     "t0": 19.811,
+     "t1": 21.613,
      "text": "Danach ist Schluss mit der Schonzeit."
     },
     {
-     "t0": 22.554,
-     "t1": 24.007,
+     "t0": 22.856,
+     "t1": 24.564,
      "text": "Und wenn du richtig gut bist?"
     },
     {
-     "t0": 24.426,
-     "t1": 26.111,
+     "t0": 25.216,
+     "t1": 26.843,
      "text": "Ein Ende hat niemand eingebaut."
     },
     {
-     "t0": 26.657,
-     "t1": 33.95,
+     "t0": 27.422,
+     "t1": 33.368,
      "text": "Die Nummer des Levels steht in acht kleinen Schaltern, und die reichen nur bis zweihundertfünfundfünfzig."
     },
     {
-     "t0": 34.775,
-     "t1": 41.58,
+     "t0": 33.863,
+     "t1": 39.832,
      "text": "Im nächsten Level läuft der Zähler über, und das halbe Labyrinth zerfällt in Buchstaben und Ziffern."
     },
     {
-     "t0": 43.199,
-     "t1": 45.487,
+     "t0": 41.085,
+     "t1": 43.478,
      "text": "So geht es zu, wenn jeder Schalter zählt."
     },
     {
-     "t0": 46.092,
-     "t1": 51.283,
+     "t0": 44.03,
+     "t1": 47.99,
      "text": "Das nächste Spiel stammt von einem Computer, der nicht einmal zeichnen kann."
     }
    ]
   },
   "tet3": {
-   "dur": 49.584,
-   "lufs": -24.3,
+   "dur": 46.518,
+   "lufs": -17.7,
    "segs": [
     [
      0,
-     3.095,
+     3.98,
      0
     ],
     [
-     3.095,
-     6.025,
-     3.295
+     3.98,
+     7.06,
+     4.397
     ],
     [
-     6.025,
-     11.38,
-     6.425
+     7.06,
+     11.415,
+     7.881
     ],
     [
-     11.38,
-     15.67,
-     11.98
+     11.415,
+     14.995,
+     12.686
     ],
     [
-     15.67,
-     19.46,
-     16.67
+     14.995,
+     18.1,
+     16.903
     ],
     [
-     19.46,
-     23.015,
-     20.66
+     18.1,
+     20.93,
+     20.404
     ],
     [
-     23.015,
-     24.93,
-     24.715
+     20.93,
+     23,
+     23.942
     ],
     [
-     24.93,
-     27.52,
-     27.43
+     23,
+     25.625,
+     26.92
     ],
     [
-     27.52,
-     30.11,
-     30.22
+     25.625,
+     27.795,
+     29.912
     ],
     [
-     30.11,
-     36.57,
-     33.01
+     27.795,
+     32.915,
+     32.415
     ],
     [
-     36.57,
-     39.795,
-     40.37
+     32.915,
+     35.7,
+     38.685
     ],
     [
-     39.795,
-     45.584,
-     43.795
+     35.7,
+     40.385,
+     41.833
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 3.52,
-    "lab": 6.739,
-    "seventeen": 12.257,
-    "amnesia": 16.964,
-    "forgot": 21.042,
-    "still": 24.932,
-    "disk": 27.648,
-    "hand": 33.306,
-    "world": 37.892,
-    "next": 40.72,
-    "king": 44.043
+    "lie": 4.515,
+    "lab": 7.973,
+    "seventeen": 12.823,
+    "amnesia": 17.001,
+    "forgot": 20.636,
+    "still": 24.049,
+    "disk": 27.129,
+    "hand": 32.507,
+    "world": 36.431,
+    "next": 38.8,
+    "king": 41.985
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.974,
+     "t1": 3.937,
      "text": "Und wer es lange spielt, den lässt es nicht mehr los."
     },
     {
-     "t0": 3.52,
-     "t1": 6.007,
+     "t0": 4.515,
+     "t1": 7.385,
      "text": "Es fällt weiter, wenn der Computer längst aus ist."
     },
     {
-     "t0": 6.739,
-     "t1": 11.652,
+     "t0": 7.973,
+     "t1": 12.189,
      "text": "Im Jahr 2000 ließen Schlafforscher siebenundzwanzig Leute Tetris spielen."
     },
     {
-     "t0": 12.257,
-     "t1": 16.101,
+     "t0": 12.823,
+     "t1": 16.203,
      "text": "Siebzehn von ihnen sahen beim Einschlafen fallende Steine."
     },
     {
-     "t0": 16.964,
-     "t1": 20.217,
+     "t0": 17.001,
+     "t1": 19.847,
      "text": "Drei davon litten an schwerem Gedächtnisverlust."
     },
     {
-     "t0": 21.042,
-     "t1": 24.085,
+     "t0": 20.636,
+     "t1": 23.157,
      "text": "Sie wussten nicht einmal, dass sie gespielt hatten."
     },
     {
-     "t0": 24.932,
-     "t1": 26.501,
+     "t0": 24.049,
+     "t1": 25.885,
      "text": "Die Steine fielen trotzdem."
     },
     {
-     "t0": 27.648,
-     "t1": 29.808,
+     "t0": 27.129,
+     "t1": 29.371,
      "text": "Verkauft hat Paschitnow sein Spiel nicht."
     },
     {
-     "t0": 30.541,
-     "t1": 32.644,
+     "t0": 30.131,
+     "t1": 32.013,
      "text": "Er verschenkte es, auf Disketten."
     },
     {
-     "t0": 33.306,
-     "t1": 39.287,
+     "t0": 32.507,
+     "t1": 37.466,
      "text": "Es ging von Hand zu Hand durch Moskau, dann nach Osteuropa, dann um die Welt."
     },
     {
-     "t0": 40.72,
-     "t1": 43.438,
+     "t0": 38.8,
+     "t1": 41.368,
      "text": "Eine ganze Welt aus zweihundert Feldern."
     },
     {
-     "t0": 44.043,
-     "t1": 49.547,
+     "t0": 41.985,
+     "t1": 46.479,
      "text": "Das nächste Spiel will ein Königreich und bekommt vierzig Kilobyte."
     }
    ]
   },
   "smb3": {
-   "dur": 49.171,
-   "lufs": -23.4,
+   "dur": 43.825,
+   "lufs": -18.9,
    "segs": [
     [
      0,
-     4.87,
+     3.195,
      0
     ],
     [
-     4.87,
-     8.985,
-     5.07
+     3.195,
+     5.555,
+     3.603
     ],
     [
-     8.985,
-     10.63,
-     9.385
+     5.555,
+     6.66,
+     6.351
     ],
     [
-     10.63,
-     13.08,
-     11.23
+     6.66,
+     8.975,
+     7.727
     ],
     [
-     13.08,
-     20.215,
-     13.88
+     8.975,
+     16.475,
+     10.38
     ],
     [
-     20.215,
-     24.785,
-     21.215
+     16.475,
+     20.855,
+     18.33
     ],
     [
-     24.785,
-     29.355,
-     26.385
+     20.855,
+     24.45,
+     23.56
     ],
     [
-     29.355,
-     32.87,
-     31.155
+     24.45,
+     27.42,
+     27.605
     ],
     [
-     32.87,
-     36.585,
-     34.87
+     27.42,
+     30.62,
+     30.921
     ],
     [
-     36.585,
-     38.47,
-     38.785
+     30.62,
+     32.125,
+     34.475
     ],
     [
-     38.47,
-     42.24,
-     41.57
+     32.125,
+     34.99,
+     36.988
     ],
     [
-     42.24,
-     45.871,
-     45.54
+     34.99,
+     38.583,
+     40.232
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 5.378,
-    "pair": 11.409,
-    "where": 14.094,
-    "what": 16.497,
-    "pipe": 18.61,
-    "stair": 19.202,
-    "hole": 19.91,
-    "build": 21.469,
-    "again": 26.596,
-    "same": 31.464,
-    "twice": 35.123,
-    "hard": 38.98,
-    "next": 41.796,
-    "deep": 45.816
+    "lie": 3.752,
+    "pair": 7.836,
+    "where": 10.53,
+    "what": 12.458,
+    "pipe": 15.105,
+    "stair": 15.906,
+    "hole": 16.765,
+    "build": 18.434,
+    "again": 23.766,
+    "same": 27.768,
+    "twice": 31.099,
+    "hard": 34.599,
+    "next": 37.116,
+    "deep": 40.386
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.646,
+     "t1": 3.09,
      "text": "Und woher weiß die Konsole, was als Nächstes kommt?"
     },
     {
-     "t0": 5.378,
-     "t1": 8.932,
+     "t0": 3.752,
+     "t1": 5.936,
      "text": "Gespeichert ist das Königreich nicht als Bild."
     },
     {
-     "t0": 9.758,
-     "t1": 10.955,
+     "t0": 6.45,
+     "t1": 7.38,
      "text": "Es ist eine Liste."
     },
     {
-     "t0": 11.409,
-     "t1": 13.547,
+     "t0": 7.836,
+     "t1": 9.904,
      "text": "Jedes Ding darin kostet zwei Byte."
     },
     {
-     "t0": 14.094,
-     "t1": 20.864,
+     "t0": 10.53,
+     "t1": 17.858,
      "text": "Das erste sagt, wo es steht, das zweite, was es ist und wie groß: ein Rohr, eine Treppe, ein Loch im Boden."
     },
     {
-     "t0": 21.469,
-     "t1": 25.708,
+     "t0": 18.434,
+     "t1": 22.697,
      "text": "Während du läufst, liest die Konsole die Liste und baut das Land daraus auf."
     },
     {
-     "t0": 26.596,
-     "t1": 30.801,
+     "t0": 23.766,
+     "t1": 27.099,
      "text": "Und weil auch Listen Platz kosten, kommt manche zweimal dran."
     },
     {
-     "t0": 31.464,
-     "t1": 34.577,
+     "t0": 27.768,
+     "t1": 30.534,
      "text": "Level 5-3 ist Level 1-3."
     },
     {
-     "t0": 35.123,
-     "t1": 38.527,
+     "t0": 31.099,
+     "t1": 34.026,
      "text": "Level 7-2 ist Level 2-2."
     },
     {
-     "t0": 38.98,
-     "t1": 40.549,
+     "t0": 34.599,
+     "t1": 35.889,
      "text": "Nur etwas schwerer gemacht."
     },
     {
-     "t0": 41.796,
-     "t1": 45.153,
+     "t0": 37.116,
+     "t1": 39.753,
      "text": "Ein Königreich aus Listen, flach wie Papier."
     },
     {
-     "t0": 45.816,
-     "t1": 49.126,
+     "t0": 40.386,
+     "t1": 43.778,
      "text": "Sieben Jahre später wollen dieselben Figuren in die Tiefe."
     }
    ]
   },
   "kart3": {
-   "dur": 42.449,
-   "lufs": -25.4,
+   "dur": 39.474,
+   "lufs": -22.7,
    "segs": [
     [
      0,
-     3.905,
+     3.285,
      0
     ],
     [
-     3.905,
-     6.47,
-     4.105
+     3.285,
+     5.705,
+     3.718
     ],
     [
-     6.47,
-     8.57,
-     6.87
+     5.705,
+     7.48,
+     6.484
     ],
     [
-     8.57,
-     13.66,
-     9.17
+     7.48,
+     12.335,
+     8.58
     ],
     [
-     13.66,
-     20.12,
-     14.86
+     12.335,
+     18.19,
+     14.285
     ],
     [
-     20.12,
-     23.365,
-     21.52
+     18.19,
+     20.84,
+     20.59
     ],
     [
-     23.365,
-     29.325,
-     24.965
+     20.84,
+     26.105,
+     23.636
     ],
     [
-     29.325,
-     32.735,
-     31.125
+     26.105,
+     28.985,
+     29.351
     ],
     [
-     32.735,
-     35.18,
-     35.435
+     28.985,
+     31.295,
+     33.348
     ],
     [
-     35.18,
-     39.549,
-     38.08
+     31.295,
+     34.769,
+     36
     ]
    ],
    "marks": {
     "back": 0,
-    "flat": 4.391,
-    "lie": 7.203,
-    "jump": 9.4,
-    "shadow": 11.746,
-    "math": 15.201,
-    "cant": 21.682,
-    "open": 25.179,
-    "dsp": 28.163,
-    "buy": 31.405,
-    "next": 35.649,
-    "pc": 38.31
+    "flat": 3.858,
+    "lie": 6.63,
+    "jump": 8.751,
+    "shadow": 11.073,
+    "math": 14.327,
+    "cant": 20.686,
+    "open": 23.741,
+    "dsp": 26.376,
+    "buy": 29.427,
+    "next": 33.562,
+    "pc": 36.11
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.728,
+     "t1": 3.241,
      "text": "Achte einmal auf die Strecke: Da ist kein einziger Hügel."
     },
     {
-     "t0": 4.391,
-     "t1": 6.471,
+     "t0": 3.858,
+     "t1": 6.1,
      "text": "Eine flache Karte kann keinen haben."
     },
     {
-     "t0": 7.203,
-     "t1": 8.854,
+     "t0": 6.63,
+     "t1": 8.211,
      "text": "Sogar die Sprünge sind gemalt."
     },
     {
-     "t0": 9.4,
-     "t1": 13.976,
+     "t0": 8.751,
+     "t1": 13.42,
      "text": "Der Fahrer rutscht im Bild nach oben, und nur sein Schatten bleibt auf der Straße."
     },
     {
-     "t0": 15.201,
-     "t1": 21.228,
+     "t0": 14.327,
+     "t1": 20.11,
      "text": "Das alles kostet viel Rechnerei: drehen, strecken, teilen, für jede Zeile und jeden Fahrer."
     },
     {
-     "t0": 21.682,
-     "t1": 24.633,
+     "t0": 20.686,
+     "t1": 23.184,
      "text": "Und Rechnen ist nicht die Stärke dieser Konsole."
     },
     {
-     "t0": 25.179,
-     "t1": 30.8,
+     "t0": 23.741,
+     "t1": 29.37,
      "text": "Also steckt im Spielmodul noch ein Chip, und der kann fast nur eines: Mathematik."
     },
     {
-     "t0": 31.405,
-     "t1": 34.402,
+     "t0": 29.427,
+     "t1": 32.11,
      "text": "Wer das Spiel kaufte, kaufte eine Rechenmaschine mit."
     },
     {
-     "t0": 35.649,
-     "t1": 37.763,
+     "t0": 33.562,
+     "t1": 35.631,
      "text": "Und wenn es keinen Extra-Chip gibt?"
     },
     {
-     "t0": 38.31,
-     "t1": 42.41,
+     "t0": 36.11,
+     "t1": 39.432,
      "text": "Das nächste Spiel läuft auf einem ganz normalen Büro-PC."
     }
    ]
   },
   "doom3": {
-   "dur": 41.813,
-   "lufs": -24.4,
+   "dur": 36.858,
+   "lufs": -22,
    "segs": [
     [
      0,
-     2.335,
+     1.48,
      0
     ],
     [
-     2.335,
-     8.4,
-     2.535
+     1.48,
+     6.39,
+     1.78
     ],
     [
-     8.4,
-     14.12,
-     8.8
+     6.39,
+     10.955,
+     7.14
     ],
     [
-     14.12,
-     19.705,
-     15.02
+     10.955,
+     15.9,
+     12.455
     ],
     [
-     19.705,
-     23.99,
-     20.805
+     15.9,
+     19.75,
+     17.85
     ],
     [
-     23.99,
-     25.915,
-     25.29
+     19.75,
+     21.695,
+     22.15
     ],
     [
-     25.915,
-     29.065,
-     27.515
+     21.695,
+     24.335,
+     24.474
     ],
     [
-     29.065,
-     34.75,
-     31.565
+     24.335,
+     29.06,
+     28.193
     ],
     [
-     34.75,
-     37.235,
-     37.45
+     29.06,
+     30.965,
+     33.368
     ],
     [
-     37.235,
-     38.713,
-     40.335
+     30.965,
+     32,
+     35.823
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 3.172,
-    "photo": 9.107,
-    "eight": 12.718,
-    "flat": 15.262,
-    "turn": 21.173,
-    "swap": 25.471,
-    "card": 27.734,
-    "next": 31.803,
-    "truth": 37.855
+    "lie": 1.786,
+    "photo": 7.228,
+    "eight": 10.154,
+    "flat": 12.553,
+    "turn": 17.972,
+    "swap": 22.288,
+    "card": 24.582,
+    "next": 28.355,
+    "truth": 33.635
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.824,
+     "t1": 1.43,
      "text": "Und wer haust hier unten?"
     },
     {
-     "t0": 3.172,
-     "t1": 8.445,
+     "t0": 1.786,
+     "t1": 6.652,
      "text": "Einige der Monster standen wirklich einmal auf einem Tisch, als Figuren aus Ton."
     },
     {
-     "t0": 9.107,
-     "t1": 14.415,
+     "t0": 7.228,
+     "t1": 12.461,
      "text": "Die Zeichner fotografierten sie, Pose für Pose, von bis zu acht Seiten."
     },
     {
-     "t0": 15.262,
-     "t1": 20.348,
+     "t0": 12.553,
+     "t1": 17.337,
      "text": "Mehr gibt es im Spiel nicht: ein flaches Bild, das dir immer zugewandt ist."
     },
     {
-     "t0": 21.173,
-     "t1": 25.018,
+     "t0": 17.972,
+     "t1": 21.619,
      "text": "Dreht sich ein Monster um, tauscht Doom einfach das Bild aus."
     },
     {
-     "t0": 25.471,
-     "t1": 27.087,
+     "t0": 22.288,
+     "t1": 24.042,
      "text": "Vorn, Seite, hinten."
     },
     {
-     "t0": 27.734,
-     "t1": 30.498,
+     "t0": 24.582,
+     "t1": 27.022,
      "text": "Dein Auge macht aus acht Fotos einen Körper."
     },
     {
-     "t0": 31.803,
-     "t1": 36.937,
+     "t0": 28.355,
+     "t1": 32.733,
      "text": "Drei Jahre später steht eine Konsole im Wohnzimmer, die echte Räume bauen kann."
     },
     {
-     "t0": 37.855,
-     "t1": 39.61,
+     "t0": 33.635,
+     "t1": 35.238,
      "text": "Ist jetzt Schluss mit der Schummelei?"
     },
     {
-     "t0": 40.728,
-     "t1": 41.774,
+     "t0": 35.972,
+     "t1": 36.798,
      "text": "Nicht ganz."
     }
    ]
   },
   "sm643": {
-   "dur": 49.971,
-   "lufs": -23.8,
+   "dur": 45.024,
+   "lufs": -21.6,
    "segs": [
     [
      0,
-     3.47,
+     2.135,
      0
     ],
     [
-     3.47,
-     6.625,
-     3.67
+     2.135,
+     4.42,
+     2.531
     ],
     [
-     6.625,
-     10.47,
-     7.025
+     4.42,
+     7.4,
+     5.179
     ],
     [
-     10.47,
-     12.97,
-     11.07
+     7.4,
+     9.435,
+     8.567
     ],
     [
-     12.97,
-     15.87,
-     13.77
+     9.435,
+     12.03,
+     10.944
     ],
     [
-     15.87,
-     18.85,
-     16.87
+     12.03,
+     14.305,
+     13.91
     ],
     [
-     18.85,
-     21.92,
-     20.35
+     14.305,
+     17.395,
+     16.827
     ],
     [
-     21.92,
-     25.555,
-     23.62
+     17.395,
+     20.485,
+     20.313
     ],
     [
-     25.555,
-     30.965,
-     27.455
+     20.485,
+     24.44,
+     23.836
     ],
     [
-     30.965,
-     32.47,
-     33.565
+     24.44,
+     26.075,
+     28.741
     ],
     [
-     32.47,
-     34.8,
-     35.27
+     26.075,
+     28.545,
+     30.668
     ],
     [
-     34.8,
-     37.63,
-     37.8
+     28.545,
+     31.515,
+     33.513
     ],
     [
-     37.63,
-     39.98,
-     41.53
+     31.515,
+     33.89,
+     37.571
     ],
     [
-     39.98,
-     45.871,
-     44.08
+     33.89,
+     38.635,
+     40.279
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 3.927,
-    "above": 11.27,
-    "front": 13.977,
-    "hill": 17.045,
-    "man": 20.656,
-    "mirror": 27.72,
-    "door": 33.865,
-    "in": 37.957,
-    "next": 41.76,
-    "city": 44.363
+    "lie": 2.614,
+    "above": 8.679,
+    "front": 11.018,
+    "hill": 13.989,
+    "man": 17.046,
+    "mirror": 23.924,
+    "door": 28.832,
+    "in": 33.69,
+    "next": 37.704,
+    "city": 40.452
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.322,
+     "t1": 2.534,
      "text": "Aber durch wessen Augen sehen wir da eigentlich?"
     },
     {
-     "t0": 3.927,
-     "t1": 6.726,
+     "t0": 2.614,
+     "t1": 4.798,
      "text": "Ein flaches Spiel musste das nie fragen."
     },
     {
-     "t0": 7.215,
-     "t1": 10.781,
+     "t0": 5.264,
+     "t1": 8.145,
      "text": "In einem echten Raum muss jemand die Kamera halten."
     },
     {
-     "t0": 11.27,
-     "t1": 13.431,
+     "t0": 8.679,
+     "t1": 10.538,
      "text": "Von oben siehst du den Hügel nicht."
     },
     {
-     "t0": 13.977,
-     "t1": 16.626,
+     "t0": 11.018,
+     "t1": 13.48,
      "text": "Von vorn siehst du nicht, wohin du läufst."
     },
     {
-     "t0": 17.045,
-     "t1": 19.693,
+     "t0": 13.989,
+     "t1": 16.069,
      "text": "Und manchmal steht ein Turm im Weg."
     },
     {
-     "t0": 20.656,
-     "t1": 23.305,
+     "t0": 17.046,
+     "t1": 19.869,
      "text": "Also setzte Nintendo einen Kameramann ins Spiel."
     },
     {
-     "t0": 23.851,
-     "t1": 27.057,
+     "t0": 20.449,
+     "t1": 23.364,
      "text": "Er sitzt auf einer Wolke und filmt jeden deiner Schritte."
     },
     {
-     "t0": 27.72,
-     "t1": 32.633,
+     "t0": 23.924,
+     "t1": 27.756,
      "text": "Im Schloss hängt ein Spiegel, und wer hineinschaut, sieht ihn."
     },
     {
-     "t0": 33.865,
-     "t1": 34.958,
+     "t0": 28.832,
+     "t1": 30.32,
      "text": "Und die anderen Welten?"
     },
     {
-     "t0": 35.447,
-     "t1": 37.538,
+     "t0": 30.796,
+     "t1": 33.097,
      "text": "Die meisten hängen als Gemälde an der Wand."
     },
     {
-     "t0": 37.957,
-     "t1": 40.513,
+     "t0": 33.69,
+     "t1": 36.432,
      "text": "Du springst in das Bild, und schon bist du da."
     },
     {
-     "t0": 41.76,
-     "t1": 43.7,
+     "t0": 37.704,
+     "t1": 39.83,
      "text": "Fünfzehn Welten in einem Schloss."
     },
     {
-     "t0": 44.363,
-     "t1": 49.926,
+     "t0": 40.452,
+     "t1": 44.97,
      "text": "Fünf Jahre später soll alles in eine einzige passen: eine ganze Stadt."
     }
    ]
   },
   "gta3": {
-   "dur": 45.98,
-   "lufs": -24.8,
+   "dur": 39.329,
+   "lufs": -19.9,
    "segs": [
     [
      0,
-     2.315,
+     2.465,
      0
     ],
     [
-     2.315,
-     4.72,
-     2.515
+     2.465,
+     4.375,
+     2.811
     ],
     [
-     4.72,
-     10.46,
-     5.12
+     4.375,
+     9.3,
+     5.046
     ],
     [
-     10.46,
-     12.27,
-     11.06
+     9.3,
+     10.8,
+     10.421
     ],
     [
-     12.27,
-     16.835,
-     13.07
+     10.8,
+     14.925,
+     12.238
     ],
     [
-     16.835,
-     23.665,
-     18.135
+     14.925,
+     20.645,
+     17.113
     ],
     [
-     23.665,
-     25.95,
-     25.565
+     20.645,
+     22.715,
+     23.683
     ],
     [
-     25.95,
-     30.355,
-     28.05
+     22.715,
+     26.045,
+     26.061
     ],
     [
-     30.355,
-     35.6,
-     32.655
+     26.045,
+     29.255,
+     29.841
     ],
     [
-     35.6,
-     38.66,
-     38.8
+     29.255,
+     31.37,
+     34.143
     ],
     [
-     38.66,
-     42.58,
-     42.06
+     31.37,
+     34.116,
+     36.583
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 2.801,
-    "drag": 5.45,
-    "race": 11.223,
-    "bend": 13.339,
-    "copies": 18.483,
-    "plane": 25.933,
-    "low": 28.339,
-    "gap": 33.009,
-    "next": 39.249,
-    "time": 42.433
+    "lie": 2.935,
+    "drag": 5.187,
+    "race": 10.513,
+    "bend": 12.398,
+    "copies": 17.188,
+    "plane": 23.808,
+    "low": 26.148,
+    "gap": 29.895,
+    "next": 34.342,
+    "time": 36.734
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.196,
+     "t1": 2.428,
      "text": "Und das war nicht der einzige Kniff."
     },
     {
-     "t0": 2.801,
-     "t1": 4.718,
+     "t0": 2.935,
+     "t1": 4.643,
      "text": "Sogar die Straßen sind Bremsen."
     },
     {
-     "t0": 5.45,
-     "t1": 10.769,
+     "t0": 5.187,
+     "t1": 9.937,
      "text": "Auf der ersten Insel lief eine lange, gerade Straße von einem Ende zum anderen."
     },
     {
-     "t0": 11.223,
-     "t1": 12.792,
+     "t0": 10.513,
+     "t1": 11.862,
      "text": "Viel zu schnell für die Disc."
     },
     {
-     "t0": 13.339,
-     "t1": 17.358,
+     "t0": 12.398,
+     "t1": 16.335,
      "text": "Also bauten die Zeichner die Straßen um, mit Umwegen und Kurven."
     },
     {
-     "t0": 18.483,
-     "t1": 24.708,
+     "t0": 17.188,
+     "t1": 22.798,
      "text": "Und was ständig gebraucht wird, steht mehrfach auf der Disc, damit der Laser nicht so weit springen muss."
     },
     {
-     "t0": 25.933,
-     "t1": 27.676,
+     "t0": 23.808,
+     "t1": 25.679,
      "text": "Sogar ein Flugzeug gibt es."
     },
     {
-     "t0": 28.339,
-     "t1": 32.183,
+     "t0": 26.148,
+     "t1": 29.365,
      "text": "Es fliegt gerade so langsam, dass die Stadt darunter nachkommt."
     },
     {
-     "t0": 33.009,
-     "t1": 37.631,
+     "t0": 29.895,
+     "t1": 32.962,
      "text": "Etwas schneller, und unter dir ist nichts mehr."
     },
     {
-     "t0": 39.249,
-     "t1": 41.608,
+     "t0": 34.342,
+     "t1": 36.225,
      "text": "Speicher hat heute jeder genug."
     },
     {
-     "t0": 42.433,
-     "t1": 45.929,
+     "t0": 36.734,
+     "t1": 39.29,
      "text": "Knapp ist jetzt etwas anderes: Zeit."
     }
    ]
   },
   "now3": {
-   "dur": 36.567,
-   "lufs": -24.5,
+   "dur": 36.216,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     1.575,
+     1.735,
      0
     ],
     [
-     1.575,
-     3.84,
-     1.775
+     1.735,
+     3.54,
+     2.048
     ],
     [
-     3.84,
-     5.705,
-     4.24
+     3.54,
+     5.225,
+     4.14
     ],
     [
-     5.705,
-     9.6,
-     6.305
+     5.225,
+     8.85,
+     6.125
     ],
     [
-     9.6,
-     13.505,
-     10.4
+     8.85,
+     12.475,
+     10.2
     ],
     [
-     13.505,
-     18.005,
-     14.605
+     12.475,
+     17.155,
+     14.362
     ],
     [
-     18.005,
-     22.455,
-     19.705
+     17.155,
+     20.64,
+     19.892
     ],
     [
-     22.455,
-     27.325,
-     24.355
+     20.64,
+     24.77,
+     23.802
     ],
     [
-     27.325,
-     29.31,
-     30.125
+     24.77,
+     26.86,
+     29.082
     ],
     [
-     29.31,
-     33.567,
-     32.31
+     26.86,
+     31.608,
+     31.468
     ]
    ],
    "marks": {
     "back": 0,
-    "lie": 4.51,
-    "last": 6.591,
-    "arrow": 10.587,
-    "learn": 14.811,
-    "ghost": 19.916,
-    "trail": 24.76,
-    "fifty": 30.408,
-    "same": 34.892
+    "lie": 4.269,
+    "last": 6.357,
+    "arrow": 10.325,
+    "learn": 14.472,
+    "ghost": 20.024,
+    "trail": 23.909,
+    "fifty": 29.262,
+    "same": 33.946
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.267,
+     "t1": 1.65,
      "text": "Geraten, das klingt schlimm."
     },
     {
-     "t0": 2.185,
-     "t1": 3.847,
+     "t0": 2.182,
+     "t1": 3.763,
      "text": "Aber das Netz rät gut."
     },
     {
-     "t0": 4.51,
-     "t1": 5.928,
+     "t0": 4.269,
+     "t1": 5.664,
      "text": "Es schaut nämlich zurück."
     },
     {
-     "t0": 6.591,
-     "t1": 10.099,
+     "t0": 6.357,
+     "t1": 9.69,
      "text": "Was im letzten Bild schon zu sehen war, muss es nicht neu erfinden."
     },
     {
-     "t0": 10.587,
-     "t1": 14.165,
+     "t0": 10.325,
+     "t1": 13.751,
      "text": "Zu jedem Pixel sagt ihm das Spiel, wohin es gewandert ist."
     },
     {
-     "t0": 14.811,
-     "t1": 19.027,
+     "t0": 14.472,
+     "t1": 18.99,
      "text": "Und das Netz hat geübt, an Bildern, die in aller Ruhe fertig gerechnet wurden."
     },
     {
-     "t0": 19.916,
-     "t1": 23.842,
+     "t0": 20.024,
+     "t1": 23.323,
      "text": "Nur wenn etwas zu schnell vorbeihuscht, rät es daneben."
     },
     {
-     "t0": 24.76,
-     "t1": 29.045,
+     "t0": 23.909,
+     "t1": 27.858,
      "text": "Dann siehst du die Lüge: einen blassen Schatten, der nachzieht."
     },
     {
-     "t0": 30.408,
-     "t1": 32.012,
+     "t0": 29.262,
+     "t1": 31.075,
      "text": "Fünfzig Jahre nach Pong."
     },
     {
-     "t0": 32.5,
-     "t1": 36.519,
+     "t0": 31.706,
+     "t1": 36.177,
      "text": "Die Maschinen sind millionenfach schneller, und geschummelt wird immer noch."
     }
    ]
