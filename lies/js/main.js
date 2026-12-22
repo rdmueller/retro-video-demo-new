@@ -33,7 +33,7 @@ class Clock {
 
 async function boot() {
   speak(); progress(0.03, 0); await Promise.all(['500 20px "Plex Sans"', '600 20px "Plex Sans"', '500 20px "Plex Mono"', '600 20px "Plex Mono"', '700 20px "Big Shoulders"', '900 20px "Big Shoulders"'].map((f) => document.fonts.load(f)));
-  const gl = createGL($('gl')), P = new Programs(gl), st = new Studio(gl, P), film = new Film(st, new Pen($('ink'))); film.setTimeline(tl); await P.ready((f) => progress(0.03 + f * 0.25)); await film.load?.(gl, P, (f) => progress(0.28 + f * 0.4));
+  const gl = createGL($('gl')), P = new Programs(gl), st = new Studio(gl, P), film = new Film(st, new Pen($('ink')), P); film.setTimeline(tl); await P.ready((f) => progress(0.03 + f * 0.25)); await film.load?.(gl, P, (f) => progress(0.28 + f * 0.4));
   let quality = params.has('q') ? Number(params.get('q')) : 1;
   const size = () => { const r = stage.getBoundingClientRect(), d = Math.min(window.devicePixelRatio || 1, 2) * quality; return [Math.max(2, Math.round(r.width * d)), Math.max(2, Math.round(r.height * d))]; };
   const sound = new Sound(); progress(0.7, 1); try { sound.init(); await sound.load(tl, (f) => progress(0.7 + f * 0.2)); } catch (e) { console.warn('no sound, the film runs without', e); }

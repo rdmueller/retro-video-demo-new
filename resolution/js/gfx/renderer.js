@@ -96,7 +96,7 @@ export class Renderer {
     this.bl.forEach(([d], i) => { d.bind(); this.down.pass({ t_col: src, u_px: [1 / src.w, 1 / src.h], u_first: i ? 0 : 1 }); src = d[0]; });
     let up = this.bl[BLOOMS - 1][0][0];
     for (let i = BLOOMS - 2; i >= 0; i--) { const [d, u] = this.bl[i]; u.bind(); this.up.pass({ t_col: up, t_base: d[0], u_px: [1 / up.w, 1 / up.h], u_mix: s.u.u_bloomSpread ?? 0.62 }); up = u[0]; }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.canvas.fb || null); gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     const L = s.u.u_sun, c4 = m4.mul(cam.VP, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), w = c4[3] * L[0] + c4[7] * L[1] + c4[11] * L[2];
     const ss = w > 0 ? [(c4[0] * L[0] + c4[4] * L[1] + c4[8] * L[2]) / w * 0.5 + 0.5, (c4[1] * L[0] + c4[5] * L[1] + c4[9] * L[2]) / w * 0.5 + 0.5] : [-9, -9];
     this.final.pass({ t_col: col, t_dof: dof, t_coc: coc, t_bloom: up, t_vel: H1.tex[1], u_dofOn: dofOn ? 1 : 0, u_sunS: ss, u_rays: w > 0 ? s.u.u_rays : 0 });

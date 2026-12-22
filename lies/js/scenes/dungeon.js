@@ -11,7 +11,7 @@ const TONE = [[0.78, 0.70, 0.58], [0.62, 0.66, 0.74], [0.62, 0.66, 0.74], [0.62,
 
 export class DungeonFilm {
   constructor(st) {
-    this.st = st; this.w = 3.2; this.d = new Dungeon(); this.full = new Uint8Array(VW * PH * 4); this.bar = new Screen(VW, 32, ['#4a4744', '#5d5955', '#2c2a28', '#c8281c', '#e8d8c0', '#8a8580', '#e8a878', '#7a4a34', '#20304a', '#ffffff']); this.h = 41;
+    this.st = st; this.w = 3.2; this.d = new Dungeon(); this.full = new Uint8Array(VW * PH * 4); this.bar = new Screen(VW, 32, ['#4a4744', '#5d5955', '#2c2a28', '#c8281c', '#e8d8c0', '#8a8580', '#e8a878', '#7a4a34', '#20304a', '#ffffff']); this.tall = 41;
     const c = this.bar; c.clear(0); for (let x = 0; x < VW; x++) for (let y = 0; y < 32; y++) if ((x * 7 + y * 13) % 11 === 0) c.put(x, y, 1); c.rect(0, 0, VW, 1, 5); for (const x of [58, 142, 178, 262]) { c.rect(x, 1, 1, 31, 2); c.rect(x + 1, 1, 1, 31, 5); } const num = (s, x, l) => { c.text(s, x, 7, 3, ARCADE, { bold: true, centre: true }); c.text(l, x, 21, 4, ARCADE, { centre: true }); }; num('48', 29, 'AMMO'); num('92%', 100, 'HEALTH'); num('35%', 220, 'ARMOR'); num('E1', 291, 'MAP'); c.rect(150, 3, 22, 26, 2); c.rect(152, 5, 18, 22, 8); c.rect(154, 9, 14, 16, 6); c.rect(154, 5, 14, 6, 7); c.rect(157, 14, 3, 2, 9); c.rect(163, 14, 3, 2, 9); c.rect(158, 14, 1, 2, 2); c.rect(164, 14, 1, 2, 2); c.rect(158, 20, 7, 1, 7); this.barPx = c.show().slice();
     // the pieces of the plan as plates, the walls as thin sheets
     const plate = (P, col, h = 0.03) => { const v = [], tri = (a, b, c, n, k) => { for (const q of [a, b, c]) v.push(...q, ...n, 0, 0, k[0], k[1], k[2], 1); }, T = P.map(([x, y]) => [MX(x), 0, MZ(y)]), dk = col.map((e) => e * 0.72); for (let i = 1; i + 1 < T.length; i++) tri(T[0], T[i], T[i + 1], [0, 1, 0], col); T.forEach((a, i) => { const b = T[(i + 1) % T.length], n = [b[2] - a[2], 0, a[0] - b[0]], l = Math.hypot(n[0], n[2]) || 1, m = [n[0] / l, 0, n[2] / l], A = [a[0], -h, a[2]], B = [b[0], -h, b[2]]; tri(a, A, B, m, dk); tri(a, B, b, m, dk); }); return st.makeMesh(v); };
@@ -19,7 +19,7 @@ export class DungeonFilm {
     for (const l of LEAVES) this.path(l);
   }
   path(l) { let n = ROOT, d = 0; l.way = []; while (!n.leaf) { const q = l.path[d++]; l.way.push([n, q]); n = q[2] > 0 ? n.right : n.left; } }
-  eye(s, t) { const p = at(s), q = at(s + 46), a = Math.atan2(q[1] - p[1], q[0] - p[0]); let h = 0; for (let i = -4; i <= 4; i++) { const r = at(s + i * 5); h += SECT[sectorAt(...r)].f / 9; } return { x: p[0], y: p[1], a, h: h + this.h + 2.2 * Math.sin(s * 0.09) }; }
+  eye(s, t) { const p = at(s), q = at(s + 46), a = Math.atan2(q[1] - p[1], q[0] - p[0]); let h = 0; for (let i = -4; i <= 4; i++) { const r = at(s + i * 5); h += SECT[sectorAt(...r)].f / 9; } return { x: p[0], y: p[1], a, h: h + this.tall + 2.2 * Math.sin(s * 0.09) }; }
   view(e, t, max, gun = true) {
     const order = this.d.render(e, t, max), F = this.full; F.set(this.d.px); F.set(this.barPx, VW * VH * 4); if (gun) this.gun(F, e, t); this.tex = this.st.image('dungeon', VW, PH, F); return order;
   }

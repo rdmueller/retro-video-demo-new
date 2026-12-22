@@ -5,4 +5,7 @@ import { Tetris } from './tetris.js';
 import { Runner } from './runner.js';
 import { Kart } from './kart.js';
 import { DungeonFilm } from './dungeon.js';
-export const SCENES = [Pong, Invaders, Pacman, Tetris, Runner, Kart, DungeonFilm, null, null, null];
+import { Meadow } from './meadow.js';
+import { City } from './city.js';
+import { Today } from './today.js';
+export const SCENES = [Pong, Invaders, Pacman, Tetris, Runner, Kart, DungeonFilm, Meadow, City, Today];

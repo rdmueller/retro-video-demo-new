@@ -5,7 +5,8 @@ import { Wall, PLACE, WIDE } from './scenes/wall.js';
 import { SCENES } from './scenes/index.js';
 
 export class Film {
-  constructor(st, ink) { this.st = st; this.ink = ink; this.games = SCENES.map((C) => C && new C(st)); this.wall = new Wall(st, this.games); }
+  constructor(st, ink, P) { this.st = st; this.ink = ink; this.games = SCENES.map((C) => C && new C(st, P)); this.wall = new Wall(st, this.games); }
+  async load(gl, P, step) { const g = this.games[9]; if (g?.load) await g.load(step); }
   setTimeline(tl) { this.tl = tl; }
   chapter(t) { let i = 0; const c = this.tl.chapters; while (i + 1 < c.length && t >= c[i + 1].t) i++; return i; }
   frame(t, w, h, opt = {}) {
