@@ -1,0 +1,5 @@
+import { play, master } from './score.js';
+onmessage = ({ data }) => {
+  if (data.parts) { const [l, r] = master(data.rate, data.parts); postMessage({ l, r }, [l.buffer, r.buffer]); return; }
+  const q = play(data.rate, data.cue, data.range, (p) => postMessage({ p })); postMessage({ part: q }, [q.l.buffer, q.r.buffer]);
+};
