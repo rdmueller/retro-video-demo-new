@@ -19,6 +19,8 @@ export class Pen extends Ink {
   label(str, x, y, o = {}) {
     const size = (o.size || 42) * this.z, a = o.alpha ?? 1; if (a * this.base <= 0.004) return;
     const lines = String(str).split('\n'), dy = size * 1.18, y0 = o.base === 'middle' ? y - (lines.length - 1) * dy / 2 : y;
+    // nothing runs out of the picture at the sides
+    if (o.stay !== false) { const w = Math.max(...lines.map((l) => this.measure(l, { weight: 600, ...o, size }))), al = o.align || 'left', x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x, m = o.plate ? size * 0.42 + 14 : 14; if (x0 < 1920 + this.ox) x -= Math.max(0, x0 + w + m - 1920 - this.ox); if (x0 + w > -this.ox) x += Math.max(0, m - this.ox - x0); }
     if (o.to) { const [tx, ty] = o.to, c = o.line || o.color || INK.text; this.line(x + (o.lx || 0), y + (o.ly || 0), tx, ty, { color: c, lw: 3, alpha: a * 0.8 }); this.circle(tx, ty, 7, { fill: c, alpha: a }); }
     if (o.plate) { const w = Math.max(...lines.map((l) => this.measure(l, { weight: 600, ...o, size }))), p = size * 0.42, al = o.align || 'left', x0 = al === 'center' ? x - w / 2 : al === 'right' ? x - w : x, top = o.base === 'middle' ? y0 - size * 0.62 : y0 - size * 0.98; this.rect(x0 - p, top - p * 0.35, w + 2 * p, dy * (lines.length - 1) + size * 1.24 + p * 0.7, { fill: o.plate === true ? 'rgba(255,255,255,0.92)' : o.plate, r: size * 0.28, alpha: a }); }
     lines.forEach((l, i) => this.text(l, x, y0 + i * dy, { weight: 600, color: INK.text, ...o, size, alpha: a }));
@@ -28,16 +30,27 @@ export class Pen extends Ink {
 // ---------- time ----------
 // the moment the light goes on
 export const LAMP = { pong: ['pong1.lie', -0.1], inv: ['inv1.slow', -0.3], pac: ['pac1.none', -0.25], tet: ['tet2.table', -0.4], smb: ['smb1.size', -0.1], kart: ['kart1.lie', 0.3], doom: ['doom1.lie', 0.1], sm64: ['sm641.lie', 0.2], gta: ['gta1.lie', 0.2], now: ['now2.lie', 0.2] };
-export function makeS(t, tl, ci) {
-  const M = (n) => { const v = tl.marks[n]; if (v === undefined) throw new Error(`unknown cue "${n}"`); return v; }, T = (x) => (typeof x === 'number' ? x : M(x)), ch = tl.chapters[ci];
+// The second half of a chapter: the model folds back, the game runs in the dark for a moment, and the
+// light goes on once more. on: the moment it does; off: when it goes out again, if not at the very end.
+export const SECOND = {
+  pong: { on: ['pong3.lie', -0.1] }, inv: { on: ['inv3.lie', -0.1], off: ['inv3.next', -0.5] }, pac: { on: ['pac3.lie', 0.5], off: ['pac3.next', -0.4] }, tet: { on: ['tet3.lab', -0.2], off: ['tet3.next', -0.4] }, smb: { on: ['smb3.lie', 0] },
+  kart: { on: ['kart3.lie', -0.1] }, doom: { on: ['doom3.lie', -0.1], off: ['doom3.next', -0.5] }, sm64: { on: ['sm643.lie', -0.1], off: ['sm643.in', 1.35] }, gta: { on: ['gta3.lie', -0.1], off: ['gta3.next', -0.5] }, now: { on: ['now3.lie', -0.1], off: ['now3.fifty', -0.6] },
+};
+export const split = (tl, id) => (SECOND[id] ? tl.marks[`${id}3`] - 1.9 : null);
+// part: 0 or 1 for one half of the chapter, left out: the one that is on
+export function makeS(t, tl, ci, part) {
+  const M = (n) => { const v = tl.marks[n]; if (v === undefined) throw new Error(`unknown cue "${n}"`); return v; }, T = (x) => (typeof x === 'number' ? x : M(x)), ch = tl.chapters[ci], cut = split(tl, ch.id), second = cut !== null && (part ?? (t >= cut ? 1 : 0)) === 1, t1 = cut !== null && !second ? cut : ch.end;
   return {
-    t, tl, lang: tl.lang, M, T, ch, t0: ch.t, t1: ch.end, ci,
+    t, tl, lang: tl.lang, M, T, ch, t0: second ? cut : ch.t, t1, ci, second,
+    first: second ? makeS(t, tl, ci, 0) : null,                         // the clock of the first half: the game goes on where it stopped
     k: (n, dur = 0.5, off = 0) => smooth((t - T(n) - off) / dur),       // 0 -> 1 after a cue
     lin: (n, dur = 1, off = 0) => clamp((t - T(n) - off) / dur),
     on: (n, off = 0) => t >= T(n) + off,
     win: (a, b, fi = 0.4, fo = 0.4) => Math.min(smooth((t - T(a)) / fi), 1 - smooth((t - (T(b) - fo)) / fo)),
     L: (en, de) => (tl.lang === 'de' ? de : en),
-    out: 1 - smooth((t - (ch.end - 0.85)) / 0.7),                       // everything folds back at the end of a chapter
+    out: 1 - smooth((t - (t1 - 0.85)) / 0.7),                           // everything folds back at the end of a half
+    // the light of the second half
+    lamp(dur = 0.9) { const { on, off } = SECOND[ch.id]; return this.k(on[0], dur, on[1]) * this.out * (off ? 1 - this.k(off[0], 1.0, off[1]) : 1); },
   };
 }
 

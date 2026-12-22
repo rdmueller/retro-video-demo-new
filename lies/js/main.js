@@ -1,7 +1,7 @@
 // Start, clock, language, controls.
 import { createGL, Programs } from '../../resolution/js/gfx/gl.js';
 import { Studio } from './gfx/studio.js';
-import { Pen } from './kit.js';
+import { Pen, split } from './kit.js';
 import { Film } from './film.js';
 import { Sound } from './sound.js';
 import { buildTimeline, translate } from './timeline.js';
@@ -44,7 +44,7 @@ async function boot() {
     let s = null; if (subsOn && on) for (const x of tl.subs) if (t >= x.t0 - 0.05 && t <= x.t1 + 0.3) { s = x.text; break; } if (s !== sub) { $('subs').textContent = s || ''; sub = s; }
     const over = t >= tl.marks.end + 2.6 && t < tl.duration; if (over !== titled) { titled = over; $('title').classList.toggle('hidden', !over); requestAnimationFrame(() => $('title').classList.toggle('show', over)); if (!over) $('endlinks').classList.add('hidden'); }
   };
-  if (!still) for (const c of tl.chapters.slice(1, 11)) { frame(c.speech + 4); progress(0.9 + c.n * 0.009); await breath(); } frame(0); progress(1, 2);
+  if (!still) for (const c of tl.chapters.slice(1, 11)) { frame(c.speech + 4); if (c.id !== 'now') frame(split(tl, c.id) + 9); progress(0.9 + c.n * 0.009); await breath(); } frame(0); progress(1, 2);
 
   const clock = new Clock(sound);
   const setLang = async (l) => { if (l === lang) return; const from = tl, t = clock.now(), was = clock.playing; clock.pause(); lang = l; tl = timelines[l]; film.setTimeline(tl); speak(); clock.offset = translate(t, from, tl); try { await sound.load(tl, null, Math.max(0, tl.takes.findIndex((k) => k.start + k.dur > clock.offset))); } catch (e) { /* silent */ } if (was) clock.play(); else frame(clock.now()); };

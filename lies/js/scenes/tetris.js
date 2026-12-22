@@ -3,8 +3,8 @@ import { INK, COL, cams, HOME, clamp, lerp, smooth, easeInOut, back, print, plac
 import { rng } from '../../../resolution/js/math.js';
 
 const NX = 10, NY = 20;
-const SHAPE = { I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], Z: [[0, 0], [1, 0], [1, 1], [2, 1]], L: [[0, 0], [1, 0], [2, 0], [0, 1]], J: [[0, 0], [1, 0], [2, 0], [2, 1]] };
-const KEYS = Object.keys(SHAPE), HUE = { I: [0.18, 0.78, 0.92], O: [0.98, 0.80, 0.16], T: [0.68, 0.30, 0.88], S: [0.30, 0.80, 0.32], Z: [0.93, 0.24, 0.20], L: [0.98, 0.56, 0.12], J: [0.20, 0.40, 0.95] };
+export const SHAPE = { I: [[0, 0], [1, 0], [2, 0], [3, 0]], O: [[0, 0], [1, 0], [0, 1], [1, 1]], T: [[0, 0], [1, 0], [2, 0], [1, 1]], S: [[1, 0], [2, 0], [0, 1], [1, 1]], Z: [[0, 0], [1, 0], [1, 1], [2, 1]], L: [[0, 0], [1, 0], [2, 0], [0, 1]], J: [[0, 0], [1, 0], [2, 0], [2, 1]] };
+export const KEYS = Object.keys(SHAPE), HUE = { I: [0.18, 0.78, 0.92], O: [0.98, 0.80, 0.16], T: [0.68, 0.30, 0.88], S: [0.30, 0.80, 0.32], Z: [0.93, 0.24, 0.20], L: [0.98, 0.56, 0.12], J: [0.20, 0.40, 0.95] };
 const turn = (c, r) => { let q = c; for (let i = 0; i < r; i++) { const m = Math.max(...q.map((p) => p[1])); q = q.map(([x, y]) => [m - y, x]); } const a = Math.min(...q.map((p) => p[0])), b = Math.min(...q.map((p) => p[1])); return q.map(([x, y]) => [x - a, y - b]); };
 const free = (B, c, x, y) => c.every(([a, b]) => x + a >= 0 && x + a < NX && y + b < NY && (y + b < 0 || !B[x + a + (y + b) * NX]));
 
@@ -17,13 +17,16 @@ function game(n, seed) {
     if (!best) break; const x0 = 4 - (Math.max(...best.c.map((p) => p[0])) >> 1), fall = best.y * 0.075 + 0.25; out.push({ ...best, t0: t, t1: t + fall, before: B.slice(), x0 }); best.c.forEach(([a, b]) => { B[best.x + a + (best.y + b) * NX] = best.id; }); const full = []; for (let j = 0; j < NY; j++) if (B.slice(j * NX, j * NX + NX).every(Boolean)) full.push(j); out[k].locked = B.slice(); out[k].full = full; for (const j of full) { B.splice(j * NX, NX); B.unshift(...new Array(NX).fill(0)); } t += fall + (full.length ? 0.55 : 0.12); out[k].end = t;
   } return out;
 }
-const GAME = game(90, 1984);
+const GAME = game(150, 1984);
 export function board(t) { const T = GAME[GAME.length - 1].end; t = ((t % T) + T) % T; let k = 0; while (k + 1 < GAME.length && t >= GAME[k].end) k++; const g = GAME[k]; if (t >= g.t1) return { B: g.locked, full: g.full, flash: g.full.length ? (t - g.t1) / (g.end - g.t1) : 0, lines: k }; const u = (t - g.t0) / (g.t1 - g.t0), y = Math.min(g.y, Math.floor(u * (g.y + 1))), x = Math.round(lerp(g.x0, g.x, smooth(u * 1.8))); return { B: g.before, piece: { id: g.id, c: free(g.before, g.c, x, y) ? g.c : g.c, x: free(g.before, g.c, x, y) ? x : g.x, y }, full: [], flash: 0, lines: k }; }
 
 // the scene on the table: an L piece that comes down into the only gap of a row
 const SET = new Array(NX * NY).fill(0); { const R = ['..........', '.JJ....ZZ.', 'OOJ..SSTZZ', 'OOJL.LSTTT', 'ZTT.LLLJJS']; R.forEach((q, j) => [...q].forEach((c, i) => { if (c !== '.') SET[i + (NY - 5 + j) * NX] = c; })); }
 const DROP = { id: 'J', c: [[0, 0], [1, 0], [1, 1], [1, 2]], x: 3 };          // rests with its foot in row 18
 const REST = (() => { let y = 5; while (free(SET, DROP.c, DROP.x, y + 1)) y++; return y; })();
+
+// the puzzle on the desk: all twelve pieces of five squares, laid into a box of six by ten
+const BOX = ['FVVVTNNNUU', 'FFFVTTTNNU', 'YFXVTWZZUU', 'YXXXWWZPPP', 'YYXWWZZPPL', 'YIIIIILLLL'], FIVE = [...new Set(BOX.join(''))].map((id) => { const c = []; BOX.forEach((q, j) => [...q].forEach((v, i) => { if (v === id) c.push([i, j]); })); return { id, c, m: [c.reduce((a, p) => a + p[0], 0) / 5, c.reduce((a, p) => a + p[1], 0) / 5] }; });
 
 export class Tetris {
   constructor(st) { this.st = st; this.w = 3.2; this.scan = 0.6; }
@@ -45,15 +48,23 @@ export class Tetris {
       if (type > 0) { const L = S.L(['', '', '[][][] = 6', 'LETTERS'], ['', '', '[][][] = 6', 'ZEICHEN']); put(L.slice(2).join('\n').slice(0, Math.ceil(type * 18)).split('\n')[0] || '', 706, 60); const q = L.slice(2).join('\n').slice(0, Math.ceil(type * 18)).split('\n')[1]; if (q) put(q, 706, 92); }
     }, { live: true, soft: false });
   }
-  pic(t) { return this.colour(t); }
+  pic(t, S) { return this.colour(S ? Math.max(0, t - S.M('ch.tet')) : t); }
+
+  // twelve pieces come out of their box, are too many, and seven smaller ones take their place
+  desk(S, st, ink) {
+    const { t, L } = S, a = S.k('tet1.puzzle', 0.6, 0.1), z = 0.42, D = 0.215, sev = S.M('tet1.seven'), lie = S.M('tet1.lie'); if (a <= 0 || t > lie + 1.2) return;
+    FIVE.forEach((p, k) => { const e = easeInOut(S.lin('tet1.puzzle', 0.9, 0.2 + k * 0.07)), f = Math.max(0, t - sev - 0.2 - k * 0.05), g = f * f * 3.2, wob = Math.sin(t * 1.3 + k * 1.7) * 0.012, C = mix3([0.80, 0.56, 0.30], [0.52, 0.32, 0.17], (k * 5 % 12) / 11), spin = f * 60 * (k % 2 ? 1 : -1), rad = spin * Math.PI / 180; if (e <= 0 || g > 3.4) return; const cx = (p.m[0] - 4.5) * D * 1.05, cy = 0.1 - (p.m[1] - 2.5) * D * 1.05 + (1 - e) * 0.5 - g + wob; for (const [i, j] of p.c) { const x = (i - p.m[0]) * D, y = -(j - p.m[1]) * D; st.box(place([cx + x * Math.cos(rad) - y * Math.sin(rad), cy + x * Math.sin(rad) + y * Math.cos(rad), z + (k % 3) * 0.015], 0, 0, spin), [D * 1.001, D * 1.001, 0.10], { c: C, own: 0.55, a: e, bev: 0.004 }); } });
+    KEYS.forEach((id, k) => { const e = back(S.lin('tet1.seven', 0.5, 1.0 + k * 0.16)), f = clamp((t - lie - k * 0.06) / 0.5); if (e <= 0 || f >= 1) return; const c = SHAPE[id], w = Math.max(...c.map((q) => q[0])) + 1, col = k < 4 ? k : k - 4, x0 = k < 4 ? -1.14 + col * 0.76 : -0.76 + col * 0.76, y0 = k < 4 ? 0.42 : -0.32; for (const [i, j] of c) st.box([x0 + (i - (w - 1) / 2) * 0.17, y0 - (j - 0.5) * 0.17 - f * f * 1.6, z], [0.166 * e, 0.166 * e, 0.10], { c: HUE[id], own: 0.7, a: 1 - f, bev: 0.008 }); });
+    const n1 = S.win('tet1.puzzle', 'tet1.seven', 0.5, 0.3), n2 = S.win(sev + 0.9, lie, 0.4, 0.3); ink.label(L('12 pieces\nof 5 squares', '12 Teile aus\n5 Quadraten'), 84, 620, { size: 50, color: INK.white, alpha: n1 }); ink.label(L('7 pieces\nof 4 squares', '7 Teile aus\n4 Quadraten'), 84, 620, { size: 50, color: INK.white, alpha: n2 });
+  }
 
   draw(S, st, ink) {
     const { t, L } = S, T = (n, o = 0) => S.M(n) + o, table = T('tet2.table'), lamp = S.k('tet2.table', 0.9, -0.4) * S.out * (1 - S.k('tet2.you', 0.8, -0.2)), up = S.k('tet2.table', 1.4, -0.2) * (1 - S.k('tet2.you', 1.0, -0.2)) * S.out, term = S.on('tet1.term', -0.1) && t < T('tet2.you');
     const cam = cams(t, HOME, [{ t: T('tet1.lie'), move: 1.4, dist: 4.7 }, { t: T('tet1.brack', -0.3), move: 2.0, at: [0.12, -0.68, 0], dist: 2.1, yaw: -8 }, { t: table - 0.5, move: 1.7, at: [0, -0.08, 0.1], yaw: -20, pitch: 9, dist: 5.6 }, { t: T('tet2.step', -0.3), move: 1.8, at: [0.05, -0.30, 0.1], yaw: 14, pitch: 8, dist: 5.4 }, { t: T('tet2.ask', -0.2), move: 1.6, at: [0.05, -0.72, 0.1], yaw: -10, pitch: 8, dist: 4.0 }, { t: T('tet2.all', -0.3), move: 1.7, at: [0, -0.05, 0.1], yaw: 16, pitch: 8, dist: 5.6 }, { t: T('tet2.you', -0.4), move: 1.2, ...HOME }]);
     st.begin(S.cam(cam), { lamp, floor: -1.62, focus: [0, -0.2, 0.3], reach: 3.6 });
     // ---------- as we know it, then as it was ----------
-    const flip = t < T('tet2.you') ? S.k('tet1.term', 0.35, -0.2) : 0, cut = T('tet1.lie', 0.9), tt = t < T('tet2.you') ? Math.min(t, cut) + Math.max(0, t - T('tet1.term')) * 0.8 : t, tex = term ? this.text(tt, S) : this.colour(tt), q = S.on('tet1.lie') && !term ? S.k('tet1.lie', 0.4, 0.9) : 0; st.glow = { p: [0, 0, 0.1], s: [3.2, 2.4], c: term ? [0.03, 0.14, 0.07] : [0.09, 0.10, 0.16] };
-    const g = flip > 0 && flip < 1 ? 0.25 + 0.75 * Math.abs(2 * flip - 1) : 1; if (up < 0.99) st.card(tex, [0, 0, -up * 0.6], 3.2, 2.4, { scan: term ? 0.8 : 0.4, a: 1 - smooth(up * 1.4), c: [g * (1 - 0.35 * q), g * (1 - 0.35 * q), g * (1 - 0.35 * q)] }); if (up < 0.01) return;
+    const flip = t < T('tet2.you') ? S.k('tet1.term', 0.35, -0.2) : 0, cut = T('tet1.lie', 0.9), tt = t < T('tet2.you') ? Math.min(t, cut) + Math.max(0, t - T('tet1.term')) * 0.8 : t, tex = term ? this.text(tt - S.ch.t, S) : this.colour(tt - S.ch.t), q = S.on('tet1.lie') && !term ? S.k('tet1.lie', 0.4, 0.9) : 0; st.glow = { p: [0, 0, 0.1], s: [3.2, 2.4], c: term ? [0.03, 0.14, 0.07] : [0.09, 0.10, 0.16] };
+    const dim = S.win('tet1.puzzle', T('tet1.lie', 0.3), 0.8, 0.7), g = flip > 0 && flip < 1 ? 0.25 + 0.75 * Math.abs(2 * flip - 1) : 1; if (up < 0.99) st.card(tex, [0, 0, -up * 0.6], 3.2, 2.4, { scan: term ? 0.8 : 0.4, a: 1 - smooth(up * 1.4), c: [1, 1, 1].map(() => g * (1 - 0.35 * q) * (1 - 0.86 * dim)) }); if (up < 0.01) { this.desk(S, st, ink); return; }
 
     // ---------- the table: every cell is a tile that says 0 or 1 ----------
     const D = 0.128, X = (i) => (i - 4.5) * D * 1.04, Y = (j) => 1.18 - j * D * 1.04, digits = print(st, 'digits', 256, 128, (c) => { c.fillStyle = '#f4f3ee'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; c.fillRect(128, 0, 128, 128); c.font = '600 92px "Plex Mono"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#a9b0bd'; c.fillText('0', 64, 70); c.fillStyle = '#10131a'; c.fillText('1', 192, 70); });

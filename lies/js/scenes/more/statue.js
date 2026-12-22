@@ -1,0 +1,44 @@
+// 1993, once more: a monster made of clay on a turntable, eight photographs, and a flat picture that is swapped.
+import { INK, COL, cams, HOME, clamp, lerp, smooth, easeInOut, back, print, place, mix3 } from '../../kit.js';
+import { Shape } from '../../gfx/little.js';
+import { figure, pictures, SW, SH, SCALE } from '../clay.js';
+import { at, STOP, PACE } from '../dungeon.js';
+
+const FLOOR = -1.5, TOP = -1.12, BIG = 1.22, PW = SW / SCALE * BIG, PH = SH / SCALE * BIG, GUARD = { guard: true }, ROW = (i) => [-0.98 + i * 0.425, 0.98 - 0.0 * i, -0.75], CAMERA = [1.72, -0.42, 1.15];
+
+export class Statue {
+  constructor(st, P, game) {
+    this.st = st; this.g = game; this.mesh = [0, 1].map((p) => st.makeMesh(figure(p).v)); const disc = (r, h, c, c2) => st.makeMesh(new Shape().lathe([0, 0, 0], [[r, -h, c], [r, 0, c2], [0.001, 0, c2]], 40).v); this.plate = disc(0.62, 0.07, [0.30, 0.31, 0.36], [0.82, 0.83, 0.85]); this.base = disc(0.74, 0.31, [0.55, 0.40, 0.27], [0.66, 0.50, 0.34]); this.lens = st.makeMesh(new Shape().lathe([0, 0, 0], [[0.10, 0, [0.12, 0.12, 0.14]], [0.10, 0.10, [0.22, 0.22, 0.25]], [0.115, 0.13, [0.10, 0.10, 0.12]], [0.085, 0.13, [0.25, 0.35, 0.55]], [0.001, 0.11]], 20).v);
+    this.cut = pictures().map((q, p) => q.map((k, i) => st.image(`monster ${p} ${i}`, SW, SH, k.d)));
+  }
+  photo(i) { return print(this.st, `photo ${i}`, 220, 250, (c) => { c.fillStyle = '#fbfaf6'; c.fillRect(0, 0, 220, 250); const g = c.createLinearGradient(0, 14, 0, 210); g.addColorStop(0, '#8fa9c4'); g.addColorStop(1, '#c8d3dd'); c.fillStyle = g; c.fillRect(14, 14, 192, 192); const k = pictures()[0][i], t = Object.assign(document.createElement('canvas'), { width: SW, height: SH }); t.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(k.d), SW, SH), 0, 0); c.imageSmoothingEnabled = false; c.drawImage(t, 17, 17, 186, 186); c.fillStyle = '#15181f'; c.font = '600 28px "Plex Mono"'; c.textAlign = 'center'; c.fillText(String(i + 1), 110, 239); }); }
+  // the game: one walks on until something comes out of the dark; later it walks ahead and turns round now and then
+  game(S) {
+    const { t } = S, a = S.M('doom3.back') + 1.3, s0 = this.g.s(S.first), v = STOP + (a - S.first.t1 + 0.8) * PACE, s1 = v + 30, n = S.M('doom3.next') - 0.6; let s = t < a ? s0 : v + 30 * (1 - Math.exp(-(t - a) * 3)), m = s1 + Math.max(105, 400 - 62 * Math.max(0, t - a + 0.6)), turn = 0; if (t > n) { const u = (t - n) / 5.2 + 0.02, f = u % 1, w = (x) => smooth(clamp(x / 0.10)); s = s1 + 4 * Math.sin(t * 0.8); m = s1 + 172 - 66 * Math.cos(u * 6.2832); turn = Math.PI * (w(f) - w(f - 0.5) + (f > 0.98 ? 0 : 0)); }
+    const p = at(m), q = at(m - 12), moving = m > s1 + 106 || t > n; return { s, m: [p[0], p[1], { ...GUARD, step: moving ? Math.floor(t * 3.4) : 0 }, Math.atan2(q[1] - p[1], q[0] - p[0]) + turn] };
+  }
+  pic(S) { const g = this.game(S); this.g.view(this.g.eye(g.s, S.t), S.t, 1e9, true, [g.m]); return this.g.tex; }
+  draw(S, st, ink) {
+    const { t, L } = S, T = (n, o = 0) => S.M(n) + o, lamp = S.lamp(), lie = T('doom3.lie'), ph = T('doom3.photo'), eight = T('doom3.eight'), flat = T('doom3.flat'), turn = T('doom3.turn'), swap = T('doom3.swap'), card = T('doom3.card'), next = T('doom3.next');
+    const cam = cams(t, HOME, [{ t: lie, move: 1.9, at: [0.25, -0.38, 0.1], yaw: -16, pitch: 9, dist: 4.9 }, { t: ph - 0.2, move: 1.8, at: [0.38, -0.18, 0.1], yaw: 6, pitch: 9, dist: 5.8 }, { t: flat - 0.3, move: 1.5, at: [0.38, -0.22, 0.1], yaw: -34, pitch: 9, dist: 5.6 }, { t: flat + 1.2, move: 2.4, yaw: 30, ease: easeInOut }, { t: turn - 0.1, move: 1.5, yaw: 0, pitch: 7 }, { t: card, move: 3, yaw: -9, dist: 5.2 }, { t: next - 0.5, move: 1.4, ...HOME }]);
+    st.begin(S.cam(cam), { lamp, floor: FLOOR, focus: [0.3, -0.8, 0.2], reach: 3.6 }); st.glow = { p: [0, 0, 0.1], s: [3.2, 2.4], c: [0.12, 0.09, 0.07] };
+    const m = S.k(lie, 1.0, 0) * (1 - S.k(next, 0.8, -0.5)); if (m < 1) { st.card(this.pic(S), [0, 0, -m * 1.5], 3.2, 2.4, { scan: 1 - 0.4 * lamp, a: 1 - m }); } if (m <= 0) return;
+
+    // ---------- turntable, figure, camera: eight clicks ----------
+    const CLICK = (Math.min(flat - 0.6, eight + 2.4) - ph - 0.35) / 8, tc = (i) => ph + 0.35 + i * CLICK, n = clamp(Math.floor((t - tc(0)) / CLICK) + 1, 0, 8), side = S.k(flat, 1.1, -0.2), go = t < tc(0) ? 0 : n - 1 + easeInOut(clamp((t - tc(n - 1) - 0.12) / (CLICK - 0.18))); let yaw = Math.min(go, 8) * 45;
+    if (t > flat) yaw = 360 + 0; if (t > turn) { const w = [turn + 0.1, swap + 0.05, swap + 0.65, swap + 1.25]; yaw = 360 + 0; const to = [[turn + 0.1, 45 * 8], [swap - 0.1, 360], [swap + 0.60, 90], [swap + 1.15, 90]]; let y = 0; y += 360 * easeInOut(clamp((t - turn - 0.1) / Math.max(1, swap - turn - 0.4))); if (t > swap + 0.45) y += 90 * easeInOut((t - swap - 0.45) / 0.35); if (t > swap + 1.05) y += 90 * easeInOut((t - swap - 1.05) / 0.35); if (t > card) y += (t - card) * 150; yaw = 360 + y; }
+    const cx = lerp(0.42, -0.30, side), step = 0, P0 = [cx, TOP, 0]; st.mesh(this.base, place([cx, TOP - 0.07, 0]), { c: [1, 1, 1, m], glass: m < 1 }); st.mesh(this.plate, place([cx, TOP, 0], yaw), { c: [1, 1, 1, m], glass: m < 1 }); const mm = [...place([cx, TOP, 0], yaw)]; for (let i = 0; i < 12; i++) mm[i] *= BIG; st.mesh(this.mesh[step], mm, { c: [1.3, 1.24, 1.2, m], glass: m < 0.99 });
+    ink.label(L('clay', 'Ton'), ...((p) => [p[0], p[1]])(st.at([cx, TOP - 0.20, 0.74])), { size: 50, align: 'center', base: 'middle', alpha: Math.max(S.win(lie + 0.9, ph, 0.4, 0.3), S.win(flat + 0.6, next - 0.6, 0.4, 0.3)), plate: true });
+    const cb = S.k(ph, 0.8, -0.7) * (1 - S.k(flat, 0.6, -0.5)); if (cb > 0) { const q = CAMERA, dx = 0.42 - q[0], dz = -q[2], a = Math.atan2(dx, dz) * 57.2958, y = q[1] - (1 - cb) * 0.6, F = (o, h, d) => { const e = a * Math.PI / 180; return [q[0] + Math.cos(e) * o + Math.sin(e) * d, y + h, q[2] - Math.sin(e) * o + Math.cos(e) * d]; }, B = (o, h, d, s, c, z = {}) => st.box(place(F(o, h, d), a), s, { c, a: cb, bev: 0.012, ...z }); B(0, 0, 0, [0.42, 0.28, 0.20], [0.14, 0.14, 0.16]); B(0, 0.17, 0, [0.16, 0.08, 0.14], [0.30, 0.31, 0.35]); B(0, 0.02, 0.0, [0.425, 0.09, 0.205], [0.55, 0.36, 0.24]); st.mesh(this.lens, (() => { const e = place(F(0, -0.01, 0.10), a, 90); return e; })(), { c: [1, 1, 1, cb], glass: cb < 1 }); for (const o of [-1, 0, 1]) st.rod(F(0, -0.14, 0), [q[0] + o * 0.28, FLOOR, q[2] + (o ? 0.16 : -0.24)], 0.018, { c: [0.25, 0.26, 0.30], a: cb }); const fl = n > 0 ? 1 - clamp((t - tc(n - 1)) / 0.16) : 0; B(0.27, 0.16, 0.02, [0.13, 0.13, 0.10], fl > 0 ? [1, 1, 1] : [0.82, 0.83, 0.86], { own: fl }); if (fl > 0 && t < flat) { const p = st.at(F(0.27, 0.16, 0.1)); ink.circle(p[0], p[1], 150 * (0.4 + fl), { fill: 'rgba(255,255,255,0.8)', alpha: fl * 0.8 }); } }
+
+    // ---------- the photographs ----------
+    const cy = cam.yaw, idx = ((Math.round((yaw - cy) / 45) % 8) + 8) % 8, inGame = S.k(flat, 0.8, 0.1), out = 1 - S.k(next, 0.6, -0.6); for (let i = 0; i < 8; i++) { const u = (t - tc(i)) / 0.55; if (u <= 0) continue; const k = easeInOut(clamp(u)), A = [CAMERA[0] - 0.2, CAMERA[1], CAMERA[2] - 0.2], B = ROW(i), hot = inGame > 0.5 && i === idx ? 1 : 0, s = lerp(0.12, 0.385, k) * (1 + 0.12 * hot); st.box(place([lerp(A[0], B[0], k), lerp(A[1], B[1], k) + 0.4 * k * (1 - k), lerp(A[2], B[2], k) + hot * 0.12], (1 - k) * 240 + cy * 0.6), [s, s * 250 / 220, 0.012], { tex: this.photo(i), face: 1, c: hot ? [1.0, 0.93, 0.60] : [1, 1, 1], back: [0.95, 0.95, 0.93], own: 0.12 + 0.2 * hot, a: out }); }
+    ink.label(L('up to 8 sides', 'bis zu\n8 Seiten'), 84, 560, { size: 78, big: true, alpha: S.win(eight, flat - 0.1, 0.4, 0.3), color: INK.red });
+
+    // ---------- what is in the game: a piece of cardboard that always turns to the viewer ----------
+    if (inGame > 0) {
+      const X = 1.16, y = TOP - 0.12, lk = back(clamp((t - flat - 0.1) / 0.6)) * out; st.box([X, (FLOOR + y) / 2, 0.1], [0.9, y - FLOOR, 0.7], { c: [0.36, 0.33, 0.32], a: inGame * out, bev: 0.02 }); st.box(place([X, y + PH / 2 * lk - 3 / SCALE * BIG, 0.1], cy), [PW * lk, PH * lk, 0.012], { tex: this.cut[step][idx], face: 5, own: 0.30, a: out }); ink.label(L('in the game', 'im Spiel'), ...((p) => [p[0], p[1]])(st.at([X, TOP - 0.24, 0.46])), { size: 50, align: 'center', base: 'middle', alpha: S.win(flat + 0.6, next - 0.6, 0.4, 0.3), plate: true });
+      ink.label(L('flat, and always\nfacing you', 'flach und dir\nimmer zugewandt'), 84, 560, { size: 50, alpha: S.win(flat + 0.5, turn, 0.4, 0.3) }); const w = t < swap ? L('swap the picture', 'Bild tauschen') : t < swap + 0.62 ? L('front', 'vorn') : t < swap + 1.22 ? L('side', 'Seite') : L('back', 'hinten'); ink.label(w, 84, 560, { size: t < swap ? 60 : 96, big: true, alpha: S.win(turn, card, 0.3, 0.3), color: INK.red }); ink.label(L('8 photos\n= one body', '8 Fotos\n= ein Körper'), 84, 560, { size: 60, big: true, alpha: S.win(card + 0.2, next - 0.6, 0.4, 0.3), color: INK.blue });
+    }
+  }
+}

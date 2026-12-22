@@ -8,4 +8,16 @@ import { DungeonFilm } from './dungeon.js';
 import { Meadow } from './meadow.js';
 import { City } from './city.js';
 import { Today } from './today.js';
+import { Paddle } from './more/paddle.js';
+import { Foil } from './more/foil.js';
+import { Clock } from './more/clock.js';
+import { Dream } from './more/dream.js';
+import { List } from './more/list.js';
+import { Chip } from './more/chip.js';
+import { Statue } from './more/statue.js';
+import { Eyes } from './more/eyes.js';
+import { Brakes } from './more/brakes.js';
+import { Memory } from './more/memory.js';
 export const SCENES = [Pong, Invaders, Pacman, Tetris, Runner, Kart, DungeonFilm, Meadow, City, Today];
+// the second halves of the chapters
+export const MORE = [Paddle, Foil, Clock, Dream, List, Chip, Statue, Eyes, Brakes, Memory];

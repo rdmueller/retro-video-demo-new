@@ -3,7 +3,7 @@ import { INK, COL, cams, HOME, clamp, lerp, smooth, easeInOut, place, mix3, back
 import { Little, Shape, at } from '../gfx/little.js';
 import { m4, v3, hash, noise2 } from '../../../resolution/js/math.js';
 
-const HALT = 11.0, R = 27, POND = [-8, 9, 5.2], HILL = [11, -10, 10, 6.4], TOWER = [-11, -11], sm = (a, b, x) => smooth((x - a) / (b - a));
+export const HALT = 11.0; const R = 27, POND = [-8, 9, 5.2], HILL = [11, -10, 10, 6.4], TOWER = [-11, -11], sm = (a, b, x) => smooth((x - a) / (b - a));
 export const ground = (x, z) => { let y = 0.9 * noise2(x * 0.07 + 3, z * 0.07 + 8, 5) + 0.5; const h = Math.hypot(x - HILL[0], z - HILL[1]); y += HILL[3] * (1 - sm(3.2, HILL[2], h)); y = lerp(y, 0.6, 1 - sm(4.5, 8, Math.hypot(x - TOWER[0], z - TOWER[1]))); const p = Math.hypot(x - POND[0], z - POND[1]); y = lerp(-1.5, y, sm(POND[2] - 1.6, POND[2] + 1.2, p)); return y; };
 // the way of the girl: a loop between the trees, over the hill and past the tower
 const WAY = [[4, 14], [-1, 7], [-2, 1], [-6, -4], [-4, -10], [2, -12], [8, -9], [13, -7], [15, 0], [11, 7]], cr = (a, b, c, d, u) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u), P = [], LEN = [0]; WAY.forEach((_, i) => { const w = [-1, 0, 1, 2].map((k) => WAY[(i + k + WAY.length) % WAY.length]); for (let k = 0; k < 24; k++) P.push([cr(...w.map((q) => q[0]), k / 24), cr(...w.map((q) => q[1]), k / 24)]); }); for (let i = 1; i <= P.length; i++) LEN.push(LEN[i - 1] + Math.hypot(P[i % P.length][0] - P[i - 1][0], P[i % P.length][1] - P[i - 1][1]));
@@ -21,7 +21,7 @@ function girl(st) {
   const S = (f) => { const s = new Shape(); f(s); return st.makeMesh(s.v); };
   return { body: S((s) => s.blob([0, 0.86, 0], [0.30, 0.34, 0.24], YEL, 8, 5).blob([0, 0.64, 0], [0.29, 0.20, 0.25], DARK, 8, 4).blob([0, 1.14, 0.02], [0.25, 0.09, 0.23], REDC, 8, 4)), head: S((s) => { s.blob([0, 0, 0], [0.31, 0.30, 0.30], (u) => (u[2] > 0.25 && u[1] < 0.42 && u[1] > -0.95 ? SKIN : BLUE), 12, 8); s.blob([0, 0.06, -0.02], [0.35, 0.29, 0.34], BLUE, 10, 5).v.length; s.blob([0, -0.05, 0.13], [0.255, 0.21, 0.21], SKIN, 10, 6); for (const q of [-1, 1]) s.blob([q * 0.085, -0.02, 0.325], [0.034, 0.055, 0.02], [0.08, 0.08, 0.12], 6, 4); s.blob([0, -0.09, 0.35], [0.045, 0.04, 0.045], [1, 0.70, 0.54], 6, 4); }), arm: S((s) => s.blob([0, -0.16, 0], [0.09, 0.19, 0.09], YEL, 6, 4).blob([0, -0.38, 0], [0.10, 0.10, 0.10], [1, 1, 1], 6, 4)), leg: S((s) => s.blob([0, -0.17, 0], [0.11, 0.20, 0.11], DARK, 6, 4).blob([0, -0.40, 0.05], [0.12, 0.09, 0.19], [0.55, 0.26, 0.14], 6, 4)), tail: S((s) => { for (let k = 0; k < 4; k++) s.blob([0, 0, -0.16 * k - 0.1], [0.13 - k * 0.012, 0.045, 0.11], REDC, 6, 3); }) };
 }
-const mul = m4.mul, rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }, tr = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+export const mul = m4.mul; const rx = (a) => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }, tr = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
 
 export class Meadow {
   constructor(st, P) {
@@ -42,23 +42,29 @@ export class Meadow {
   }
   // everything that moves, as a function of the time
   hero(t) { const s = 7 + t * 5.0, p = way(s), q = way(s + 0.7), yaw = Math.atan2(q[0] - p[0], q[1] - p[1]), jump = Math.max(0, Math.sin((t * 0.62) * 6.28319 / 2.2) - 0.72) / 0.28; return { s, p: [p[0], ground(...p) + 1.7 * Math.sin(jump * Math.PI / 2), p[1]], yaw, ph: s * 2.4, air: jump }; }
-  limbs(h, hold) { const a = Math.sin(h.ph) * (hold ? 0.15 : 0.95), M = mul(at(...h.p, h.yaw, 1.15), tr(0, 0.05 + 0.05 * Math.abs(Math.cos(h.ph)), 0)), g = this.g; return [[g.body, M], [g.head, mul(M, tr(0, 1.42, 0.02))], [g.arm, mul(M, mul(tr(-0.32, 1.06, 0), rx(h.air ? -2.6 : a)))], [g.arm, mul(M, mul(tr(0.32, 1.06, 0), rx(h.air ? -2.6 : -a)))], [g.leg, mul(M, mul(tr(-0.13, 0.52, 0), rx(-a)))], [g.leg, mul(M, mul(tr(0.13, 0.52, 0), rx(a)))], [g.tail, mul(M, mul(tr(0, 1.16, -0.18), rx(-0.35 + 0.15 * Math.sin(h.ph * 0.5))))]]; }
+  limbs(h, hold = 0) { const a = Math.sin(h.ph) * lerp(0.95, 0.15, +hold), M = mul(at(...h.p, h.yaw, 1.15), tr(0, 0.05 + 0.05 * Math.abs(Math.cos(h.ph)), 0)), g = this.g; return [[g.body, M], [g.head, mul(M, tr(0, 1.42, 0.02))], [g.arm, mul(M, mul(tr(-0.32, 1.06, 0), rx(h.air ? -2.6 : a)))], [g.arm, mul(M, mul(tr(0.32, 1.06, 0), rx(h.air ? -2.6 : -a)))], [g.leg, mul(M, mul(tr(-0.13, 0.52, 0), rx(-a)))], [g.leg, mul(M, mul(tr(0.13, 0.52, 0), rx(a)))], [g.tail, mul(M, mul(tr(0, 1.16, -0.18), rx(-0.35 + 0.15 * Math.sin(h.ph * 0.5))))]]; }
   roll(t) { const h = 7 + t * 5.0 + 8.5, p = way(h); return [p[0], p[1], 1.1]; }
   balls(t) { return [...BALLS]; }
   // the camera of the game follows with a rope of seven metres
   eye(t) { const h = this.hero(t), b = way(h.s - 6.4), a = way(h.s + 3.5), g = 0.55 * Math.sin(t * 0.33), d = [b[0] - h.p[0], b[1] - h.p[2]], c = Math.cos(g), s = Math.sin(g), e = [h.p[0] + (d[0] * c - d[1] * s) * 1.15, 0, h.p[2] + (d[0] * s + d[1] * c) * 1.15]; e[1] = Math.max(ground(e[0], e[2]) + 2.2, ground(h.p[0], h.p[2]) + 3.0); return { eye: e, at: [lerp(h.p[0], a[0], 0.25), ground(h.p[0], h.p[2]) + 1.5, lerp(h.p[2], a[1], 0.25)], fov: 50 }; }
   // cards: place, size, drawing; the yaw comes from whoever looks
   cards(t) { return [...TREES.map(([x, z], i) => ({ x, z, w: 2.3 + 0.35 * hash(i, 2), h: 1, tex: this.tree })), ...this.balls(t).map(([x, z, r]) => ({ x, z, w: r, ball: true, tex: this.ball }))]; }
-  shot(t, cam, name = 'meadow') {
+  shot(t, cam, name = 'meadow', hold = 0, extra = null) {
     const G = this.L, h = this.hero(t); G.begin(name, 320, 240, { near: 0.3, far: 260, ...cam }, { sun: [-0.5, 0.8, 0.4], amb: [0.62, 0.64, 0.72], dir: [0.55, 0.52, 0.42], fog: [0.70, 0.84, 0.97], fogR: [26, 150], top: [0.20, 0.46, 0.94], low: [0.60, 0.80, 0.98], clouds: 0.9, bits: 0.9 }); const I = at(0, 0, 0);
-    G.mesh(this.far, I); G.mesh(this.land, I, { tex: this.grass }); G.mesh(this.tower, I, { tex: this.brick }); G.mesh(this.wood, I); for (const [m, M] of this.limbs(h)) G.mesh(m, M);
+    G.mesh(this.far, I); G.mesh(this.land, I, { tex: this.grass }); G.mesh(this.tower, I, { tex: this.brick }); G.mesh(this.wood, I); if (hold !== null) for (const [m, M] of this.limbs(h, hold)) G.mesh(m, M); if (extra) extra(G);
     const L = this.cards(t).map((c) => ({ ...c, d: Math.hypot(c.x - cam.eye[0], c.z - cam.eye[2]) })).sort((a, b) => b.d - a.d); for (const c of L) if (c.d > 1.4) G.mesh(this.quad, at(c.x, ground(c.x, c.z) - 0.06, c.z, Math.atan2(cam.eye[0] - c.x, cam.eye[2] - c.z), c.w), { tex: c.tex, c: [1.05, 1.05, 1.05] });
-    G.mesh(this.water, I, { gloss: true }); for (const [x, z, r] of [[h.p[0], h.p[2], 0.5], ...L.filter((c) => c.ball).map((c) => [c.x, c.z, c.w * 0.8]), ...L.filter((c) => !c.ball).map((c) => [c.x, c.z, c.w * 0.45])]) G.mesh(this.shade, at(x, ground(x, z) + 0.07, z, 0, r), { gloss: true }); return G.end();
+    G.mesh(this.water, I, { gloss: true }); for (const [x, z, r] of [...(hold === null ? [] : [[h.p[0], h.p[2], 0.5]]), ...L.filter((c) => c.ball).map((c) => [c.x, c.z, c.w * 0.8]), ...L.filter((c) => !c.ball).map((c) => [c.x, c.z, c.w * 0.45])]) G.mesh(this.shade, at(x, ground(x, z) + 0.07, z, 0, r), { gloss: true }); return G.end();
   }
   // the game stands still while it is explained, in both languages at the same place
   now(S, t) { const stop = S.M('sm641.lie') + 0.5; return HALT + Math.min(0, t - stop) + Math.max(0, t - S.t1 + 0.8); }
-  pic(t, S) { const n = S && S.ch.id === 'sm64' ? this.now(S, S.t) : t; return this.shot(n, this.eye(n)); }
+  pic(t, S) { const n = S && S.ch.id === 'sm64' ? this.now(S, S.t) : S && t > S.M('ch.sm64') ? HALT + t - S.M('ch.gta') + 30 : t; return this.shot(n, this.eye(n)); }
 
+  // the meadow as a model: D puts it on the table, the cards turn to the point e
+  model(D, tt, h, e, dio, hold) {
+    const st = this.st, K = 0.062, I = D, w = (p) => m4.point(D, p); st.mesh(this.land, I, { tex: this.grass }); st.mesh(this.edge, I); st.mesh(this.tower, I, { tex: this.brick }); st.mesh(this.wood, I); st.mesh(this.water, I, { glass: true, shade: false }); for (const [m, M] of this.limbs(h, hold)) st.mesh(m, mul(D, M));
+      // cardboard with a back and a foot, turned to the little camera
+      for (const c of this.cards(tt)) { const yaw = Math.atan2(e[0] - c.x, e[2] - c.z) * 57.29578, p = w([c.x, ground(c.x, c.z) + c.w - 0.05, c.z]), s = c.w * 2 * K * dio, M = place(p, yaw), b = (u, v, d) => m4.point(M, [u, v, d]); st.box(M, [s, s, 0.004], { tex: c.tex, face: 4, own: 0.25 }); for (let q = 1; q < 5; q++) st.box(place(b(0, 0, -0.005 * q), yaw), [s, s, 0.004], { tex: this.board(c.ball), face: 4, own: 0.1 }); st.box(place(b(0, -s * 0.42, -0.045), yaw), [0.012, s * 0.18, 0.06], { c: [0.70, 0.54, 0.36] }); }
+  }
   draw(S, st, ink) {
     const { t, L } = S, T = (n, o = 0) => S.M(n) + o, lamp = S.k('sm641.lie', 0.9, 0.2) * S.out, tri = T('sm642.tri'), turn = T('sm642.turn'), walk = T('sm642.walk'), out = T('sm642.out'), see = T('sm642.see'), stop = T('sm641.lie', 0.5), tt = this.now(S, t);
     const dio = S.k(turn, 1.1, 0.1) * S.out, show = S.k(tri, 0.9, -0.4) * (1 - S.k(turn, 0.6, -0.1)), gone = S.k(tri, 0.8, -0.5) * S.out;
@@ -82,13 +88,11 @@ export class Meadow {
     }
     // ---------- the meadow on the table ----------
     if (dio > 0) {
-      const K = 0.062, Y = -1.30, D = mul(place([0, Y - (1 - dio) * 0.6, 0.55], 0), [K * dio, 0, 0, 0, 0, K * dio, 0, 0, 0, 0, K * dio, 0, 0, 0, 0, 1]), I = D, w = (p) => m4.point(D, p); st.mesh(this.land, I, { tex: this.grass }); st.mesh(this.edge, I); st.mesh(this.tower, I, { tex: this.brick }); st.mesh(this.wood, I); st.mesh(this.water, I, { glass: true, shade: false }); for (const [m, M] of this.limbs(h, true)) st.mesh(m, mul(D, M));
-      // cardboard with a back and a foot, turned to the little camera
-      for (const c of this.cards(tt)) { const yaw = Math.atan2(eye.eye[0] - c.x, eye.eye[2] - c.z) * 57.29578, p = w([c.x, ground(c.x, c.z) + c.w - 0.05, c.z]), s = c.w * 2 * K * dio, M = place(p, yaw), b = (u, v, d) => m4.point(M, [u, v, d]); st.box(M, [s, s, 0.004], { tex: c.tex, face: 4, own: 0.25 }); for (let q = 1; q < 5; q++) st.box(place(b(0, 0, -0.005 * q), yaw), [s, s, 0.004], { tex: this.board(c.ball), face: 4, own: 0.1 }); st.box(place(b(0, -s * 0.42, -0.045), yaw), [0.012, s * 0.18, 0.06], { c: [0.70, 0.54, 0.36] }); }
+      const K = 0.062, Y = -1.30, D = mul(place([0, Y - (1 - dio) * 0.6, 0.55], 0), [K * dio, 0, 0, 0, 0, K * dio, 0, 0, 0, 0, K * dio, 0, 0, 0, 0, 1]), w = (p) => m4.point(D, p); this.model(D, tt, h, eye.eye, dio, true);
       // the camera of the game, and its view
       const ce = w(eye.eye), ca = w(eye.at), d = v3.norm(v3.sub(ca, ce)), yaw = Math.atan2(d[0], d[2]) * 57.29578, pitch = -Math.asin(d[1]) * 57.29578, C = place(ce, yaw, pitch), c = (x, y, z) => m4.point(C, [x, y, z]), cp = dio * (S.out); st.box(C, [0.13 * cp, 0.11 * cp, 0.17 * cp], { c: COL.dark, bev: 0.01 }); st.box(place(c(0, 0, 0.11), yaw, pitch), [0.07 * cp, 0.07 * cp, 0.06 * cp], { c: COL.red, own: 0.3, bev: 0.006 }); for (const q of [-0.035, 0.045]) st.box(place(c(0, 0.09, q), yaw, pitch), [0.03, 0.08 * cp, 0.08 * cp], { c: [0.2, 0.21, 0.26], bev: 0.01 }); const gy = w([eye.eye[0], ground(eye.eye[0], eye.eye[2]), eye.eye[2]]); for (const q of [0, 2.09, 4.19]) st.rod(ce, [gy[0] + Math.sin(q) * 0.09, gy[1], gy[2] + Math.cos(q) * 0.09], 0.010, { c: COL.dark, own: 0.1 });
       const sight = S.win(turn, S.t1 - 0.9, 0.6, 0.3); for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) st.rod(c(0, 0, 0.14), c(u * 0.40, v * 0.30, 1.0), 0.006, { c: COL.red, own: 0.7, a: sight * 0.7 });
-      const say = (s, a, k = INK.text) => ink.label(s, 84, 560, { size: 50, alpha: a, color: k }); say(L('they always face\nthe camera', 'immer zur\nKamera gedreht'), S.win(turn, walk, 0.4, 0.2)); say(L('walk around them:\nthey turn with you', 'geh herum: sie\ndrehen sich mit'), S.win(walk, out, 0.3, 0.3), INK.blue); say(L('seen from the\nside: cardboard', 'von der Seite:\nPappe'), S.win(see, S.t1 - 0.9, 0.4, 0.3), INK.red);
+      const say = (s, a, k = INK.text) => ink.label(s, 84, 560, { size: 50, alpha: a, color: k }); say(L('they always face\nthe camera', 'immer zur\nKamera gedreht'), S.win(turn, walk, 0.4, 0.2)); say(L('walk around them:\nthey turn with you', 'geh herum: sie\ndrehen sich mit'), S.win(walk, out, 0.3, 0.3), INK.blue); say(L('seen from\nthe side:\ncardboard', 'von der Seite:\nPappe'), S.win(see, S.t1 - 0.9, 0.4, 0.3), INK.red);
     }
   }
   // the back of a card: the same outline in grey board

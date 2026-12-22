@@ -14,7 +14,7 @@ export function buildTimeline(lang) {
     takes.push({ id: take.id, ch: take.ch, start: t, dur: e.dur, segs: e.segs, lufs: e.lufs }); t += e.dur;
   }
   const duration = t + OUTRO; marks.end = t; marks.duration = duration;
-  const chapters = CHAPTERS.map((c, n) => { const first = takes.find((k) => k.ch === c.id), start = n ? first.start - LEAD : 0; marks[`ch.${c.id}`] = start; return { id: c.id, n, year: c.year, name: c[lang], lie: c.lie?.[lang], label: c.year ? `${c.year} ${c[lang]}` : c[lang], t: start, speech: first.start }; });
+  const chapters = CHAPTERS.map((c, n) => { const first = takes.find((k) => k.ch === c.id), start = n ? first.start - LEAD : 0; marks[`ch.${c.id}`] = start; return { id: c.id, n, year: c.year, name: c[lang], lie: c.lie?.[lang], also: c.also?.[lang], label: c.year ? `${c.year} ${c[lang]}` : c[lang], t: start, speech: first.start }; });
   chapters.forEach((c, i) => { c.end = chapters[i + 1]?.t ?? duration; });
   const anchors = [0]; for (const k of takes) anchors.push(k.start, k.start + k.dur); anchors.push(duration);
   return { lang, marks, takes, subs, chapters, duration, anchors };

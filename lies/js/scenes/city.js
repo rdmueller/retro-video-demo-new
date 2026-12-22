@@ -3,7 +3,7 @@ import { INK, COL, cams, HOME, clamp, lerp, smooth, easeInOut, place, mix3, prin
 import { Little, Shape, at } from '../gfx/little.js';
 import { m4, v3, hash } from '../../../resolution/js/math.js';
 
-const T = 44, HALF = 5.6, WALK = 2.2, KINDS = 18, LANE = 2.7;                       // a block with its streets, half a street, the pavement
+export const T = 44; const HALF = 5.6, WALK = 2.2, KINDS = 18, LANE = 2.7;                       // a block with its streets, half a street, the pavement
 // ---------- the route: along the grid, corners rounded, always on the right ----------
 const CORNER = [[0, 0], [4, 0], [4, 2], [7, 2], [7, 5], [3, 5], [3, 7], [-1, 7], [-1, 4], [0, 4]], RAD = 9, PATH = [];
 CORNER.forEach((c, i) => { const p = CORNER[(i + CORNER.length - 1) % CORNER.length], q = CORNER[(i + 1) % CORNER.length], a = v3.norm([c[0] - p[0], 0, c[1] - p[1]]), b = v3.norm([q[0] - c[0], 0, q[1] - c[1]]), C = [c[0] * T, c[1] * T], n = Math.hypot(q[0] - c[0], q[1] - c[1]) * T; const s = [C[0] - a[0] * RAD, C[1] - a[2] * RAD], e = [C[0] + b[0] * RAD, C[1] + b[2] * RAD]; for (let k = 0; k <= 10; k++) { const u = k / 10, x = (1 - u) ** 2 * s[0] + 2 * u * (1 - u) * C[0] + u * u * e[0], z = (1 - u) ** 2 * s[1] + 2 * u * (1 - u) * C[1] + u * u * e[1], d = v3.norm([lerp(a[0], b[0], u), 0, lerp(a[2], b[2], u)]); PATH.push([x - d[2] * LANE, z + d[0] * LANE]); } const L = n - 2 * RAD; for (let k = 1; k < L / 3; k++) { const u = k * 3; PATH.push([e[0] + b[0] * u - b[2] * LANE, e[1] + b[2] * u + b[0] * LANE]); } });
@@ -85,6 +85,7 @@ export class City {
     const hud = print(this.st, 'city hud', 256, 64, (c, w) => { c.font = '700 46px "Big Shoulders", sans-serif'; c.textAlign = 'right'; c.lineWidth = 7; c.strokeStyle = '#17181c'; c.lineJoin = 'round'; c.strokeText('18:42', w - 8, 46); c.fillStyle = '#f2c14a'; c.fillText('18:42', w - 8, 46); }); G.flat(this.quad, hud, 0.66, -0.84, 0.25, 0.085); return G.end();
   }
   s(S) { const { t } = S, a = S.M('gta2.fast') - 0.3, b = S.M('gta2.air') + 0.9; return 40 + (t - S.t0) * 15 + 13 * swell(t, a, b); }
+  on(S) { return this.s({ ...S.first, t: S.t }); }                // the second half: the drive goes on
   pic(t, S) { return S && S.ch.id === 'gta' ? this.shot(this.s(S), S.t) : this.shot(90 + t * 15, t); }
 
   draw(S, st, ink) {

@@ -40,7 +40,8 @@ in vec3 v_p, v_n, v_q; in vec2 v_uv; in vec4 v_c, v_x, v_y; flat in float v_f; o
 vec4 pic(vec2 uv){ vec4 c; if (u_mirror > 0.0) return textureLod(t_pic, uv, 3.2); if (u_smooth > 0.5) return texture(t_pic, uv);
   vec2 p = uv * u_src, w = max(fwidth(p), vec2(1e-4)), i = floor(p), f = p - i; if (max(w.x, w.y) > 1.6) return texture(t_pic, uv); f = sat((f - 0.5) / w + 0.5); return textureLod(t_pic, (i + f) / u_src, 0.0); }
 void main(){
-  if (v_x.w > 3.5 && v_f > (v_x.w > 4.5 ? 0.5 : 1.5)) discard; bool has = (v_x.w > 2.5 && v_x.w < 3.5) || (v_x.w > 0.5 && v_f < 0.5) || (v_x.w > 1.5 && v_f < 1.5); vec4 c = vec4(lin(v_c.rgb), v_c.a); if (has){ vec4 t = pic(v_uv); c = vec4(lin(t.rgb) * lin(v_c.rgb), t.a * v_c.a); } else if (v_x.w > 0.5) c.rgb = u_back;
+  if (v_x.w > 3.5 && v_f > (v_x.w > 4.5 ? 0.5 : 1.5)) discard; if (v_x.w > 0.5 && u_pass == 0 && u_mirror == 0.0 && dot(v_n, u_eye - v_p) < 0.0) discard;  // the far side must not shine through a picture that fades
+  bool has = (v_x.w > 2.5 && v_x.w < 3.5) || (v_x.w > 0.5 && v_f < 0.5) || (v_x.w > 1.5 && v_f < 1.5); vec4 c = vec4(lin(v_c.rgb), v_c.a); if (has){ vec4 t = pic(v_uv); c = vec4(lin(t.rgb) * lin(v_c.rgb), t.a * v_c.a); } else if (v_x.w > 0.5) c.rgb = u_back;
   float a = c.a * v_x.y; if (a < 0.02) discard; if (u_pass > 0) { if (a < 0.5) discard; o = vec4(1.0); return; }
   vec3 e = c.rgb; if (has && u_scan > 0.0){ float y = v_uv.y * u_src.y, rows = 1.0 / max(fwidth(y), 1e-4), k = u_scan * smoothstep(1.9, 3.4, rows) * v_x.x, d = abs(fract(y) - 0.5) * 2.0, m = max(e.r, max(e.g, e.b)); e *= mix(1.0, 1.30 * exp(-pow(d / mix(0.62, 1.05, sqrt(m)), 3.2) * 1.4), k); }
   if (u_mirror > 0.0){ float h = u_floor - v_p.y; o = vec4(e * v_x.x, a * u_mirror * exp(-h * 1.1)); return; }

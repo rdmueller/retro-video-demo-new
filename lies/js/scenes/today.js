@@ -7,7 +7,7 @@ import { m4, v3, hash } from '../../../resolution/js/math.js';
 
 const HALT = bar(68.45), W = 3.76, H = 2.115, NX = 80, NY = 45, STEP = 0.42, FRAMES = 5;
 export class Today {
-  constructor(st) { this.st = st; this.w = W; this.h = H; this.scan = 0; this.size = 1280; }
+  constructor(st) { this.st = st; this.HALT = HALT; this.w = W; this.h = H; this.scan = 0; this.size = 1280; }
   async load(step) {
     const gl = this.st.gl; try {
       if (new URLSearchParams(location.search).has('lite')) throw new Error('left out'); const F = this.F = await Fjord.make(gl, step), pause = () => new Promise((r) => setTimeout(r, 0)); await pause();
@@ -19,7 +19,7 @@ export class Today {
     step(1);
   }
   now(S) { return HALT + Math.min(0, S.t - S.M('now2.lie') - 0.5); }
-  pic(t, S) { if (!S || S.ch.id !== 'now' || !this.F) return this.best; const n = this.now(S); return n >= HALT ? this.best : this.F.shot(n, 'live', this.size, Math.round(this.size * 9 / 16)); }
+  pic(t, S) { if (S?.ch.id === 'end' && this.after) return this.after(S); if (!S || S.ch.id !== 'now' || !this.F) return this.best; const n = this.now(S); return n >= HALT ? this.best : this.F.shot(n, 'live', this.size, Math.round(this.size * 9 / 16)); }
   frame(k) { return this.F ? [this.F.maps.get(`f${k}`)[0], this.F.maps.get(`f${k} mini`)[0]] : [this.best, this.fewF]; }
 
   draw(S, st, ink) {
@@ -51,6 +51,6 @@ export class Today {
 
     // ---------- the words ----------
     const cn = S.win('now1.count', 'now2.lie', 0.4, 0.4); if (cn > 0) { const N = Math.round(8294400 * easeInOut(S.lin('now1.count', 1.8))), f = (x) => x.toLocaleString(L('en-US', 'de-DE')); ink.label(f(N), 84, 740, { size: 84, big: true, color: INK.white, alpha: cn }); ink.label(L('pixels, 60 times\na second', 'Pixel, 60-mal\npro Sekunde'), 84, 800, { size: 40, color: '#b9c2d0', alpha: cn * S.k('now1.count', 0.4, 0.9) }); }
-    const say = (s, a, c = INK.text) => ink.label(s, 84, 560, { size: 50, alpha: a, color: c }); say(L('computed:\none in four', 'berechnet:\neines von vier'), S.win(qu, half, 0.4, 0.3), INK.blue); say(L('skipped: every\nother picture', 'übersprungen:\njedes zweite Bild'), S.win(half, guess, 0.4, 0.3), INK.red); say(L('a network fills\nin the rest', 'ein Netz ergänzt\nden Rest'), S.win(guess, seven, 0.4, 0.3), INK.blue); const s7 = S.win(seven, gd, 0.4, 0.3); if (s7 > 0) { ink.label('7 / 8', 84, 630, { size: 170, big: true, color: INK.red, alpha: s7 }); ink.label(L('never computed', 'nie berechnet'), 84, 700, { size: 50, alpha: s7 }); }
+    const say = (s, a, c = INK.text) => ink.label(s, 84, 560, { size: 50, alpha: a, color: c }); say(L('computed:\none in four', 'berechnet:\neines von vier'), S.win(qu, half, 0.4, 0.3), INK.blue); say(L('skipped: every\nother picture', 'übersprungen:\njedes zweite\nBild'), S.win(half, guess, 0.4, 0.3), INK.red); say(L('a network fills\nin the rest', 'ein Netz ergänzt\nden Rest'), S.win(guess, seven, 0.4, 0.3), INK.blue); const s7 = S.win(seven, gd, 0.4, 0.3); if (s7 > 0) { ink.label('7 / 8', 84, 630, { size: 170, big: true, color: INK.red, alpha: s7 }); ink.label(L('never computed', 'nie berechnet'), 84, 676 + 50 * ink.z, { size: 50, alpha: s7 }); }
   }
 }
