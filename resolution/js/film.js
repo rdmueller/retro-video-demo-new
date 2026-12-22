@@ -26,7 +26,7 @@ export class Film {
   constructor(gl, world) {
     this.gl = gl; this.world = world; this.aspect = 16 / 9; this.studio = new Studio(gl); this.level = new Level(gl, this.studio.board);
     const hy = (t) => { let y = 0, n = 0; for (let i = -6; i <= 6; i++) { const k = Math.exp(-i * i / 18); y += heroY(t + i * 0.12) * k; n += k; } return y / n; }, H = (x, y, z) => (t) => [Math.max(0, heroX(t)) + x, hy(t) + y, z];
-    const st = this.studio, run = (dt, y) => (t) => { const p = st.runnerSoft(t + dt); return [p[0], y, p[2]]; }, W = (p) => (typeof p === 'function' ? (t) => toWorld(p(t)) : toWorld(p));
+    const st = this.studio, run = (dt, y, w = 0) => (t) => { let q = [0, 0, 0], n = 0; for (let i = w ? -5 : 0; i <= (w ? 5 : 0); i++) { const k = Math.exp(-i * i / 10); q = v3.mad(q, st.runnerSoft(t + dt + i / 5 * w), k); n += k; } return [q[0] / n, y, q[2] / n]; }, W = (p) => (typeof p === 'function' ? (t) => toWorld(p(t)) : toWorld(p));
     const B = (p, k, o = [0, 0, 0]) => (t) => { const b = ballSoft(t); return [lerp(p[0], b[0], k) + o[0], p[1], lerp(p[2], b[2], k) + o[2]]; };
     this.keys = [
       { t: 0, p: [0, 460, 0.01], a: [0, 0, 0], fov: 6.6, up: 0, ap: 0.0 },
@@ -46,10 +46,10 @@ export class Film {
       { t: bar(20.2), p: [58, 66, 78], a: [0, 10, 0], fov: 44, ap: 0.05 },
       { t: bar(21.4), p: [0, 128, 84], a: [0, 0, 4], fov: 44, ap: 0.08 },
       { t: bar(22.4), p: [-34, 60, 74], a: run(0.1, 1), fov: 46, ap: 0.12 },
-      { t: bar(23.2), p: run(-0.75, 24), a: run(0.22, 0), fov: 52, ap: 0.1, f: run(0, 1) },
-      { t: bar(24.2), p: run(-0.55, 15), a: run(0.24, 0.5), fov: 60, ap: 0.12, f: run(0, 1) },
-      { t: bar(25.6), p: run(-0.5, 14), a: run(0.24, 0.5), fov: 62, ap: 0.12, f: run(0, 1) },
-      { t: bar(26.7), p: run(-0.8, 40), a: run(0.1, 0), fov: 52, ap: 0.08 },
+      { t: bar(23.2), p: run(-0.9, 25, 0.9), a: run(0.2, 0, 0.35), fov: 52, ap: 0.1, f: run(0, 1) },
+      { t: bar(24.2), p: run(-0.85, 17, 0.9), a: run(0.2, 0.5, 0.35), fov: 60, ap: 0.12, f: run(0, 1) },
+      { t: bar(25.6), p: run(-0.85, 16, 0.9), a: run(0.2, 0.5, 0.35), fov: 62, ap: 0.12, f: run(0, 1) },
+      { t: bar(26.7), p: run(-0.9, 40, 0.9), a: run(0.1, 0, 0.35), fov: 52, ap: 0.08 },
       { t: bar(28), p: [0, 150, 70], a: [0, 0, 2], fov: 44, ap: 0.05 },
       { t: bar(29.2), p: [-6, 66, 176], a: [2, 52, 0], fov: 41, ap: 0.08 },
       { t: bar(30.5), p: H(16, 34, 176), a: H(20, 34, 0), fov: 36, ap: 0.14, f: H(0, 0, 0) },
@@ -89,13 +89,17 @@ export class Film {
   }
   // up: the height grows by a constant factor per bar, the lantern stays in the middle of the picture
   ascent(t) {
-    const h = RISE(t), alt = Math.exp(h[0]), k = smooth(74.9, 76.6, t / BAR), base = this.path(t), L = v3.add(CAPE_STAND, [0, 1.6, 0]), p = [L[0] - alt * h[1], L[1] + alt, L[2] - alt * h[1] * 0.12]; const pos = v3.mix(base.p, p, smooth(74.9, 75.9, t / BAR)), look = v3.norm(v3.mix(v3.norm(v3.sub(base.a, pos)), v3.norm(v3.sub(L, pos)), k)); 
+    const h = RISE(t), alt = Math.exp(h[0]), k = smooth(74.9, 76.6, t / BAR), base = this.shot(t), L = v3.add(CAPE_STAND, [0, 1.6, 0]), p = [L[0] - alt * h[1], L[1] + alt, L[2] - alt * h[1] * 0.12]; const pos = v3.mix(base.p, p, smooth(74.9, 75.9, t / BAR)), look = v3.norm(v3.mix(v3.norm(v3.sub(base.at, pos)), v3.norm(v3.sub(L, pos)), k)); 
     return { pos, at: v3.add(pos, look), up: ((s) => v3.norm([s, 1.001 - s, s * 0.12]))(smooth(0.6, 0.99, -look[1])), fov: lerp(50, 46, k) * Math.PI / 180, near: Math.min(400, Math.max(0.4, alt * 0.02)), far: 60000, ap: 0.03 * (1 - k), focus: v3.dist(pos, L), alt };
   }
-  camera(t) {
-    if (t > bar(74.9)) return this.ascent(t);
+  // the planned path plus a hand that is never quite still, and never below the grass
+  shot(t) {
     const c = this.path(t), d = v3.dist(c.p, c.a), sh = 0.0009 * d * (c.up > 0.5 ? 1 : 0), n = (k) => noise2(t * 0.35, k * 7.7, 3) * sh; const at = v3.add(c.a, [n(1), n(2), n(3)]);
     if (t > T.poly && this.world) { const g = Math.max(0.35, this.world.island.at(c.p[0], c.p[2])) + 1.3, d = c.p[1] - g, w = 0.8; c.p[1] = g + (d > 4 * w ? d : w * Math.log(1 + Math.exp(d / w))); }
+    c.at = at; return c;
+  }
+  camera(t) {
+    if (t > bar(74.9)) return this.ascent(t); const c = this.shot(t), at = c.at;
     const f = v3.norm(v3.sub(at, c.p)); let up = c.up < 0.999 ? v3.norm(v3.mix([0, 0, -1], [0, 1, 0], sat(c.up))) : [0, 1, 0]; if (c.roll) { const r = v3.norm(v3.cross(f, up)); up = v3.norm(v3.mad(up, r, Math.tan(c.roll))); }
     return { pos: c.p, at, up, fov: c.fov * Math.PI / 180, near: t < T.swing + BAR ? 0.06 : 0.4, far: t < T.swing ? 900 : 30000, ap: c.ap, focus: v3.dist(c.p, c.f) };
   }
@@ -103,7 +107,7 @@ export class Film {
     const b = t / BAR, new_ = smooth(52.8, 56, b), o = { u_waterY: lerp(ORIGIN[1], 0, smoother(44.2, 47.4, b)), u_waterStyle: 1 - smooth(53, 55.4, b), u_skyFlat: 1 - smooth(53.2, 56.4, b), u_flat: lerp(0.22, 0, new_), u_apMix: smooth(53.5, 57, b), u_land: smooth(52, 54, b), u_sunDisc: smooth(54, 56, b), u_rippleAmp: 0.30, u_cloudShade: 0.5 * smooth(56, 60, b), u_cloudOn: smooth(54.5, 57, b) };
     const p90 = smooth(44, 46.6, b); o.u_skyA = v3.mix([0.06, 0.05, 0.30], [0.05, 0.22, 0.85], p90); o.u_skyB = v3.mix([1.35, 0.55, 0.32], [0.46, 0.76, 1.08], p90); o.u_waterC = v3.mix([0.05, 0.06, 0.14], v3.mix([0.05, 0.22, 0.40], [0.010, 0.045, 0.060], new_), p90); o.u_ambFlat = v3.mix([0.42, 0.34, 0.46], [0.36, 0.42, 0.52], p90);
     const far = lerp(1150, 30000, Math.pow(smooth(52.4, 57, b), 3)); o.u_fog = new_ < 1 ? [far * lerp(0.42, 0.16, smooth(52, 53, b)), far] : [0, 0]; o.u_fogC = o.u_skyB; o.u_bands = lerp(26, 0, 0);
-    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.22 * smooth(55, 57, b); o.u_hazeL = 0; o.u_rays = 0.26 * smooth(56, 59, b) * (1 - smooth(75.2, 76.2, b)); o.u_raysC = v3.mix([1.0, 0.86, 0.66], [1.0, 0.56, 0.26], smooth(60, 73, b)); o.u_exposure = lerp(1, lerp(1.0, 2.0, new_) * lerp(1, 1.9, smooth(73.5, 77, b)), p90);
+    const px = smooth(45.4, 46.4, b) * (1 - smooth(55.4, 55.41, b)); o.u_pix = px > 0 ? (b < 46.4 ? Math.round(lerp(720, 240, px) / 24) * 24 : b < 52.8 ? 240 : b < 53.8 ? 360 : b < 54.8 ? 540 : 0) : 0; o.u_levels = b < 46 || b > 54.8 ? 0 : b < 52.8 ? 31 : 63; o.u_blurK = 0.22 * smooth(55, 57, b); o.u_hazeL = 0; o.u_rays = 0.26 * smooth(56, 59, b) * (1 - smooth(75.2, 76.2, b)); o.u_raysC = v3.mix([1.0, 0.86, 0.66], [1.0, 0.56, 0.26], smooth(60, 73, b)); o.u_exposure = lerp(1.32, lerp(1.15, 2.0, new_) * lerp(1, 1.9, smooth(73.5, 77, b)), p90);
     return o;
   }
   // one night passes over the planet while it shrinks: dusk, city lights, morning
@@ -123,7 +127,7 @@ export class Film {
       u_sun: v3.norm(SUN(t)), u_sunI: v3.mix([5, 5, 5], [6.4, 5.6, 4.9], late), u_sunOn: day, u_flat: 0.35 * (1 - late * 0.6), u_land: 0, u_cloudShade: 0, u_ambFlat: v3.mix([0.34, 0.42, 0.60], [0.42, 0.34, 0.46], late), u_ground: [0.1, 0.1, 0.1], u_haze: 1,
       u_studio: smooth(bar(3), bar(4.5), t) * 0.9 * (1 - day), u_lfOn: 1 - day, u_waterY: ORIGIN[1], u_plane: 1, u_floor: 1 - day, u_waterC: v3.mix([0.02, 0.10, 0.22], [0.05, 0.06, 0.14], late), u_waterStyle: 0, u_rippleAmp: 0.30, u_apMix: 0, u_skyFlat: 1, u_bands: lerp(9, 26, smooth(T.split, T.split + BAR, t)), u_skyA: v3.mul(v3.mix([0.045, 0.20, 0.85], [0.06, 0.05, 0.30], late), day), u_skyB: v3.mul(v3.mix([0.30, 0.66, 1.05], [1.35, 0.55, 0.32], late), day), u_fogC: [0, 0, 0], u_fog: [0, 0], u_cloudOn: 0, u_star: 0, u_sunDisc: 0, u_space: 0,
       u_hazeL: lerp(0.0007, 0.0035, smooth(bar(12), bar(14), t)), u_bevel: 0.13, u_aoR: [0.09, 1.2], u_lens: [cam.focus, cam.ap],
-      u_exposure: 1.0, u_bloom: 0.10, u_grain: 0.035, u_pix: 0, u_levels: 0, u_vig: 0.55, u_blurK: 0.6, u_fade: 1, u_sat: 1.18 + 0.22 * day * (1 - smooth(bar(52.5), bar(56), t)), u_contrast: 1.12 + 0.10 * day * (1 - smooth(bar(52.5), bar(56), t)), u_rays: 0, u_raysC: [0, 0, 0], u_ca: 0.006, u_scan: 0, u_tint: [1, 1, 1],
+      u_exposure: 1 + 0.32 * day, u_bloom: 0.10, u_grain: 0.035, u_pix: 0, u_levels: 0, u_vig: 0.55, u_blurK: 0.6, u_fade: 1, u_sat: 1.18 + 0.22 * day * (1 - smooth(bar(52.5), bar(56), t)), u_contrast: 1.12 + 0.10 * day * (1 - smooth(bar(52.5), bar(56), t)), u_rays: 0, u_raysC: [0, 0, 0], u_ca: 0.006, u_scan: 0, u_tint: [1, 1, 1],
     };
     const land = this.land(t); if (land) Object.assign(u, this.outdoors(t));
     const lamps = land && t > T.poly ? this.world.lamps(t, land.glow) : null, near = lamps ? lamps.filter((l) => v3.len(l.light) > 0.01).sort((a, b) => v3.dist(a.p, cam.pos) - v3.dist(b.p, cam.pos)).slice(0, 12).map((l) => [toPx(l.p), l.r / PX, l.light]) : [];

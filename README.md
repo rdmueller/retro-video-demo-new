@@ -1,6 +1,6 @@
 # Films computed in the browser
 
-Three films that render live in the browser. No video files: every picture is computed by code while you watch.
+Four films that render live in the browser. No video files: every picture is computed by code while you watch.
 
 **▶ Watch them: https://rdmueller.github.io/retro-video-demo-new/**
 
@@ -8,10 +8,45 @@ Three films that render live in the browser. No video files: every picture is co
 |------|-------|------|
 | [`opus/` — PRESS START](https://rdmueller.github.io/retro-video-demo-new/opus/) | Claude Opus 5.5 | From Pong to open worlds: eleven eras as a sequence of scenes. From 1992 on, one landscape and one camera flight while the rendering technology changes. |
 | [`fable/` — PLAYER ONE](https://rdmueller.github.io/retro-video-demo-new/fable/) | Claude Fable 5.2 | The same prompt, a second take: one hero for the whole film, the Pong ball. Every transition happens inside the game world. |
+| [`resolution/` — RESOLUTION](https://rdmueller.github.io/retro-video-demo-new/resolution/) | Claude Opus 5.6 | The same prompt, a third take: one unbroken camera shot. A single lit square doubles until nobody sees the squares, and from far enough away the planet is one square again. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
 
-The first two films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
-The third answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+The first three films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
+The fourth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+
+## RESOLUTION — one shot, one square
+
+The camera never cuts. What changes is the number of things the picture is made of, and a counter in the corner says how many there are:
+
+| Time | Era | What happens |
+|------|-----|--------------|
+| 0:00 | 1972 | One lit square between two paddles. The camera tilts, and the flat picture turns out to be a room with a floor. |
+| 0:26 | 1978 | The square is smashed upwards and doubles twelve times. The 4,096 cubes become a swarm. |
+| 0:45 | 1980 | The fallen cubes build a maze. The camera drops into it and follows the chase. |
+| 1:02 | 1985 | The maze folds up and turns into a side-scrolling world. |
+| 1:24 | 1991 | Every cube splits in eight. |
+| 1:37 | 1996 | The camera swings behind the hero. The world restarts from 4,096 blocks of land. |
+| 1:55 | 2004 | A leap off the plateau. With every bar the terrain halves its cells, and light, water, forest and clouds arrive. |
+| 2:08 | Today | A glide through an aqueduct, over a village and up to a lighthouse at sunset. |
+| 2:44 | Coda | The camera climbs through the clouds into a moonlit night. The resolution halves with every step until the planet is a single square: the first frame of the film. |
+
+### How it is made
+
+- **No library, no assets.** `resolution/js/gfx/` is a deferred renderer written for this film on plain WebGL 2: ambient occlusion, a light field for glowing cubes, a precomputed atmosphere, screen-space reflections with a height-field ray as fallback, temporal anti-aliasing, depth of field, bloom and a film tone curve.
+- **An island from rain.** The landscape is a height map of 1024 × 1024 cells, shaped by simulated droplets that carve and deposit. Terrain tiles refine towards the camera; the same mechanism draws the 4,096 blocks of 1996.
+- **Everything is a function of time.** `film.state(t)` returns the whole picture for any moment, so every seek is exact.
+- **The score is computed, too.** Three workers calculate the music sample by sample while the page loads. One theme passes through square waves, FM voices and a synthetic orchestra. It leans on an open fourth that resolves only on the last square.
+- **It adapts.** A short measurement at the start picks the render size; during playback the film lowers it if the machine falls behind.
+
+```
+resolution/js/time.js       bars, beats, eras
+resolution/js/film.js       camera, light, state of the picture at time t
+resolution/js/gfx/          the renderer
+resolution/js/acts/         the cube eras, the hero, the flight path
+resolution/js/world/        island, forest, grass, clouds, buildings, planet
+resolution/js/score.js      the music
+resolution/js/player.js     clock and sound
+```
 
 ## ONE LINE AT A TIME — how an Atari 2600 paints a picture it cannot remember
 
@@ -123,5 +158,5 @@ Then open http://localhost:8000. Add `?t=SECONDS` to a film's URL to render a si
 Everything is original and procedural: no sprites, models, textures, fonts or samples from existing games. The scenes pay homage to genres and techniques, not to specific titles.
 
 - [three.js](https://threejs.org/) (MIT license, see `vendor/THREE-LICENSE`). The first film also uses its `Sky`, `Water` and `Lensflare` add-ons.
-- The first film loads fonts from Google Fonts. The second film has no external requests.
-- The explainer uses [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its three programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
+- The first film loads fonts from Google Fonts. The second and the third film have no external requests.
+- The third film and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.

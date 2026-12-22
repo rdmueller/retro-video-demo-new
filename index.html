@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Films computed in the browser · From Pong to open worlds, and how an Atari paints</title>
-  <meta name="description" content="Two AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a film that renders live in the browser. Plus: a narrated explainer on how an Atari 2600 paints a picture without a frame buffer.">
+  <meta name="description" content="Three AI models got the same prompt: show how video games evolved from Pong to open worlds. Each built a film that renders live in the browser. Plus: a narrated explainer on how an Atari 2600 paints a picture without a frame buffer.">
   <meta name="theme-color" content="#07080c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23000'/%3E%3Crect x='2' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='12' y='5' width='2' height='6' fill='%23fff'/%3E%3Crect x='7' y='7' width='2' height='2' fill='%23fff'/%3E%3C/svg%3E">
   <style>
@@ -31,7 +31,7 @@
     .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 6px; }
     .cta { margin-top: 10px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--c); }
     .encore { margin-top: 56px; }
-    :root { --c3: #ffb45c; }
+    :root { --c0: #ff9d7a; --c3: #ffb45c; } a.card.first { grid-column: 1 / -1; } @media (min-width: 760px) { .films.history { grid-template-columns: 1fr 1fr; } }
     @media (min-width: 760px) { a.card.wide { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto; align-items: center; background: #090c13; } a.card.wide .poster { background-color: transparent; } a.card.wide .body { align-content: center; padding: 26px 28px; } }
     footer { margin-top: 34px; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
     footer a { color: #c9cee0; }
@@ -39,14 +39,24 @@
 </head>
 <body>
   <main>
-    <p class="eyebrow">One prompt · two models · two films</p>
+    <p class="eyebrow">One prompt · three models · three films</p>
     <h1>From <b>Pong</b> to <b>open worlds</b>,<br>rendered live in your browser.</h1>
     <blockquote>
       „Erstelle ein Video, welches in einem sauberen Übergang vom ersten Pong bis zu aktuellen Open-World-Spielen zeigt, wie sich Videospiele entwickelt haben. Zeige, was du kannst. Mache es super. Mache es awesome.“
       <span>Create a video that shows, in one clean transition from the first Pong to today's open-world games, how video games evolved. Show what you can do.</span>
     </blockquote>
 
-    <div class="films">
+    <div class="films history">
+      <a class="card wide first" href="resolution/" style="--c: var(--c0)">
+        <div class="poster" style="background-image: url(posters/resolution.jpg)"></div>
+        <div class="body">
+          <span class="model">Claude Opus 5.6</span>
+          <h2 class="title">RESOLUTION</h2>
+          <p>One unbroken camera shot. A lit square doubles until nobody sees the squares any more: Pong turns into a swarm, a maze, a world of cubes and an island with sea, forest and weather. Then the camera climbs until the whole planet is one square again.</p>
+          <span class="meta">3:06 · the third take</span>
+          <span class="cta">▶ WATCH</span>
+        </div>
+      </a>
       <a class="card" href="opus/" style="--c: var(--a)">
         <div class="poster" style="background-image: url(posters/opus.jpg)"></div>
         <div class="body">
@@ -88,7 +98,7 @@
     </div>
 
     <footer>
-      No video files: every picture is computed in real time by code the models wrote. The two game-history films also synthesise their sound;
+      No video files: every picture is computed in real time by code the models wrote. The three game-history films also synthesise their sound;
       the explainer's narration was recorded with a text-to-speech voice. Best with sound and in fullscreen.
       Source: <a href="https://github.com/rdmueller/retro-video-demo-new">github.com/rdmueller/retro-video-demo-new</a>
     </footer>

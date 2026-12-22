@@ -60,7 +60,7 @@ void main(){ ${dyn ? 'vec3 p = a0.xyz; float s = a1.x * a1.z * 0.5 + a1.x * a1.y
   vec3 w = u_model.xyz + p * u_model.w; v_c = vec4(c.rgb * c.a * s * sq(u_model.w) / sq(u_lf.z / u_lfPx) / 4.0, 1.0); gl_Position = c.a > 0.0 && s > 0.0 ? vec4((w.x - u_lf.x) / u_lf.z * 2.0, (w.z - u_lf.y) / u_lf.z * 2.0, 0.0, 1.0) : vec4(3.0); gl_PointSize = 2.0; }`;
 const SPLATF = HEAD + `in vec4 v_c; out vec4 o; void main(){ o = v_c; }`;
 
-export const REST = { u_ease: [-1e6, 1, 0], u_wave: [0, 0, 0, 0], u_flash: 0, u_arc: 0, u_pop: 0, u_gap: 0.985, u_turn: [0, 0, 0, 1], u_pturn: [0, 0, 0, 1], u_pivot: [0, 0, 0, 0] };
+export const REST = { u_ease: [-1e6, 1, 0], u_wave: [0, 0, 0, 0], u_flash: 0, u_arc: 0, u_pop: 0, u_gap: 1.001, u_turn: [0, 0, 0, 1], u_pturn: [0, 0, 0, 1], u_pivot: [0, 0, 0, 0] };
 
 export class Cubes {
   constructor(gl, P) {
