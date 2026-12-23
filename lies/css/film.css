@@ -40,6 +40,8 @@ button { font: inherit; }
 #start, #replay { font-weight: 600; font-size: clamp(17px, calc(2.6 * var(--u)), 26px); padding: .7em 1.7em; color: #130d00; background: var(--gold); border: 0; border-radius: 999px; cursor: pointer; }
 #start:hover, #start:focus-visible, #replay:hover, #replay:focus-visible { background: #fff; outline: none; }
 #bootHint { margin: 0; color: var(--dim); font-size: 14px; }
+#bootsources { color: var(--soft); font-size: 14px; text-underline-offset: 4px; padding: 6px 12px; margin-top: -10px; }
+#bootsources:hover, #bootsources:focus-visible { color: var(--fg); }
 
 #bar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(980px, calc(100vw - 24px)); display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: rgba(12, 14, 20, .84); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 10; transition: opacity .5s ease, transform .5s ease; font-family: var(--mono); font-size: 14px; }
 #bar.idle { opacity: 0; transform: translate(-50%, 12px); pointer-events: none; }

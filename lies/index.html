@@ -5,6 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TEN BEAUTIFUL LIES · The tricks behind ten classic video games</title>
   <meta name="description" content="A narrated film, computed live in your browser: ten video games everybody knows, from Pong to The Witcher 3, and the trick with which each of them fools your eye.">
+  <link rel="canonical" href="https://rdmueller.github.io/retro-video-demo-new/lies/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Ten beautiful lies: how ten classic video games fool your eye">
+  <meta property="og:description" content="From Pong to The Witcher 3: first the game, then the trick behind it. A narrated film in English and German, computed live in your browser.">
+  <meta property="og:url" content="https://rdmueller.github.io/retro-video-demo-new/lies/">
+  <meta property="og:image" content="https://rdmueller.github.io/retro-video-demo-new/posters/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="627">
+  <meta property="og:image:alt" content="Ten screens with ten classic video games, from Pong to The Witcher 3, and the trick behind each of them">
+  <meta name="twitter:card" content="summary_large_image">
   <meta name="theme-color" content="#07080c">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2307080c'/%3E%3Ccircle cx='8' cy='8' r='4' fill='none' stroke='%23ffb52e' stroke-width='2' stroke-dasharray='3 1.6'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/big-shoulders-display-latin-900-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,7 +26,7 @@
     <canvas id="ink"></canvas>
     <div id="subs" class="hidden" aria-live="polite"></div>
     <div id="title" class="hidden"><h1 id="titletext"></h1><p id="titlesub"></p><p id="titlenote"></p>
-      <p class="links hidden" id="endlinks"><button id="replay" type="button">↻</button><a id="homelink" href="../"></a></p></div>
+      <p class="links hidden" id="endlinks"><button id="replay" type="button">↻</button><a id="endsources" href="sources.html"></a><a id="homelink" href="../"></a></p></div>
 
     <div id="boot">
       <div class="inner">
@@ -26,6 +36,7 @@
         <div id="loader"><div class="bar"><span id="loadbar"></span></div><p id="loadtext">…</p></div>
         <button id="start" class="hidden" type="button"></button>
         <p id="bootHint"></p>
+        <a id="bootsources" href="sources.html"></a>
       </div>
     </div>
 
