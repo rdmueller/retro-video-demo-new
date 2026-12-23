@@ -8,8 +8,8 @@ import { buildTimeline, translate } from './timeline.js';
 
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), stage = $('stage');
 const TEXT = {
-  en: { title: 'Ten beautiful lies', tag: 'Ten games the whole world knows, and the trick with which each of them fools your eye', hint: (d) => `${d} · turn the sound on`, start: '▶ Play', replay: '↻ Play again', home: 'more films', load: ['Building the games', 'Tuning in the narrator', 'Ready'], note: 'Everything you saw was computed while you watched. The figures and pictures are new drawings in the style of their time; the names belong to their owners.' },
-  de: { title: 'Zehn schöne Lügen', tag: 'Zehn Spiele, die jeder kennt, und der Trick, mit dem jedes von ihnen dein Auge täuscht', hint: (d) => `${d} · Ton an`, start: '▶ Start', replay: '↻ Noch einmal', home: 'weitere Filme', load: ['Spiele werden gebaut', 'Sprecher wird geladen', 'Bereit'], note: 'Alles, was du gesehen hast, wurde beim Zuschauen berechnet. Figuren und Bilder sind neu gezeichnet, im Stil ihrer Zeit; die Namen gehören ihren Inhabern.' },
+  en: { title: 'Ten beautiful lies', tag: 'Ten games the whole world knows, and the trick with which each of them fools your eye', hint: (d) => `${d} · turn the sound on`, start: '▶ Play', replay: '↻ Play again', home: 'more films', sources: 'sources', load: ['Building the games', 'Tuning in the narrator', 'Ready'], note: 'Everything you saw was computed while you watched. The figures and pictures are new drawings in the style of their time; the names belong to their owners.' },
+  de: { title: 'Zehn schöne Lügen', tag: 'Zehn Spiele, die jeder kennt, und der Trick, mit dem jedes von ihnen dein Auge täuscht', hint: (d) => `${d} · Ton an`, start: '▶ Start', replay: '↻ Noch einmal', home: 'weitere Filme', sources: 'Quellen', load: ['Spiele werden gebaut', 'Sprecher wird geladen', 'Bereit'], note: 'Alles, was du gesehen hast, wurde beim Zuschauen berechnet. Figuren und Bilder sind neu gezeichnet, im Stil ihrer Zeit; die Namen gehören ihren Inhabern.' },
 };
 let lang = params.get('lang') || ((navigator.language || 'en').toLowerCase().startsWith('de') ? 'de' : 'en'); if (lang !== 'de') lang = 'en';
 const timelines = { en: buildTimeline('en'), de: buildTimeline('de') }; let tl = timelines[lang];
@@ -17,7 +17,7 @@ const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(
 const progress = (f, i) => { $('loadbar').style.width = `${Math.round(f * 100)}%`; if (i !== undefined) $('loadtext').textContent = TEXT[lang].load[i]; };
 
 function speak() {
-  const T = TEXT[lang]; document.documentElement.lang = lang; for (const [id, s] of [['bootTitle', T.title], ['bootTag', T.tag], ['bootHint', T.hint(fmt(tl.duration))], ['start', T.start], ['replay', T.replay], ['homelink', T.home], ['titletext', T.title], ['titlesub', T.tag], ['titlenote', T.note]]) $(id).textContent = s;
+  const T = TEXT[lang]; document.documentElement.lang = lang; for (const [id, s] of [['bootTitle', T.title], ['bootTag', T.tag], ['bootHint', T.hint(fmt(tl.duration))], ['start', T.start], ['replay', T.replay], ['homelink', T.home], ['endsources', T.sources], ['bootsources', T.sources], ['titletext', T.title], ['titlesub', T.tag], ['titlenote', T.note]]) $(id).textContent = s; for (const id of ['endsources', 'bootsources']) $(id).href = `sources.html?lang=${lang}`;
   $('lang').textContent = lang === 'de' ? 'EN' : 'DE'; for (const b of document.querySelectorAll('.langs button')) { b.classList.toggle('on', b.dataset.lang === lang); b.setAttribute('aria-pressed', b.dataset.lang === lang); }
   const m = $('marks'); m.textContent = ''; for (const c of tl.chapters.slice(1)) { const i = document.createElement('i'); i.style.left = `${(c.t / tl.duration) * 100}%`; m.appendChild(i); }
 }
