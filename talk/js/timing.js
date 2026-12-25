@@ -1057,6 +1057,1338 @@ export const TIMING = {
      "text": "Das war der Vortrag."
     }
    ]
+  },
+  "case": {
+   "dur": 26.334,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     1.75,
+     0
+    ],
+    [
+     1.75,
+     6.86,
+     2.08
+    ],
+    [
+     6.86,
+     12.41,
+     7.69
+    ],
+    [
+     12.41,
+     13.71,
+     13.74
+    ],
+    [
+     13.71,
+     16.455,
+     15.3
+    ],
+    [
+     16.455,
+     18.885,
+     18.435
+    ],
+    [
+     18.885,
+     21.39,
+     21.21
+    ],
+    [
+     21.39,
+     23.484,
+     24.24
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "clock": 2.45,
+    "left": 7.79,
+    "green": 13.783,
+    "yellow": 15.43,
+    "red": 18.513,
+    "feat": 21.285,
+    "what": 24.37
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.32,
+     "text": "Und was bringt so ein Name?"
+    },
+    {
+     "t0": 2.45,
+     "t1": 7.74,
+     "text": "Das prüfen wir an etwas, das auf jede Bühne gehört: an einer Uhr."
+    },
+    {
+     "t0": 7.79,
+     "t1": 13.747,
+     "text": "Ein Vortrag dauert fünfundvierzig Minuten, und die Uhr zeigt, was davon noch übrig ist."
+    },
+    {
+     "t0": 13.783,
+     "t1": 15.38,
+     "text": "Sie ist grün."
+    },
+    {
+     "t0": 15.43,
+     "t1": 18.477,
+     "text": "Fünf Minuten vor Schluss wird sie gelb."
+    },
+    {
+     "t0": 18.513,
+     "t1": 21.235,
+     "text": "Und wenn die Zeit um ist, rot."
+    },
+    {
+     "t0": 21.285,
+     "t1": 24.32,
+     "text": "Das ist der ganze Auftrag."
+    },
+    {
+     "t0": 24.37,
+     "t1": 26.36,
+     "text": "Was soll da schon schiefgehen?"
+    }
+   ]
+  },
+  "ab": {
+   "dur": 33.414,
+   "lufs": -20.9,
+   "segs": [
+    [
+     0,
+     4.805,
+     0
+    ],
+    [
+     4.805,
+     8.43,
+     5.305
+    ],
+    [
+     8.43,
+     13.445,
+     9.35
+    ],
+    [
+     13.445,
+     16.185,
+     14.865
+    ],
+    [
+     16.185,
+     20.495,
+     17.93
+    ],
+    [
+     20.495,
+     24.81,
+     22.645
+    ],
+    [
+     24.81,
+     27.855,
+     27.43
+    ],
+    [
+     27.855,
+     30.354,
+     30.915
+    ]
+   ],
+   "marks": {
+    "task": 0,
+    "a": 5.38,
+    "strA": 9.48,
+    "leg": 11.96,
+    "obsA": 15.02,
+    "b": 17.985,
+    "strB": 22.79,
+    "how": 27.5
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.33,
+     "text": "Für diesen Film ging der Auftrag an drei Modelle, an jedes dreimal."
+    },
+    {
+     "t0": 5.38,
+     "t1": 9.43,
+     "text": "Erst mit dem Satz: Bau das und schreib Tests."
+    },
+    {
+     "t0": 9.48,
+     "t1": 14.93,
+     "text": "Jeder Streifen ist eine echte Antwort: hell der Code, rot die Tests."
+    },
+    {
+     "t0": 15.02,
+     "t1": 17.935,
+     "text": "Der Code kam immer zuerst."
+    },
+    {
+     "t0": 17.985,
+     "t1": 22.7,
+     "text": "Dann mit drei Wörtern: TDD, London School."
+    },
+    {
+     "t0": 22.79,
+     "t1": 27.45,
+     "text": "Neun Antworten, und jedes Mal kam der Test vor der Uhr."
+    },
+    {
+     "t0": 27.5,
+     "t1": 30.97,
+     "text": "Von außen nach innen, mit Mocks für die Nachbarn."
+    },
+    {
+     "t0": 31.129,
+     "t1": 33.45,
+     "text": "Nichts davon stand im Auftrag."
+    }
+   ]
+  },
+  "limit": {
+   "dur": 27.049,
+   "lufs": -20.6,
+   "segs": [
+    [
+     0,
+     4.1,
+     0
+    ],
+    [
+     4.1,
+     5.98,
+     4.69
+    ],
+    [
+     5.98,
+     10.865,
+     6.825
+    ],
+    [
+     10.865,
+     13.4,
+     12.21
+    ],
+    [
+     13.4,
+     18.33,
+     15.045
+    ],
+    [
+     18.33,
+     21.285,
+     20.475
+    ],
+    [
+     21.285,
+     24.529,
+     23.805
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "own": 6.925,
+    "lost": 12.305,
+    "note": 15.165,
+    "m": 20.572,
+    "m2": 23.88
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.06,
+     "text": "Also einfach überall einen Anker davor, und alles wird gut?"
+    },
+    {
+     "t0": 5.15,
+     "t1": 6.875,
+     "text": "Leider nein."
+    },
+    {
+     "t0": 6.925,
+     "t1": 12.255,
+     "text": "Ohne ihn waren alle neun Uhren gegen einen zweiten Druck auf Start gesichert."
+    },
+    {
+     "t0": 12.305,
+     "t1": 15.115,
+     "text": "Mit ihm war es keine."
+    },
+    {
+     "t0": 15.165,
+     "t1": 20.508,
+     "text": "Einmal aus Versehen gedrückt, und die meisten fangen wieder bei fünfundvierzig an."
+    },
+    {
+     "t0": 20.572,
+     "t1": 23.425,
+     "text": "Der Anker sagt, wie gearbeitet wird."
+    },
+    {
+     "t0": 23.88,
+     "t1": 27.07,
+     "text": "Was gebaut werden soll, musst du schon selbst sagen."
+    }
+   ]
+  },
+  "source": {
+   "dur": 34.839,
+   "lufs": -21.6,
+   "segs": [
+    [
+     0,
+     3.23,
+     0
+    ],
+    [
+     3.23,
+     6.07,
+     3.68
+    ],
+    [
+     6.07,
+     9.57,
+     6.955
+    ],
+    [
+     9.57,
+     11.82,
+     10.955
+    ],
+    [
+     11.82,
+     18.215,
+     13.55
+    ],
+    [
+     18.215,
+     21.415,
+     20.445
+    ],
+    [
+     21.415,
+     23.155,
+     24.105
+    ],
+    [
+     23.155,
+     26.24,
+     26.27
+    ],
+    [
+     26.24,
+     28.795,
+     29.765
+    ],
+    [
+     28.795,
+     30.929,
+     32.705
+    ]
+   ],
+   "marks": {
+    "axis": 0,
+    "stop": 3.97,
+    "wall": 7.205,
+    "hole": 11.225,
+    "split": 13.97,
+    "s12": 16.69,
+    "s15": 18.33,
+    "same": 20.71,
+    "diff": 24.37,
+    "late": 26.555,
+    "m": 30.074,
+    "m2": 32.87
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.68,
+     "text": "Woher weiß unsere Uhr, wie viel Zeit vergangen ist?"
+    },
+    {
+     "t0": 3.97,
+     "t1": 6.36,
+     "text": "Sie kann die Sekunden zählen, wie eine Stoppuhr."
+    },
+    {
+     "t0": 7.205,
+     "t1": 10.235,
+     "text": "Oder sie schaut auf die Uhrzeit, wie auf eine Uhr an der Wand."
+    },
+    {
+     "t0": 11.225,
+     "t1": 12.895,
+     "text": "Im Auftrag steht davon nichts."
+    },
+    {
+     "t0": 13.97,
+     "t1": 19.72,
+     "text": "Siebenundzwanzig Läufe haben trotzdem gewählt: zwölfmal die Stoppuhr, fünfzehnmal die Wanduhr."
+    },
+    {
+     "t0": 20.71,
+     "t1": 24.12,
+     "text": "Zum Teil war es dasselbe Modell mit demselben Prompt."
+    },
+    {
+     "t0": 24.37,
+     "t1": 25.64,
+     "text": "Meistens merkt das keiner."
+    },
+    {
+     "t0": 26.555,
+     "t1": 29.795,
+     "text": "Bis mitten im Vortrag der Rechner abstürzt."
+    },
+    {
+     "t0": 30.074,
+     "t1": 32.235,
+     "text": "Falsch ist keine der beiden Antworten."
+    },
+    {
+     "t0": 32.87,
+     "t1": 34.78,
+     "text": "Es hatte nur niemand entschieden."
+    }
+   ]
+  },
+  "ask": {
+   "dur": 44.179,
+   "lufs": -21.6,
+   "segs": [
+    [
+     0,
+     3.33,
+     0
+    ],
+    [
+     3.33,
+     7.32,
+     3.755
+    ],
+    [
+     7.32,
+     11.69,
+     8.21
+    ],
+    [
+     11.69,
+     16.14,
+     13.005
+    ],
+    [
+     16.14,
+     19.775,
+     17.955
+    ],
+    [
+     19.775,
+     22.52,
+     22.09
+    ],
+    [
+     22.52,
+     24.535,
+     25.27
+    ],
+    [
+     24.535,
+     31.23,
+     27.59
+    ],
+    [
+     31.23,
+     32.03,
+     34.785
+    ],
+    [
+     32.03,
+     35.23,
+     35.805
+    ],
+    [
+     35.23,
+     37.39,
+     39.435
+    ],
+    [
+     37.39,
+     39.549,
+     42.02
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "soc": 4.105,
+    "mece": 8.61,
+    "q": 13.075,
+    "hit": 18.055,
+    "ans": 22.155,
+    "crash": 27.695,
+    "no": 34.915,
+    "done": 39.565,
+    "one": 42.15
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.015,
+     "text": "Also lassen wir uns fragen, bevor gebaut wird."
+    },
+    {
+     "t0": 4.105,
+     "t1": 8.32,
+     "text": "Sokratische Methode, höchstens drei Fragen auf einmal."
+    },
+    {
+     "t0": 8.61,
+     "t1": 13.025,
+     "text": "MECE, also lückenlos und ohne Überschneidung."
+    },
+    {
+     "t0": 13.075,
+     "t1": 18.005,
+     "text": "Gleich in der ersten Runde: Was zeigt die Uhr, wenn die Zeit um ist?"
+    },
+    {
+     "t0": 18.055,
+     "t1": 22.105,
+     "text": "Alle siebenundzwanzig waren bei null einfach stehen geblieben."
+    },
+    {
+     "t0": 22.155,
+     "t1": 25.34,
+     "text": "Wir wollen aber wissen, wie weit wir überziehen."
+    },
+    {
+     "t0": 25.39,
+     "t1": 27.645,
+     "text": "Also zählt sie weiter."
+    },
+    {
+     "t0": 27.695,
+     "t1": 34.865,
+     "text": "In der zweiten Runde will das Modell nach einem Absturz wieder bei fünfundvierzig anfangen und bittet uns, das zu prüfen."
+    },
+    {
+     "t0": 34.915,
+     "t1": 35.872,
+     "text": "Nein."
+    },
+    {
+     "t0": 35.908,
+     "t1": 39.515,
+     "text": "Sie soll weiterlaufen, als wäre nichts gewesen."
+    },
+    {
+     "t0": 39.565,
+     "t1": 42.1,
+     "text": "Zwei Runden, sechs Fragen."
+    },
+    {
+     "t0": 42.15,
+     "t1": 44.22,
+     "text": "Einer muss ja die Antworten geben."
+    }
+   ]
+  },
+  "uc": {
+   "dur": 38.521,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     2.57,
+     0
+    ],
+    [
+     2.57,
+     8.21,
+     2.93
+    ],
+    [
+     8.21,
+     13.135,
+     9.07
+    ],
+    [
+     13.135,
+     16.075,
+     14.495
+    ],
+    [
+     16.075,
+     20.205,
+     17.805
+    ],
+    [
+     20.205,
+     22.72,
+     22.435
+    ],
+    [
+     22.72,
+     26.64,
+     25.33
+    ],
+    [
+     26.64,
+     29.765,
+     29.745
+    ],
+    [
+     29.765,
+     32.565,
+     33.275
+    ],
+    [
+     32.565,
+     34.586,
+     36.5
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "uc": 3,
+    "main": 5.907,
+    "ext": 7.04,
+    "br": 9.207,
+    "br11": 14.56,
+    "gh": 17.89,
+    "gh2": 25.41,
+    "size": 29.852,
+    "names": 32.865
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.95,
+     "text": "Aus den Antworten wird eine Spec."
+    },
+    {
+     "t0": 3,
+     "t1": 9.143,
+     "text": "Ein Use Case nach Cockburn, fully dressed: der gerade Weg und jede Abzweigung."
+    },
+    {
+     "t0": 9.207,
+     "t1": 14.51,
+     "text": "Die Regeln in EARS: ein Satz je Regel, und jede bekommt eine Nummer."
+    },
+    {
+     "t0": 14.56,
+     "t1": 17.84,
+     "text": "Regel elf ist die, die gefehlt hat."
+    },
+    {
+     "t0": 17.89,
+     "t1": 22.513,
+     "text": "Dazu Beispiele in Gherkin, an denen sich jede Regel prüfen lässt."
+    },
+    {
+     "t0": 22.577,
+     "t1": 25.36,
+     "text": "Die Uhr stürzt bei fünfunddreißig ab."
+    },
+    {
+     "t0": 25.41,
+     "t1": 29.788,
+     "text": "Eine Minute später startet sie neu und zeigt vierunddreißig."
+    },
+    {
+     "t0": 29.852,
+     "t1": 32.775,
+     "text": "Das Ganze hat 181 Zeilen."
+    },
+    {
+     "t0": 32.865,
+     "t1": 36.525,
+     "text": "Und keine davon musste ein Framework vorgeben."
+    },
+    {
+     "t0": 36.575,
+     "t1": 38.565,
+     "text": "Es reichten drei Namen."
+    }
+   ]
+  },
+  "adr": {
+   "dur": 34.723,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     1.17,
+     0
+    ],
+    [
+     1.17,
+     3,
+     1.45
+    ],
+    [
+     3,
+     7.035,
+     3.615
+    ],
+    [
+     7.035,
+     13.615,
+     8.15
+    ],
+    [
+     13.615,
+     18.725,
+     15.23
+    ],
+    [
+     18.725,
+     24.49,
+     20.84
+    ],
+    [
+     24.49,
+     25.845,
+     27.105
+    ],
+    [
+     25.845,
+     27.91,
+     28.77
+    ],
+    [
+     27.91,
+     31.478,
+     31.155
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "dead": 1.72,
+    "wall": 3.895,
+    "adr": 8.715,
+    "pugh": 15.295,
+    "minus": 20.915,
+    "jump": 22.648,
+    "fix": 27.255,
+    "early": 31.245
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.63,
+     "text": "Und die Stoppuhr?"
+    },
+    {
+     "t0": 1.72,
+     "t1": 3.805,
+     "text": "Die stirbt mit dem Programm."
+    },
+    {
+     "t0": 3.895,
+     "t1": 8.625,
+     "text": "Wer nach dem Absturz weiterzählen will, braucht die Uhr an der Wand."
+    },
+    {
+     "t0": 8.715,
+     "t1": 15.245,
+     "text": "Ein ADR nach Nygard hält fest, was entschieden wurde und warum."
+    },
+    {
+     "t0": 15.295,
+     "t1": 20.865,
+     "text": "Eine Pugh-Matrix zeigt, was das kostet: besser, gleich, schlechter."
+    },
+    {
+     "t0": 20.915,
+     "t1": 27.165,
+     "text": "Ein Minus blieb stehen: Stellt der Rechner mitten im Vortrag seine Uhr nach, springt unsere mit."
+    },
+    {
+     "t0": 27.255,
+     "t1": 28.795,
+     "text": "Damit können wir leben."
+    },
+    {
+     "t0": 28.845,
+     "t1": 31.195,
+     "text": "Aber jetzt wissen wir es."
+    },
+    {
+     "t0": 31.245,
+     "t1": 34.755,
+     "text": "Entschieden, bevor es eine Zeile Code gab."
+    }
+   ]
+  },
+  "again": {
+   "dur": 20.226,
+   "lufs": -21.3,
+   "segs": [
+    [
+     0,
+     5.415,
+     0
+    ],
+    [
+     5.415,
+     9.295,
+     5.915
+    ],
+    [
+     9.295,
+     13.135,
+     10.245
+    ],
+    [
+     13.135,
+     15.53,
+     14.525
+    ],
+    [
+     15.53,
+     18.521,
+     17.235
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "d1": 6.02,
+    "d2": 10.31,
+    "m": 14.59,
+    "m2": 17.332
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.97,
+     "text": "Jetzt noch einmal dieselben drei Modelle, je dreimal, diesmal mit der Spec."
+    },
+    {
+     "t0": 6.02,
+     "t1": 10.26,
+     "text": "Nach einem Absturz weiterzählen: neunmal eingebaut."
+    },
+    {
+     "t0": 10.31,
+     "t1": 14.54,
+     "text": "Der zweite Druck auf Start: neunmal ohne Wirkung."
+    },
+    {
+     "t0": 14.59,
+     "t1": 17.268,
+     "text": "Der Anker lenkt das Wie."
+    },
+    {
+     "t0": 17.332,
+     "t1": 20.255,
+     "text": "Die Spec legt das Was fest."
+    }
+   ]
+  },
+  "run": {
+   "dur": 37.976,
+   "lufs": -21.8,
+   "segs": [
+    [
+     0,
+     5.065,
+     0
+    ],
+    [
+     5.065,
+     10.565,
+     5.525
+    ],
+    [
+     10.565,
+     11.845,
+     11.525
+    ],
+    [
+     11.845,
+     15.23,
+     13.08
+    ],
+    [
+     15.23,
+     16.645,
+     16.87
+    ],
+    [
+     16.645,
+     18.81,
+     18.58
+    ],
+    [
+     18.81,
+     21.57,
+     21.205
+    ],
+    [
+     21.57,
+     24.51,
+     24.395
+    ],
+    [
+     24.51,
+     27.23,
+     27.735
+    ],
+    [
+     27.23,
+     34.351,
+     30.855
+    ]
+   ],
+   "marks": {
+    "go": 0,
+    "red": 5.98,
+    "why": 11.6,
+    "five": 17.027,
+    "empty": 21.275,
+    "green": 24.505,
+    "id": 27.945,
+    "t1": 30.958,
+    "t2": 33.225,
+    "t3": 35.012
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.89,
+     "text": "Danach ist der Prompt sehr kurz: Implement UC-1."
+    },
+    {
+     "t0": 5.98,
+     "t1": 11.55,
+     "text": "Nach anderthalb Minuten stehen da sechsunddreißig Tests, einunddreißig davon rot."
+    },
+    {
+     "t0": 11.6,
+     "t1": 13.105,
+     "text": "So soll es sein."
+    },
+    {
+     "t0": 13.155,
+     "t1": 16.963,
+     "text": "Ein Test, der nie rot war, beweist nichts."
+    },
+    {
+     "t0": 17.027,
+     "t1": 18.605,
+     "text": "Und die fünf grünen?"
+    },
+    {
+     "t0": 18.655,
+     "t1": 21.225,
+     "text": "Die prüfen, dass nichts passiert."
+    },
+    {
+     "t0": 21.275,
+     "t1": 24.455,
+     "text": "Im leeren Programm passiert tatsächlich nichts."
+    },
+    {
+     "t0": 24.505,
+     "t1": 27.855,
+     "text": "Eine Viertelminute später sind alle grün."
+    },
+    {
+     "t0": 27.945,
+     "t1": 30.922,
+     "text": "Jeder Test trägt die Nummer seiner Regel."
+    },
+    {
+     "t0": 30.958,
+     "t1": 38.015,
+     "text": "Vom Test führt der Faden zur Regel, von der Regel zur Frage, und von der Frage zu dem, was wir wollten."
+    }
+   ]
+  },
+  "found": {
+   "dur": 51.044,
+   "lufs": -21.5,
+   "segs": [
+    [
+     0,
+     2.25,
+     0
+    ],
+    [
+     2.25,
+     8.235,
+     2.6
+    ],
+    [
+     8.235,
+     15.46,
+     9.085
+    ],
+    [
+     15.46,
+     18.435,
+     16.81
+    ],
+    [
+     18.435,
+     22.29,
+     20.19
+    ],
+    [
+     22.29,
+     27.93,
+     24.41
+    ],
+    [
+     27.93,
+     32.03,
+     30.55
+    ],
+    [
+     32.03,
+     39.535,
+     35.12
+    ],
+    [
+     39.535,
+     42.745,
+     43.125
+    ],
+    [
+     42.745,
+     46.994,
+     46.795
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "r1": 3.03,
+    "r2": 16.87,
+    "r3": 30.62,
+    "deep": 35.223,
+    "rule": 43.19
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.9,
+     "text": "So sah das bei unserer Uhr aus."
+    },
+    {
+     "t0": 3.03,
+     "t1": 9.32,
+     "text": "Erstes Review: neunundsechzig grüne Tests, und trotzdem acht Befunde."
+    },
+    {
+     "t0": 9.37,
+     "t1": 16.82,
+     "text": "Einer davon: Liegt dein Finger beim Start noch auf der Reset-Taste, springt die Uhr gleich wieder auf fünfundvierzig."
+    },
+    {
+     "t0": 16.87,
+     "t1": 20.545,
+     "text": "Alles behoben, vierundneunzig grüne Tests."
+    },
+    {
+     "t0": 20.635,
+     "t1": 24.47,
+     "text": "Zweites Review: neun neue Befunde."
+    },
+    {
+     "t0": 24.52,
+     "t1": 30.57,
+     "text": "Läuft das Programm aus Versehen doppelt, kann die eine Uhr den Vortrag der anderen löschen."
+    },
+    {
+     "t0": 30.62,
+     "t1": 35.187,
+     "text": "Dritte Runde: hundertneunzehn Tests, noch fünf Befunde."
+    },
+    {
+     "t0": 35.223,
+     "t1": 43.14,
+     "text": "Und der einzige schwere steckt nicht mehr im Code, sondern in unserer Spec: Sie verspricht mehr, als die Uhr hält."
+    },
+    {
+     "t0": 43.19,
+     "t1": 46.8,
+     "text": "Deshalb verlangt die Projektdatei nicht: kein Befund."
+    },
+    {
+     "t0": 46.85,
+     "t1": 51.08,
+     "text": "Sie verlangt: jeder Befund behoben oder beantwortet."
+    }
+   ]
+  },
+  "wrong": {
+   "dur": 50.259,
+   "lufs": -21.9,
+   "segs": [
+    [
+     0,
+     3.125,
+     0
+    ],
+    [
+     3.125,
+     6.68,
+     3.545
+    ],
+    [
+     6.68,
+     10.465,
+     7.565
+    ],
+    [
+     10.465,
+     13.265,
+     11.85
+    ],
+    [
+     13.265,
+     18.08,
+     15.035
+    ],
+    [
+     18.08,
+     20.635,
+     20.405
+    ],
+    [
+     20.635,
+     24.83,
+     23.37
+    ],
+    [
+     24.83,
+     29.93,
+     28.035
+    ],
+    [
+     29.93,
+     31.855,
+     33.635
+    ],
+    [
+     31.855,
+     37.63,
+     35.855
+    ],
+    [
+     37.63,
+     41.51,
+     42.13
+    ],
+    [
+     41.51,
+     43.32,
+     46.43
+    ],
+    [
+     43.32,
+     45.009,
+     48.57
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "slot": 3.9,
+    "late": 7.845,
+    "green": 12.185,
+    "door": 20.458,
+    "ok": 23.495,
+    "offer": 28.192,
+    "no": 33.705,
+    "why": 35.92,
+    "pop": 42.287,
+    "purp": 46.653
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.85,
+     "text": "Eine Sorte Fehler rutscht durch jede Prüfung."
+    },
+    {
+     "t0": 3.9,
+     "t1": 7.755,
+     "text": "Dein Vortrag soll von zwei bis Viertel vor drei gehen."
+    },
+    {
+     "t0": 7.845,
+     "t1": 12.095,
+     "text": "Der Beamer streikt, und du fängst erst um sechs nach zwei an."
+    },
+    {
+     "t0": 12.185,
+     "t1": 15.36,
+     "text": "Um Viertel vor drei ist deine Zeit um."
+    },
+    {
+     "t0": 15.45,
+     "t1": 20.422,
+     "text": "Unsere Uhr zeigt noch sechs Minuten, in sattem Grün."
+    },
+    {
+     "t0": 20.458,
+     "t1": 23.425,
+     "text": "In der Tür steht schon der nächste Vortrag."
+    },
+    {
+     "t0": 23.495,
+     "t1": 28.128,
+     "text": "Dabei sind alle Tests grün, und jede Regel ist erfüllt."
+    },
+    {
+     "t0": 28.192,
+     "t1": 33.655,
+     "text": "Im Interview hatte das Modell sogar angeboten, die Uhr zur geplanten Zeit zu starten."
+    },
+    {
+     "t0": 33.705,
+     "t1": 35.87,
+     "text": "Wir haben abgelehnt."
+    },
+    {
+     "t0": 35.92,
+     "t1": 42.223,
+     "text": "Denn wozu die Uhr da ist, hat keiner gefragt, und wir haben es keinem gesagt."
+    },
+    {
+     "t0": 42.287,
+     "t1": 46.537,
+     "text": "Avraham Poupko unterscheidet Purpose und Task."
+    },
+    {
+     "t0": 46.653,
+     "t1": 48.653,
+     "text": "Aufgaben kannst du abgeben."
+    },
+    {
+     "t0": 48.717,
+     "t1": 50.28,
+     "text": "Das Warum nicht."
+    }
+   ]
+  },
+  "purpose": {
+   "dur": 33.636,
+   "lufs": -21.9,
+   "segs": [
+    [
+     0,
+     4.34,
+     0
+    ],
+    [
+     4.34,
+     7.945,
+     4.81
+    ],
+    [
+     7.945,
+     11.575,
+     8.83
+    ],
+    [
+     11.575,
+     13.5,
+     12.94
+    ],
+    [
+     13.5,
+     16.97,
+     15.16
+    ],
+    [
+     16.97,
+     21.02,
+     19.115
+    ],
+    [
+     21.02,
+     21.95,
+     23.865
+    ],
+    [
+     21.95,
+     28.485,
+     25.045
+    ],
+    [
+     28.485,
+     30.041,
+     32.08
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "sent": 5.11,
+    "six": 9.125,
+    "ask": 15.42,
+    "small": 19.425,
+    "own": 24.125,
+    "clock": 32.395
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.07,
+     "text": "Also noch einmal derselbe Auftrag, mit einem Satz mehr."
+    },
+    {
+     "t0": 5.11,
+     "t1": 8.22,
+     "text": "Purpose: The next speaker can start on time."
+    },
+    {
+     "t0": 9.125,
+     "t1": 12.315,
+     "text": "Jetzt zählen sechs von neun Uhren auf das Ende des Slots."
+    },
+    {
+     "t0": 13.125,
+     "t1": 15.17,
+     "text": "Vorher war es keine."
+    },
+    {
+     "t0": 15.42,
+     "t1": 18.45,
+     "text": "Zwei fragen sogar nach, ob die Diskussion noch dazugehört."
+    },
+    {
+     "t0": 19.425,
+     "t1": 23.015,
+     "text": "Nur das kleinste Modell überliest den Satz, und zwar dreimal."
+    },
+    {
+     "t0": 24.125,
+     "t1": 25.045,
+     "text": "Lach nicht."
+    },
+    {
+     "t0": 25.255,
+     "t1": 32.105,
+     "text": "Die Uhr für diesen Vortrag kannte das Ende ihres Slots auch nicht, bis zum 25. Dezember."
+    },
+    {
+     "t0": 32.395,
+     "t1": 33.585,
+     "text": "Jetzt kennt sie es."
+    }
+   ]
   }
  },
  "en": {
@@ -2114,6 +3446,1338 @@ export const TIMING = {
      "t0": 35.547,
      "t1": 36.63,
      "text": "That was the talk."
+    }
+   ]
+  },
+  "case": {
+   "dur": 24.196,
+   "lufs": -22.3,
+   "segs": [
+    [
+     0,
+     2.16,
+     0
+    ],
+    [
+     2.16,
+     6.645,
+     2.55
+    ],
+    [
+     6.645,
+     11.29,
+     7.505
+    ],
+    [
+     11.29,
+     12.57,
+     12.65
+    ],
+    [
+     12.57,
+     15.365,
+     14.185
+    ],
+    [
+     15.365,
+     17.55,
+     17.4
+    ],
+    [
+     17.55,
+     19.23,
+     19.925
+    ],
+    [
+     19.23,
+     21.316,
+     22.11
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "clock": 2.95,
+    "left": 7.58,
+    "green": 12.72,
+    "yellow": 14.375,
+    "red": 17.448,
+    "feat": 20.055,
+    "what": 22.267
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.86,
+     "text": "And what does a name like that get you?"
+    },
+    {
+     "t0": 2.95,
+     "t1": 7.53,
+     "text": "Let us test it on something every stage needs: a clock."
+    },
+    {
+     "t0": 7.58,
+     "t1": 12.67,
+     "text": "A talk lasts forty-five minutes, and the clock shows how much of it is left."
+    },
+    {
+     "t0": 12.72,
+     "t1": 14.245,
+     "text": "It is green."
+    },
+    {
+     "t0": 14.375,
+     "t1": 17.412,
+     "text": "Five minutes before the end, it turns yellow."
+    },
+    {
+     "t0": 17.448,
+     "t1": 20.005,
+     "text": "And when the time is up, red."
+    },
+    {
+     "t0": 20.055,
+     "t1": 22.203,
+     "text": "That is the whole job."
+    },
+    {
+     "t0": 22.267,
+     "t1": 24.23,
+     "text": "What could possibly go wrong?"
+    }
+   ]
+  },
+  "ab": {
+   "dur": 32.533,
+   "lufs": -22.4,
+   "segs": [
+    [
+     0,
+     4.245,
+     0
+    ],
+    [
+     4.245,
+     8.4,
+     4.745
+    ],
+    [
+     8.4,
+     13.145,
+     9.365
+    ],
+    [
+     13.145,
+     15.55,
+     14.61
+    ],
+    [
+     15.55,
+     20.325,
+     17.345
+    ],
+    [
+     20.325,
+     24.415,
+     22.525
+    ],
+    [
+     24.415,
+     27.415,
+     27.11
+    ],
+    [
+     27.415,
+     29.388,
+     30.56
+    ]
+   ],
+   "marks": {
+    "task": 0,
+    "a": 4.82,
+    "strA": 9.445,
+    "leg": 11.445,
+    "obsA": 14.665,
+    "b": 17.475,
+    "strB": 22.68,
+    "how": 27.175
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.77,
+     "text": "For this film, the job went to three models, three times each."
+    },
+    {
+     "t0": 4.82,
+     "t1": 9.395,
+     "text": "First with the sentence: implement this and add tests."
+    },
+    {
+     "t0": 9.445,
+     "t1": 14.615,
+     "text": "Every strip is a real answer: the code is light, the tests are red."
+    },
+    {
+     "t0": 14.665,
+     "t1": 17.425,
+     "text": "The code always came first."
+    },
+    {
+     "t0": 17.475,
+     "t1": 22.59,
+     "text": "Then with three words: TDD, London School."
+    },
+    {
+     "t0": 22.68,
+     "t1": 27.125,
+     "text": "Nine answers, and every time the test came before the clock."
+    },
+    {
+     "t0": 27.175,
+     "t1": 30.615,
+     "text": "From the outside in, with mocks for the neighbours."
+    },
+    {
+     "t0": 30.665,
+     "t1": 32.575,
+     "text": "None of that was in the prompt."
+    }
+   ]
+  },
+  "limit": {
+   "dur": 24.228,
+   "lufs": -21.9,
+   "segs": [
+    [
+     0,
+     3.885,
+     0
+    ],
+    [
+     3.885,
+     5.85,
+     4.485
+    ],
+    [
+     5.85,
+     10.485,
+     6.695
+    ],
+    [
+     10.485,
+     12.81,
+     11.83
+    ],
+    [
+     12.81,
+     17.08,
+     14.495
+    ],
+    [
+     17.08,
+     19.285,
+     19.265
+    ],
+    [
+     19.285,
+     21.708,
+     21.805
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "own": 6.765,
+    "lost": 11.905,
+    "note": 14.565,
+    "m": 19.412,
+    "m2": 21.88
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.75,
+     "text": "So just put an anchor in front of everything, and all will be well?"
+    },
+    {
+     "t0": 4.84,
+     "t1": 6.715,
+     "text": "Sadly, no."
+    },
+    {
+     "t0": 6.765,
+     "t1": 11.855,
+     "text": "Without it, all nine clocks were protected against a second press of start."
+    },
+    {
+     "t0": 11.905,
+     "t1": 14.515,
+     "text": "With it, not one of them was."
+    },
+    {
+     "t0": 14.565,
+     "t1": 19.348,
+     "text": "One press by accident, and most of them begin again at forty-five."
+    },
+    {
+     "t0": 19.412,
+     "t1": 21.83,
+     "text": "The anchor says how to work."
+    },
+    {
+     "t0": 21.88,
+     "t1": 24.27,
+     "text": "What to build, you have to say yourself."
+    }
+   ]
+  },
+  "source": {
+   "dur": 34.568,
+   "lufs": -23.4,
+   "segs": [
+    [
+     0,
+     2.82,
+     0
+    ],
+    [
+     2.82,
+     5.61,
+     3.26
+    ],
+    [
+     5.61,
+     9.135,
+     6.46
+    ],
+    [
+     9.135,
+     11.255,
+     10.465
+    ],
+    [
+     11.255,
+     17.26,
+     12.94
+    ],
+    [
+     17.26,
+     20.805,
+     19.445
+    ],
+    [
+     20.805,
+     23.385,
+     23.47
+    ],
+    [
+     23.385,
+     26.485,
+     26.51
+    ],
+    [
+     26.485,
+     28.265,
+     30.07
+    ],
+    [
+     28.265,
+     30.668,
+     32.165
+    ]
+   ],
+   "marks": {
+    "axis": 0,
+    "stop": 3.56,
+    "wall": 6.81,
+    "hole": 10.73,
+    "split": 13.325,
+    "s12": 15.605,
+    "s15": 17.165,
+    "same": 19.785,
+    "diff": 23.785,
+    "late": 26.965,
+    "m": 30.465,
+    "m2": 32.34
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.47,
+     "text": "How does our clock know how much time has passed?"
+    },
+    {
+     "t0": 3.56,
+     "t1": 6.68,
+     "text": "It can count the seconds, like a stopwatch."
+    },
+    {
+     "t0": 6.81,
+     "t1": 10.68,
+     "text": "Or it looks at the time of day, like a clock on the wall."
+    },
+    {
+     "t0": 10.73,
+     "t1": 13.195,
+     "text": "The job says nothing about that."
+    },
+    {
+     "t0": 13.325,
+     "t1": 19.455,
+     "text": "Twenty-seven runs chose anyway: twelve times the stopwatch, fifteen times the wall clock."
+    },
+    {
+     "t0": 19.785,
+     "t1": 23.695,
+     "text": "In some cases it was the same model with the same prompt."
+    },
+    {
+     "t0": 23.785,
+     "t1": 26.795,
+     "text": "Most of the time, nobody notices."
+    },
+    {
+     "t0": 26.965,
+     "t1": 30.375,
+     "text": "Until the computer crashes in the middle of the talk."
+    },
+    {
+     "t0": 30.465,
+     "t1": 32.29,
+     "text": "Neither answer is wrong."
+    },
+    {
+     "t0": 32.34,
+     "t1": 34.53,
+     "text": "It is just that nobody had decided."
+    }
+   ]
+  },
+  "ask": {
+   "dur": 40.914,
+   "lufs": -22.2,
+   "segs": [
+    [
+     0,
+     3.25,
+     0
+    ],
+    [
+     3.25,
+     6.915,
+     3.665
+    ],
+    [
+     6.915,
+     10.35,
+     7.78
+    ],
+    [
+     10.35,
+     14.775,
+     11.59
+    ],
+    [
+     14.775,
+     17.855,
+     16.515
+    ],
+    [
+     17.855,
+     20.43,
+     20.01
+    ],
+    [
+     20.43,
+     22.27,
+     22.98
+    ],
+    [
+     22.27,
+     29.07,
+     25.12
+    ],
+    [
+     29.07,
+     29.805,
+     32.42
+    ],
+    [
+     29.805,
+     32.335,
+     33.365
+    ],
+    [
+     32.335,
+     34.43,
+     36.305
+    ],
+    [
+     34.43,
+     36.519,
+     38.825
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "soc": 3.735,
+    "mece": 7.905,
+    "q": 11.693,
+    "hit": 16.62,
+    "ans": 20.075,
+    "crash": 25.223,
+    "no": 32.55,
+    "done": 36.45,
+    "one": 38.955
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.685,
+     "text": "So we let the model ask us before it builds."
+    },
+    {
+     "t0": 3.735,
+     "t1": 7.855,
+     "text": "Socratic Method, at most three questions at a time."
+    },
+    {
+     "t0": 7.905,
+     "t1": 11.657,
+     "text": "MECE, so no gaps and no overlaps."
+    },
+    {
+     "t0": 11.693,
+     "t1": 16.57,
+     "text": "In the very first round: what does the clock show when the time is up?"
+    },
+    {
+     "t0": 16.62,
+     "t1": 20.025,
+     "text": "All twenty-seven had simply stopped at zero."
+    },
+    {
+     "t0": 20.075,
+     "t1": 23.06,
+     "text": "But we want to know how far over we are."
+    },
+    {
+     "t0": 23.11,
+     "t1": 25.187,
+     "text": "So it keeps counting."
+    },
+    {
+     "t0": 25.223,
+     "t1": 32.5,
+     "text": "In the second round, the model wants to start again at forty-five after a crash, and asks us to check that."
+    },
+    {
+     "t0": 32.55,
+     "t1": 33.417,
+     "text": "No."
+    },
+    {
+     "t0": 33.453,
+     "t1": 36.36,
+     "text": "It should go on as if nothing had happened."
+    },
+    {
+     "t0": 36.45,
+     "t1": 38.905,
+     "text": "Two rounds, six questions."
+    },
+    {
+     "t0": 38.955,
+     "t1": 40.945,
+     "text": "Somebody has to give the answers."
+    }
+   ]
+  },
+  "uc": {
+   "dur": 37.477,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     1.85,
+     0
+    ],
+    [
+     1.85,
+     8.1,
+     2.175
+    ],
+    [
+     8.1,
+     13.01,
+     8.925
+    ],
+    [
+     13.01,
+     15.55,
+     14.335
+    ],
+    [
+     15.55,
+     19.785,
+     17.27
+    ],
+    [
+     19.785,
+     22.165,
+     22.005
+    ],
+    [
+     22.165,
+     25.74,
+     24.745
+    ],
+    [
+     25.74,
+     28.735,
+     28.79
+    ],
+    [
+     28.735,
+     31.93,
+     32.215
+    ],
+    [
+     31.93,
+     33.567,
+     35.84
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "uc": 2.485,
+    "main": 5.845,
+    "ext": 6.925,
+    "br": 8.985,
+    "br11": 14.445,
+    "gh": 17.4,
+    "gh2": 24.82,
+    "size": 28.89,
+    "names": 32.28
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.395,
+     "text": "The answers become a spec."
+    },
+    {
+     "t0": 2.485,
+     "t1": 8.935,
+     "text": "A use case according to Cockburn, fully dressed: the straight path and every branch."
+    },
+    {
+     "t0": 8.985,
+     "t1": 14.395,
+     "text": "The rules in EARS: one sentence per rule, and each gets a number."
+    },
+    {
+     "t0": 14.445,
+     "t1": 17.35,
+     "text": "Rule eleven is the one that was missing."
+    },
+    {
+     "t0": 17.4,
+     "t1": 22.01,
+     "text": "Then examples in Gherkin, with which every rule can be checked."
+    },
+    {
+     "t0": 22.06,
+     "t1": 24.77,
+     "text": "The clock crashes at thirty-five."
+    },
+    {
+     "t0": 24.82,
+     "t1": 28.84,
+     "text": "One minute later it starts again and shows thirty-four."
+    },
+    {
+     "t0": 28.89,
+     "t1": 32.23,
+     "text": "All of it takes 181 lines."
+    },
+    {
+     "t0": 32.28,
+     "t1": 35.86,
+     "text": "And no framework had to prescribe a single one."
+    },
+    {
+     "t0": 35.91,
+     "t1": 37.5,
+     "text": "Three names were enough."
+    }
+   ]
+  },
+  "adr": {
+   "dur": 34.094,
+   "lufs": -22.6,
+   "segs": [
+    [
+     0,
+     1.15,
+     0
+    ],
+    [
+     1.15,
+     3.145,
+     1.435
+    ],
+    [
+     3.145,
+     7.375,
+     3.75
+    ],
+    [
+     7.375,
+     12.82,
+     8.48
+    ],
+    [
+     12.82,
+     17.765,
+     14.425
+    ],
+    [
+     17.765,
+     24.485,
+     19.85
+    ],
+    [
+     24.485,
+     25.815,
+     27.07
+    ],
+    [
+     25.815,
+     27.495,
+     28.705
+    ],
+    [
+     27.495,
+     30.929,
+     30.66
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "dead": 1.725,
+    "wall": 3.805,
+    "adr": 8.545,
+    "pugh": 14.485,
+    "minus": 20.005,
+    "jump": 21.765,
+    "fix": 27.145,
+    "early": 30.898
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.635,
+     "text": "And the stopwatch?"
+    },
+    {
+     "t0": 1.725,
+     "t1": 3.755,
+     "text": "It dies with the program."
+    },
+    {
+     "t0": 3.805,
+     "t1": 8.495,
+     "text": "To go on counting after a crash, you need the clock on the wall."
+    },
+    {
+     "t0": 8.545,
+     "t1": 14.435,
+     "text": "An ADR according to Nygard records what was decided and why."
+    },
+    {
+     "t0": 14.485,
+     "t1": 19.915,
+     "text": "A Pugh matrix shows what that costs: better, same, worse."
+    },
+    {
+     "t0": 20.005,
+     "t1": 27.095,
+     "text": "One minus remained: if the computer corrects its time in the middle of the talk, our clock jumps with it."
+    },
+    {
+     "t0": 27.145,
+     "t1": 28.773,
+     "text": "We can live with that."
+    },
+    {
+     "t0": 28.837,
+     "t1": 30.782,
+     "text": "But now we know."
+    },
+    {
+     "t0": 30.898,
+     "t1": 34.115,
+     "text": "Decided before there was a single line of code."
+    }
+   ]
+  },
+  "again": {
+   "dur": 19.406,
+   "lufs": -22.4,
+   "segs": [
+    [
+     0,
+     5.375,
+     0
+    ],
+    [
+     5.375,
+     9.545,
+     5.875
+    ],
+    [
+     9.545,
+     13.31,
+     10.49
+    ],
+    [
+     13.31,
+     15.305,
+     14.68
+    ],
+    [
+     15.305,
+     17.711,
+     17
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "d1": 5.94,
+    "d2": 10.545,
+    "m": 14.73,
+    "m2": 17.055
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.89,
+     "text": "Now the same three models again, three times each, this time with the spec."
+    },
+    {
+     "t0": 5.94,
+     "t1": 10.495,
+     "text": "Go on counting after a crash: built in nine times."
+    },
+    {
+     "t0": 10.545,
+     "t1": 14.68,
+     "text": "The second press of start: ignored nine times."
+    },
+    {
+     "t0": 14.73,
+     "t1": 17.005,
+     "text": "The anchor steers the how."
+    },
+    {
+     "t0": 17.055,
+     "t1": 19.445,
+     "text": "The spec settles the what."
+    }
+   ]
+  },
+  "run": {
+   "dur": 37.968,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     5.25,
+     0
+    ],
+    [
+     5.25,
+     10.535,
+     5.735
+    ],
+    [
+     10.535,
+     12.405,
+     11.52
+    ],
+    [
+     12.405,
+     15.175,
+     13.71
+    ],
+    [
+     15.175,
+     16.73,
+     16.88
+    ],
+    [
+     16.73,
+     18.665,
+     18.75
+    ],
+    [
+     18.665,
+     21.36,
+     21.14
+    ],
+    [
+     21.36,
+     24.63,
+     24.2
+    ],
+    [
+     24.63,
+     27.445,
+     27.92
+    ],
+    [
+     27.445,
+     34.273,
+     31.14
+    ]
+   ],
+   "marks": {
+    "go": 0,
+    "red": 6.245,
+    "why": 11.705,
+    "five": 16.958,
+    "empty": 21.195,
+    "green": 24.28,
+    "id": 28.01,
+    "t1": 31.242,
+    "t2": 33.855,
+    "t3": 35.615
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 6.155,
+     "text": "After that, the prompt is very short: implement UC-1."
+    },
+    {
+     "t0": 6.245,
+     "t1": 11.615,
+     "text": "After a minute and a half there are thirty-six tests, thirty-one of them red."
+    },
+    {
+     "t0": 11.705,
+     "t1": 13.735,
+     "text": "That is how it should be."
+    },
+    {
+     "t0": 13.785,
+     "t1": 16.922,
+     "text": "A test that was never red proves nothing."
+    },
+    {
+     "t0": 16.958,
+     "t1": 18.77,
+     "text": "And the five green ones?"
+    },
+    {
+     "t0": 18.82,
+     "t1": 21.145,
+     "text": "They check that nothing happens."
+    },
+    {
+     "t0": 21.195,
+     "t1": 24.23,
+     "text": "In an empty program, nothing does."
+    },
+    {
+     "t0": 24.28,
+     "t1": 27.96,
+     "text": "A quarter of a minute later, all of them are green."
+    },
+    {
+     "t0": 28.01,
+     "t1": 31.178,
+     "text": "Every test carries the number of its rule."
+    },
+    {
+     "t0": 31.242,
+     "t1": 38.005,
+     "text": "From the test, the thread leads to the rule, from the rule to the question, and from the question to what we wanted."
+    }
+   ]
+  },
+  "found": {
+   "dur": 51.586,
+   "lufs": -22.4,
+   "segs": [
+    [
+     0,
+     2.07,
+     0
+    ],
+    [
+     2.07,
+     7.295,
+     2.44
+    ],
+    [
+     7.295,
+     14.815,
+     8.165
+    ],
+    [
+     14.815,
+     17.64,
+     16.185
+    ],
+    [
+     17.64,
+     21.365,
+     19.38
+    ],
+    [
+     21.365,
+     26.88,
+     23.465
+    ],
+    [
+     26.88,
+     32.44,
+     29.48
+    ],
+    [
+     32.44,
+     39.635,
+     35.54
+    ],
+    [
+     39.635,
+     43.48,
+     43.235
+    ],
+    [
+     43.48,
+     47.491,
+     47.575
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "r1": 2.89,
+    "r2": 16.25,
+    "r3": 30.12,
+    "deep": 35.633,
+    "rule": 43.36
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.76,
+     "text": "This is how it went with our clock."
+    },
+    {
+     "t0": 2.89,
+     "t1": 8.46,
+     "text": "First review: sixty-nine green tests, and still eight findings."
+    },
+    {
+     "t0": 8.55,
+     "t1": 16.2,
+     "text": "One of them: if your finger is still on the reset key when you start, the clock jumps straight back to forty-five."
+    },
+    {
+     "t0": 16.25,
+     "t1": 19.89,
+     "text": "All fixed, ninety-four green tests."
+    },
+    {
+     "t0": 19.98,
+     "t1": 23.49,
+     "text": "Second review: nine new findings."
+    },
+    {
+     "t0": 23.54,
+     "t1": 30.03,
+     "text": "If the program runs twice by accident, one clock can wipe the talk of the other."
+    },
+    {
+     "t0": 30.12,
+     "t1": 35.597,
+     "text": "Third round: a hundred and nineteen tests, still five findings."
+    },
+    {
+     "t0": 35.633,
+     "t1": 43.31,
+     "text": "And the only major one is no longer in the code, but in our spec: it promises more than the clock can keep."
+    },
+    {
+     "t0": 43.36,
+     "t1": 47.658,
+     "text": "That is why the project file does not ask for zero findings."
+    },
+    {
+     "t0": 47.722,
+     "t1": 51.605,
+     "text": "It asks for every finding to be fixed or answered."
+    }
+   ]
+  },
+  "wrong": {
+   "dur": 50.078,
+   "lufs": -23.1,
+   "segs": [
+    [
+     0,
+     2.845,
+     0
+    ],
+    [
+     2.845,
+     7.055,
+     3.26
+    ],
+    [
+     7.055,
+     12.33,
+     7.97
+    ],
+    [
+     12.33,
+     14.97,
+     13.745
+    ],
+    [
+     14.97,
+     19.17,
+     16.775
+    ],
+    [
+     19.17,
+     22.33,
+     21.57
+    ],
+    [
+     22.33,
+     26.025,
+     25.19
+    ],
+    [
+     26.025,
+     30.805,
+     29.315
+    ],
+    [
+     30.805,
+     32.09,
+     34.595
+    ],
+    [
+     32.09,
+     36.565,
+     36.135
+    ],
+    [
+     36.565,
+     41.445,
+     41.11
+    ],
+    [
+     41.445,
+     43.445,
+     46.45
+    ],
+    [
+     43.445,
+     44.748,
+     48.775
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "slot": 3.655,
+    "late": 8.008,
+    "green": 13.788,
+    "door": 21.653,
+    "ok": 25.26,
+    "offer": 29.41,
+    "no": 34.67,
+    "why": 36.205,
+    "pop": 41.825,
+    "purp": 46.525
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.525,
+     "text": "One kind of error slips through every check."
+    },
+    {
+     "t0": 3.655,
+     "t1": 7.972,
+     "text": "Your talk is scheduled from two o'clock to a quarter to three."
+    },
+    {
+     "t0": 8.008,
+     "t1": 13.752,
+     "text": "The projector is on strike, and you don't start until six minutes past two."
+    },
+    {
+     "t0": 13.788,
+     "t1": 16.795,
+     "text": "At a quarter to three, your time is up."
+    },
+    {
+     "t0": 16.845,
+     "t1": 21.617,
+     "text": "Our clock still shows six minutes, in the friendliest green."
+    },
+    {
+     "t0": 21.653,
+     "t1": 25.21,
+     "text": "And the next speaker is already standing in the door."
+    },
+    {
+     "t0": 25.26,
+     "t1": 29.36,
+     "text": "Yet all tests are green, and every rule is met."
+    },
+    {
+     "t0": 29.41,
+     "t1": 34.62,
+     "text": "In the interview, the model had even offered to start the clock at the scheduled time."
+    },
+    {
+     "t0": 34.67,
+     "t1": 36.155,
+     "text": "We declined."
+    },
+    {
+     "t0": 36.205,
+     "t1": 41.735,
+     "text": "Because nobody asked what the clock is for, and we never said."
+    },
+    {
+     "t0": 41.825,
+     "t1": 46.475,
+     "text": "Avraham Poupko draws a line between purpose and task."
+    },
+    {
+     "t0": 46.525,
+     "t1": 48.8,
+     "text": "You can delegate the task."
+    },
+    {
+     "t0": 48.85,
+     "t1": 50.12,
+     "text": "Not the purpose."
+    }
+   ]
+  },
+  "purpose": {
+   "dur": 33.381,
+   "lufs": -22.6,
+   "segs": [
+    [
+     0,
+     3.595,
+     0
+    ],
+    [
+     3.595,
+     7.305,
+     4.045
+    ],
+    [
+     7.305,
+     11.195,
+     8.17
+    ],
+    [
+     11.195,
+     13.535,
+     12.535
+    ],
+    [
+     13.535,
+     16.685,
+     15.21
+    ],
+    [
+     16.685,
+     21.395,
+     18.805
+    ],
+    [
+     21.395,
+     22.63,
+     24.215
+    ],
+    [
+     22.63,
+     28.295,
+     25.705
+    ],
+    [
+     28.295,
+     29.806,
+     31.87
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "sent": 4.37,
+    "six": 8.625,
+    "ask": 15.595,
+    "small": 19.16,
+    "own": 24.5,
+    "clock": 32.215
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.35,
+     "text": "So, the same job once more, with one more sentence."
+    },
+    {
+     "t0": 4.37,
+     "t1": 7.4,
+     "text": "Purpose: the next speaker can start on time."
+    },
+    {
+     "t0": 8.625,
+     "t1": 11.895,
+     "text": "Now six out of nine clocks count to the end of the slot."
+    },
+    {
+     "t0": 12.78,
+     "t1": 14.69,
+     "text": "Before, not one of them did."
+    },
+    {
+     "t0": 15.595,
+     "t1": 18.145,
+     "text": "Two even ask whether the discussion is part of it."
+    },
+    {
+     "t0": 19.16,
+     "t1": 23.31,
+     "text": "Only the smallest model overlooks the sentence, three times in a row."
+    },
+    {
+     "t0": 24.5,
+     "t1": 25.29,
+     "text": "Don't laugh."
+    },
+    {
+     "t0": 25.955,
+     "t1": 31.145,
+     "text": "The clock for this very talk did not know the end of its slot either, until the twenty-fifth of December."
+    },
+    {
+     "t0": 32.215,
+     "t1": 33.325,
+     "text": "Now it does."
     }
    ]
   }
