@@ -141,14 +141,14 @@ export const NOTES = {
     cut: 'Leave out the names of the models.',
   }),
   instant: n(3, 2, {
-    say: ['Im Code ist die Lücke ein Wort breit: isBefore oder !isAfter. Sonnet schrieb im ersten Lauf das eine, im dritten das andere.', 'Der Griff lässt sich ziehen. Genau auf Mitternacht einrasten lassen.', 'Nicht das Modell ist schuld. Die Anforderung hat ein Loch.'],
+    say: ['Im Code ist die Lücke ein Wort breit: !isAfter oder isBefore. Sonnet schrieb im ersten Lauf das eine, im dritten das andere.', 'Der Griff lässt sich ziehen. Genau auf Mitternacht einrasten lassen.', 'Nicht das Modell ist schuld. Die Anforderung hat ein Loch.'],
     eg: 'Azure, 29. Februar 2012: Ein Zertifikat sollte ein Jahr gelten, also bis zum 29. Februar 2013. Den Tag gibt es nicht. Teile der Cloud fielen aus.',
     ask: 'Abstimmen lassen, bevor du aufdeckst: rechtzeitig oder zu spät?',
     you: 'Welcher Randfall hat dich schon einmal eine Nacht gekostet?',
     next: { ask: 'Wer füllt die Lücke, bevor das Modell rät?' },
     cut: 'Den Griff stehen lassen.',
   }, {
-    say: ['In code, the gap is one word wide: isBefore or !isAfter. Sonnet wrote one in its first run and the other in its third.', 'The handle can be dragged. Let it snap to midnight.', 'The model is not to blame. The requirement has a hole.'],
+    say: ['In code, the gap is one word wide: !isAfter or isBefore. Sonnet wrote one in its first run and the other in its third.', 'The handle can be dragged. Let it snap to midnight.', 'The model is not to blame. The requirement has a hole.'],
     eg: 'Azure, 29 February 2012: a certificate was to be valid for a year, so until 29 February 2013. That day does not exist. Parts of the cloud went down.',
     ask: 'Take a vote before you reveal it: on time or too late?',
     you: 'Which edge case has cost you a night?',
