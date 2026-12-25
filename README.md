@@ -185,7 +185,7 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 One page, two ways to use it:
 
 - **Film.** Fourteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
-- **Stage.** The same scenes, but each one waits for a click and the speaker talks. In eighteen places the machine talks back. The long version (`?stage=long`, for JavaLand) has 29 scenes and a plan of 90 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
+- **Stage.** The same scenes, but each one waits for a click and the speaker talks. In nineteen places the machine talks back (eighteen in the short version). The long version (`?stage=long`, for JavaLand) has 29 scenes and a plan of 80 minutes for a slot of 100, the short one (`?stage=short`, for JCON) has 23 and a plan of 40 for a slot of 45. `&lang=en` starts in English. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed; a quarter of them is there to breathe. Where a title would give the answer away, it asks first.
 
 **A dialogue on stage.** Ralf ex Machina interrupts the false ending, reads out the questions of the real interview, claims three times to be done, and in the end knows what the clock is for. The speaker says a sentence and clicks, the machine answers; a click while it is talking cuts it short. Pictures that move have their sounds, there is no music. `T` switches all of it off, and the clicks for the machine disappear with it. The lines are in `talk/js/dialog.js`.
 
@@ -206,7 +206,7 @@ The slide has a small sign for you next to its number: a dot means keep going, f
 
 **The live demo** is one field in the long version. Type a term from the audience and press `Enter`: [claude.ai](https://claude.ai) opens with the question filled in. Send it, tap the sound wave symbol, and Claude tells the room. Without a network, `Enter` shows 18 recorded runs per term instead. `Esc` leaves the field, so that the keys above work again.
 
-**The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The stage shows it with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
+**The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The plan has time for some of the questions and stories, the others are marked as spares. The stage shows the guide with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
 
 Circles are handles: drag them to move the noise, the initial error or the size of the task.
 
@@ -229,7 +229,8 @@ talk/js/script.js           narration in two languages, with cues
 talk/js/dialog.js           what the machine says on stage, and the sentence of the speaker before it
 talk/js/scenes/             the scenes; deep.js holds those that only the stage shows
 talk/js/notes.js            the speaker's guide and the minutes; guide.js shows it as a page
-talk/js/sets.js             which scenes each stage shows
+talk/js/plan.js             how long each scene needs, checked against the plan
+talk/js/sets.js             which scenes each stage shows, and what the speaker says instead of the narrator
 talk/js/engine.js           scenes, transitions, handles
 talk/js/thread.js           the red thread
 talk/js/world.js            boats, sea and anchors (three.js)

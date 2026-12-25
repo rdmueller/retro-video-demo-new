@@ -6,9 +6,9 @@ import { LINES, SCRIPT, parseTake } from '../js/script.js';
 import { TIMING } from '../js/timing.js';
 import { buildTimeline } from '../js/engine.js';
 import { score, soundsOf } from '../js/score.js';
-import { SETS } from '../js/sets.js';
+import { SETS, EXTRA } from '../js/sets.js';
 
-const LANGS = ['de', 'en'], cues = (id, lang) => parseTake(SCRIPT.find((s) => s.id === id)[lang]);
+const LANGS = ['de', 'en'], cues = (id, lang) => { const s = SCRIPT.find((x) => x.id === id); return s ? parseTake(s[lang]) : { marks: Object.fromEntries(EXTRA[id].cues.map((c) => [c, 0])), auto: EXTRA[id].auto || [] }; };
 
 test('every line hangs on one cue of its scene, in both languages', () => {
   assert.equal(new Set(LINES.map((l) => l.id)).size, LINES.length);
@@ -26,7 +26,7 @@ test('every line is recorded, short, and has a sentence that leads to it', () =>
   }
 });
 
-test('both versions of the talk have every line', () => { for (const set of ['long', 'short']) for (const l of LINES) assert.ok(SETS[set].includes(l.scene), `${set}: ${l.id}`); });
+test('the long version has every line, the short one all but those of the deep dives', () => { for (const l of LINES) { assert.ok(SETS.long.includes(l.scene), l.id); assert.equal(SETS.short.includes(l.scene), !EXTRA[l.scene], l.id); } });
 
 test('the sounds of a cue come at once and do not go on under the speaker', () => {
   for (const lang of LANGS) {

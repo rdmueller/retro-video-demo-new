@@ -910,150 +910,183 @@ export const TIMING = {
    ]
   },
   "close": {
-   "dur": 38.557,
-   "lufs": -20.2,
+   "dur": 46.611,
+   "lufs": -21.3,
    "segs": [
     [
      0,
-     1.77,
+     1.615,
      0
     ],
     [
-     1.77,
-     4.615,
-     2.09
+     1.615,
+     4.24,
+     1.935
     ],
     [
-     4.615,
-     6.775,
-     5.34
+     4.24,
+     6.67,
+     4.965
     ],
     [
-     6.775,
-     9.345,
-     8.42
+     6.67,
+     9.71,
+     8.115
     ],
     [
-     9.345,
-     13.055,
-     11.33
+     9.71,
+     11.27,
+     11.535
     ],
     [
-     13.055,
-     15.4,
-     15.485
+     11.27,
+     15.25,
+     13.415
     ],
     [
-     15.4,
-     17.01,
-     18.18
+     15.25,
+     17.23,
+     18.235
     ],
     [
-     17.01,
-     18.935,
-     20.09
+     17.23,
+     20.47,
+     20.555
     ],
     [
-     18.935,
-     22.49,
-     22.29
+     20.47,
+     22.875,
+     24.24
     ],
     [
-     22.49,
-     25.07,
-     26.345
+     22.875,
+     24.415,
+     26.995
     ],
     [
-     25.07,
-     27.07,
-     29.48
+     24.415,
+     26.245,
+     28.835
     ],
     [
-     27.07,
-     31.025,
-     32.45
+     26.245,
+     29.55,
+     30.94
     ],
     [
-     31.025,
-     32.522,
-     37.06
+     29.55,
+     32.08,
+     34.745
+    ],
+    [
+     32.08,
+     33.98,
+     37.83
+    ],
+    [
+     33.98,
+     37.685,
+     40.7
+    ],
+    [
+     37.685,
+     39.236,
+     45.06
     ]
    ],
    "marks": {
     "h": 0,
-    "k": 5.725,
-    "k1": 8.925,
-    "k2": 11.425,
-    "k3": 15.55,
-    "old": 18.3,
-    "take": 22.422,
-    "bye": 26.415,
-    "end": 32.607
+    "k": 5.325,
+    "dead": 8.245,
+    "boat": 11.692,
+    "live": 13.532,
+    "k1": 18.345,
+    "k2": 20.658,
+    "k3": 24.357,
+    "old": 27.08,
+    "take": 31.015,
+    "bye": 34.902,
+    "end": 40.827
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.31,
+     "t1": 2.07,
      "text": "Die Boote treiben weiter."
     },
     {
-     "t0": 2.373,
-     "t1": 5.595,
+     "t0": 2.133,
+     "t1": 5.195,
      "text": "Bis zum Vortrag sind es vermutlich andere."
     },
     {
-     "t0": 5.725,
-     "t1": 8.755,
+     "t0": 5.325,
+     "t1": 8.195,
      "text": "Darunter bleibt es ruhig."
     },
     {
-     "t0": 8.925,
-     "t1": 11.375,
+     "t0": 8.245,
+     "t1": 11.628,
+     "text": "Ist Spec-Driven Development also tot?"
+    },
+    {
+     "t0": 11.692,
+     "t1": 13.468,
+     "text": "Das Framework vielleicht."
+    },
+    {
+     "t0": 13.532,
+     "t1": 18.295,
+     "text": "Die Spec nicht: Einer muss ja sagen, was er will."
+    },
+    {
+     "t0": 18.345,
+     "t1": 20.622,
      "text": "Nenne die Methode beim Namen."
     },
     {
-     "t0": 11.425,
-     "t1": 15.5,
+     "t0": 20.658,
+     "t1": 24.293,
      "text": "Schreib auf, was gebaut wird und was fertig heißt."
     },
     {
-     "t0": 15.55,
-     "t1": 18.25,
+     "t0": 24.357,
+     "t1": 27.03,
      "text": "Prüfe auf mehr als einer Ebene."
     },
     {
-     "t0": 18.3,
-     "t1": 20.119,
+     "t0": 27.08,
+     "t1": 28.52,
      "text": "Nichts davon ist neu."
     },
     {
-     "t0": 20.191,
-     "t1": 22.358,
+     "t0": 28.9,
+     "t1": 30.965,
      "text": "Deshalb hält es."
     },
     {
-     "t0": 22.422,
-     "t1": 26.365,
+     "t0": 31.015,
+     "t1": 34.838,
      "text": "Die Liste der Anker und die Projektdatei kannst du mitnehmen."
     },
     {
-     "t0": 26.415,
-     "t1": 29.547,
+     "t0": 34.902,
+     "t1": 37.847,
      "text": "Den Rest erzählt der echte Ralf."
     },
     {
-     "t0": 29.583,
-     "t1": 32.543,
+     "t0": 37.883,
+     "t1": 40.763,
      "text": "Falls sich bis dahin nichts ändert."
     },
     {
-     "t0": 32.607,
-     "t1": 37.145,
+     "t0": 40.827,
+     "t1": 45.125,
      "text": "Und diesmal wirklich: Danke für eure Aufmerksamkeit."
     },
     {
-     "t0": 37.235,
-     "t1": 38.585,
+     "t0": 45.215,
+     "t1": 46.645,
      "text": "Das war der Vortrag."
     }
    ]
@@ -1832,67 +1865,78 @@ export const TIMING = {
    ]
   },
   "again": {
-   "dur": 20.226,
-   "lufs": -21.3,
+   "dur": 25.989,
+   "lufs": -20.7,
    "segs": [
     [
      0,
-     5.415,
+     5.525,
      0
     ],
     [
-     5.415,
-     9.295,
-     5.915
+     5.525,
+     9.625,
+     6.025
     ],
     [
-     9.295,
-     13.135,
-     10.245
+     9.625,
+     13.615,
+     10.575
     ],
     [
-     13.135,
-     15.53,
-     14.525
+     13.615,
+     15.935,
+     15.005
     ],
     [
-     15.53,
-     18.521,
-     17.235
+     15.935,
+     18.83,
+     17.64
+    ],
+    [
+     18.83,
+     23.954,
+     20.865
     ]
    ],
    "marks": {
     "h": 0,
-    "d1": 6.02,
-    "d2": 10.31,
-    "m": 14.59,
-    "m2": 17.332
+    "d1": 6.1,
+    "d2": 10.63,
+    "m": 15.07,
+    "m2": 17.705,
+    "sdd": 20.995
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.97,
+     "t1": 6.05,
      "text": "Jetzt noch einmal dieselben drei Modelle, je dreimal, diesmal mit der Spec."
     },
     {
-     "t0": 6.02,
-     "t1": 10.26,
+     "t0": 6.1,
+     "t1": 10.58,
      "text": "Nach einem Absturz weiterzählen: neunmal eingebaut."
     },
     {
-     "t0": 10.31,
-     "t1": 14.54,
+     "t0": 10.63,
+     "t1": 15.02,
      "text": "Der zweite Druck auf Start: neunmal ohne Wirkung."
     },
     {
-     "t0": 14.59,
-     "t1": 17.268,
+     "t0": 15.07,
+     "t1": 17.655,
      "text": "Der Anker lenkt das Wie."
     },
     {
-     "t0": 17.332,
-     "t1": 20.255,
+     "t0": 17.705,
+     "t1": 20.945,
      "text": "Die Spec legt das Was fest."
+    },
+    {
+     "t0": 20.995,
+     "t1": 26.025,
+     "text": "Mehr heißt Spec-Driven Development nicht: erst das Was, dann der Code."
     }
    ]
   },
@@ -2913,6 +2957,35 @@ export const TIMING = {
      "text": "Aber fasst euch kurz: Der nächste Vortrag soll pünktlich anfangen."
     }
    ]
+  },
+  "map-1": {
+   "dur": 3.264,
+   "lufs": -17.7,
+   "segs": [
+    [
+     0,
+     1.495,
+     0
+    ],
+    [
+     1.495,
+     3.004,
+     1.755
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.272,
+     "t1": 1.77,
+     "text": "Alle zwanzig."
+    },
+    {
+     "t0": 2.02,
+     "t1": 3.29,
+     "text": "Und ihr?"
+    }
+   ]
   }
  },
  "en": {
@@ -3825,150 +3898,183 @@ export const TIMING = {
    ]
   },
   "close": {
-   "dur": 36.591,
-   "lufs": -22.3,
+   "dur": 46.014,
+   "lufs": -22.4,
    "segs": [
     [
      0,
-     1.715,
+     1.53,
      0
     ],
     [
-     1.715,
-     5.78,
-     2.005
+     1.53,
+     5.46,
+     1.82
     ],
     [
-     5.78,
-     7.925,
-     6.57
+     5.46,
+     7.63,
+     6.25
     ],
     [
-     7.925,
-     10.055,
-     9.605
+     7.63,
+     10.5,
+     9.11
     ],
     [
-     10.055,
-     13.25,
-     12.07
+     10.5,
+     12.085,
+     12.35
     ],
     [
-     13.25,
-     15.325,
-     15.685
+     12.085,
+     16.075,
+     14.235
     ],
     [
-     15.325,
-     16.645,
-     18.1
+     16.075,
+     18.04,
+     19.08
     ],
     [
-     16.645,
-     18.165,
-     19.715
+     18.04,
+     21.18,
+     21.38
     ],
     [
-     18.165,
-     21.615,
-     21.535
+     21.18,
+     23.245,
+     24.94
     ],
     [
-     21.615,
-     23.9,
-     25.475
+     23.245,
+     24.51,
+     27.345
     ],
     [
-     23.9,
-     26.17,
-     28.34
+     24.51,
+     26.415,
+     28.905
     ],
     [
-     26.17,
-     29.32,
-     31.59
+     26.415,
+     29.775,
+     31.11
     ],
     [
-     29.32,
-     30.511,
-     35.4
+     29.775,
+     32.06,
+     34.96
+    ],
+    [
+     32.06,
+     34.33,
+     37.825
+    ],
+    [
+     34.33,
+     37.31,
+     41.075
+    ],
+    [
+     37.31,
+     38.609,
+     44.715
     ]
    ],
    "marks": {
     "h": 0,
-    "k": 6.63,
-    "k1": 9.68,
-    "k2": 12.175,
-    "k3": 15.928,
-    "old": 18.215,
-    "take": 21.583,
-    "bye": 25.54,
-    "end": 31.687
+    "k": 6.31,
+    "dead": 9.24,
+    "boat": 12.41,
+    "live": 14.337,
+    "k1": 19.165,
+    "k2": 21.5,
+    "k3": 25.173,
+    "old": 27.487,
+    "take": 31.175,
+    "bye": 35.025,
+    "end": 41.145
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.28,
+     "t1": 2.04,
      "text": "The boats drift on."
     },
     {
-     "t0": 2.33,
-     "t1": 6.58,
+     "t0": 2.13,
+     "t1": 6.26,
      "text": "By the time of the talk, they will probably be different ones."
     },
     {
-     "t0": 6.63,
-     "t1": 9.63,
+     "t0": 6.31,
+     "t1": 9.19,
      "text": "Below, all is calm."
     },
     {
-     "t0": 9.68,
-     "t1": 12.125,
+     "t0": 9.24,
+     "t1": 12.36,
+     "text": "So is Spec-Driven Development dead?"
+    },
+    {
+     "t0": 12.41,
+     "t1": 14.273,
+     "text": "The framework, maybe."
+    },
+    {
+     "t0": 14.337,
+     "t1": 19.115,
+     "text": "The spec is not: somebody has to say what they want."
+    },
+    {
+     "t0": 19.165,
+     "t1": 21.45,
      "text": "Call the method by its name."
     },
     {
-     "t0": 12.175,
-     "t1": 15.812,
+     "t0": 21.5,
+     "t1": 25.057,
      "text": "Write down what to build and what done means."
     },
     {
-     "t0": 15.928,
-     "t1": 18.165,
+     "t0": 25.173,
+     "t1": 27.423,
      "text": "Check on more than one level."
     },
     {
-     "t0": 18.215,
-     "t1": 19.74,
+     "t0": 27.487,
+     "t1": 28.985,
      "text": "None of this is new."
     },
     {
-     "t0": 19.79,
-     "t1": 21.547,
+     "t0": 29.035,
+     "t1": 31.125,
      "text": "That is why it holds."
     },
     {
-     "t0": 21.583,
-     "t1": 25.49,
+     "t0": 31.175,
+     "t1": 34.975,
      "text": "The list of anchors and the project file are yours to take."
     },
     {
-     "t0": 25.54,
-     "t1": 28.457,
+     "t0": 35.025,
+     "t1": 37.875,
      "text": "The real Ralf will tell you the rest."
     },
     {
-     "t0": 28.573,
-     "t1": 31.623,
+     "t0": 37.925,
+     "t1": 41.095,
      "text": "Unless something changes before then."
     },
     {
-     "t0": 31.687,
-     "t1": 35.483,
+     "t0": 41.145,
+     "t1": 44.795,
      "text": "And this time for real: thank you for your attention."
     },
     {
-     "t0": 35.547,
-     "t1": 36.63,
+     "t0": 44.845,
+     "t1": 46.035,
      "text": "That was the talk."
     }
    ]
@@ -4747,67 +4853,78 @@ export const TIMING = {
    ]
   },
   "again": {
-   "dur": 19.406,
-   "lufs": -22.4,
+   "dur": 24.538,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     5.375,
+     5.29,
      0
     ],
     [
-     5.375,
-     9.545,
-     5.875
+     5.29,
+     9.29,
+     5.79
     ],
     [
-     9.545,
-     13.31,
-     10.49
+     9.29,
+     12.985,
+     10.235
     ],
     [
-     13.31,
-     15.305,
-     14.68
+     12.985,
+     14.975,
+     14.355
     ],
     [
-     15.305,
-     17.711,
-     17
+     14.975,
+     17.37,
+     16.67
+    ],
+    [
+     17.37,
+     22.518,
+     19.39
     ]
    ],
    "marks": {
     "h": 0,
-    "d1": 5.94,
-    "d2": 10.545,
-    "m": 14.73,
-    "m2": 17.055
+    "d1": 5.86,
+    "d2": 10.305,
+    "m": 14.41,
+    "m2": 16.735,
+    "sdd": 19.46
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.89,
+     "t1": 5.81,
      "text": "Now the same three models again, three times each, this time with the spec."
     },
     {
-     "t0": 5.94,
-     "t1": 10.495,
+     "t0": 5.86,
+     "t1": 10.255,
      "text": "Go on counting after a crash: built in nine times."
     },
     {
-     "t0": 10.545,
-     "t1": 14.68,
+     "t0": 10.305,
+     "t1": 14.36,
      "text": "The second press of start: ignored nine times."
     },
     {
-     "t0": 14.73,
-     "t1": 17.005,
+     "t0": 14.41,
+     "t1": 16.685,
      "text": "The anchor steers the how."
     },
     {
-     "t0": 17.055,
-     "t1": 19.445,
+     "t0": 16.735,
+     "t1": 19.045,
      "text": "The spec settles the what."
+    },
+    {
+     "t0": 19.46,
+     "t1": 24.57,
+     "text": "Spec-Driven Development means nothing more than that: first the what, then the code."
     }
    ]
   },
@@ -5826,6 +5943,35 @@ export const TIMING = {
      "t0": 2.98,
      "t1": 6.29,
      "text": "But keep them short, so the next speaker can start on time."
+    }
+   ]
+  },
+  "map-1": {
+   "dur": 2.209,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     1.07,
+     0
+    ],
+    [
+     1.07,
+     1.959,
+     1.32
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.44,
+     "text": "All twenty."
+    },
+    {
+     "t0": 1.53,
+     "t1": 2.24,
+     "text": "Do you?"
     }
    ]
   }

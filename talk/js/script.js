@@ -14,7 +14,7 @@ export const BREATH = 0.3;                // seconds of air after a sentence
 export const TIGHT = true;                // this voice hardly pauses: cut at the quietest point
 export const LIFT = 4.5;                  // a stressed word is at most this many dB louder than its neighbours: the voice tends to shout
 
-export const TITLE = { en: 'From spec to feature', de: 'Vom Spec zum Feature' };
+export const TITLE = { en: 'From spec to feature', de: 'Von der Spec zum Feature' };
 
 export const CHAPTERS = [
   { id: 'open', en: 'Submitted months ago', de: 'Vor Monaten eingereicht' },
@@ -45,7 +45,7 @@ export const SCRIPT = [
     de: '{h}Und was bringt so ein Name? {clock}Das prüfen wir an etwas, das auf jede Bühne gehört: an einer Uhr. {left}Ein Vortrag dauert fünfundvierzig Minuten, und die Uhr zeigt, was davon noch übrig ist. {green}Sie ist grün. {yellow}Fünf Minuten vor Schluss wird sie gelb. {red}Und wenn die Zeit um ist, rot. {feat}Das ist der *ganze* Auftrag. {+0.4}{~what}Was soll da schon schiefgehen?',
     en: '{h}And what does a name like that get you? {clock}Let us test it on something every stage needs: a clock. {left}A talk lasts forty-five minutes, and the clock shows how much of it is left. {green}It is green. {yellow}Five minutes before the end, it turns yellow. {red}And when the time is up, red. {feat}That is the whole job. {+0.4}{~what}What could possibly go wrong?' },
   { id: 'ab', ch: 'names', gap: 1.6, seed: { de: 2 },
-    title: { de: 'Drei Wörter drehen die Arbeitsweise um', en: 'Three words turn the way of working around' },
+    title: { de: 'Drei Wörter drehen die Reihenfolge um', en: 'Three words turn the order around' },
     de: '{task}Für diesen Film ging der Auftrag an drei Modelle, an jedes dreimal. {a}Erst mit dem Satz: Bau das und schreib Tests. {strA}Jeder Streifen ist eine echte Antwort: {~leg}hell der Code, rot die Tests. {obsA}Der *Code* kam immer zuerst. {b}Dann mit drei Wörtern: TDD, London School. {strB}Neun Antworten, und jedes Mal kam der *Test* vor der Uhr. {how}Von außen nach innen, mit Mocks für die Nachbarn. *Nichts* davon stand im Auftrag.',
     en: '{task}For this film, the job went to three models, three times each. {a}First with the sentence: implement this and add tests. {strA}Every strip is a real answer: {~leg}the code is light, the tests are red. {obsA}The code always came first. {b}Then with three words: TDD, London School. {strB}Nine answers, and every time the test came before the clock. {how}From the outside in, with mocks for the neighbours. None of that was in the prompt.' },
   { id: 'bp', ch: 'names', gap: 1.4, seed: { de: 1 },
@@ -78,10 +78,10 @@ export const SCRIPT = [
     title: { de: 'Jede Entscheidung hat ihren Preis', en: 'Every decision has its price' },
     de: '{h}Und die Stoppuhr? {+0.2}{~dead}Die stirbt mit dem Programm. {wall}Wer nach dem Absturz weiterzählen will, braucht die Uhr an der Wand. {adr}Ein [ADR|A, D, R] nach Nygard hält fest, was entschieden wurde und *warum*. {pugh}Eine Pugh-Matrix zeigt, was das kostet: besser, gleich, schlechter. {minus}Ein Minus blieb stehen: {jump}Stellt der Rechner mitten im Vortrag seine Uhr nach, springt unsere mit. {fix}Damit können wir leben. Aber jetzt *wissen* wir es. {early}Entschieden, *bevor* es eine Zeile Code gab.',
     en: '{h}And the stopwatch? {+0.2}{~dead}It dies with the program. {wall}To go on counting after a crash, you need the clock on the wall. {adr}An [ADR|A, D, R] according to Nygard records what was decided and why. {pugh}A Pugh matrix shows what that costs: better, same, worse. {minus}One minus remained: {jump}if the computer corrects its time in the middle of the talk, our clock jumps with it. {fix}We can live with that. But now we know. {early}Decided before there was a single line of code.' },
-  { id: 'again', ch: 'spec', gap: 1.6,
-    title: { de: 'Mit Spec antworten alle dasselbe', en: 'With the spec, every run gives the same answer' },
-    de: '{h}Jetzt noch einmal dieselben drei Modelle, je dreimal, diesmal mit der Spec. {d1}Nach einem Absturz weiterzählen: neunmal eingebaut. {d2}Der zweite Druck auf Start: neunmal ohne Wirkung. {m}Der Anker lenkt das *Wie*. {~m2}Die Spec legt das *Was* fest.',
-    en: '{h}Now the same three models again, three times each, this time with the spec. {d1}Go on counting after a crash: built in nine times. {d2}The second press of start: ignored nine times. {m}The anchor steers the how. {~m2}The spec settles the what.' },
+  { id: 'again', ch: 'spec', gap: 1.6, seed: { de: 1 },
+    title: { de: 'Was in der Spec steht, wird auch gebaut', en: 'What is in the spec gets built' },
+    de: '{h}Jetzt noch einmal dieselben drei Modelle, je dreimal, diesmal mit der Spec. {d1}Nach einem Absturz weiterzählen: neunmal eingebaut. {d2}Der zweite Druck auf Start: neunmal ohne Wirkung. {m}Der Anker lenkt das *Wie*. {~m2}Die Spec legt das *Was* fest. {sdd}Mehr heißt Spec-Driven Development nicht: *erst* das Was, dann der Code.',
+    en: '{h}Now the same three models again, three times each, this time with the spec. {d1}Go on counting after a crash: built in nine times. {d2}The second press of start: ignored nine times. {m}The anchor steers the how. {~m2}The spec settles the what. {sdd}Spec-Driven Development means nothing more than that: first the what, then the code.' },
   { id: 'file', ch: 'spec', gap: 1.6, seed: { de: 2 },
     title: { de: 'Eine Datei aus Namen ersetzt den langen Prompt', en: 'A file of names replaces the long prompt' },
     de: '{h}Das alles tippt niemand jedes Mal. {file}Es steht einmal in einer Datei im Repository. {names}Sie besteht fast nur aus *Namen*. {done}Und sie sagt, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell. {share}Sie liegt unter Versionskontrolle wie der Code. Wer das Projekt klont, arbeitet mit denselben Regeln. {short}Halte sie kurz. In einer Studie von [2026|zweitausendsechsundzwanzig] lösten Agenten mit solchen Dateien im Schnitt nicht *mehr* Aufgaben, kosteten aber ein Fünftel mehr. {own}Schreib also nur hinein, was das Modell nicht wissen *kann*: deine Entscheidungen.',
@@ -120,8 +120,8 @@ export const SCRIPT = [
     en: '{h}So, the same job once more, with one more sentence. {sent}Purpose: the next speaker can start on time. {six}Now six out of nine clocks count to the end of the slot. Before, not one of them did. {ask}Two even ask whether the discussion is part of it. {small}Only the smallest model overlooks the sentence, three times in a row. {+0.4}{own}Don\'t laugh. The clock for this very talk did not know the end of its slot either, until the twenty-fifth of December. {clock}Now it does.' },
   { id: 'close', ch: 'end', gap: 2.0, seed: { de: 1 },
     title: { de: 'Was bleibt', en: 'What stays' },
-    de: '{h}Die Boote treiben weiter. Bis zum Vortrag sind es vermutlich andere. {k}Darunter bleibt es ruhig. {+0.8}{k1}Nenne die Methode beim Namen. {k2}Schreib auf, was gebaut wird und was fertig heißt. {k3}Prüfe auf mehr als einer Ebene. {old}Nichts davon ist neu. *Deshalb* hält es. {take}Die Liste der Anker und die Projektdatei kannst du mitnehmen. {~bye}Den Rest erzählt der *echte* Ralf. {+0.4}Falls sich bis dahin nichts ändert. {+0.8}{end}Und diesmal *wirklich*: Danke für eure Aufmerksamkeit. {+0.4}Das war der Vortrag.',
-    en: '{h}The boats drift on. By the time of the talk, they will probably be different ones. {k}Below, all is calm. {+0.8}{k1}Call the method by its name. {k2}Write down what to build and what done means. {k3}Check on more than one level. {old}None of this is new. That is why it holds. {take}The list of anchors and the project file are yours to take. {~bye}The real Ralf will tell you the rest. {+0.4}Unless something changes before then. {+0.8}{end}And this time for real: thank you for your attention. {+0.4}That was the talk.' },
+    de: '{h}Die Boote treiben weiter. Bis zum Vortrag sind es vermutlich andere. {k}Darunter bleibt es ruhig. {+0.6}{dead}Ist Spec-Driven Development also tot? {boat}Das Framework vielleicht. {live}Die Spec *nicht*: Einer muss ja sagen, was er will. {+0.6}{k1}Nenne die Methode beim Namen. {k2}Schreib auf, was gebaut wird und was fertig heißt. {k3}Prüfe auf mehr als einer Ebene. {old}Nichts davon ist neu. *Deshalb* hält es. {take}Die Liste der Anker und die Projektdatei kannst du mitnehmen. {~bye}Den Rest erzählt der *echte* Ralf. {+0.4}Falls sich bis dahin nichts ändert. {+0.8}{end}Und diesmal *wirklich*: Danke für eure Aufmerksamkeit. {+0.4}Das war der Vortrag.',
+    en: '{h}The boats drift on. By the time of the talk, they will probably be different ones. {k}Below, all is calm. {+0.6}{dead}So is Spec-Driven Development dead? {boat}The framework, maybe. {live}The spec is not: somebody has to say what they want. {+0.6}{k1}Call the method by its name. {k2}Write down what to build and what done means. {k3}Check on more than one level. {old}None of this is new. That is why it holds. {take}The list of anchors and the project file are yours to take. {~bye}The real Ralf will tell you the rest. {+0.4}Unless something changes before then. {+0.8}{end}And this time for real: thank you for your attention. {+0.4}That was the talk.' },
 ];
 
 export const OUTRO = 8;
@@ -138,7 +138,8 @@ export const plain = (spoken) => spoken.replace(/\[emphatic\] /g, '');
 
 export function parseTake(src) {
   let spoken = '', shown = '', subStart = 0, subText = '';
-  const marks = {}, auto = [], subs = [], pauses = [], stressed = [];
+  const marks = {}, here = {}, auto = [],              // marks: where a cue sits in the spoken text, here: where it sits in the text people read
+    subs = [], pauses = [], stressed = [];
   const flush = () => { if (subText.trim()) subs.push({ from: subStart, to: spoken.length, text: subText.trim() }); subStart = spoken.length; subText = ''; };
   for (let i = 0; i < src.length; i++) {
     const c = src[i];
@@ -147,7 +148,7 @@ export function parseTake(src) {
       if (name[0] === '+') {
         const last = pauses[pauses.length - 1];
         if (last && spoken.length - last.at <= 2) last.add = Number(name); else pauses.push({ at: spoken.length, add: Number(name) });
-      } else if (name[0] === '~') { marks[name.slice(1)] = spoken.length; auto.push(name.slice(1)); } else marks[name] = spoken.length;
+      } else if (name[0] === '~') { marks[name.slice(1)] = spoken.length; here[name.slice(1)] = shown.length; auto.push(name.slice(1)); } else { marks[name] = spoken.length; here[name] = shown.length; }
       i = j; continue;
     }
     if (c === '[') {
@@ -165,5 +166,5 @@ export function parseTake(src) {
     }
   }
   flush();
-  return { spoken, shown, marks, auto, subs, pauses, stressed };
+  return { spoken, shown, marks, here, auto, subs, pauses, stressed };
 }

@@ -1,27 +1,28 @@
 // The speaker's guide. The stage shows it scene by scene (N, P), guide.html shows it as one page.
 //   min   the plan in minutes per version; skip: the scene can go when time is short
 //   say   what to say and do     eg    an example from practice     ask   a question for the room
-//   you   a story of your own, taken from the blog, or a question that still waits for one: replace it by a few keywords
+//   you   a story of your own, taken from the blog, or an idea for one, asked as a question: replace it by a few keywords if you like
+//   What the plan has time for is in PLANNED, below. Everything else is a spare: only when there is time to breathe.
 //   next  the bridge, by the scene that follows     cut   what to drop when time is short
 const blog = (slug, text) => `<a href="https://rdmueller.github.io/pages/blog/${slug}.html" target="_blank" rel="noopener">${text}</a>`;
 const n = (long, short, de, en, skip = false) => ({ min: { long, short, film: 1 }, skip, de, en });
 export const NOTES = {
-  open: n(2, 1.5, {
-    say: ['Begrüßen, Thema, These, danken, wirklich Schluss machen. Erst klicken, wenn der Saal unruhig wird.', 'Lass offen, wer da spricht. Antworte, dann klick: Der Kalender gibt dir recht.', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'],
+  open: n(3, 3, {
+    say: ['Begrüßen, Thema, These, danken, wirklich Schluss machen. Erst klicken, wenn der Saal unruhig wird.', 'Lass offen, wer da dazwischenruft. Deine Antwort steht oben im Fenster, der Zeitstrahl belegt sie.', 'Ein Halbsatz für alle, die den Begriff nicht kennen: erst die Spec, dann baut das Modell. Ob das tot ist, beantwortest du ganz am Ende.', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'],
     eg: 'Simon Martinelli las es im Dezember „immer öfter“ und widerspricht: Weniger wichtig wird nur die Spec für eine einzelne Aufgabe. Die Spec, die neben dem Code lebt und bei jedem Build geprüft wird, wird wichtiger.',
     ask: 'Wer hat seit September das Tool gewechselt?',
     you: `Berlin, 18. November, mit Avraham Poupko: Da hast du es selbst gesagt. Dein Beleg: Sechzig Wörter Prompt lösten zwölf Tage Advent of Code, alle 24 Sterne, ohne SDD-Framework. Was blieb: deine Contracts. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
-    next: { who: 'Wenn alles so schnell altert: Was gilt in einem halben Jahr noch? Und wer erzählt euch das?' },
-    cut: 'Die Frage an den Saal weglassen. Den falschen Schluss nie kürzen.',
+    next: { who: 'So schnell altert ein Vortrag über KI. Und ihr sitzt trotzdem hier.' },
+    cut: 'Dein Erlebnis weglassen. Den falschen Schluss nie kürzen.',
   }, {
-    say: ['Welcome, topic, thesis, thank you, and really stop. Click only when the room gets restless.', 'Do not say yet who is speaking. Answer, then click: the calendar proves you right.', 'Has anything else died in the meantime? Add it here.'],
+    say: ['Welcome, topic, thesis, thank you, and really stop. Click only when the room gets restless.', 'Do not say yet who is interrupting. Your answer is at the top of this window, the timeline proves it.', 'Half a sentence for everybody who does not know the term: first the spec, then the model builds. Whether that is dead, you answer at the very end.', 'Has anything else died in the meantime? Add it here.'],
     eg: 'Simon Martinelli read it “more and more often” in December and disagrees: only the spec for a single task becomes less important. The spec that lives next to the code and is checked in every build becomes more important.',
     ask: 'Who has changed tools since October?',
     you: `Berlin, 18 November, with Avraham Poupko: you said it yourself. Your evidence: a prompt of sixty words solved twelve days of Advent of Code, all 24 stars, without an SDD framework. What stayed: your contracts. (${blog('aoc-software-factory', 'blog, 12 December')})`,
-    next: { who: 'If everything ages this fast, what will still be true in half a year? And who is telling you?' },
-    cut: 'Leave out the question to the room. Never shorten the false ending.',
+    next: { who: 'That is how fast a talk about AI ages. And yet here you are.' },
+    cut: 'Leave out your story. Never shorten the false ending.',
   }),
-  who: n(2, 1, {
+  who: n(2.5, 1.5, {
     say: ['Der Saal hat die Maschine schon gehört, jetzt stellt sie sich vor. Red mit ihr wie mit einem Kollegen: fragen, klicken, ausreden lassen.', 'Wer du bist: arc42, docToolchain, Semantic Anchors.', 'Was sich ändert: Modelle, Tools, Preise. Was bleibt: das ist der Vortrag.'],
     eg: 'Die Stimme ist ein Klon. Den ganzen Film spricht sie, nicht du.',
     ask: 'Welchen Satz über Sprachmodelle musstet ihr dieses Jahr zurücknehmen?',
@@ -36,37 +37,37 @@ export const NOTES = {
     next: { sea: 'Tools drift. What holds?' },
     cut: 'Introduce the two of you and leave out the rule.',
   }),
-  sea: n(3, 2, {
+  sea: n(2.5, 1.5, {
     say: ['Kein Tool-Bashing: Spec Kit, OpenSpec, BMAD und Kiro sind gut. Sie treiben nur.', 'Bei den Jahreszahlen langsamer werden. Der älteste Anker hier ist fünfzig Jahre alt.', 'Definition: Name für eine Methode, der im Modell ein ganzes Wissensgebiet aktiviert.'],
     eg: 'Frag drei Modelle nach „Fagan Inspection“: Alle nennen IBM, die Rollen und die Phasen. Erklärt hast du nichts davon.',
     ask: 'Hand hoch: Wer benutzt arc42? ADRs? Und wer hat schon eine Fagan Inspection gemacht?',
     you: 'Welche Methode hast du vor zwanzig Jahren gelernt und benutzt sie noch?',
-    next: { case: 'Schön und gut. Was bringt so ein Name in der Praxis?' },
+    next: { case: 'Alte Namen, dicke Bücher. Schön und gut.' },
     cut: 'Zwei Jahreszahlen erzählen statt fünf.',
   }, {
     say: ['No bashing: Spec Kit, OpenSpec, BMAD and Kiro are good. They just drift.', 'Slow down at the years. The oldest anchor here is fifty years old.', 'Definition: the name of a method that activates a whole field of knowledge in the model.'],
     eg: 'Ask three models about “Fagan Inspection”: all of them name IBM, the roles and the phases. You explained none of it.',
     ask: 'Hands up: who uses arc42? ADRs? And who has ever done a Fagan Inspection?',
     you: 'Which method did you learn twenty years ago and still use?',
-    next: { case: 'All very well. What does such a name get you in practice?' },
+    next: { case: 'Old names, thick books. All very well.' },
     cut: 'Tell two of the years instead of five.',
   }),
-  case: n(3, 2, {
+  case: n(3, 2.5, {
     say: ['Den Auftrag laut vorlesen, Satz für Satz. Die Uhr spielt ihn vor.', 'So eine Uhr läuft gerade: das Zeichen unten rechts auf deinen Folien ist ihre kleine Schwester.', 'Bei „Was soll da schon schiefgehen?“ Pause. Im Saal sitzen Leute, denen dazu sofort etwas einfällt.'],
     eg: 'Eine Uhr, eine Dauer, drei Farben. Kleiner wird ein Feature kaum. Genau deshalb fällt auf, was alles fehlt.',
-    ask: 'Was fehlt in diesem Auftrag? Antworten nur sammeln, nicht auflösen. Zwei davon kommen später wieder.',
+    ask: 'Was fehlt in diesem Auftrag? Antworten nur sammeln, nicht auflösen. Achte auf drei: Absturz, versehentlicher Tastendruck, verspäteter Start. Sie kommen wieder.',
     you: 'Wann hast du auf einer Bühne zuletzt überzogen?',
     next: { ab: 'Geben wir den Auftrag drei Modellen. Erst so, wie es jeder tun würde.' },
     cut: 'Die Frage an den Saal weglassen.',
   }, {
     say: ['Read the job aloud, sentence by sentence. The clock acts it out.', 'A clock like this is running right now: the sign at the bottom right of your slides is its little sister.', 'Pause at “What could possibly go wrong?” Some people in the room will think of something at once.'],
     eg: 'One clock, one duration, three colours. A feature hardly gets smaller. That is why you notice how much is missing.',
-    ask: 'What is missing in this job? Collect answers, do not resolve them. Two of them will come back later.',
+    ask: 'What is missing in this job? Collect answers, do not resolve them. Listen for three: a crash, a key pressed by accident, a late start. They will come back.',
     you: 'When did you last run over time on a stage?',
     next: { ab: 'Let us give the job to three models. First the way everybody would do it.' },
     cut: 'Leave out the question to the room.',
   }),
-  ab: n(4, 2.5, {
+  ab: n(2.5, 2, {
     say: ['Drei Modelle, je drei Läufe, leere Session, kein Projektkontext.', 'Der Faden läuft durch den ersten Test jeder Antwort: links Zickzack, rechts fast gerade.', 'Ehrlich bleiben: gemessen ist die Reihenfolge in der Antwort, nicht die Arbeitsweise dahinter.'],
     eg: 'Ohne den Namen standen 37 bis 67 Zeilen Code vor dem ersten Test. Mit dem Namen in acht von neun Läufen keine einzige. Im neunten waren es zwölf Zeilen, nur zwei Interfaces und ein Enum, noch keine Uhr.',
     ask: 'Vor dem Klick raten lassen: Wo steht der erste Test?',
@@ -81,60 +82,60 @@ export const NOTES = {
     next: { bp: 'Does it have to be this name? “Good tests” should do, shouldn’t it?' },
     cut: 'Compare left and right, do not explain the method.',
   }),
-  bp: n(2, 1, {
+  bp: n(1, 1, {
     say: ['Im Schnitt 7,8 Tests statt 5,2. Mehr, aber nicht zuerst.', 'Anti-Anker nennen: Best Practices, „modern“, „sauber“.'],
     eg: 'Passwörter regelmäßig wechseln: jahrelang Best Practice. Seit 2025 schreibt das NIST, man darf es nicht mehr verlangen, außer bei Hinweisen auf ein Leck.',
     ask: 'Nennt eine Best Practice eures Teams. Aus welchem Buch ist sie?',
     you: 'Welche Best Practice hast du selbst schon beerdigt?',
     next: { crit: 'Wann ist ein Wort dann ein Anker?' },
-    cut: 'Beispiel und Frage weglassen. Der Satz mit dem Buch genügt.',
+    cut: 'Das Beispiel weglassen. Der Satz mit dem Buch genügt.',
   }, {
     say: ['7.8 tests on average instead of 5.2. More, but not first.', 'Name some anti-anchors: best practices, “modern”, “clean”.'],
     eg: 'Changing passwords regularly was best practice for years. Since 2025, NIST says it must not be required, unless there is evidence of a compromise.',
     ask: 'Name one best practice of your team. Which book is it from?',
     you: 'Which best practice have you buried yourself?',
     next: { crit: 'So when is a word an anchor?' },
-    cut: 'Leave out the example and the question. The line about the book is enough.',
+    cut: 'Leave out the example. The line about the book is enough.',
   }),
-  crit: n(3, 2, {
+  crit: n(3, 1.5, {
     say: ['Die drei Kriterien nacheinander, je ein Satz.', 'CERC ist ein echter Fall aus dem Katalog.', 'Vierter Punkt, falls gefragt: zuordenbar. Nur nötig, wenn der Name mehrdeutig ist.'],
     eg: '„ADR“ allein kann auch Alternative Dispute Resolution heißen. „ADR nach Nygard“ heißt nur eines.',
     ask: 'Wofür steht CERC? Kurz raten lassen, dann klicken.',
     you: `„Use-Case 3.0“: Haiku lieferte ein Dokument mit diesem Titel, darin stand Cockburn von 2001. Opus sagte, es kenne keine offizielle 3.0. Angestoßen hat den Versuch Simon Martinelli. (${blog('silent-substitution', 'Blog, 10. Juni')})`,
-    next: { own: 'Eine einzige Frage. Probieren wir sie aus: Wer gibt mir einen Begriff?', limit: 'Ihr habt jetzt gute Namen. Also überall einen davor, und alles wird gut?' },
+    next: { own: 'Eine einzige Frage. Probieren wir sie aus: Wer gibt mir einen Begriff?', limit: 'Jetzt wisst ihr, was ein guter Name ist.' },
     cut: 'Nicht raten lassen, gleich klicken.',
   }, {
     say: ['The three criteria one by one, one sentence each.', 'CERC is a real case from the catalogue.', 'Fourth point if asked: attributable. Only needed if the name is ambiguous.'],
     eg: '“ADR” alone can also mean alternative dispute resolution. “ADR according to Nygard” means one thing only.',
     ask: 'What does CERC stand for? Let them guess briefly, then click.',
     you: `“Use-Case 3.0”: Haiku delivered a document with that title, and inside was Cockburn from 2001. Opus said it knew of no official 3.0. Simon Martinelli set the experiment off. (${blog('silent-substitution', 'blog, 10 June')})`,
-    next: { own: 'One single question. Let us try it: who gives me a term?', limit: 'Now you have good names. So put one in front of everything, and all will be well?' },
+    next: { own: 'One single question. Let us try it: who gives me a term?', limit: 'Now you know what a good name is.' },
     cut: 'No guessing, click at once.',
   }),
-  own: n(6, 1, {
+  own: n(7.5, 1, {
     say: ['LIVE: Ins Feld klicken, Begriff eintippen, Enter. Claude öffnet sich, der Prompt steht schon da.', 'Dort senden, dann das Wellensymbol: Voice Mode. „Erzähl es dem Saal.“', 'Zurück zum Vortrag und den nächsten Begriff tippen, er ersetzt den alten. → geht weiter, Esc gibt die Tasten frei.', 'Kein Begriff aus dem Saal? „Working Backwards“, dann „CERC“. Kein Netz? Dann zeigt Enter die 18 Läufe.'],
     eg: 'Gegenprobe mit einem erfundenen Namen: „Kieler Kaimethode“. In 18 von 18 Läufen sagten die Modelle, dass sie ihn nicht kennen.',
     ask: 'Zwei Minuten zu zweit: Welche Namen benutzt euer Team, ohne es zu merken?',
     you: 'Welcher Begriff aus einem Saal hat dich überrascht?',
-    next: { limit: 'Ihr habt jetzt gute Namen. Also überall einen davor, und alles wird gut?' },
+    next: { limit: 'Jetzt wisst ihr, was ein guter Name ist.' },
     cut: 'Ein Begriff statt zwei, keine Paararbeit. Spart drei Minuten.',
   }, {
     say: ['LIVE: click the field, type the term, press Enter. Claude opens with the prompt filled in.', 'Send it there, then the sound wave symbol: voice mode. “Tell the room.”', 'Back to the talk and type the next term, it replaces the old one. → moves on, Esc gives the keys back.', 'No term from the room? “Working Backwards”, then “CERC”. No network? Then Enter shows the 18 runs.'],
     eg: 'Cross-check with an invented name: “Kiel Quay Method”. In 18 of 18 runs, the models said they did not know it.',
     ask: 'Two minutes in pairs: which names does your team use without noticing?',
     you: 'Which term from an audience surprised you?',
-    next: { limit: 'Now you have good names. So put one in front of everything, and all will be well?' },
+    next: { limit: 'Now you know what a good name is.' },
     cut: 'One term instead of two, no work in pairs. Saves three minutes.',
   }),
-  limit: n(3, 1.5, {
-    say: ['Die Frage ernst stellen, bei „Koch Kaffee“ warten. Erst dann klicken.', 'Wichtigster Gegenbefund. Nicht verstecken.', 'Mit dem Anker fingen sechs Uhren von vorn an, in zwei liefen danach zwei Countdowns, eine hatte gar keinen Start. Vier der neun Antworten sprachen den Punkt wenigstens an.'],
+  limit: n(1.5, 1.5, {
+    say: ['Die Frage ernst stellen, bei „Koch Kaffee“ warten. Erst dann klicken.', 'Wichtigster Gegenbefund. Nicht verstecken.', 'Die Uhren sortieren sich: Sechs fangen von vorn an, in zweien laufen danach zwei Countdowns, eine hat gar keinen Start. Vier der neun Antworten sprachen den Punkt wenigstens an.'],
     eg: 'Die London School fragt: Wer redet mit wem? Nach dem versehentlichen Tastendruck fragt sie nicht.',
     ask: 'Wer hat auf der Bühne schon einmal die falsche Taste erwischt?',
     you: 'Wann hat ein Modell die Methode befolgt und trotzdem das Falsche gebaut?',
     next: { source: 'Und wenn der Auftrag selbst eine Lücke hat?' },
     cut: 'Die Zahlen hinter der Null weglassen.',
   }, {
-    say: ['Ask the question with a straight face and wait at “Make coffee”. Only then click.', 'The most important counter-finding. Do not hide it.', 'With the anchor, six clocks started all over, two ran two countdowns at once, one had no start at all. Four of the nine answers at least mentioned the point.'],
+    say: ['Ask the question with a straight face and wait at “Make coffee”. Only then click.', 'The most important counter-finding. Do not hide it.', 'The clocks sort themselves: six start all over, two run two countdowns at once, one has no start at all. Four of the nine answers at least mentioned the point.'],
     eg: 'The London School asks: who talks to whom? It does not ask about a key pressed by accident.',
     ask: 'Who has ever hit the wrong key on stage?',
     you: 'When did a model follow the method and still build the wrong thing?',
@@ -142,21 +143,21 @@ export const NOTES = {
     cut: 'Leave out the numbers behind the zero.',
   }),
   source: n(3, 2, {
-    say: ['In Java ist die Lücke eine Zeile breit: System.nanoTime() oder Clock. Haiku nahm im ersten Lauf Clock, im zweiten nanoTime.', 'Beim Absturz vergisst die Stoppuhr alles, die Wanduhr weiß es noch.', 'Nicht das Modell ist schuld. Im Auftrag steht nichts davon.'],
+    say: ['In Java ist die Lücke eine Zeile breit: System.nanoTime() oder Clock. Haiku nahm im ersten Lauf Clock, im zweiten nanoTime.', 'Beim Absturz vergisst die Stoppuhr alles. Die Wanduhr hilft, aber nur, wenn das Programm den Start gespeichert hat. Das hat keine der 27 getan.', 'Nicht das Modell ist schuld. Im Auftrag steht nichts davon.'],
     eg: 'Cloudflare, Neujahr 2017, Mitternacht UTC: Die Schaltsekunde stellt die Uhr zurück, eine gemessene Dauer wird negativ, Teile des DNS fallen aus. Die Ursache in einem Satz: der Glaube, dass Zeit nicht rückwärts laufen kann.',
     ask: 'Abstimmen lassen, bevor du aufdeckst: Stoppuhr oder Wanduhr?',
     you: 'Welcher Fehler mit Datum oder Uhrzeit hat dich schon einmal eine Nacht gekostet?',
     next: { ask: 'Wer füllt die Lücke, bevor das Modell rät?' },
     cut: 'Das Beispiel weglassen, gleich zum Absturz.',
   }, {
-    say: ['In Java, the gap is one line wide: System.nanoTime() or Clock. Haiku took Clock in its first run and nanoTime in its second.', 'In a crash, the stopwatch forgets everything. The wall clock still knows.', 'The model is not to blame. The job says nothing about it.'],
+    say: ['In Java, the gap is one line wide: System.nanoTime() or Clock. Haiku took Clock in its first run and nanoTime in its second.', 'In a crash, the stopwatch forgets everything. The wall clock helps, but only if the program has saved the start. None of the 27 did.', 'The model is not to blame. The job says nothing about it.'],
     eg: 'Cloudflare, New Year’s Day 2017, midnight UTC: the leap second sets the clock back, a measured duration turns negative, parts of the DNS fail. The cause in one sentence: the belief that time cannot go backwards.',
     ask: 'Take a vote before you reveal it: stopwatch or wall clock?',
     you: 'Which bug with dates or times has cost you a night?',
     next: { ask: 'Who fills the gap before the model guesses?' },
     cut: 'Leave out the example, go straight to the crash.',
   }),
-  ask: n(5, 2.5, {
+  ask: n(4.5, 3, {
     say: ['Ein Satz genügt: „Interview me until you can write the spec.“', 'Das Interview ist echt und liegt im Repository. Die Fragen auf der Folie sind wörtlich die des Modells, die Stimme kürzt sie.', 'Warum höchstens drei: Zehn Fragen beantwortet niemand sorgfältig.', 'Merken, noch nichts sagen: In Frage 2 bot das Modell an, die Uhr zur geplanten Zeit zu starten. Wir nahmen die Taste. Das kommt wieder.'],
     eg: 'Das Modell legte seine Annahmen offen und bat, eine davon besonders zu prüfen: nach einem Absturz wieder bei 45:00. Genau die war falsch.',
     ask: 'Die Maschine liest Frage 3 vor, der Saal spielt den Auftraggeber: a, b oder c? Abstimmen lassen, sie werden sich widersprechen. Erst dann klicken.',
@@ -171,7 +172,7 @@ export const NOTES = {
     next: { uc: 'Six answers in a chat are forgotten tomorrow. So write them down.' },
     cut: 'Leave out the role play. Only mention MECE.',
   }),
-  uc: n(3, 2, {
+  uc: n(2.5, 2, {
     say: ['Die Spec zeigen (talk/example/docs/spec.adoc). Die erste Fassung hatte 181 Zeilen. Heute ist sie länger, weil die Reviews Regeln nachgetragen haben.', 'Regelnummern sind der Trick: Tests, Reviews und Commits können darauf zeigen.'],
     eg: 'BR-11 ist ein Satz: Startet die Uhr mit einem gespeicherten Beginn, läuft sie von dort weiter. Vorher überlebte keine der 27 Uhren einen Absturz.',
     ask: 'Wie lang ist eure letzte Spec? Und wer hat sie zu Ende gelesen?',
@@ -186,7 +187,7 @@ export const NOTES = {
     next: { adr: 'That settles the what. One thing is open: stopwatch or wall clock?' },
     cut: 'Show only rule eleven.',
   }),
-  adr: n(4, 2, {
+  adr: n(2, 1.5, {
     say: ['Das Minus nicht wegdiskutieren. Eine Matrix ohne Minus ist geschönt.', 'Das Modell hat es selbst hineingeschrieben. Entschieden hat der Mensch.', 'Die dritte Möglichkeit steht links: beim Start auf die Uhr schauen, dann Sekunden zählen. Sie geht falsch, sobald der Rechner schläft.'],
     eg: 'Zeitumstellung und Zeitzonen stören unsere Uhr nicht: Sie rechnet mit Zeitpunkten, nicht mit der Anzeige an der Wand. Nur wenn der Rechner seine Uhr korrigiert, springt sie.',
     ask: 'Wer hat eine Entscheidung im Projekt, deren Nachteil nirgends steht?',
@@ -201,102 +202,102 @@ export const NOTES = {
     next: { again: 'Enough paper. Was it worth it?' },
     cut: 'Do not explain the matrix, go straight to the minus.',
   }),
-  again: n(2, 1, {
-    say: ['Dieselbe Messung, nur mit der Spec im Prompt. Neun von neun, zweimal.', 'Kernsatz stehen lassen.', 'Falls jemand nachfragt: Der erste Test kam mit der Spec in acht von neun Läufen vor dem Code.'],
+  again: n(1.5, 1, {
+    say: ['Dieselbe Messung, nur mit der Spec im Prompt. Neun von neun, zweimal. Vorher half auch die Wanduhr nicht: Keine Uhr hatte sich den Start gemerkt.', 'Der letzte Satz ist die Definition, auf die der Saal seit der ersten Minute wartet. Stehen lassen.', 'Fragt jemand, ob zwei Sätze im Prompt nicht gereicht hätten: Doch, wenn man sie kennt. Das Interview findet sie.', 'Fragt jemand nach den Tests: Der erste kam mit der Spec in acht von neun Läufen vor dem Code.'],
     eg: 'Auch nach dem Ende zählen jetzt alle neun weiter. Vorher blieben alle 27 bei null stehen. Am Modell hat sich nichts geändert, nur am Auftrag.',
     ask: 'Schätzt: Wie viele von neun überleben jetzt den Absturz?',
-    next: { file: 'Und das tippt ihr jetzt jedes Mal?' },
+    next: { legacy: 'Schön, wenn man neu anfängt. Und der Code, den es schon gibt?', file: 'Und das tippt ihr jetzt jedes Mal?' },
     cut: 'Durchklicken und nur den Kernsatz sagen.',
   }, {
-    say: ['The same measurement, only with the spec in the prompt. Nine of nine, twice.', 'Let the key sentence stand.', 'If somebody asks: with the spec, the first test came before the code in eight of nine runs.'],
+    say: ['The same measurement, only with the spec in the prompt. Nine of nine, twice. Before, the wall clock did not help either: no clock had saved the start.', 'The last sentence is the definition the room has been waiting for since the first minute. Let it stand.', 'If somebody asks whether two more sentences in the prompt would have done: yes, if you know them. The interview finds them.', 'If somebody asks about the tests: with the spec, the first one came before the code in eight of nine runs.'],
     eg: 'After the end, all nine now keep counting, too. Before, all 27 stopped at zero. The model has not changed, only the job.',
     ask: 'Take a guess: how many of nine survive the crash now?',
-    next: { file: 'And now you type that every time?' },
+    next: { legacy: 'Fine if you start from scratch. And the code that is already there?', file: 'And now you type that every time?' },
     cut: 'Click through and say only the key sentence.',
   }),
-  file: n(3, 2, {
-    say: ['Das ist die ganze Datei. Sie liegt zum Mitnehmen bereit.', 'Studie: arXiv 2602.11988. Von Menschen geschriebene Dateien schnitten besser ab als erzeugte.', 'Faustregel: Entscheidungen hinein, Offensichtliches heraus.'],
+  file: n(3, 1.5, {
+    say: ['Das ist ein Auszug mit allen Namen. Die ganze Datei hat 28 Zeilen und liegt zum Mitnehmen bereit.', 'Studie: arXiv 2602.11988. Von Menschen geschriebene Dateien schnitten besser ab als erzeugte.', 'Faustregel: Entscheidungen hinein, Offensichtliches heraus.'],
     eg: 'Drei Zeilen sagen, was fertig heißt: Tests grün, jeder Befund behoben oder beantwortet, Spec und ADRs sagen, was der Code tut.',
     ask: 'Wer hat so eine Datei im Projekt? Und wer hat sie selbst geschrieben?',
     you: `Advent of Code, Tag 1: Der Sprecher verstummte mitten im Film. Seitdem steht in der Datei, dass ein Browser-Test den Ton in jedem Abschnitt beweisen muss. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
     next: { run: 'Fragen beantwortet, Regeln aufgeschrieben. Jetzt darf gebaut werden.' },
     cut: 'Die Studie weglassen. Die Faustregel bleibt.',
   }, {
-    say: ['This is the whole file. It is there to take home.', 'Study: arXiv 2602.11988. Files written by humans did better than generated ones.', 'Rule of thumb: decisions in, the obvious out.'],
+    say: ['This is an excerpt with all the names. The whole file has 28 lines and is there to take home.', 'Study: arXiv 2602.11988. Files written by humans did better than generated ones.', 'Rule of thumb: decisions in, the obvious out.'],
     eg: 'Three lines say what done means: tests green, every finding fixed or answered, spec and ADRs say what the code does.',
     ask: 'Who has a file like this in the project? And who wrote it themselves?',
     you: `Advent of Code, day 1: the narrator fell silent in the middle of the film. Since then the file says that a browser test has to prove the sound in every segment. (${blog('aoc-software-factory', 'blog, 12 December')})`,
     next: { run: 'Questions answered, rules written down. Now we may build.' },
     cut: 'Leave out the study. Keep the rule of thumb.',
   }),
-  run: n(4, 2, {
-    say: ['Keine Live-Demo nötig: Die nächste Szene zeigt den echten Lauf.', 'Rot zeigen, bevor es grün wird.', 'Den Faden von rechts nach links lesen: Absicht, Frage, Regel, Test.'],
+  run: n(2.5, 1.5, {
+    say: ['Keine Live-Demo nötig: Die nächste Szene zeigt den echten Lauf.', 'Rot zeigen, bevor es grün wird.', 'Die Zahlen auf den Kacheln sind Regelnummern. 3+ heißt: Regel 3, 5, 6 und 7 in einem Test.', 'Den Faden von links nach rechts lesen: Test, Regel, Frage, Absicht.'],
     eg: 'Die fünf grünen prüfen zum Beispiel: Wer R nur kurz antippt, setzt nichts zurück. Solche Tests beweisen erst etwas, wenn der Rest da ist.',
     ask: 'Wer hat schon einmal einen Test gefunden, der nie rot war?',
     you: 'Welcher immer grüne Test hat dich getäuscht?',
     next: { replay: 'Wollt ihr es sehen?' },
     cut: 'Den Faden nur einmal lesen.',
   }, {
-    say: ['No live demo needed: the next scene shows the real run.', 'Show red before it turns green.', 'Read the thread from right to left: intent, question, rule, test.'],
+    say: ['No live demo needed: the next scene shows the real run.', 'Show red before it turns green.', 'The numbers on the tiles are rule numbers. 3+ means rules 3, 5, 6 and 7 in one test.', 'Read the thread from left to right: test, rule, question, intent.'],
     eg: 'One of the five green ones checks that a short tap on R resets nothing. Tests like that prove something only once the rest is there.',
     ask: 'Who has found a test that was never red?',
     you: 'Which always-green test fooled you?',
     next: { replay: 'Would you like to see it?' },
     cut: 'Read the thread only once.',
   }),
-  replay: n(4, 1.5, {
-    say: ['Aufzeichnung des echten Laufs, zehnfache Geschwindigkeit. Mitlesen, nicht übersprechen.', 'Zweimal rot, zweimal grün: erst die Regeln, dann Datei, Bild und Tasten.'],
+  replay: n(1.5, 1, {
+    say: ['Aufzeichnung des echten Laufs, zehnfache Geschwindigkeit: gut 20 Sekunden. Mitlesen, nicht übersprechen.', 'Zweimal rot, zweimal grün: erst die Regeln, dann Datei, Bild und Tasten.'],
     eg: 'Der wichtigste Satz steht am Ende: “It isn’t done by your definition yet.” Alle Tests grün, und das Modell sagt selbst, dass noch das Review fehlt. So steht es in der Projektdatei.',
     ask: 'Was hättet ihr in den dreieinhalb Minuten getan?',
-    next: { map: 'Das war ein Feature. So sieht der ganze Weg aus.', shannon: 'Alles grün. Sind wir fertig?' },
+    next: { when: 'Fragen, Spec, ADR, Tests: für eine Uhr. Braucht jede Aufgabe das alles?', shannon: 'Dreieinhalb Minuten, und alles ist grün.' },
   }, {
-    say: ['Recording of the real run, ten times as fast. Read along, do not talk over it.', 'Red twice, green twice: first the rules, then file, picture and keys.'],
+    say: ['Recording of the real run, ten times as fast: a good 20 seconds. Read along, do not talk over it.', 'Red twice, green twice: first the rules, then file, picture and keys.'],
     eg: 'The most important line comes last: “It isn’t done by your definition yet.” All tests are green, and the model itself says that the review is missing. That is what the project file asks for.',
     ask: 'What would you have done in those three and a half minutes?',
-    next: { map: 'That was one feature. This is what the whole way looks like.', shannon: 'All green. Are we done?' },
+    next: { when: 'Questions, spec, ADR, tests: for one clock. Does every task need all of this?', shannon: 'Three and a half minutes, and everything is green.' },
   }, true),
-  map: n(3, 1, {
-    say: ['Der ganze Workflow. Von links nach rechts, je Spalte ein Satz.', 'Foto-Moment. Kurz still sein.'],
+  map: n(1.5, 1, {
+    say: ['Der ganze Workflow. Von links nach rechts, je Spalte ein Satz, nichts vorlesen.', 'Zwanzig Namen stehen da, und die Maschine kennt sie alle. Gib ihre Frage an den Saal weiter.', 'Foto-Moment. Kurz still sein.'],
     eg: 'Unsere Uhr kam ohne arc42, ATAM und Backlog aus. Sie hat einen Teil der Karte gebraucht, nicht alles.',
     ask: 'Welche Spalte überspringt euer Team am liebsten?',
     you: 'Welcher dieser Schritte zahlt sich bei dir am meisten aus?',
-    next: { large: 'Schön für eine Uhr. Und bei etwas Großem?' },
+    next: { large: 'Schöne Karte. Ist den Weg schon einmal jemand gegangen?' },
   }, {
-    say: ['The whole workflow. From left to right, one sentence per column.', 'Photo moment. Be quiet for a second.'],
+    say: ['The whole workflow. From left to right, one sentence per column, no reading out.', 'There are twenty names, and the machine knows them all. Pass its question on to the room.', 'Photo moment. Be quiet for a second.'],
     eg: 'Our clock did without arc42, ATAM and a backlog. It needed part of the map, not all of it.',
     ask: 'Which column does your team like to skip?',
     you: 'Which of these steps pays off most for you?',
-    next: { large: 'Fine for a clock. And for something big?' },
+    next: { large: 'A nice map. Has anybody ever walked it?' },
   }, true),
   large: n(2, 1, {
-    say: ['Bausteinsicht in einem Satz: Architektur als Text, draw.io zeichnet sie, und beide bleiben synchron.', 'Die Zahlen sind vom Dezember 2026, gezählt im öffentlichen Repository. Vor dem Vortrag auffrischen.', 'Wer es sehen will: PRD, Use Cases, ADRs und Reviews liegen alle offen unter src/docs.'],
+    say: ['Bausteinsicht kennt der Saal vom alten Code. Hast du die Szene übersprungen: Architektur als Text, draw.io zeichnet sie.', 'Die Zahlen sind vom Dezember 2026, gezählt im öffentlichen Repository. Vor dem Vortrag auffrischen.', 'Wer es sehen will: PRD, Use Cases, ADRs und Reviews liegen alle offen unter src/docs.'],
     eg: 'Elf der zwölf ADRs haben eine Pugh-Matrix. Die Reviews sind auch dort eigene Dokumente, mit Datum.',
     ask: 'Wer von euch hat mehr Zeilen Tests als Zeilen Code?',
     you: 'Welcher Schritt hat dir bei Bausteinsicht am meisten gebracht, und welcher war überflüssig?',
-    next: { when: 'Braucht man das alles für jede Kleinigkeit? Nein.' },
+    next: { shannon: 'Angenommen, ihr macht das alles richtig.' },
   }, {
-    say: ['Bausteinsicht in one sentence: architecture as text, draw.io draws it, and the two stay in sync.', 'The numbers are from December 2026, counted in the public repository. Refresh them before the talk.', 'If somebody wants to see it: PRD, use cases, ADRs and reviews are all open, under src/docs.'],
+    say: ['The room knows Bausteinsicht from the old code. If you skipped that scene: architecture as text, draw.io draws it.', 'The numbers are from December 2026, counted in the public repository. Refresh them before the talk.', 'If somebody wants to see it: PRD, use cases, ADRs and reviews are all open, under src/docs.'],
     eg: 'Eleven of the twelve ADRs have a Pugh matrix. There, too, the reviews are documents of their own, with a date.',
     ask: 'Who has more lines of tests than lines of code?',
     you: 'Which step helped you most with Bausteinsicht, and which one was superfluous?',
-    next: { when: 'Do you need all of this for every little thing? No.' },
+    next: { shannon: 'Suppose you do all of this right.' },
   }, true),
-  shannon: n(4, 2, {
-    say: ['Brücke: Zwölfmal Stoppuhr, fünfzehnmal Wanduhr. Das war kein Fehler, das war Rauschen.', 'Ingo Eichhorst grüßen: Keynote auf der JavaLand 2026.', 'Shannon 1948: Kanalkapazität. Der Satz gilt für lange Codes, unser Bild ist eine Analogie.'],
+  shannon: n(3.5, 1.5, {
+    say: ['Brücke: Zwölfmal Stoppuhr, fünfzehnmal Wanduhr. Wo der Auftrag schweigt, rauscht es am lautesten. Ganz still wird es auch mit Spec nicht.', 'Ingo Eichhorst grüßen: Keynote auf der JavaLand 2026.', 'Shannon 1948: Kanalkapazität. Der Satz gilt für lange Codes, unser Bild ist eine Analogie.'],
     eg: 'Schlechte Telefonverbindung: Du liest die Nummer zweimal vor und lässt sie wiederholen. Du wartest nicht auf eine bessere Leitung.',
     ask: 'Wer hat denselben Prompt zweimal geschickt und zwei Lösungen bekommen?',
     you: `Eine Woche nach Ingos Keynote hast du dem Gedanken einen Namen gegeben: Eichhorst’s Principle. Deine Frage damals: Ist die Agentenschleife der Turbo-Code unserer Zeit? (${blog('eichhorsts-principle', 'Blog, 18. März')})`,
     next: { chan: 'Das ist die Theorie. Schicken wir etwas durch den Kanal.' },
     cut: 'Shannon in einem Satz. Ingo trotzdem nennen.',
   }, {
-    say: ['Bridge: stopwatch twelve times, wall clock fifteen times. That was not a bug, that was noise.', 'Credit Ingo Eichhorst: keynote at JavaLand 2026.', 'Shannon 1948: channel capacity. The theorem holds for long codes, our picture is an analogy.'],
+    say: ['Bridge: stopwatch twelve times, wall clock fifteen times. Where the job is silent, the noise is loudest. Even with a spec, it never goes away.', 'Credit Ingo Eichhorst: keynote at JavaLand 2026.', 'Shannon 1948: channel capacity. The theorem holds for long codes, our picture is an analogy.'],
     eg: 'A bad phone line: you read the number out twice and have it repeated. You do not wait for a better line.',
     ask: 'Who has sent the same prompt twice and got two solutions?',
     you: `A week after Ingo’s keynote you gave the idea a name: Eichhorst’s Principle. Your question back then: is the agentic loop the turbo code of our time? (${blog('eichhorsts-principle', 'blog, 18 March')})`,
     next: { chan: 'That is the theory. Let us send something through the channel.' },
     cut: 'Shannon in one sentence. Still credit Ingo.',
   }),
-  chan: n(3, 1.5, {
+  chan: n(2.5, 1.5, {
     say: ['Den Griff selbst ziehen: 5, 10, 20, 30 Prozent.', 'Der Kanal wird wirklich gerechnet: 208 Bits, mit Code 1.456.', 'Übersetzung: Wiederholung heißt bei uns unabhängige Prüfung.'],
     eg: 'Jeder QR-Code kann das: In der höchsten Stufe liest er sich noch, wenn rund 30 Prozent seiner Daten beschädigt sind.',
     ask: 'Ab wie viel Prozent kippt es? Raten lassen, dann ziehen.',
@@ -311,7 +312,7 @@ export const NOTES = {
     next: { layers: 'Nobody sends their code seven times. What does redundancy mean for us?' },
     cut: 'Show only one position of the handle.',
   }),
-  layers: n(3, 2, {
+  layers: n(3.5, 1, {
     say: ['Jedes Tor nimmt dem Faden eine Art von Zittern.', 'Warum ein anderes Modell: andere blinde Flecken.', 'Poka-Yoke, falls Zeit ist: Was zweimal auffällt, wird zum Test oder zum Lint.'],
     eg: 'Mars Climate Orbiter, 1999: Die Schnittstelle verlangte Newtonsekunden, geliefert wurden Pfundsekunden. Faktor 4,45, und keine Prüfung fing ihn ab. Die Sonde ging verloren.',
     ask: 'Welches dieser drei Tore fehlt bei euch?',
@@ -331,71 +332,71 @@ export const NOTES = {
     eg: 'Der schwere Befund aus Runde drei: Die Spec versprach, dass ein Absturz den Start nie kostet. Ging nach dem Neustart die Uhr des Rechners nach, war er doch weg.',
     ask: 'Wann hört ihr auf zu prüfen?',
     you: 'Welcher Befund hat dich trotz grüner Tests erwischt?',
-    next: { radius: 'Acht, neun, fünf. Wird das je null?', wrong: 'Und dann gibt es Fehler, die kein Review findet.' },
+    next: { radius: 'Behoben hat die Maschine fast alles selbst. Woran merkt ihr, dass sie es nicht mehr kann?', wrong: 'Behoben oder beantwortet. Fangen wir damit alles?' },
     cut: 'Nur die drei Zahlen und das Wort „beantwortet“ nennen.',
   }, {
     say: ['Real numbers from three rounds: 8, 9, 5. Everything was fixed each time in between.', 'Empty circles are minor findings, full ones major: 3, 3, 1.', 'The machine says “done” three times, the third time as a question. Answer with the number, nothing else.', 'Zero is not the goal. “Answered” is the word that matters.'],
     eg: 'The major finding of round three: the spec promised that a crash never costs you the start. If the computer’s clock was slow after a reboot, the start was gone after all.',
     ask: 'When do you stop checking?',
     you: 'Which finding caught you in spite of green tests?',
-    next: { radius: 'Eight, nine, five. Does that ever reach zero?', wrong: 'And then there are errors no review finds.' },
+    next: { radius: 'The machine fixed almost all of it by itself. How do you notice that it no longer can?', wrong: 'Fixed or answered. Does that catch everything?' },
     cut: 'Mention only the three numbers and the word “answered”.',
   }),
-  wrong: n(3, 2, {
+  wrong: n(4, 2.5, {
     say: ['Höhepunkt. Langsam. Nach „auch nie gesagt“ eine Pause aushalten.', 'Beim Grün der Uhr nichts erklären. Erst die Tür zeigen, dann warten.', 'Die Maschine hat recht: Das Modell hatte die Lösung angeboten, wir haben sie abgelehnt.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht. („Purpose vs. Task“ ist von Avraham Poupko.)'],
     eg: 'Ariane 5, 1996: Ein Stück Software kam von der Ariane 4, samt einer Anforderung, die es bei der neuen Rakete nicht mehr gab. Rund 40 Sekunden nach Beginn der Startsequenz brach sie auseinander.',
     ask: 'Wer hätte das bei euch bemerkt?',
     you: `Advent of Code, Tag 1: „Löse den Tag auch auf der Website.“ Du meintest: Hol die Sterne auf adventofcode.com. Claude baute ein Rätsel-Widget für Besucher. Im selben Pull Request flog es wieder raus. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
-    next: { legacy: 'Das Warum steht nicht im Code. Was heißt das für Code, dessen Autoren längst weg sind?', purpose: 'Und wenn wir es ihm einfach sagen?' },
+    next: { purpose: 'Und wenn wir es ihm einfach sagen?' },
     cut: 'Ariane weglassen. Den Schlusssatz nie.',
   }, {
     say: ['The climax. Slow down. After “You never told me, either”, bear the silence.', 'Do not explain the green clock. Show the door first, then wait.', 'The machine is right: the model had offered the solution, and we declined.', 'The line: you can delegate the task. Not the purpose. (“Purpose vs. task” is Avraham Poupko’s.)'],
     eg: 'Ariane 5, 1996: a piece of software came from Ariane 4, along with a requirement the new rocket no longer had. It broke up about 40 seconds after the start sequence began.',
     ask: 'Who would have noticed that in your team?',
     you: `Advent of Code, day 1: “Solve the day on the website as well.” You meant: collect the stars on adventofcode.com. Claude built a puzzle widget for visitors. Built and removed in the same pull request. (${blog('aoc-software-factory', 'blog, 12 December')})`,
-    next: { legacy: 'The purpose is not in the code. What does that mean for code whose authors are long gone?', purpose: 'And if we simply tell it?' },
+    next: { purpose: 'And if we simply tell it?' },
     cut: 'Leave out Ariane. Never the last line.',
   }),
-  radius: n(3, 1, {
+  radius: n(2, 1, {
     say: ['Griff ziehen: innen findet die Schleife heim, außen nicht.', 'Zeichen für außen: Der Agent repariert die Reparatur.'],
-    eg: 'Beides steht in unseren Reviews. Den Finger auf der Reset-Taste konnte das Modell selbst abfangen. Bei „externer Monitor“ hielt es an und fragte: Welcher ist das, wenn der Laptop gar nicht der Hauptbildschirm ist?',
+    eg: 'Beides steht in unseren Reviews. Den Finger auf der Reset-Taste konnte das Modell selbst abfangen. Bei einem Befund zum zweiten Bildschirm hielt es an und fragte: Welcher ist der externe, wenn der Laptop gar nicht der Hauptbildschirm ist?',
     ask: 'Woran merkt ihr, dass ihr eingreifen müsst?',
     you: 'Wann hast du einem Agenten zu lange zugesehen?',
-    next: { wrong: 'Und manchmal ist das Ziel selbst falsch.' },
+    next: { wrong: 'Schleife, Review, Mensch. Fangen wir damit alles?' },
   }, {
     say: ['Drag the handle: inside, the loop finds home, outside it does not.', 'A sign of outside: the agent is repairing the repair.'],
-    eg: 'Both are in our reviews. The model could handle the finger on the reset key by itself. At “external monitor”, it stopped and asked: which one is that if the laptop is not the main screen?',
+    eg: 'Both are in our reviews. The model could handle the finger on the reset key by itself. At a finding about the second screen, it stopped and asked: which one is that if the laptop is not the main screen?',
     ask: 'How do you notice that you have to step in?',
     you: 'When did you watch an agent for too long?',
-    next: { wrong: 'And sometimes the goal itself is wrong.' },
+    next: { wrong: 'Loop, review, human. Does that catch everything?' },
   }, true),
-  legacy: n(3, 1, {
-    say: ['Socratic Code Theory Recovery, nach Peter Naur: Programmieren als Theoriebildung (1985).', 'Der Code im Experiment war Bausteinsicht, damals mit 13.000 Zeilen, heute sind es 34.000.', 'Offene Fragen gehen an Rollen, nicht an „das Team“.'],
+  legacy: n(2, 1, {
+    say: ['Socratic Code Theory Recovery, nach Peter Naur: Programmieren als Theoriebildung (1985).', 'Bausteinsicht in einem Satz: Architektur als Text, draw.io zeichnet sie, und beide bleiben synchron. Beim Experiment hatte es 13.000 Zeilen, heute sind es 34.000.', 'Offene Fragen gehen an Rollen, nicht an „das Team“.', 'Das Warum steht nicht im Code. Nur sagen, nicht ausführen: Beim Höhepunkt kommt es wieder.'],
     eg: 'Im Code unserer Uhr steht, dass sie bei fünf Minuten gelb wird. Warum bei fünf und nicht bei zehn, steht dort nicht.',
     ask: 'Wer von denen, die euren ältesten Code geschrieben haben, ist noch da?',
     you: 'Welche der elf Fragen zu Bausteinsicht konnte nur ein Mensch beantworten?',
-    next: { purpose: 'Bei unserer Uhr sind wir noch da. Also sagen wir ihr, wozu es sie gibt.' },
+    next: { file: 'Neuer Code oder alter: Tippt ihr das jetzt alles jedes Mal?' },
   }, {
-    say: ['Socratic Code Theory Recovery, after Peter Naur: programming as theory building (1985).', 'The code in the experiment was Bausteinsicht, 13,000 lines at the time, 34,000 today.', 'Open questions go to roles, not to “the team”.'],
+    say: ['Socratic Code Theory Recovery, after Peter Naur: programming as theory building (1985).', 'Bausteinsicht in one sentence: architecture as text, draw.io draws it, and the two stay in sync. It had 13,000 lines at the time of the experiment and has 34,000 today.', 'Open questions go to roles, not to “the team”.', 'The why is not in the code. Say it, do not elaborate: it comes back at the climax.'],
     eg: 'The code of our clock says that it turns yellow at five minutes. It does not say why five and not ten.',
     ask: 'Of the people who wrote your oldest code, who is still there?',
     you: 'Which of the eleven questions about Bausteinsicht could only a human answer?',
-    next: { purpose: 'For our clock, we are still here. So let us tell it what it is for.' },
+    next: { file: 'New code or old: do you now type all of this every time?' },
   }, true),
-  when: n(3, 1, {
-    say: ['Griff langsam ziehen, vom Tippfehler bis zum System.', 'Die Schwellen auf dem Regler sind ein Vorschlag, keine Messung.'],
-    eg: 'Tippfehler: ändern, Tests laufen lassen, fertig. Unsere Uhr: Fragen, Spec, vier ADRs, Test zuerst, Review.',
-    ask: 'Diskussion: Wo zieht ihr die Grenze?',
+  when: n(4, 1, {
+    say: ['Erst der Saal, dann die Folie: zwei Minuten zu zweit, danach zwei Aufgaben einsammeln und den Griff dorthin ziehen.', 'Jede Spalte zeigt, was in dieser Größe dazukommt. Das ist ein Vorschlag, keine Messung.'],
+    eg: 'Tippfehler: ändern, Tests laufen lassen, fertig. Unsere Uhr: Fragen, Spec, fünf ADRs, Test zuerst, Review.',
+    ask: 'Zwei Minuten zu zweit: Was war eure letzte Aufgabe, und wie viel davon hätte sie gebraucht?',
     you: 'Wann hast du zu viel Prozess auf zu wenig Aufgabe geworfen?',
-    next: { shannon: 'Angenommen, ihr macht alles richtig. Seid ihr dann fertig?' },
+    next: { map: 'Und wenn es ein ganzes System ist? Dann sieht der Weg so aus.' },
   }, {
-    say: ['Drag the handle slowly, from the typo to the system.', 'The thresholds on the slider are a suggestion, not a measurement.'],
-    eg: 'A typo: change it, run the tests, done. Our clock: questions, spec, four ADRs, test first, review.',
-    ask: 'Discussion: where do you draw the line?',
+    say: ['First the room, then the slide: two minutes in pairs, then collect two tasks and drag the handle to where they belong.', 'Each column shows what is added at that size. It is a suggestion, not a measurement.'],
+    eg: 'A typo: change it, run the tests, done. Our clock: questions, spec, five ADRs, test first, review.',
+    ask: 'Two minutes in pairs: what was your last task, and how much of this would it have needed?',
     you: 'When did you throw too much process at too small a task?',
-    next: { shannon: 'Suppose you do everything right. Are you done then?' },
+    next: { map: 'And if it is a whole system? Then this is the way.' },
   }, true),
-  purpose: n(2, 1, {
+  purpose: n(3, 1.5, {
     say: ['Nur ein Satz kommt dazu, und er sagt nicht, was zu bauen ist. Er sagt, wozu.', 'Die Uhr auf der Folie ist echt: Sie zählt bis zum Ende deines Slots (E, dann vier Ziffern) und bleibt bis zum Schluss stehen.', 'Bist du drüber, ist sie rot. Dann darfst du lachen und fertig werden.'],
     eg: 'Wir haben den Satz auch im Projekt nachgereicht. Antwort des Modells über unsere fertige Uhr: “It meets every rule while the next speaker loses seven minutes.” Danach wollte es wissen, ob Fragen und Wechsel dazugehören. Das kann nur die Konferenz entscheiden.',
     ask: 'Welcher Satz fehlt in eurem letzten Ticket?',
@@ -410,18 +411,28 @@ export const NOTES = {
     next: { close: 'What of this still holds when you change tools?' },
     cut: 'Leave out the example. The sentence and the running clock are enough.',
   }),
-  close: n(2, 1, {
-    say: ['Drei Sätze, drei Atempausen.', 'Der Dank vom Anfang kommt zurück: „Diesmal wirklich.“ Der letzte Klick gehört der Maschine. Sie hat verstanden, wozu die Uhr da ist.', 'Adresse und Uhr stehen lassen, dann Fragen, bis sie auf null ist.'],
+  close: n(2, 2, {
+    say: ['Der durchgestrichene Titel kommt zurück. Beantworte die Frage vom Anfang: Das Framework vielleicht, die Spec nicht.', 'Drei Sätze, drei Atempausen.', 'Der Dank vom Anfang kommt zurück: „Diesmal wirklich.“ Der letzte Klick gehört der Maschine. Sie hat verstanden, wozu die Uhr da ist.', 'Adresse und Uhr stehen lassen, dann Fragen, bis sie auf null ist.'],
     eg: 'Für Montag: Frag dein Modell, was es mit drei Namen aus deinem Team verbindet. Dauert fünf Minuten.',
     ask: 'Welchen Namen probiert ihr als Erstes?',
     cut: 'Nichts kürzen. Lieber vorher eine Vertiefung streichen.',
   }, {
-    say: ['Three sentences, three breaths.', 'The thanks from the opening come back: “This time for real.” The last click belongs to the machine. It has understood what the clock is for.', 'Leave the address and the clock up, then questions until it reaches zero.'],
+    say: ['The struck-out title comes back. Answer the question from the opening: the framework, maybe. The spec is not.', 'Three sentences, three breaths.', 'The thanks from the opening come back: “This time for real.” The last click belongs to the machine. It has understood what the clock is for.', 'Leave the address and the clock up, then questions until it reaches zero.'],
     eg: 'For Monday: ask your model what it associates with three names from your team. It takes five minutes.',
     ask: 'Which name will you try first?',
     cut: 'Cut nothing here. Rather drop a deep dive before it.',
   }),
 };
+// What the plan has time for. The rest of the questions and stories are spares.
+export const PLANNED = {
+  long: { eg: Object.keys(NOTES), ask: ['sea', 'case', 'ab', 'crit', 'own', 'source', 'ask', 'again', 'when', 'chan', 'layers', 'purpose'], you: ['open', 'who', 'crit', 'file', 'shannon', 'layers', 'wrong'] },
+  short: { eg: ['ab', 'close'], ask: ['case', 'ab', 'source', 'ask', 'again'], you: ['open'] },
+};
 // what the speaker reads besides the points: label and text, in the order of the talk
-export const LABELS = { de: { me: 'Du', machine: 'Maschine', duo: 'Dialog', eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot' }, en: { me: 'You', machine: 'Machine', duo: 'Dialogue', eg: 'Example', ask: 'Ask the room', you: 'Your story', next: 'Bridge', cut: 'Short of time' } };
+export const LABELS = { de: { me: 'Du', machine: 'Maschine', duo: 'Dialog', now: 'Zum Einstieg', eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', idea: 'Idee für ein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot', spare: 'Nur mit Luft' }, en: { me: 'You', machine: 'Machine', duo: 'Dialogue', now: 'To begin', eg: 'Example', ask: 'Ask the room', you: 'Your story', idea: 'Idea for a story', next: 'Bridge', cut: 'Short of time', spare: 'Only with time to spare' } };
 export const cutOf = (note, lang, set) => (note.skip ? (lang === 'de' ? `Szene überspringen (O), spart ${String(note.min[set]).replace('.', ',')} Min.` : `Skip the scene (O), saves ${note.min[set]} min.`) : note[lang].cut);
+export const isIdea = (text) => /\?$/.test(text);                             // a story that is still a question
+export function extras(id, lang, set) {                                      // example, question and story of a scene, with the ones the plan has time for first
+  const out = ['ask', 'eg', 'you'].filter((k) => NOTES[id]?.[lang][k]).map((k) => { const text = NOTES[id][lang][k]; return { k, text, label: LABELS[lang][k === 'you' && isIdea(text) ? 'idea' : k], planned: !!PLANNED[set]?.[k].includes(id) }; });
+  return [...out.filter((x) => x.planned), ...out.filter((x) => !x.planned)];
+}

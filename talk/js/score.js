@@ -18,7 +18,7 @@ const BED = {
   still: { bar: 4.8, step: 1, g: 0.85, cut: 480, set: GM, walk: [0], up: 0 },
 };
 // cues with a sound of their own, or with silence on purpose; every other cue plucks the thread
-const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], case: ['h', 'yellow', 'red'], ab: ['strA', 'strB'], bp: ['strC'], crit: ['wb', 'wb0'], limit: ['h', 'own', 'lost'], source: ['axis', 'hole', 'split'], adr: ['dead', 'jump'], again: ['d1', 'd2'], file: ['names'], run: ['go', 'red', 'green'], shannon: ['h', 'no'], chan: ['send'], found: ['r1', 'r2', 'r3'], wrong: ['door'], purpose: ['clock'], close: ['k', 'bye', 'end'] };
+const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], case: ['h', 'yellow', 'red'], ab: ['strA', 'strB'], bp: ['strC'], crit: ['wb', 'wb0'], limit: ['h', 'own', 'lost'], source: ['axis', 'hole', 'split'], adr: ['dead', 'jump'], again: ['d1', 'd2'], file: ['names'], run: ['go', 'red', 'green'], shannon: ['h', 'no'], chan: ['send'], found: ['r1', 'r2', 'r3'], wrong: ['door'], purpose: ['clock'], close: ['k', 'dead', 'live', 'bye', 'end'] };
 
 export function score(tl) {
   const out = [], S = Object.fromEntries(tl.scenes.map((s) => [s.id, s])), at = (id, c) => S[id].start + S[id].cues[c], r = rand(4), chords = [];
@@ -69,7 +69,7 @@ export function score(tl) {
   pad(split + 1.2, S.source.end, [38, 50, 57, 58], 0.026, 460); bed('work', S.ask.start + 0.3, S.ask.end, { g: 0.82 }); bed('work', S.uc.start + 0.3, S.uc.end); const dead = at('adr', 'dead') + 0.1, jump = at('adr', 'jump');
   for (let t = S.adr.start + 0.4, i = 0; t < dead - 0.2; t += 1, i++) tick(t, i); snap(dead, 0.5); tone(dead + 0.05, 0.5, 90, 0.1, { to: 36, at: 0.004 }); bed('glad', at('adr', 'wall'), S.adr.end); tick(jump, 0); tick(jump + 0.35, 1);          // the stopwatch ticks until it dies
   bed('glad', S.again.start + 0.3, S.again.end); dots(at('again', 'd1') + 0.75, 0.13, same(9, 69), 0.13); dots(at('again', 'd2') + 0.75, 0.13, same(9, 72), 0.13);                 // nine times the same answer is nine times the same note
-  bed('day', S.file.start + 0.3, S.file.end); dots(at('file', 'names'), 0.133, [62, 65, 67, 69, 72, 74, 72, 69, 67, 69, 72, 74], 0.09); bed('work', S.run.start + 0.3, S.run.end - 0.4);
+  bed('day', S.file.start + 0.3, S.file.end); dots(at('file', 'names'), 0.16, [62, 65, 67, 69, 72, 74, 72, 69, 72, 74], 0.09); bed('work', S.run.start + 0.3, S.run.end - 0.4);
   const go = at('run', 'go'), red = at('run', 'red'), green = at('run', 'green'); for (let i = 0; i < 15; i++) click(go + 1.2 + (i * 1.1) / 15);
   for (let i = 0; i < 36; i++) { const pan = (i % 9) / 8 - 0.5; pluck(red + 0.3 + i * 0.03, 41 + (i % 2), 0.13, { bus: 'fx', stop: 0.05, dark: 0.25, pan }); if (i % 2 === 0) pluck(green + 0.2 + i * 0.03, [62, 65, 67, 69, 72][(i / 2) % 5] + 12 * Math.floor(i / 10) - 5, 0.12, { bus: 'fx', pan }); }
 
@@ -84,6 +84,7 @@ export function score(tl) {
   // ---------------------------------------------------------------- end: the clock runs, and the tune from the opening arrives
   bed('glad', S.purpose.start + 0.3, S.purpose.end); dots(at('purpose', 'six') + 0.55, 0.09, [45, 45, 45, 69, 69, 69, 72, 72, 72], 0.13); for (let t = at('purpose', 'clock') + 0.3, i = 0; i < 4; t += 1, i++) tick(t, i, 0.8);          // three overlook it, six hear it
   const down = at('close', 'k'), arrive = talk[talk.length - 1][1] + 0.55, again = arrive - 5 * BAR; surf(S.close.start, down + 1.4); bed('few', S.close.start + 0.3, down + 0.5); plunge(down, 0.8); bed('deep', down + 1.6, again); tune(again);
+  hiss(shape(at('close', 'dead') + 0.5, 0.6, (k) => 0.16 * Math.sin(Math.PI * k) * (0.75 + 0.25 * Math.sin(k * 95)), 60), { f0: 2400, f1: 3600, q: 1.4, seed: 5 }); [62, 69, 74].forEach((m, i) => pluck(at('close', 'live') + 0.45 + i * 0.07, m, 0.2, { bus: 'fx' }));          // the title is struck out once more, and set right
 
   // every other cue plucks the thread, in the chord of the moment
   chords.sort((a, b) => a[0] - b[0]); for (const s of tl.scenes) Object.entries(s.cues).forEach(([c, d], i) => { if (c === '0' || OWN[s.id]?.includes(c)) return; const t = s.start + d, now = chords.findLast((x) => x[0] <= t)?.[1] || DM[0], m = now[1 + (i % (now.length - 1))]; pluck(t, m + (m < 62 ? 12 : 0), 0.13, { bus: 'fx', pan: (i % 3) * 0.2 - 0.2, thread: true }); });
