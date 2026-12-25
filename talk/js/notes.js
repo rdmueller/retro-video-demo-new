@@ -68,14 +68,14 @@ export const NOTES = {
   }),
   ab: n(4, 2.5, {
     say: ['Drei Modelle, je drei Läufe, leere Session, kein Projektkontext.', 'Der Faden läuft durch den ersten Test jeder Antwort: links Zickzack, rechts fast gerade.', 'Ehrlich bleiben: gemessen ist die Reihenfolge in der Antwort, nicht die Arbeitsweise dahinter.'],
-    eg: 'Ohne den Namen standen 37 bis 67 Zeilen Code vor dem ersten Test. Mit dem Namen in acht von neun Läufen keine einzige. Im neunten waren es zwölf Zeilen, nur Interfaces, noch keine Uhr.',
+    eg: 'Ohne den Namen standen 37 bis 67 Zeilen Code vor dem ersten Test. Mit dem Namen in acht von neun Läufen keine einzige. Im neunten waren es zwölf Zeilen, nur zwei Interfaces und ein Enum, noch keine Uhr.',
     ask: 'Vor dem Klick raten lassen: Wo steht der erste Test?',
     you: 'Wann hat dir ein Modell erst alles gebaut und die Tests dann passend gemacht?',
     next: { bp: 'Muss es denn dieser Name sein? „Gute Tests“ müsste doch reichen.' },
     cut: 'Nur links und rechts vergleichen, die Methode nicht erklären.',
   }, {
     say: ['Three models, three runs each, empty session, no project context.', 'The thread runs through the first test of every answer: zigzag on the left, almost straight on the right.', 'Be honest: what was measured is the order within the answer, not the way of working behind it.'],
-    eg: 'Without the name, 37 to 67 lines of code came before the first test. With the name, none at all in eight of nine runs. In the ninth it was twelve lines, interfaces only, no clock yet.',
+    eg: 'Without the name, 37 to 67 lines of code came before the first test. With the name, none at all in eight of nine runs. In the ninth it was twelve lines, only two interfaces and an enum, no clock yet.',
     ask: 'Let them guess before you click: where is the first test?',
     you: 'When did a model build everything first and then make the tests fit?',
     next: { bp: 'Does it have to be this name? “Good tests” should do, shouldn’t it?' },
