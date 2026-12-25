@@ -7,7 +7,7 @@ import { PURPOSE } from '../data.js';
 import { clockHtml, showClock } from '../stage-clock.js';
 
 // ------------------------------------------------------------------ one more sentence, and the clock of this talk
-// st.toEnd: seconds to the end of the film, or on stage to the end of the slot
+// st.toEnd: seconds to the last word of the film, or on stage to the end of the slot
 const CORNER = [1270, 44, 240, 84], BIG = [90, 560, 560, 206], place = (el, f) => { const [x, y, w, h] = BIG.map((v, i) => lerp(v, CORNER[i], f)); Object.assign(el.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, fontSize: `${lerp(168, 66, f)}px` }); };
 const DOTS = PURPOSE.flatMap((n, m) => Array.from({ length: 3 }, (_, i) => ['HSO'[m], i < n]));
 scene('purpose', { theme: 'day', over: true,
@@ -21,7 +21,7 @@ scene('purpose', { theme: 'day', over: true,
     <div data-k="this" class="b" style="${at(700, 638, 780)}font-size:38px;line-height:1.25"></div>`; },
   frame(s, r) {
     show(r.order, s.p('h', 0.4)); show(r.sent, s.p('sent', 0.4)); show(r.res, s.p('six', 0.4)); r.d.forEach((d, i) => { const k = s.p('six', 0.5, 0.3 + i * 0.09); d.style.transform = `translate(${lerp(1660, 720 + i * 72, out(k))}px, 436px)`; d.style.visibility = k > 0 ? '' : 'hidden'; }); show(r.six, s.p('six', 0.4, 1.3)); show(r.ask, s.p('ask', 0.4));
-    place(r.clock, 0); show(r.clock, s.p('clock', 0.5)); showClock(r.clock, Math.ceil(s.toEnd ?? 0)); show(r.this, s.p('clock', 0.5)); r.this.textContent = s.lang === 'de' ? (s.onStage ? 'bis zum Ende dieses Vortrags' : 'bis zum Ende dieses Films') : s.onStage ? 'to the end of this talk' : 'to the end of this film';
+    place(r.clock, 0); show(r.clock, s.p('clock', 0.5)); showClock(r.clock, Math.ceil(s.toEnd ?? 0)); show(r.this, s.p('clock', 0.5)); r.this.textContent = s.lang === 'de' ? (s.onStage ? 'bis zum Ende dieses Vortrags' : 'bis zum letzten Wort') : s.onStage ? 'to the end of this talk' : 'to the last word';
   },
   thread(s, r, st) {                       // under the sentence that was missing, and under the six that understood it
     const u = box(st, r.ul), k = s.p('sent', 0.8, 0.3), y = u.y + u.h + 2, b = s.p('six', 0.8, 1.2); return k <= 0 ? { pts: [[-60, 850], [1660, 850]] } : { pts: [[lerp(-60, u.x, k), lerp(850, y, k)], [lerp(1660, u.x + u.w, k), lerp(850, y, k)]], w: 8, more: b > 0 ? [{ pts: part([[914, 470], [1320, 470]], Math.max(0.02, b)), w: 8 }] : [] };
