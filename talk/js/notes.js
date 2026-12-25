@@ -1,5 +1,5 @@
-// Notes for the speaker: what to say when the machine is silent. `min` is the plan in minutes per event.
-const n = (jl, jc, de, en) => ({ min: { javaland: jl, jcon: jc, film: 1 }, de, en });
+// Notes for the speaker: what to say when the machine is silent. `min` is the plan in minutes per version.
+const n = (long, short, de, en) => ({ min: { long, short, film: 1 }, de, en });
 export const NOTES = {
   open: n(2, 1.5, ['Titel stehen lassen, Satz sagen, wirklich Schluss machen. Die Pause trägt den Witz.', 'Frage in den Saal: Wer hat seit September das Tool gewechselt?', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'], ['Leave the title up, say the sentence, really stop. The pause carries the joke.', 'Ask the room: who has changed tools since October?', 'Has anything else died in the meantime? Add it here.']),
   who: n(2, 1, ['Wer bin ich: arc42, docToolchain, Semantic Anchors.', 'Gag: V drücken, die Maschine stellt dich vor. Nach „Einer muss ja die Fragen beantworten“ klicken und selbst weiterreden.', 'Was sich ändert: Modelle, Tools, Preise. Was bleibt: das ist der Vortrag.'], ['Who I am: arc42, docToolchain, Semantic Anchors.', 'Joke: press V and let the machine introduce you. After “Somebody has to answer the questions”, click and take over.', 'What changes: models, tools, prices. What stays: that is this talk.']),

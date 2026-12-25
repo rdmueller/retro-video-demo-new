@@ -184,8 +184,8 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 
 One page, two ways to use it:
 
-- **Film.** Twelve minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker.
-- **Stage.** The same scenes, but each one waits for a click and the speaker talks. `?stage=javaland` has 28 scenes and a plan of 88 minutes, `?stage=jcon` has 23 and a plan of 40; five scenes run only at JavaLand. The minutes in the notes are a plan, not a rehearsal.
+- **Film.** Thirteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker.
+- **Stage.** The same scenes, but each one waits for a click and the speaker talks. The long version (`?stage=long`, for JavaLand) has 28 scenes and a plan of 88 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
 
 | Key on stage | Action |
 |--------------|--------|
@@ -211,7 +211,7 @@ Every scene is a function of the seconds since each of its cues. In the film the
 
 ```
 talk/js/script.js           narration in two languages, with cues
-talk/js/scenes/             the scenes; deep.js holds those that only JavaLand sees
+talk/js/scenes/             the scenes; deep.js holds those that only the stage shows
 talk/js/notes.js            speaker notes and minutes
 talk/js/sets.js             which scenes each stage shows
 talk/js/engine.js           scenes, transitions, handles
