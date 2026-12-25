@@ -1,340 +1,590 @@
-I wrote this without tools, so **nothing has been compiled or run**. The test order below is the intended TDD order, not a record of red/green runs.
+I wrote the tests first and then the code to satisfy them, but I haven't compiled or run anything.
 
-**Production code** (package `cfp`, one file per public type)
+The tests mock the clock's three collaborators: display, saved start and exit. Time is a stub. The file adapter is tested against a real temp directory.
 
-```java
-package cfp;
-
-public record TalkId(String value) {}
-
-public record SpeakerId(String value) {}
-
-public record Speaker(SpeakerId id, String name) {}
-
-public enum TalkState { SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN }
-
-public record Talk(TalkId id, String title, Speaker speaker, TalkState state, String abstractText) {
-
-    boolean isBy(SpeakerId other) {
-        return speaker.id().equals(other);
-    }
-
-    boolean isChangeable() {
-        return state == TalkState.SUBMITTED || state == TalkState.ACCEPTED;
-    }
-}
-
-// imports java.time.Instant, java.time.ZonedDateTime
-public record Conference(ZonedDateTime deadline, String committeeAddress) {
-
-    boolean isOnTime(Instant receivedAt) {
-        return !receivedAt.isAfter(deadline.toInstant());
-    }
-}
-
-// imports java.time.Instant
-public record ChangeRequest(TalkId talkId, String newAbstract, Instant receivedAt, boolean notNotified) {}
-
-public record LateChangeMail(String to, String talkTitle, String speaker,
-                             String oldAbstract, String newAbstract) {}
-
-public enum Outcome {
-    SAVED, UNCHANGED, REQUEST_RECEIVED,
-    REFUSED_NOT_THE_SPEAKER, REFUSED_TALK_STATE, REFUSED_INVALID_TEXT
-}
-```
-
-Ports, the roles the tests mock:
+**src/test/java/stageclock/StageClockTest.java**
 
 ```java
-public interface Talks {
-    /** Throws if the talk does not exist. */
-    Talk get(TalkId id);
+package stageclock;
 
-    void saveAbstract(TalkId id, String newAbstract);
-}
-
-public interface ChangeRequests {
-    /** The request must be durable (committed) when this returns. Returns its id. */
-    long store(ChangeRequest request);
-
-    void clearNotNotified(long requestId);
-}
-
-public interface CommitteeMailer {
-    /** Returns once the mail is sent; throws a RuntimeException if sending fails. */
-    void send(LateChangeMail mail);
-}
-```
-
-The use case:
-
-```java
-package cfp;
-
-import java.time.Instant;
-import java.time.InstantSource;
-
-public final class ChangeAbstract {
-
-    private static final int MAX_CHARACTERS = 2_000;
-    private static final System.Logger LOG = System.getLogger(ChangeAbstract.class.getName());
-
-    private final Conference conference;
-    private final Talks talks;
-    private final ChangeRequests requests;
-    private final CommitteeMailer mailer;
-    private final InstantSource time;
-
-    public ChangeAbstract(Conference conference, Talks talks, ChangeRequests requests,
-                          CommitteeMailer mailer, InstantSource time) {
-        this.conference = conference;
-        this.talks = talks;
-        this.requests = requests;
-        this.mailer = mailer;
-        this.time = time;
-    }
-
-    /** Must not be called inside a surrounding transaction (BR-7, BR-9). */
-    public Outcome change(TalkId talkId, SpeakerId requester, String newAbstract) {
-        Instant receivedAt = time.instant(); // first, so slow loading cannot make a change late
-        Talk talk = talks.get(talkId);
-
-        if (!talk.isBy(requester)) return Outcome.REFUSED_NOT_THE_SPEAKER;
-        if (!talk.isChangeable()) return Outcome.REFUSED_TALK_STATE;
-        if (!isValid(newAbstract)) return Outcome.REFUSED_INVALID_TEXT;
-        if (newAbstract.equals(talk.abstractText())) return Outcome.UNCHANGED;
-
-        if (conference.isOnTime(receivedAt)) {
-            talks.saveAbstract(talkId, newAbstract);
-            return Outcome.SAVED;
-        }
-
-        long requestId = requests.store(new ChangeRequest(talkId, newAbstract, receivedAt, true));
-        notifyCommittee(requestId, talk, newAbstract);
-        return Outcome.REQUEST_RECEIVED;
-    }
-
-    private static boolean isValid(String text) {
-        return !text.isBlank() && text.codePointCount(0, text.length()) <= MAX_CHARACTERS;
-    }
-
-    private void notifyCommittee(long requestId, Talk talk, String newAbstract) {
-        try {
-            mailer.send(new LateChangeMail(conference.committeeAddress(), talk.title(),
-                    talk.speaker().name(), talk.abstractText(), newAbstract));
-            requests.clearNotNotified(requestId);
-        } catch (RuntimeException e) {
-            // The request is stored, so the speaker must still be told (BR-10).
-            LOG.log(System.Logger.Level.WARNING,
-                    "Notification not completed for change request " + requestId, e);
-        }
-    }
-}
-```
-
-**Tests**
-
-```java
-package cfp;
-
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
+import static stageclock.Background.*;
 
+import java.io.IOException;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.InstantSource;
-import java.time.ZonedDateTime;
-import org.junit.jupiter.api.*;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class ChangeAbstractTest {
+class StageClockTest {
 
-    static final ZonedDateTime DEADLINE = ZonedDateTime.parse("2027-03-31T23:59:00+02:00[Europe/Berlin]");
-    static final Instant AT_DEADLINE = DEADLINE.toInstant();
-    static final Instant EARLY = AT_DEADLINE.minusSeconds(60);
-    static final Instant LATE = AT_DEADLINE.plusNanos(1);
-    static final Instant LATER = LATE.plusSeconds(60);
+    private static final Instant START = Instant.parse("2025-03-14T09:00:00Z");
+    private static final Duration TWO_SECONDS = Duration.ofSeconds(2);
 
-    static final TalkId TALK = new TalkId("talk-1");
-    static final SpeakerId ADA = new SpeakerId("ada");
-    static final SpeakerId BOB = new SpeakerId("bob");
-    static final String COMMITTEE = "committee@example.org";
-    static final long REQUEST_ID = 7L;
+    @Mock Display display;
+    @Mock SavedStart savedStart;
+    @Mock Runnable exit;
 
-    @Mock Talks talks;
-    @Mock ChangeRequests requests;
-    @Mock CommitteeMailer mailer;
-    @Mock InstantSource time;
-
-    ChangeAbstract changeAbstract;
+    private Instant now = START;
+    private StageClock clock;
 
     @BeforeEach
-    void setUp() {
-        changeAbstract = new ChangeAbstract(
-                new Conference(DEADLINE, COMMITTEE), talks, requests, mailer, time);
+    void createClock() {
+        clock = new StageClock(() -> now, savedStart, display, exit);
+    }
+
+    @Test
+    void br1_readyClockShowsFullTimeAndWaits() {
+        clock.launch();
+        verify(display).show(new Face("45:00", GREEN, false));
+
+        tickAfter(Duration.ofSeconds(10));
+        verify(display).show(new Face("45:00", GREEN, false));
+    }
+
+    @Test
+    void br2_spaceSavesTheStartAndRuns() throws IOException {
+        startTalk();
+
+        verify(savedStart).save(START);
+        tickAfter(Duration.ofSeconds(1));
+        verify(display).show(new Face("44:59", GREEN, false));
     }
 
     @ParameterizedTest
-    @CsvSource({"SUBMITTED, SAVED", "ACCEPTED, SAVED",
-                "REJECTED, REFUSED_TALK_STATE", "WITHDRAWN, REFUSED_TALK_STATE"})
-    @DisplayName("BR-2, BR-6: the state of the talk decides")
-    void stateDecides(TalkState state, Outcome expected) {
-        assertEquals(expected, change(state, ADA, "New", EARLY));
+    @CsvSource({
+        "PT0S,      45:00,   GREEN",
+        "PT0.999S,  45:00,   GREEN",
+        "PT1S,      44:59,   GREEN",
+        "PT39M59S,  05:01,   GREEN",
+        "PT40M,     05:00,   YELLOW",
+        "PT44M59S,  00:01,   YELLOW",
+        "PT45M,     00:00,   RED",
+        "PT45M1S,   -00:01,  RED",
+        "PT46M30S,  -01:30,  RED",
+        "PT2H25M,   -100:00, RED"
+    })
+    void br3_5_6_7_timeAndColor(Duration elapsed, String digits, Background color) {
+        startTalk();
 
-        verify(talks, times(expected == Outcome.SAVED ? 1 : 0)).saveAbstract(TALK, "New");
-        assertNoRequestAndNoMail();
+        tickAfter(elapsed);
+
+        verify(display).show(new Face(digits, color, false));
     }
 
     @Test
-    @DisplayName("BR-1: another speaker is refused")
-    void anotherSpeakerIsRefused() {
-        assertEquals(Outcome.REFUSED_NOT_THE_SPEAKER, change(BOB, "New", EARLY));
+    void br4_spaceIsIgnoredWhileRunning() throws IOException {
+        startTalk();
+        now = START.plus(Duration.ofMinutes(10));
 
-        assertAbstractUntouched();
-        assertNoRequestAndNoMail();
+        clock.press(Key.SPACE);
+
+        verify(savedStart, times(1)).save(any());
+        tickAfter(Duration.ZERO);
+        verify(display).show(new Face("35:00", GREEN, false));
     }
 
     @Test
-    @DisplayName("BR-3: blank text is refused")
-    void blankIsRefused() {
-        assertEquals(Outcome.REFUSED_INVALID_TEXT, change(ADA, "   ", EARLY));
+    void br8_holdingRResets() {
+        startTalk();
 
-        assertAbstractUntouched();
-        assertNoRequestAndNoMail();
+        clock.press(Key.R);
+        tickAfter(TWO_SECONDS);
+
+        verify(savedStart).delete();
+        verify(display).show(new Face("45:00", GREEN, false));
+        verifyNoInteractions(exit);
+    }
+
+    @Test
+    void br8_rIsIgnoredWhileReady() {
+        clock.launch();
+
+        clock.press(Key.R);
+        tickAfter(TWO_SECONDS);
+
+        verify(savedStart, never()).delete();
+    }
+
+    @Test
+    void br8_aNewTalkCanStartAfterAReset() throws IOException {
+        startTalk();
+        clock.press(Key.R);
+        tickAfter(TWO_SECONDS);
+        clock.release(Key.R);
+
+        clock.press(Key.SPACE);
+
+        verify(savedStart).save(START.plus(TWO_SECONDS));
+    }
+
+    @Test
+    void br9_holdingEscDeletesTheStartThenQuits() {
+        startTalk();
+
+        clock.press(Key.ESC);
+        tickAfter(TWO_SECONDS);
+
+        InOrder inOrder = inOrder(savedStart, exit);
+        inOrder.verify(savedStart).delete();
+        inOrder.verify(exit).run();
+    }
+
+    @Test
+    void br9_holdingEscQuitsWhileReady() {
+        clock.launch();
+
+        clock.press(Key.ESC);
+        tickAfter(TWO_SECONDS);
+
+        verify(exit).run();
+    }
+
+    @Test
+    void br9_autoRepeatDoesNotRestartTheHold() {
+        startTalk();
+
+        clock.press(Key.ESC);
+        tickAfter(Duration.ofSeconds(1));
+        clock.press(Key.ESC);
+        tickAfter(Duration.ofSeconds(1));
+
+        verify(exit).run();
+    }
+
+    @Test
+    void br9_aFullHoldCountsEvenIfNoTickFellBeforeTheRelease() {
+        startTalk();
+
+        clock.press(Key.ESC);
+        now = now.plus(TWO_SECONDS);
+        clock.release(Key.ESC);
+
+        verify(exit).run();
     }
 
     @ParameterizedTest
-    @CsvSource({"x, 2000, SAVED", "x, 2001, REFUSED_INVALID_TEXT",
-                "😀, 2000, SAVED", "😀, 2001, REFUSED_INVALID_TEXT"})
-    @DisplayName("BR-3: at most 2,000 characters")
-    void lengthLimit(String character, int count, Outcome expected) {
-        String text = character.repeat(count);
+    @EnumSource(names = {"R", "ESC"})
+    void br10_shortPressIsIgnored(Key key) {
+        startTalk();
 
-        assertEquals(expected, change(ADA, text, EARLY));
+        clock.press(key);
+        now = now.plusMillis(1900);
+        clock.release(key);
+        tickAfter(Duration.ofSeconds(1));
 
-        verify(talks, times(expected == Outcome.SAVED ? 1 : 0)).saveAbstract(TALK, text);
-        assertNoRequestAndNoMail();
+        verify(display).show(new Face("44:58", GREEN, false));
+        verify(savedStart, never()).delete();
+        verifyNoInteractions(exit);
     }
 
     @Test
-    @DisplayName("BR-4: unchanged text does nothing, even late")
-    void unchangedDoesNothing() {
-        assertEquals(Outcome.UNCHANGED, change(ADA, "Old", LATE));
+    void br11_goesOnFromTheSavedStart() throws IOException {
+        when(savedStart.load()).thenReturn(Optional.of(START));
+        now = START.plus(Duration.ofMinutes(11));
 
-        assertAbstractUntouched();
-        assertNoRequestAndNoMail();
+        clock.launch();
+        verify(display).show(new Face("34:00", GREEN, false));
+
+        tickAfter(Duration.ofSeconds(1));
+        verify(display).show(new Face("33:59", GREEN, false));
+        verify(savedStart, never()).save(any());
     }
 
     @Test
-    @DisplayName("BR-5, BR-6: a change exactly at the deadline is saved")
-    void exactlyAtDeadlineIsSaved() {
-        assertEquals(Outcome.SAVED, change(ADA, "New", AT_DEADLINE));
+    void br12_startInTheFutureIsUnusable() {
+        when(savedStart.load()).thenReturn(Optional.of(START.plusSeconds(1)));
 
-        verify(talks).saveAbstract(TALK, "New");
-        assertNoRequestAndNoMail();
+        clock.launch();
+        tickAfter(Duration.ofSeconds(10));
+
+        verify(display).show(new Face("45:00", GREEN, false));
     }
 
     @Test
-    @DisplayName("BR-5, BR-7: every late change is a request of its own")
-    void everyLateChangeIsStored() {
-        change(ADA, "New", LATE);
-        change(ADA, "Newer", LATER);
+    void br13_runsAndShowsNotSavedUntilReset() throws IOException {
+        doThrow(new IOException("disk full")).when(savedStart).save(START);
 
-        verify(requests).store(new ChangeRequest(TALK, "New", LATE, true));
-        verify(requests).store(new ChangeRequest(TALK, "Newer", LATER, true));
-        assertAbstractUntouched();
+        startTalk();
+        verify(display).show(new Face("45:00", GREEN, true));
+
+        tickAfter(Duration.ofMinutes(40));
+        verify(display).show(new Face("05:00", YELLOW, true));
+
+        clock.press(Key.R);
+        tickAfter(TWO_SECONDS);
+        verify(display).show(new Face("45:00", GREEN, false));
     }
 
-    @Test
-    @DisplayName("BR-7, BR-8, BR-10, BR-11: store, then mail, then clear the mark")
-    void committeeIsMailed() {
-        when(requests.store(any())).thenReturn(REQUEST_ID);
-
-        assertEquals(Outcome.REQUEST_RECEIVED, change(ADA, "New", LATE));
-
-        InOrder order = inOrder(requests, mailer);
-        order.verify(requests).store(new ChangeRequest(TALK, "New", LATE, true));
-        order.verify(mailer).send(new LateChangeMail(COMMITTEE, "Engines", "Ada", "Old", "New"));
-        order.verify(requests).clearNotNotified(REQUEST_ID);
+    private void startTalk() {
+        clock.launch();
+        clock.press(Key.SPACE);
     }
 
-    @Test
-    @DisplayName("BR-9, BR-10: the request survives a mail failure")
-    void mailFailureKeepsMark() {
-        doThrow(new RuntimeException("mail server down")).when(mailer).send(any());
-
-        assertEquals(Outcome.REQUEST_RECEIVED, change(ADA, "New", LATE));
-
-        assertStoredAndStillMarked();
+    /** Afterwards the display mock knows only what this tick showed. */
+    private void tickAfter(Duration duration) {
+        now = now.plus(duration);
+        clearInvocations(display);
+        clock.tick();
     }
-
-    @Test
-    @DisplayName("BR-7: a crash before the mail leaves the mark")
-    void crashBeforeMailLeavesMark() {
-        doThrow(new SimulatedCrash()).when(mailer).send(any());
-
-        assertThrows(SimulatedCrash.class, () -> change(ADA, "New", LATE));
-
-        assertStoredAndStillMarked();
-    }
-
-    @Test
-    @DisplayName("BR-10: the speaker is told even if clearing the mark fails")
-    void failureToClearMarkIsNotShownToSpeaker() {
-        doThrow(new RuntimeException("database down")).when(requests).clearNotNotified(anyLong());
-
-        assertEquals(Outcome.REQUEST_RECEIVED, change(ADA, "New", LATE));
-    }
-
-    private Outcome change(SpeakerId requester, String text, Instant receivedAt) {
-        return change(TalkState.SUBMITTED, requester, text, receivedAt);
-    }
-
-    private Outcome change(TalkState state, SpeakerId requester, String text, Instant receivedAt) {
-        when(time.instant()).thenReturn(receivedAt);
-        when(talks.get(TALK)).thenReturn(
-                new Talk(TALK, "Engines", new Speaker(ADA, "Ada"), state, "Old"));
-        return changeAbstract.change(TALK, requester, text);
-    }
-
-    private void assertAbstractUntouched() {
-        verify(talks, never()).saveAbstract(any(), any());
-    }
-
-    private void assertNoRequestAndNoMail() {
-        verifyNoInteractions(requests, mailer);
-    }
-
-    private void assertStoredAndStillMarked() {
-        verify(requests).store(new ChangeRequest(TALK, "New", LATE, true));
-        verify(requests, never()).clearNotNotified(anyLong());
-        assertAbstractUntouched();
-    }
-
-    private static final class SimulatedCrash extends Error {}
 }
 ```
 
-**TDD order**
+**src/test/java/stageclock/FileSavedStartTest.java**
 
-1. An on-time change is saved, followed by the refusals (BR-2, BR-1, BR-3).
-2. Unchanged text does nothing (BR-4).
-3. The deadline boundary (BR-5).
-4. A late change is stored (BR-7), which introduces `ChangeRequests`.
-5. The mail and clearing the mark (BR-8, BR-11), which introduce `CommitteeMailer`.
-6. The failure paths (BR-9, BR-10, crash).
+```java
+package stageclock;
 
-**Decisions to check**
+import static org.junit.jupiter.api.Assertions.*;
 
-- **Transactions:** `store` must commit before it returns. A `@Transactional` around the whole use case would lose the request in a crash. The mocks only prove the call order, so the real adapter needs an integration test for this.
-- **"Characters":** I count Unicode code points, so a simple emoji counts as one. If you meant UTF-16 units, use `length()` and change the emoji test cases.
-- **Telling the speaker:** this is the returned `Outcome`, which the UI turns into a message.
-- **Mark not cleared:** if the mail is sent but clearing the mark fails, the speaker still gets the confirmation and the request stays marked. A future retry could therefore mail the committee twice.
-- **Not included:** database, mail and web adapters. An unknown talk isn't covered by the spec, so `Talks.get` throws.
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class FileSavedStartTest {
+
+    private static final Instant START = Instant.parse("2025-03-14T09:00:00.123456Z");
+
+    @TempDir Path dir;
+    private Path file;
+    private FileSavedStart savedStart;
+
+    @BeforeEach
+    void setUp() {
+        file = dir.resolve("start");
+        savedStart = new FileSavedStart(file);
+    }
+
+    @Test
+    void aLaterLaunchLoadsWhatWasSaved() throws IOException {
+        savedStart.save(START);
+
+        assertEquals(Optional.of(START), new FileSavedStart(file).load());
+    }
+
+    @Test
+    void savingReplacesOldContent() throws IOException {
+        Files.writeString(file, "something much longer than a single instant");
+
+        savedStart.save(START);
+
+        assertEquals(Optional.of(START), savedStart.load());
+    }
+
+    @Test
+    void loadsNothingWithoutAFile() {
+        assertEquals(Optional.empty(), savedStart.load());
+    }
+
+    @Test
+    void loadsNothingFromUnreadableContent() throws IOException {
+        Files.write(file, new byte[] {(byte) 0xFF, 0, 42});
+
+        assertEquals(Optional.empty(), savedStart.load());
+    }
+
+    @Test
+    void deletes() throws IOException {
+        savedStart.save(START);
+
+        savedStart.delete();
+
+        assertFalse(Files.exists(file));
+    }
+
+    @Test
+    void deletingNothingIsFine() {
+        assertDoesNotThrow(savedStart::delete);
+    }
+
+    @Test
+    void reportsAFailedSave() {
+        var unwritable = new FileSavedStart(dir.resolve("missing").resolve("start"));
+
+        assertThrows(IOException.class, () -> unwritable.save(START));
+    }
+}
+```
+
+**src/main/java/stageclock/** (one file per type)
+
+```java
+// Key.java
+package stageclock;
+
+public enum Key { SPACE, R, ESC }
+```
+
+```java
+// Background.java
+package stageclock;
+
+public enum Background { GREEN, YELLOW, RED }
+```
+
+```java
+// Display.java
+package stageclock;
+
+public interface Display {
+    /** Called on every tick, often with an unchanged face. */
+    void show(Face face);
+}
+```
+
+```java
+// SavedStart.java
+package stageclock;
+
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Optional;
+
+public interface SavedStart {
+    void save(Instant start) throws IOException;
+
+    /** Empty if there is no saved start or it is unreadable. */
+    Optional<Instant> load();
+
+    /** Does not throw: a disk error must not keep the clock from resetting or quitting. */
+    void delete();
+}
+```
+
+```java
+// Face.java
+package stageclock;
+
+import java.util.Locale;
+
+/** What the speaker sees. If notSaved is set, the display shows "NOT SAVED" below the digits. */
+public record Face(String digits, Background background, boolean notSaved) {
+
+    private static final long YELLOW_FROM_SECONDS = 5 * 60;
+
+    static Face of(long secondsLeft, boolean notSaved) {
+        return new Face(digits(secondsLeft), background(secondsLeft), notSaved);
+    }
+
+    private static String digits(long secondsLeft) {
+        long seconds = Math.abs(secondsLeft);
+        String sign = secondsLeft < 0 ? "-" : "";
+        return String.format(Locale.ROOT, "%s%02d:%02d", sign, seconds / 60, seconds % 60);
+    }
+
+    private static Background background(long secondsLeft) {
+        if (secondsLeft > YELLOW_FROM_SECONDS) return Background.GREEN;
+        if (secondsLeft > 0) return Background.YELLOW;
+        return Background.RED;
+    }
+}
+```
+
+```java
+// Hold.java
+package stageclock;
+
+import java.time.Duration;
+import java.time.Instant;
+
+/** A key that only counts once it has been held for two seconds. */
+final class Hold {
+
+    private static final Duration REQUIRED = Duration.ofSeconds(2);
+
+    private Instant since;
+
+    /** Keyboard auto-repeat calls this again; the first press counts. */
+    void begin(Instant now) {
+        if (since == null) since = now;
+    }
+
+    void end() {
+        since = null;
+    }
+
+    boolean isComplete(Instant now) {
+        return since != null && !now.isBefore(since.plus(REQUIRED));
+    }
+}
+```
+
+```java
+// StageClock.java
+package stageclock;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+
+/** Not thread-safe: call all methods from one thread. */
+public final class StageClock {
+
+    private static final long TALK_SECONDS = Duration.ofMinutes(45).toSeconds();
+
+    private final InstantSource time;
+    private final SavedStart savedStart;
+    private final Display display;
+    private final Runnable exit;
+
+    private final Hold resetHold = new Hold();
+    private final Hold quitHold = new Hold();
+    private Instant start; // null while ready
+    private boolean notSaved;
+
+    public StageClock(InstantSource time, SavedStart savedStart, Display display, Runnable exit) {
+        this.time = time;
+        this.savedStart = savedStart;
+        this.display = display;
+        this.exit = exit;
+    }
+
+    public void launch() {
+        Instant now = time.instant();
+        start = savedStart.load().filter(saved -> !saved.isAfter(now)).orElse(null);
+        show(now);
+    }
+
+    public void press(Key key) {
+        Instant now = time.instant();
+        switch (key) {
+            case SPACE -> { if (!isRunning()) startTalk(now); }
+            case R -> { if (isRunning()) resetHold.begin(now); }
+            case ESC -> quitHold.begin(now);
+        }
+    }
+
+    public void release(Key key) {
+        tick(); // the hold may have been completed since the last tick
+        switch (key) {
+            case SPACE -> { }
+            case R -> resetHold.end();
+            case ESC -> quitHold.end();
+        }
+    }
+
+    public void tick() {
+        Instant now = time.instant();
+        if (quitHold.isComplete(now)) {
+            quit();
+            return;
+        }
+        if (resetHold.isComplete(now)) reset();
+        show(now);
+    }
+
+    private boolean isRunning() {
+        return start != null;
+    }
+
+    private void startTalk(Instant now) {
+        start = now;
+        try {
+            savedStart.save(now);
+        } catch (IOException e) {
+            notSaved = true;
+        }
+        show(now);
+    }
+
+    private void reset() {
+        resetHold.end();
+        savedStart.delete();
+        start = null;
+        notSaved = false;
+    }
+
+    private void quit() {
+        quitHold.end();
+        savedStart.delete();
+        exit.run();
+    }
+
+    private void show(Instant now) {
+        long elapsed = isRunning() ? Duration.between(start, now).toSeconds() : 0;
+        display.show(Face.of(TALK_SECONDS - elapsed, notSaved));
+    }
+}
+```
+
+```java
+// FileSavedStart.java
+package stageclock;
+
+import static java.nio.file.StandardOpenOption.*;
+
+import java.io.IOException;
+import java.lang.System.Logger.Level;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.util.Optional;
+
+public final class FileSavedStart implements SavedStart {
+
+    private static final System.Logger LOG = System.getLogger(FileSavedStart.class.getName());
+
+    private final Path file;
+
+    public FileSavedStart(Path file) {
+        this.file = file;
+    }
+
+    @Override
+    public void save(Instant start) throws IOException {
+        // SYNC: the start must survive a crash of the computer, not just of the program
+        Files.writeString(file, start.toString(), CREATE, TRUNCATE_EXISTING, WRITE, SYNC);
+    }
+
+    @Override
+    public Optional<Instant> load() {
+        try {
+            return Optional.of(Instant.parse(Files.readString(file)));
+        } catch (IOException | DateTimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void delete() {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "Could not delete the saved start " + file, e);
+        }
+    }
+}
+```
+
+**Not covered**
+
+You excluded the display, so BR-14 (choice of screen), BR-15 (size and contrast) and BR-16 (silence) are neither implemented nor tested. There is also no `main` yet. The core makes no sound itself.
+
+**What the display must do**
+
+- Construct the clock with `new StageClock(InstantSource.system(), new FileSavedStart(path), display, () -> System.exit(0))`, then call `launch()`.
+- Call `tick()` about every 100 ms, on the same thread as the key events. A one-second timer would make holds react late and could skip a displayed second.
+- Call `release` for held keys when the window loses focus. Otherwise a missed key-up could complete a hold by accident.
+- Filter out fake key-ups if the platform sends release/press pairs during auto-repeat, as X11 can. Otherwise a hold never completes.
+
+**Where the spec is silent**
+
+- **Failed delete:** the clock still resets or quits, and logs a warning. If the file remains after quitting, the next launch resumes the old talk, and holding `R` clears it.
+- **System time changes mid-talk:** the time left shifts with it, because the clock uses wall time throughout. The saved start needs wall time to survive a restart.

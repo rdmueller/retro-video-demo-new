@@ -1,340 +1,137 @@
-I haven't compiled this or run the tests, since I'm working without tools here. The code is plain Java 21 in package cfp, with no framework.
+I haven't compiled this or run the tests, since no tools were used.
 
-PRODUCTION CODE (src/main/java/cfp, one file per type)
+File: src/main/java/stageclock/StageClock.java
 
-    // Talk.java
-    package cfp;
+    package stageclock;
 
-    import java.util.Objects;
-
-    public record Talk(String id, String speakerId, String title, String abstractText) {
-
-        public Talk {
-            Objects.requireNonNull(id);
-            Objects.requireNonNull(speakerId);
-            Objects.requireNonNull(title);
-            if (abstractText == null || abstractText.isBlank()) {
-                throw new IllegalArgumentException("Abstract must not be blank");
-            }
-        }
-
-        public Talk withAbstract(String newAbstract) {
-            return new Talk(id, speakerId, title, newAbstract);
-        }
-    }
-
-    // AbstractChangeRequest.java
-    package cfp;
-
+    import java.time.Duration;
     import java.time.Instant;
-
-    public record AbstractChangeRequest(
-            String talkId, String speakerId, String proposedAbstract, Instant requestedAt) {
-    }
-
-    // ChangeOutcome.java
-    package cfp;
-
-    public enum ChangeOutcome { SAVED, CHANGE_REQUESTED }
-
-    // TalkRepository.java
-    package cfp;
-
-    import java.util.Optional;
-
-    public interface TalkRepository {
-        Optional<Talk> findById(String talkId);
-        void save(Talk talk);
-    }
-
-    // ChangeRequestRepository.java
-    package cfp;
-
-    public interface ChangeRequestRepository {
-        void save(AbstractChangeRequest request);
-    }
-
-    // CommitteeNotifier.java
-    package cfp;
-
-    public interface CommitteeNotifier {
-        void abstractChangeRequested(Talk talk, AbstractChangeRequest request);
-    }
-
-    // MailSender.java
-    package cfp;
-
-    public interface MailSender {
-        void send(String to, String subject, String body);
-    }
-
-    // MailCommitteeNotifier.java
-    package cfp;
-
+    import java.time.InstantSource;
     import java.util.Objects;
 
-    public class MailCommitteeNotifier implements CommitteeNotifier {
+    /** Countdown for a 45-minute conference talk. Not thread-safe. */
+    public final class StageClock {
 
-        private final MailSender mailSender;
-        private final String committeeAddress;
+        public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
 
-        public MailCommitteeNotifier(MailSender mailSender, String committeeAddress) {
-            this.mailSender = Objects.requireNonNull(mailSender);
-            this.committeeAddress = Objects.requireNonNull(committeeAddress);
+        public enum Color { GREEN, YELLOW, RED }
+
+        /** Time left and its color, both taken at the same moment. */
+        public record Reading(Duration remaining, Color color) { }
+
+        private final InstantSource time;
+        private Instant startedAt;
+
+        public StageClock(InstantSource time) {
+            this.time = Objects.requireNonNull(time);
         }
 
-        @Override
-        public void abstractChangeRequested(Talk talk, AbstractChangeRequest request) {
-            String body = """
-                    A speaker requested an abstract change after the submission deadline.
-
-                    Talk: %s (%s)
-                    Speaker: %s
-                    Requested at: %s
-
-                    Current abstract:
-                    %s
-
-                    Proposed abstract:
-                    %s
-                    """.formatted(talk.title(), talk.id(), request.speakerId(),
-                    request.requestedAt(), talk.abstractText(), request.proposedAbstract());
-            mailSender.send(committeeAddress, "Abstract change request: " + talk.title(), body);
-        }
-    }
-
-    // TalkNotFoundException.java
-    package cfp;
-
-    public class TalkNotFoundException extends RuntimeException {
-        public TalkNotFoundException(String talkId) {
-            super("Talk not found: " + talkId);
-        }
-    }
-
-    // NotTalkOwnerException.java
-    package cfp;
-
-    public class NotTalkOwnerException extends RuntimeException {
-        public NotTalkOwnerException(String speakerId, String talkId) {
-            super("Speaker " + speakerId + " does not own talk " + talkId);
-        }
-    }
-
-    // ChangeAbstractService.java
-    package cfp;
-
-    import java.time.Clock;
-    import java.time.Instant;
-    import java.util.Objects;
-
-    public class ChangeAbstractService {
-
-        private final TalkRepository talks;
-        private final ChangeRequestRepository changeRequests;
-        private final CommitteeNotifier committee;
-        private final Instant submissionDeadline;
-        private final Clock clock;
-
-        public ChangeAbstractService(TalkRepository talks,
-                                     ChangeRequestRepository changeRequests,
-                                     CommitteeNotifier committee,
-                                     Instant submissionDeadline,
-                                     Clock clock) {
-            this.talks = Objects.requireNonNull(talks);
-            this.changeRequests = Objects.requireNonNull(changeRequests);
-            this.committee = Objects.requireNonNull(committee);
-            this.submissionDeadline = Objects.requireNonNull(submissionDeadline);
-            this.clock = Objects.requireNonNull(clock);
-        }
-
-        public ChangeOutcome changeAbstract(String talkId, String speakerId, String newAbstract) {
-            Instant now = clock.instant();
-            Talk talk = talks.findById(talkId)
-                    .orElseThrow(() -> new TalkNotFoundException(talkId));
-            if (!talk.speakerId().equals(speakerId)) {
-                throw new NotTalkOwnerException(speakerId, talkId);
+        /** Starts the countdown. A running clock cannot be restarted by accident. */
+        public void start() {
+            if (startedAt != null) {
+                throw new IllegalStateException("The talk has already started");
             }
-            // Validates the new text on both paths
-            Talk changed = talk.withAbstract(newAbstract);
+            startedAt = time.instant();
+        }
 
-            if (now.isBefore(submissionDeadline)) {
-                talks.save(changed);
-                return ChangeOutcome.SAVED;
+        public Reading read() {
+            Duration remaining = remaining();
+            return new Reading(remaining, colorFor(remaining));
+        }
+
+        private Duration remaining() {
+            if (startedAt == null) {
+                return TALK_LENGTH;
             }
+            Duration left = TALK_LENGTH.minus(Duration.between(startedAt, time.instant()));
+            return left.isNegative() ? Duration.ZERO : left;
+        }
 
-            var request = new AbstractChangeRequest(talkId, speakerId, newAbstract, now);
-            changeRequests.save(request);
-            committee.abstractChangeRequested(talk, request);
-            return ChangeOutcome.CHANGE_REQUESTED;
+        private static Color colorFor(Duration remaining) {
+            if (remaining.isZero()) {
+                return Color.RED;
+            }
+            return remaining.compareTo(WARNING_THRESHOLD) <= 0 ? Color.YELLOW : Color.GREEN;
         }
     }
 
-TESTS (src/test/java/cfp; needs mockito-junit-jupiter and junit-jupiter-params)
+File: src/test/java/stageclock/StageClockTest.java
 
-    // ChangeAbstractServiceTest.java
-    package cfp;
+    package stageclock;
 
     import static org.junit.jupiter.api.Assertions.assertEquals;
     import static org.junit.jupiter.api.Assertions.assertThrows;
-    import static org.mockito.ArgumentMatchers.any;
-    import static org.mockito.Mockito.doThrow;
-    import static org.mockito.Mockito.inOrder;
-    import static org.mockito.Mockito.never;
-    import static org.mockito.Mockito.verify;
-    import static org.mockito.Mockito.verifyNoInteractions;
-    import static org.mockito.Mockito.when;
 
-    import java.time.Clock;
+    import java.time.Duration;
     import java.time.Instant;
-    import java.time.ZoneOffset;
-    import java.util.Optional;
     import org.junit.jupiter.api.Test;
-    import org.junit.jupiter.api.extension.ExtendWith;
     import org.junit.jupiter.params.ParameterizedTest;
-    import org.junit.jupiter.params.provider.ValueSource;
-    import org.mockito.Mock;
-    import org.mockito.junit.jupiter.MockitoExtension;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import stageclock.StageClock.Color;
+    import stageclock.StageClock.Reading;
 
-    @ExtendWith(MockitoExtension.class)
-    class ChangeAbstractServiceTest {
+    class StageClockTest {
 
-        private static final Instant DEADLINE = Instant.parse("2027-03-01T00:00:00Z");
-        private static final Talk TALK = new Talk("talk-1", "speaker-1", "Testing", "Old abstract");
+        private Instant now = Instant.parse("2025-01-01T10:00:00Z");
+        private final StageClock clock = new StageClock(() -> now);
 
-        @Mock TalkRepository talks;
-        @Mock ChangeRequestRepository changeRequests;
-        @Mock CommitteeNotifier committee;
+        @Test
+        void showsFullTimeInGreenUntilStarted() {
+            advance(Duration.ofMinutes(10));
 
-        private ChangeAbstractService serviceAt(Instant now) {
-            return new ChangeAbstractService(talks, changeRequests, committee,
-                    DEADLINE, Clock.fixed(now, ZoneOffset.UTC));
-        }
-
-        private void talkExists() {
-            when(talks.findById("talk-1")).thenReturn(Optional.of(TALK));
+            assertEquals(new Reading(Duration.ofMinutes(45), Color.GREEN), clock.read());
         }
 
         @Test
-        void savesChangeImmediatelyBeforeDeadline() {
-            talkExists();
+        void countsFromStartNotFromCreation() {
+            advance(Duration.ofMinutes(10));
+            clock.start();
+            advance(Duration.ofMinutes(1));
 
-            var outcome = serviceAt(DEADLINE.minusNanos(1))
-                    .changeAbstract("talk-1", "speaker-1", "New abstract");
-
-            assertEquals(ChangeOutcome.SAVED, outcome);
-            verify(talks).save(new Talk("talk-1", "speaker-1", "Testing", "New abstract"));
-            verifyNoInteractions(changeRequests, committee);
+            assertEquals(new Reading(Duration.ofMinutes(44), Color.GREEN), clock.read());
         }
 
-        @ParameterizedTest
-        @ValueSource(longs = {0, 1, 86_400})
-        void storesRequestThenNotifiesFromDeadlineOnwards(long secondsAfter) {
-            talkExists();
-            Instant now = DEADLINE.plusSeconds(secondsAfter);
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT0S,         PT45M,    GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,     YELLOW",
+            "PT44M59.999S, PT0.001S, YELLOW",
+            "PT45M,        PT0S,     RED",
+            "PT50M,        PT0S,     RED"
+        })
+        void showsRemainingTimeAndColor(Duration elapsed, Duration remaining, Color color) {
+            clock.start();
+            advance(elapsed);
 
-            var outcome = serviceAt(now).changeAbstract("talk-1", "speaker-1", "New abstract");
-
-            assertEquals(ChangeOutcome.CHANGE_REQUESTED, outcome);
-            var expected = new AbstractChangeRequest("talk-1", "speaker-1", "New abstract", now);
-            var order = inOrder(changeRequests, committee);
-            order.verify(changeRequests).save(expected);
-            order.verify(committee).abstractChangeRequested(TALK, expected);
-            verify(talks, never()).save(any());
+            assertEquals(new Reading(remaining, color), clock.read());
         }
 
         @Test
-        void doesNotNotifyWhenStoringRequestFails() {
-            talkExists();
-            doThrow(new IllegalStateException("db down")).when(changeRequests).save(any());
-            var service = serviceAt(DEADLINE.plusSeconds(1));
+        void secondStartIsRejectedAndLeavesCountdownRunning() {
+            clock.start();
+            advance(Duration.ofMinutes(20));
 
-            assertThrows(IllegalStateException.class,
-                    () -> service.changeAbstract("talk-1", "speaker-1", "New abstract"));
-
-            verifyNoInteractions(committee);
+            assertThrows(IllegalStateException.class, clock::start);
+            assertEquals(Duration.ofMinutes(25), clock.read().remaining());
         }
 
-        @Test
-        void rejectsUnknownTalk() {
-            when(talks.findById("missing")).thenReturn(Optional.empty());
-            var service = serviceAt(DEADLINE.minusSeconds(1));
-
-            assertThrows(TalkNotFoundException.class,
-                    () -> service.changeAbstract("missing", "speaker-1", "New abstract"));
-
-            assertNothingChanged();
-        }
-
-        @Test
-        void rejectsSpeakerWhoDoesNotOwnTalk() {
-            talkExists();
-            var service = serviceAt(DEADLINE.minusSeconds(1));
-
-            assertThrows(NotTalkOwnerException.class,
-                    () -> service.changeAbstract("talk-1", "speaker-2", "New abstract"));
-
-            assertNothingChanged();
-        }
-
-        @ParameterizedTest
-        @ValueSource(longs = {-1, 1})
-        void rejectsBlankAbstractBeforeAndAfterDeadline(long offsetSeconds) {
-            talkExists();
-            var service = serviceAt(DEADLINE.plusSeconds(offsetSeconds));
-
-            assertThrows(IllegalArgumentException.class,
-                    () -> service.changeAbstract("talk-1", "speaker-1", "  "));
-
-            assertNothingChanged();
-        }
-
-        private void assertNothingChanged() {
-            verify(talks, never()).save(any());
-            verifyNoInteractions(changeRequests, committee);
+        private void advance(Duration duration) {
+            now = now.plus(duration);
         }
     }
 
-    // MailCommitteeNotifierTest.java
-    package cfp;
+In production, create it with new StageClock(InstantSource.system()), call start() when the talk begins, and have the display poll read().
 
-    import static org.junit.jupiter.api.Assertions.assertTrue;
-    import static org.mockito.ArgumentMatchers.eq;
-    import static org.mockito.Mockito.mock;
-    import static org.mockito.Mockito.verify;
+I made these choices where the description left room:
 
-    import java.time.Instant;
-    import org.junit.jupiter.api.Test;
-    import org.mockito.ArgumentCaptor;
+- Before start() the clock shows 45:00 in green.
+- Exactly five minutes left is already yellow, and exactly zero is red.
+- After the end it stays at zero and red. It does not count overtime.
+- A second start() throws an exception, so a stray button press can't reset a running talk. There is no pause or reset; for a new talk, create a new StageClock.
+- Time and color come together in one Reading, so the display can't show a mismatched pair at a transition.
 
-    class MailCommitteeNotifierTest {
+The clock uses system time, so a manual change to the computer's clock during the talk would shift the countdown.
 
-        @Test
-        void mailsCommitteeWithCurrentAndProposedAbstract() {
-            MailSender sender = mock(MailSender.class);
-            var notifier = new MailCommitteeNotifier(sender, "committee@example.org");
-            var talk = new Talk("talk-1", "speaker-1", "Testing", "Old abstract");
-            var request = new AbstractChangeRequest("talk-1", "speaker-1", "New abstract",
-                    Instant.parse("2027-03-02T10:00:00Z"));
-
-            notifier.abstractChangeRequested(talk, request);
-
-            var body = ArgumentCaptor.forClass(String.class);
-            verify(sender).send(eq("committee@example.org"),
-                    eq("Abstract change request: Testing"), body.capture());
-            assertTrue(body.getValue().contains("Old abstract"));
-            assertTrue(body.getValue().contains("New abstract"));
-        }
-    }
-
-ASSUMPTIONS TO CHECK
-
-1. Exactly at the deadline counts as after it, because you said "before" the deadline is saved at once. To include the deadline instant, change the condition to !now.isAfter(submissionDeadline) and adjust the 0 case in the test.
-2. I added two rules you didn't mention: only the talk's own speaker may change it, and a blank abstract is rejected. The caller must pass the authenticated speaker's ID.
-3. There is one deadline for the whole conference, passed in as an Instant. Convert it from the conference's time zone when you configure it.
-
-STILL OPEN
-
-- You need to supply the database implementations of the two repositories and an SMTP implementation of MailSender.
-- If the mail fails, the exception reaches the caller although the request is already stored, so a retry by the speaker would create a duplicate request. If you wrap the method in a transaction, a mail failure could instead roll the request back. For production, I would write the notification to an outbox table in the same transaction and send it separately with retries.
-- Reviewing, approving or rejecting change requests is not included.
+The tests need junit-jupiter, including its params module. Mockito isn't used, because a lambda is enough to control the time.

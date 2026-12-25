@@ -1,217 +1,218 @@
-= Call for Papers: Change an Abstract
+= Stage Clock: Specification
 
-== Use case UC-1: Change the abstract of a talk
+The clock shows a speaker how much of a 45-minute talk is left.
 
-[horizontal]
-Primary actor:: Speaker who submitted the talk
-Scope, level:: Call for Papers system, user goal
-Stakeholders:: Speaker: the change is not lost. Program committee: learns of late changes.
-Preconditions:: The talk has been submitted. The caller has authenticated the speaker. The conference has a deadline (an instant with a time zone) and one committee address. An unknown talk violates the preconditions: the system raises an error and alters nothing, and the web layer answers it like another speaker's talk (BR-1).
-Trigger:: The speaker saves a new abstract.
-Minimal guarantee:: A refused change alters nothing. A stored request survives a mail failure.
-Success guarantee:: An on-time change is the talk's abstract. A late change is a stored change request.
-Out of scope:: Approving or rejecting change requests; retrying failed mails.
+Ready:: No talk is running. The clock waits for the start.
+Running:: The talk has started and has been neither reset nor quit. This includes the overrun.
+Saved start:: The moment the talk started, kept on disk.
 
-.Main success scenario
-. The speaker saves a new abstract.
-. The system checks the speaker, the state of the talk and the text (BR-1 to BR-4).
-. The system finds that the change is on time (BR-5) and differs from the current abstract, and saves it at once (BR-6).
+== UC-1: Keep a Talk on Time
 
-.Extensions
-* 1a. The request has no valid token: the system refuses it (BR-12) and logs the refusal (BR-14). The use case ends.
-* 2a. A check fails: the system refuses the change, and logs it if the talk is not the speaker's (BR-14). The use case ends.
-* 3a. The change is late: the system stores a change request marked as not notified (BR-7), mails the committee (BR-8), clears the mark (BR-11) and tells the speaker that the request was received (BR-10). The use case ends.
-** 3a1. The mail fails or exceeds its time limit: the request keeps its mark (BR-9) and the system still tells the speaker.
-** 3a2. The mark cannot be cleared: the request keeps its mark although the committee has its mail, and the system still tells the speaker (BR-10).
-* 3b. The talk is no longer submitted or accepted when the change is stored: the system refuses the change (BR-2). The use case ends.
-* 3c. The change is late, equals the latest change request and the abstract has not been saved since: the system stores and mails nothing (BR-4) and tells the speaker that the request was received (BR-10). The use case ends.
-* 3d. The text equals the current abstract, and the change is on time or the talk has no change request: the system accepts it and does nothing (BR-4). The use case ends.
+Primary actor:: Speaker
+Scope:: Stage clock
+Level:: User goal
+Stakeholders and interests::
+* Speaker: sees the time left at a glance and cannot stop the clock by accident.
+* Audience and organizer: the talk ends on time.
+Preconditions:: The clock is launched and ready. The computer's screen saver and sleep mode are off. If an external monitor is connected, the laptop's own screen is set as the main display.
+Minimal guarantee:: A crash does not lose the start of the talk, unless the clock has shown `NOT SAVED`.
+Success guarantee:: The speaker saw the correct time left, or the overrun, throughout the talk.
+Trigger:: The speaker begins the talk.
 
-== Business rules
+=== Main Success Scenario
 
-A _valid change_ passes BR-1 to BR-3.
+. The speaker presses `Space`.
+. The clock saves the start and counts down from `45:00` on green.
+. The clock turns yellow when five minutes are left.
+. The speaker finishes the talk and holds `Esc`.
+. The clock deletes the saved start and quits.
 
-[horizontal]
-BR-1:: If anyone other than the speaker who submitted the talk changes the abstract, then the system shall refuse the change.
-BR-2:: If the talk is neither submitted nor accepted when the change is checked or stored, then the system shall refuse the change.
-BR-3:: If the new abstract is blank or longer than 2,000 Unicode code points, then the system shall refuse the change. _Blank_ means empty, or consisting only of invisible code points: white space (including non-breaking spaces), controls (Cc), format characters such as zero-width ones (Cf), variation selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF), and U+034F, U+115F, U+1160, U+2800, U+3164 and U+FFA0.
-BR-4:: When a valid change is on time and equals the current abstract, or is late and equals the text of the talk's latest change request while the abstract has not been saved since that request, or is late, equals the current abstract and the talk has no change request, the system shall accept it without storing a request or sending a mail.
-BR-5:: The system shall treat a change as on time if the server receives it at or before the conference's deadline, and as late otherwise. The server has received a change when its whole text has arrived; waiting for other changes does not count.
-BR-6:: When a valid change is on time and differs from the current abstract, the system shall save it at once as the talk's abstract, with the time it was received.
-BR-7:: When a valid change is late and BR-4 does not apply, the system shall store it as a change request of its own, with the time it was received and marked as not notified, and leave the talk's abstract as it is. A speaker _takes back_ an earlier request by submitting the current abstract.
-BR-8:: When a change request has been stored, the system shall mail the talk title and the speaker to the conference's committee address: with the old and the new abstract, or, if the request takes back an earlier one, with the statement that the speaker withdraws the latest earlier request and the text of that request. Abstracts are quoted line by line, including empty lines at the end.
-BR-9:: If the mail fails, or the mail server has not accepted it within 10 seconds, then the system shall keep the change request and its mark.
-BR-10:: When a change request has been stored, or a late change repeats the latest one, the system shall tell the speaker that it was received, even if the mail fails or the mark cannot be cleared.
-BR-11:: When the mail server has accepted the mail, the system shall clear the mark "not notified" of the change request. "Sent" means accepted by the mail server, not delivered.
-BR-12:: If a request carries no valid bearer token of a speaker, then the system shall refuse it. The scheme name `Bearer` is not case-sensitive.
-BR-13:: If the committee address is missing or not a single address, a token hash is not 64 hexadecimal digits, or two speakers have the same token hash, then the system shall not start.
-BR-14:: When the system refuses a request for lack of a valid token, or because the talk is unknown or another speaker's, it shall log the refusal with the path and, if known, the speaker, but never the token.
-BR-15:: If a client has not sent its whole request within 10 seconds, then the system shall close the connection.
+=== Extensions
 
-== HTTP interface
+2a. The start cannot be saved::
+The clock runs anyway and shows `NOT SAVED`. Continue at step 3.
+2-4a. The speaker holds `R`::
+The clock deletes the saved start and is ready again. Return to step 1.
+.. The saved start cannot be deleted: the clock is ready and shows `NOT DELETED`. Return to step 1.
+2-4b. The program or computer crashes, or the operating system closes the window::
+. The speaker launches the clock again.
+. The clock goes on from the saved start. The use case continues at the step that matches the time left.
+.. The saved start is unusable: the clock is ready. Return to step 1.
+4a. The time is up before the speaker finishes::
+The clock turns red and counts the overrun. Continue at step 4.
 
-`PUT /talks/{id}/abstract` with `Authorization: Bearer <token>`. The body is the new abstract as UTF-8 plain text, taken exactly as sent.
-The server listens on 127.0.0.1 only and processes one change at a time.
-A client has 10 seconds to send its request; after that the connection is closed without an answer (BR-15). The server looks for such requests once a second, so closing can take a moment longer.
+== Business Rules
 
-[cols="3,1",options="header"]
-|===
-| Result | Status
-| Saved, or nothing to change | 200
-| Late, request received, also when it repeats the latest one | 202
-| Body is not UTF-8 | 400
-| No valid token (BR-12) | 401
-| Another speaker's talk or an unknown talk (BR-1) | 403
-| Unknown path | 404
-| Method other than PUT | 405
-| Talk can no longer be changed (BR-2) | 409
-| Text blank or too long (BR-3) | 422
-| The system failed; no details are given | 500
-|===
+BR-1:: While ready, the clock shall show `45:00` on green.
+BR-2:: When the speaker presses `Space` while the clock is ready, the clock shall save the start and begin running.
+BR-3:: While running, the clock shall show 45 minutes minus the whole seconds elapsed since the start, as `MM:SS`, updated every second.
+BR-4:: While running, the clock shall ignore `Space`.
+BR-5:: While running with more than `05:00` left, the clock shall have a green background.
+BR-6:: While running with `05:00` to `00:01` left, the clock shall have a yellow background.
+BR-7:: While running with `00:00` or less left, the clock shall have a red background and show the overrun as `-MM:SS`, without limit, from one second past the end. Minutes take more than two digits if needed.
+BR-8:: When the speaker has held `R` for two seconds, pressed while the clock was running, the clock shall delete the saved start and become ready.
+BR-9:: When the speaker has held `Esc` for two seconds, the clock shall delete any saved start and quit. It shall quit even if the deletion fails.
+BR-10:: If `R` or `Esc` is released before two seconds have passed and is not pressed again within 50 ms, then the clock shall ignore it.
+BR-11:: When launched with a saved start, the clock shall go on running from it without a key press. Time during the outage counts as talk time.
+BR-12:: If the saved start is unreadable or lies in the future, then the clock shall be ready. It shall delete a start that lies in the future.
+BR-13:: If the start cannot be saved, then the clock shall run anyway and show `NOT SAVED` below the digits until reset or quit.
+BR-14:: The clock shall fill a screen that is not the main one if there is one at launch, otherwise the main screen.
+BR-15:: The clock shall show the digits as large as the screen allows, with a contrast of at least 4.5:1 to the background.
+BR-16:: The clock shall make no sound.
+BR-17:: If the saved start cannot be deleted at a reset, or at launch when it lies in the future, then the clock shall be ready and show `NOT DELETED` below the digits until the next start or quit.
+BR-18:: When `R` or `Esc` is pressed again within 50 ms of its release, the clock shall treat it as held without a break.
+BR-19:: If the window loses the focus, then the clock shall end every hold.
+BR-20:: If the operating system closes the window, for example on `Alt+F4`, then the clock shall quit and keep the saved start.
 
-A body over 8,000 bytes is always too long (BR-3); the server does not check that it is UTF-8.
-
-== Constraints on adapters
-
-* The store checks the state of the talk (BR-2) and the latest request (BR-4) in the same atomic step as it writes.
-* A file that has been moved into place counts as written, even if syncing its directory fails afterwards.
-* The mail adapter enforces the time limit (BR-9).
-* Title, speaker name and abstracts are untrusted: the mail adapter keeps line breaks out of mail headers and escapes them in HTML.
-
-== Acceptance criteria
+== Acceptance Criteria
 
 [source,gherkin]
 ----
-Feature: Change the abstract of a talk
-  Background:
-    Given a submitted talk by Ada with the abstract "Old"
-  Scenario: BR-12 A caller without a valid token is refused
-    When someone changes the abstract without a valid token
-    Then the answer is 401 and the abstract is "Old"
-  Scenario: BR-1 An unknown talk looks like another speaker's talk
-    When Ada changes the abstract of an unknown talk over HTTP
-    Then the answer is the same as for another speaker's talk
-  Scenario: BR-1 Another speaker is refused
-    When Bob changes the abstract to "New"
-    Then the change is refused and the abstract is "Old"
-  Scenario Outline: BR-2 The state of the talk decides
-    Given the talk is <state>
-    When Ada changes the abstract to "New" before the deadline
-    Then the change is <result>
+Feature: Keep a talk on time
+
+  Scenario: BR-1 Ready clock
+    Given there is no saved start
+    When the clock is launched
+    Then it shows "45:00" on green
+    And it still shows "45:00" 10 seconds later
+
+  Scenario: BR-2 Start
+    Given the clock is ready
+    When the speaker presses Space
+    Then the start is saved
+    And the clock is running
+
+  Scenario Outline: BR-3, BR-5, BR-6, BR-7 Time and color
+    Given the clock is running
+    When <elapsed> have passed since the start
+    Then it shows "<display>" on <color>
+
     Examples:
-      | state     | result  |
-      | submitted | saved   |
-      | accepted  | saved   |
-      | rejected  | refused |
-      | withdrawn | refused |
-  Scenario Outline: BR-3 Blank or too long text is refused
-    When Ada changes the abstract to <text> before the deadline
-    Then the change is <result>
+      | elapsed   | display | color  |
+      | 00:00:00  | 45:00   | green  |
+      | 00:00:01  | 44:59   | green  |
+      | 00:39:59  | 05:01   | green  |
+      | 00:40:00  | 05:00   | yellow |
+      | 00:44:59  | 00:01   | yellow |
+      | 00:45:00  | 00:00   | red    |
+      | 00:45:01  | -00:01  | red    |
+      | 00:46:30  | -01:30  | red    |
+      | 02:25:00  | -100:00 | red    |
+
+  Scenario: BR-4 Space while running
+    Given the clock has been running for 10 minutes
+    When the speaker presses Space
+    Then it shows "35:00"
+    And the saved start is unchanged
+
+  Scenario: BR-8 Reset
+    Given the clock is running
+    When the speaker holds R for 2 seconds
+    Then the clock is ready
+    And there is no saved start
+
+  Scenario: BR-8 R held since before the start
+    Given the clock is ready
+    And the speaker is holding R
+    When the speaker presses Space
+    And keeps holding R for 3 seconds
+    Then the clock is still running
+
+  Scenario: BR-9 Quit
+    Given the clock is running
+    When the speaker holds Esc for 2 seconds
+    Then the clock quits
+    And there is no saved start
+
+  Scenario Outline: BR-10 Short press
+    Given the clock is running
+    When the speaker holds <key> for 1.9 seconds
+    Then the clock is still running
+    And the saved start is unchanged
+
     Examples:
-      | text             | result  |
-      | only spaces      | refused |
-      | only non-breaking or zero-width spaces | refused |
-      | 2,000 code points | saved   |
-      | 2,001 code points | refused |
-  Scenario: BR-1 An unknown talk changes nothing
-    When Ada changes the abstract of an unknown talk
-    Then an error is raised and nothing is stored or mailed
-  Scenario Outline: BR-2 A talk withdrawn during the change is refused
-    Given the talk is withdrawn after it was checked and before the change is stored
-    When Ada changes the abstract to "New" <when> the deadline
-    Then the change is refused, with no request and no mail
+      | key |
+      | R   |
+      | Esc |
+
+  Scenario: BR-11 Restart after a crash
+    Given the clock crashed when it showed "35:00"
+    When it is launched 1 minute later
+    Then it shows "34:00" on green
+    And it is running
+
+  Scenario Outline: BR-12 Unusable saved start
+    Given the saved start <problem>
+    When the clock is launched
+    Then the clock is ready
+
     Examples:
-      | when   |
-      | before |
-      | after  |
-  Scenario: BR-4, BR-10 Repeating the latest request
-    Given Ada's latest change request has the text "New"
-    When Ada changes the abstract to "New" after the deadline
-    Then Ada is told that the request was received, with no further request and no mail
-  Scenario: BR-4 Unchanged text does nothing
-    Given Ada has no change request
-    When Ada changes the abstract to "Old" after the deadline
-    Then the change is accepted, with no request and no mail
-  Scenario: BR-7, BR-8 Taking back a late change
-    Given Ada's latest change request has the text "New"
-    When Ada changes the abstract to "Old" after the deadline
-    Then a further request with "Old" is stored
-    And the committee is mailed that Ada withdraws the earlier request, quoting "New"
-  Scenario: BR-4, BR-7 A repeated request is new after a save
-    Given Ada's latest change request has the text "A"
-    And the deadline was extended and Ada saved "B" on time
-    When Ada changes the abstract to "A" after the new deadline
-    Then a further request with "A" is stored and the committee is mailed
-  Scenario: BR-8 Line breaks at the end show in the mail
-    When Ada adds only line breaks at the end of the abstract after the deadline
-    Then the mail quotes them as empty lines
-  Scenario: BR-12 The scheme name is not case-sensitive
-    When Ada sends a valid token with "bearer"
-    Then Ada is authenticated
-  Scenario: BR-15 A client that does not finish its request is cut off
-    When a client has not sent its whole request within 10 seconds
-    Then the connection is closed
-  Scenario Outline: BR-2, BR-4 Checking and writing are one step
-    When <concurrent>
-    Then <result>
+      | problem           |
+      | is unreadable     |
+      | lies in the future |
+
+  Scenario: BR-13 Start cannot be saved
+    Given the clock is ready
+    And the disk refuses the write
+    When the speaker presses Space
+    Then the clock is running
+    And it shows "NOT SAVED" below the digits
+
+  Scenario Outline: BR-14 Choice of screen
+    Given <monitors>
+    When the clock is launched
+    Then it fills the <screen>
+
     Examples:
-      | concurrent                                      | result                      |
-      | the same late change arrives twice at once      | one request is stored       |
-      | the talk's state is written during a late change | it waits for the request   |
-      | the talk's state is written during a save        | it waits for the saved text |
-  Scenario: BR-5 A change is received when its whole text has arrived
-    When the last part of Ada's change arrives later than the first
-    Then the time of receipt is that of the last part
-  Scenario: BR-5 Waiting for other changes does not count
-    Given another change is being processed
-    When Ada's change arrives and has to wait
-    Then the time of receipt is that of its arrival
-  Scenario: BR-5, BR-6 A change exactly at the deadline is saved
-    When the server receives Ada's change to "New" exactly at the deadline
-    Then the abstract is "New", with no request and no mail
-  Scenario: BR-5, BR-7 Each different late change is a request of its own
-    When Ada changes the abstract to "New" and then "Newer" after the deadline
-    Then two requests are stored, each with its time, and the abstract is "Old"
-  Scenario: BR-7 A crash before the mail leaves the mark
-    When the system crashes after storing Ada's request and before mailing
-    Then the request is stored and marked as not notified
-  Scenario: BR-8, BR-10, BR-11 The committee is mailed
-    When Ada changes the abstract to "New" after the deadline
-    Then the committee address gets the talk title, "Ada", "Old" and "New"
-    And the request is no longer marked as not notified
-    And Ada is told that the request was received
-  Scenario: BR-9, BR-10 The request survives a mail failure
-    Given the mail server is down
-    When Ada changes the abstract to "New" after the deadline
-    Then the request is stored and marked as not notified
-    And Ada is told that the request was received
-  Scenario: BR-9, BR-10 A hanging mail server does not hold up the speaker
-    Given the mail server does not answer
-    When Ada changes the abstract to "New" after the deadline
-    Then the mail is given up after 10 seconds and the request stays marked
-    And Ada is told that the request was received
-  Scenario: BR-8, BR-10 The directory cannot be synced
-    Given syncing the directory fails after a file is in place
-    When the file is written
-    Then it counts as written
-  Scenario: BR-8 An abstract cannot pose as another part of the mail
-    When an abstract contains any kind of line break
-    Then every line of it is quoted in the mail
-  Scenario Outline: BR-13 A broken configuration stops the start
-    Given <problem>
-    When the server is started
-    Then it does not start
+      | monitors                    | screen       |
+      | a second screen exists      | other screen |
+      | only the main screen exists | main screen  |
+
+  Scenario Outline: BR-15 Legibility
+    Given the clock shows "<display>"
+    Then the text fits the screen and fills at least 90% of its width or height
+    And its contrast to the background is at least 4.5:1
+
     Examples:
-      | problem                                |
-      | the committee address is missing       |
-      | the committee address is not an address |
-      | a token hash is malformed              |
-      | two speakers have the same token hash  |
-  Scenario: BR-14 A refused access is logged
-    When a request is answered with 401 or 403
-    Then the refusal is logged without the token
-  Scenario: BR-10 The mark cannot be cleared
-    Given clearing the mark fails
-    When Ada changes the abstract to "New" after the deadline
-    Then Ada is told that the request was received
+      | display |
+      | 45:00   |
+      | 05:00   |
+      | -01:30  |
+
+  Scenario: BR-16 Silence
+    Given the clock is running
+    When the time left passes "05:00" and "00:00"
+    Then the clock makes no sound
+
+  Scenario: BR-17 Saved start cannot be deleted
+    Given the clock is running
+    And the disk refuses the deletion
+    When the speaker holds R for 2 seconds
+    Then the clock is ready
+    And it shows "NOT DELETED" below the digits
+
+  Scenario: BR-18 Key repeat
+    Given the clock is running
+    When the system reports a held R as releases and presses 30 ms apart
+    And 2 seconds have passed since the first press
+    Then the clock is ready
+
+  Scenario: BR-19 Focus lost
+    Given the clock is running
+    And the speaker is holding Esc
+    When the window loses the focus
+    Then the clock does not quit
+
+  Scenario: BR-20 Window closed by the system
+    Given the clock is running
+    When the speaker presses Alt+F4
+    Then the clock quits
+    And the saved start is unchanged
 ----
+
+== Decisions
+
+* link:adr/0001-swing-for-the-display.adoc[ADR 1: Swing for the display]
+* link:adr/0002-save-the-start-once.adoc[ADR 2: Save the start once]
+* link:adr/0003-system-clock-as-time-source.adoc[ADR 3: System clock as time source]
+* link:adr/0004-hold-to-reset-or-quit.adoc[ADR 4: Hold to reset or quit]

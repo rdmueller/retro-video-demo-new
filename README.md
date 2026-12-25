@@ -180,16 +180,16 @@ Only changed takes are synthesised again. `--verify` transcribes each new take a
 
 ## FROM SPEC TO FEATURE — a talk as a film and as a stage
 
-Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) and JCON Europe (29 April 2027). A talk about AI is submitted half a year before it is given, so this one is built on what does not age: names of methods, written decisions, error correction. One small feature runs through it: change your abstract after the deadline.
+Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) and JCON Europe (29 April 2027). A talk about AI is submitted half a year before it is given, so this one is built on what does not age: names of methods, written decisions, error correction. One small feature runs through it: a clock that shows the speaker how much time is left. It goes the whole way, passes every test, and still misses its purpose, because nobody told the models what the clock is for.
 
 One page, two ways to use it:
 
 - **Film.** Thirteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
-- **Stage.** The same scenes, but each one waits for a click and the speaker talks. The long version (`?stage=long`, for JavaLand) has 28 scenes and a plan of 88 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
+- **Stage.** The same scenes, but each one waits for a click and the speaker talks. The long version (`?stage=long`, for JavaLand) has 29 scenes and a plan of 90 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
 
 **Your time on stage.** Enter the end of your slot on the start page, on stage with `E` and four digits, or in the link as `&end=14:45`. The speaker's window then counts to that end and says how much time you have to spare or how much to cut: a late start does not move the next speaker. Without an end it counts from your first click.
 
-The slide has a small sign for you next to its number: a dot means keep going, fast forward with a 3 means that three minutes have to go, pause with a 3 means that you are three minutes ahead and can slow down. The time for questions is not counted as ahead. `U` hides the sign.
+The slide has a small sign for you next to its number: a dot means keep going, fast forward with a 3 means that three minutes have to go, pause with a 3 means that you are three minutes ahead and can slow down. The time for questions is not counted as ahead. `U` hides the sign. On the last two slides the audience sees the clock, too: there it is part of the story.
 
 | Key on stage | Action |
 |--------------|--------|
@@ -205,13 +205,13 @@ The slide has a small sign for you next to its number: a dot means keep going, f
 
 **The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The stage shows it with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
 
-Circles are handles: drag them to move the deadline, the noise, the initial error or the size of the task.
+Circles are handles: drag them to move the noise, the initial error or the size of the task.
 
-**Without a network:** the page [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) saves the whole talk as one file of 30 MB. `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
+**Without a network:** the page [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) saves the whole talk as one file. `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
 
 ### What is real
 
-- **The measurement.** Three models, four prompts, three runs each. All 36 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`. The 60 answers behind the live demo are in `talk/data/demo.txt`.
+- **The measurement.** Three models, five prompts, three runs each. All 45 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`. The 60 answers behind the live demo are in `talk/data/demo.txt`.
 - **The example.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADR, code, 119 tests and the records of three reviews. The film quotes from these files.
 - **The sources.** [Sources and raw data](https://rdmueller.github.io/retro-video-demo-new/talk/sources.html) lists them statement by statement and says what the film simplifies. [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) has the project file, the prompts and the anchors.
 
@@ -231,7 +231,8 @@ talk/js/thread.js           the red thread
 talk/js/world.js            boats, sea and anchors (three.js)
 talk/js/score.js            music and sounds of the film
 talk/js/sound.js            plays narration and score
-talk/js/data.js             what the film quotes from the example and the measurement
+talk/js/data.js             the measurement behind the strips and dots
+talk/js/stage-clock.js      the clock on the slides, checked against the examples in the specification
 talk/js/bundle.js           packs the talk into one file, in the browser and in Node
 ```
 

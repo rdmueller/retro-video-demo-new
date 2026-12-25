@@ -1,49 +1,47 @@
-# Review of UC-1 (Fagan inspection, OWASP Top 10)
+**UC-1 isn't done yet.** The main scenario is sound and all tests pass, but I found 3 major and 6 minor defects. I changed nothing.
 
-**UC-1 is not done yet: I found 3 major and 6 minor defects.** All tests are green, and none of the defects is critical. I changed nothing in the repository.
-
-I inspected the spec, ADRs, code, tests and README at `558d8e5`. The findings come from reading the code. I wanted to confirm them against a running server and with mutation tests, but those scripts weren't permitted here.
+I inspected the spec, all four ADRs, the code and the tests. The findings come from tracing the code; I couldn't run extra probes or the real window here.
 
 ## Major
 
-| # | Where | Finding |
-|---|---|---|
-| **M1** | `docs/spec.adoc:38` (BR-4), `ChangeAbstract.java:53` | **A speaker cannot take back a late change.** Ada requests "New" after the deadline, then submits the original text again. She gets `200 Nothing to change`, but the request for "New" stays and the committee isn't told. The code follows BR-4, so the rule itself is wrong. |
-| **M2** | `Main.java:27-32`, `Tokens.java:27` | **Configuration errors only show up during operation.** If `committeeAddress` is missing or misspelled, the server still starts. Every late speaker gets a 202, but every mail fails, with only a log warning. One malformed token hash turns every invalid token's 401 into a 500, and can also lock out valid speakers. Check both at startup. |
-| **M3** | `AbstractEndpointTest.java:80` | **Half of BR-5 is untested.** The clock is fixed, so the test passes even if the time is taken before the body arrives or after waiting for other changes. The atomic check-and-write (BR-2, BR-4) has no concurrency test either. The code looks right in both places. |
+**1. An old talk can come back with the wrong time** (`StageClock.java:138-150`, BR-13, BR-17)
+- **Cause:** if a reset can't delete the old start, `NOT DELETED` appears. If the next `Space` can't save either, `NOT SAVED` replaces it, but the old start is still on disk. One read-only disk causes both.
+- **Effect:** after a crash, the clock resumes the *previous* talk with a plausible but wrong time and no warning. The comment "Saving replaces whatever could not be deleted" is false in this case.
+- **Fix:** keep showing that the old start remains, for example `NOT SAVED – OLD START ON DISK`, and add a rule for it.
+
+**2. A second copy of the clock can delete the running talk's start** (`Main.java:23`, BR-9)
+- **Cause:** nothing prevents launching twice. Both copies use `data/start.txt`, so holding `Esc` in the extra copy deletes the start for both.
+- **Effect:** the first copy keeps running without a warning, and a crash then loses the talk. That breaks the minimal guarantee.
+- **Fix:** hold a file lock while running and refuse a second launch.
+
+**3. BR-20 has no test, and BR-14 is only half tested** (`ClockWindow.java:29-51`)
+- **Cause:** no test names BR-20 or creates `ClockWindow`. For BR-14, only the choice of screen is tested, not that the window fills it.
+- **Effect:** changing `EXIT_ON_CLOSE` would break BR-20 with all tests still green.
+- **Fix:** add a window test on a virtual display, or a recorded manual check.
 
 ## Minor
 
 | # | Where | Finding |
 |---|---|---|
-| **m1** | `OutboxMailer.java:80` | `lines()` doesn't split at U+2028, U+2029 or U+0085. In a mail client that breaks lines there, an abstract can fake an unquoted "New abstract:" section. `oneLine` already handles these characters, but `quote` doesn't. |
-| **m2** | `SafeFiles.java:49` | If the directory sync fails after the move, the request is stored but the speaker gets a 500 and no mail goes out (BR-8, BR-10). A retry then answers "Nothing to change", so the committee never hears of it. |
-| **m3** | `ChangeAbstract.java:70` | Repeating a late request answers `200 Nothing to change`. The speaker can't tell that a request is still pending. |
-| **m4** | `AbstractEndpoint.java:79` | A speaker can alternate between two texts and create unlimited requests and mails. A slow mail also blocks all other speakers for up to 10 seconds each time. No ADR accepts this risk. |
-| **m5** | `AbstractEndpoint.java:66` | Refused access (401, 403) is not logged, so token guessing goes unnoticed. ADR 3 accepts unlimited attempts, but not that they are invisible. |
-| **m6** | `docs/spec.adoc:24-26` | The extensions are listed as 3b, 3c, 3a. Put them in order. |
+| 4 | `StageClock.java:100`, BR-8 | If `R` is held from before the start and the focus is briefly lost, key repeat counts as a new press. Two seconds later the talk resets. |
+| 5 | `StageClock.java:182`, BR-3 | If the system clock is set back just after the start, even by milliseconds, the display shows `45:01`. Limit elapsed time to zero or more, or specify this. |
+| 6 | `FileStartStore.java:49`, ADR 2 | "Access denied" is ignored on every system, but ADR 2 allows that only on Windows. On Linux or macOS, an unreadable directory skips the sync without `NOT SAVED`. |
+| 7 | `FileStartStore.java:100` | If a deletion works but its sync fails, a second attempt finds no file, skips the sync and reports success. |
+| 8 | `FileStartStore.java:69`, BR-12 | An unreadable start is dropped without a log entry, so a lost talk can't be explained later. |
+| 9 | `spec.adoc`, UC-1 | Extensions are missing for quitting while ready (1a) and for a failed deletion on quit (5a). 2-4b omits `NOT DELETED` for a future start. The BR-12 scenario doesn't check that a future start is deleted. |
 
 ## OWASP Top 10 (2025)
+- **Relevant categories:** finding 1 falls under exceptional conditions, 2 under insecure design and 8 under logging.
+- **Supply chain:** only test libraries are downloaded. Their versions are pinned, but there are no checksums; Gradle dependency verification would add them.
+- **No other findings:** the app has no network, login, secrets or cryptography, and it limits and strictly parses the file it reads.
 
-| Category | Result |
-|---|---|
-| A01 Access control | No defect: ownership is checked, unknown talks look like other speakers' talks, and path traversal is blocked |
-| A02 Misconfiguration | M2 |
-| A03 Supply chain | No production dependencies. Test dependencies have pinned versions but no checksum verification. I didn't scan for known vulnerabilities |
-| A04 Cryptography | No defect: plain HTTP on localhost and unsalted hashes are accepted in ADR 3 |
-| A05 Injection | m1; mail headers are safe |
-| A06 Insecure design | m4 |
-| A07 Authentication | No new defect: tokens don't expire and attempts are unlimited, both accepted in ADR 3 |
-| A08 Integrity | No defect |
-| A09 Logging | m5 |
-| A10 Error handling | M2, m2; error answers reveal no details |
+## Check on the real stage setup
+- The clock fills the external monitor, and `Space` works without clicking first.
+- It stays visible when you click on the laptop screen.
+- `Alt+F4` quits, and a relaunch resumes the talk.
 
-## Your decisions
+## Decisions for you
+1. **Second launch (2):** should it be refused? I recommend yes, because sharing one saved start can't work safely.
+2. **Old start still on disk (1):** is one combined warning acceptable? I recommend yes, because the speaker needs to know a relaunch would show the wrong time.
 
-1. **M1:** What should happen when a speaker submits the original text while a late request is pending?
-   - **Store it as a new request and mail the committee (my recommendation).** It needs no new concept, and the latest request always shows what the speaker wants.
-   - Withdraw the pending request. This needs a new state and its own mail.
-2. **m3:** Should a repeated late request get `202 Your change request was received`? I recommend yes, still without a second mail.
-3. **m4:** Do you want to limit requests per talk now, or accept the risk in an ADR? I recommend accepting it while the server only listens on localhost.
-
-The other findings need no decision from you. Once you've answered, I can fix everything test-first.
+Once you've decided, I can fix all nine test-first.

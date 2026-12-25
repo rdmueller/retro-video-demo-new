@@ -1,475 +1,566 @@
-I have no tools in this session, so I haven't compiled or run anything. The code below is written to Java 21, JUnit 5 and Mockito 5, but treat it as unverified until you run `mvn test`.
+I have no tools in this session, so I could not create files, compile, or run the tests. Everything below is written from memory of the JDK and JUnit 5/Mockito APIs, so expect to fix small compile errors on the first build. Save each block to the path shown.
 
-The order follows the TDD cycle. First the unit tests, which drive out the collaborators (ports) and the service's behaviour, one business rule at a time. Then the production types that make the tests compile and pass. Each test should fail before its rule is implemented.
+TDD order: the tests come first, with collaborators mocked. TalkClock is the only class with logic. The ports (StartStore, Display, Exit) and the java.time.Clock are the seams. Rendering, screen selection, and key capture are outside this job, as the spec says.
 
-Build: Java 21 (`release 21`), `junit-jupiter` 5.10+ (includes the params module), `mockito-core` 5.x.
+Choices I made where the spec was silent:
+- Esc held for 2 seconds also quits from the ready state.
+- R does nothing while ready.
+- Hold timing lives in the domain, so BR-10 is testable without a keyboard.
+- A failing delete propagates as an exception; the spec does not say what to do then.
+- The wiring must call launch, keyDown, keyUp, and tick from one thread, for example a single-thread executor.
+- BR-16 needs no code: TalkClock has no audio port, so it cannot make a sound.
 
 ---
 
-STEP 1 (red): tests first
+File: src/test/java/stageclock/TalkClockTest.java
 
-File: src/test/java/cfp/changeabstract/ChangeAbstractServiceTest.java
+package stageclock;
 
-```java
-package cfp.changeabstract;
-
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.time.ZonedDateTime;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 @ExtendWith(MockitoExtension.class)
-class ChangeAbstractServiceTest {
+class TalkClockTest {
 
-    static final TalkId TALK = new TalkId("T-1");
-    static final ChangeRequestId REQUEST = new ChangeRequestId("R-1");
-    static final String ADA = "ada";
-    static final String BOB = "bob";
-    static final String OLD = "Old";
-    static final String NEW = "New";
+    static final Instant T0 = Instant.parse("2026-12-25T10:00:00Z");
 
-    static final ZonedDateTime DEADLINE_AT =
-            ZonedDateTime.of(2026, 6, 1, 12, 0, 0, 0, ZoneId.of("Europe/Berlin"));
-    static final Instant DEADLINE = DEADLINE_AT.toInstant();
-    static final Instant BEFORE_DEADLINE = DEADLINE.minusSeconds(1);
-    static final Instant AT_DEADLINE = DEADLINE;
-    static final Instant LATE = DEADLINE.plusSeconds(1);
-    static final Conference CONFERENCE = new Conference(DEADLINE_AT, "pc@example.org");
+    @Mock Clock time;
+    @Mock StartStore store;
+    @Mock Display display;
+    @Mock Exit exit;
 
-    @Mock TalkRepository talks;
-    @Mock ChangeRequestRepository requests;
-    @Mock CommitteeMailer mailer;
-    @Mock Clock clock;
-
-    ChangeAbstractService service;
+    TalkClock sut;
 
     @BeforeEach
     void setUp() {
-        service = new ChangeAbstractService(talks, requests, mailer, clock, CONFERENCE);
+        sut = new TalkClock(time, store, display, exit);
     }
 
-    private void givenTalk(TalkState state) {
-        when(talks.findById(TALK))
-                .thenReturn(Optional.of(new Talk(TALK, "Title", ADA, OLD, state)));
+    void at(Instant now) {
+        when(time.instant()).thenReturn(now);
     }
 
-    private static ChangeAbstractCommand cmd(String speaker, String text) {
-        return new ChangeAbstractCommand(TALK, speaker, text);
+    Frame lastFrame() {
+        ArgumentCaptor<Frame> frames = ArgumentCaptor.forClass(Frame.class);
+        verify(display, atLeastOnce()).show(frames.capture());
+        return frames.getValue();
     }
-
-    // Collaborator: talk lookup
 
     @Test
-    void unknown_talk_is_refused() {
-        when(talks.findById(TALK)).thenReturn(Optional.empty());
+    void readyClockShowsFullTalkOnGreenAndDoesNotSave() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
 
-        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, NEW)));
-        verifyNoInteractions(requests, mailer);
+        sut.launch();
+
+        verify(display).show(new Frame("45:00", Tone.GREEN, false));
+        verify(store, never()).save(any());
     }
-
-    // BR-1: only the submitting speaker may change the abstract
 
     @Test
-    void BR1_another_speaker_is_refused() {
-        givenTalk(TalkState.SUBMITTED);
+    void spaceWhileReadySavesStartAndRuns() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
+        sut.launch();
 
-        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(BOB, NEW)));
-        verify(talks, never()).saveAbstract(any(), any());
-        verifyNoInteractions(requests, mailer);
+        sut.keyDown(Key.SPACE);
+
+        verify(store).save(T0);
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+
+        at(T0.plusSeconds(1));
+        sut.tick();
+        assertEquals("44:59", lastFrame().digits());
     }
 
-    // BR-2: only submitted or accepted talks accept changes
+    @Test
+    void spaceWhileRunningIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(600)));
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.SPACE);
+
+        verify(store, never()).save(any());
+        verify(store, never()).delete();
+        assertEquals(new Frame("35:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void resumesFromSavedStartWithoutKeyPress() {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(600)));
+        at(T0.plusSeconds(60));
+
+        sut.launch();
+
+        assertEquals(new Frame("34:00", Tone.GREEN, false), lastFrame());
+        verify(store, never()).save(any());
+    }
 
     @ParameterizedTest
-    @EnumSource(value = TalkState.class, names = {"SUBMITTED", "ACCEPTED"})
-    void BR2_submitted_or_accepted_talk_accepts_change(TalkState state) {
-        givenTalk(state);
-        when(clock.instant()).thenReturn(BEFORE_DEADLINE);
+    @CsvSource({
+        "0,     45:00,    GREEN",
+        "1,     44:59,    GREEN",
+        "2399,  05:01,    GREEN",
+        "2400,  05:00,    YELLOW",
+        "2699,  00:01,    YELLOW",
+        "2700,  00:00,    RED",
+        "2701,  -00:01,   RED",
+        "2790,  -01:30,   RED",
+        "8700,  -100:00,  RED"
+    })
+    void showsTimeLeftAndToneAtElapsedSeconds(long elapsed, String digits, Tone tone) {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(elapsed)));
+        at(T0);
 
-        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, NEW)));
-        verify(talks).saveAbstract(TALK, NEW);
-    }
+        sut.launch();
 
-    @ParameterizedTest
-    @EnumSource(value = TalkState.class, names = {"REJECTED", "WITHDRAWN"})
-    void BR2_rejected_or_withdrawn_talk_refuses_change(TalkState state) {
-        givenTalk(state);
-
-        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, NEW)));
-        verify(talks, never()).saveAbstract(any(), any());
-        verifyNoInteractions(requests, mailer);
-    }
-
-    // BR-3: blank or longer than 2,000 characters is refused
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "   "})
-    void BR3_blank_text_is_refused(String text) {
-        givenTalk(TalkState.SUBMITTED);
-
-        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, text)));
-        verify(talks, never()).saveAbstract(any(), any());
+        assertEquals(new Frame(digits, tone, false), lastFrame());
     }
 
     @Test
-    void BR3_2001_characters_are_refused() {
-        givenTalk(TalkState.SUBMITTED);
+    void tickUpdatesEverySecond() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
 
-        assertInstanceOf(ChangeResult.Refused.class,
-                service.change(cmd(ADA, "a".repeat(2001))));
-        verify(talks, never()).saveAbstract(any(), any());
+        at(T0.plusSeconds(1));
+        sut.tick();
+
+        assertEquals("44:59", lastFrame().digits());
     }
 
     @Test
-    void BR3_2000_characters_are_accepted() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(BEFORE_DEADLINE);
-        String text = "a".repeat(2000);
+    void holdingRForTwoSecondsResetsWhenReleased() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
 
-        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, text)));
-        verify(talks).saveAbstract(TALK, text);
-    }
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusSeconds(102));
+        sut.keyUp(Key.R);
 
-    // BR-4: unchanged text is accepted without request or mail
-
-    @Test
-    void BR4_unchanged_text_is_accepted_without_request_or_mail() {
-        givenTalk(TalkState.SUBMITTED);
-
-        assertEquals(new ChangeResult.Unchanged(), service.change(cmd(ADA, OLD)));
-        verify(talks, never()).saveAbstract(any(), any());
-        verifyNoInteractions(clock, requests, mailer);
-    }
-
-    // BR-5, BR-6: a change at or before the deadline is saved at once
-
-    @Test
-    void BR5_BR6_change_exactly_at_deadline_is_saved() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(AT_DEADLINE);
-
-        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, NEW)));
-        verify(talks).saveAbstract(TALK, NEW);
-        verifyNoInteractions(requests, mailer);
-    }
-
-    // BR-5, BR-7, BR-8, BR-10, BR-11: a late change is a request, mailed and cleared
-
-    @Test
-    void BR7_BR8_BR10_BR11_late_change_is_stored_mailed_and_cleared() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(LATE);
-        when(requests.add(any())).thenReturn(REQUEST);
-
-        ChangeResult result = service.change(cmd(ADA, NEW));
-
-        assertEquals(new ChangeResult.RequestReceived(REQUEST), result);
-        verify(talks, never()).saveAbstract(any(), any());
-
-        ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
-        InOrder order = inOrder(requests, mailer);
-        order.verify(requests).add(captor.capture());
-        ChangeRequest stored = captor.getValue();
-        assertEquals(new ChangeRequest(TALK, "Title", ADA, OLD, NEW, LATE, true), stored);
-
-        order.verify(mailer).sendChangeRequest(stored);
-        order.verify(requests).markNotified(REQUEST);
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
     }
 
     @Test
-    void BR5_BR7_each_late_change_is_a_request_of_its_own() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(LATE, LATE.plusSeconds(1));
-        when(requests.add(any()))
-                .thenReturn(new ChangeRequestId("R-1"), new ChangeRequestId("R-2"));
+    void holdingRForTwoSecondsResetsWithoutRelease() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
 
-        service.change(cmd(ADA, NEW));
-        service.change(cmd(ADA, "Newer"));
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusSeconds(102));
+        sut.tick();
 
-        verify(requests, times(2)).add(any());
-        verify(talks, never()).saveAbstract(any(), any());
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
     }
 
-    // BR-7: a crash before the mail leaves the request marked
-
     @Test
-    void BR7_crash_before_mail_leaves_request_marked() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(LATE);
-        when(requests.add(any())).thenReturn(REQUEST);
-        doThrow(new IllegalStateException("crash"))
-                .when(mailer).sendChangeRequest(any());
+    void releasingRBeforeTwoSecondsIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
 
-        assertThrows(IllegalStateException.class, () -> service.change(cmd(ADA, NEW)));
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusMillis(101_900));
+        sut.keyUp(Key.R);
+        sut.tick();
 
-        verify(requests).add(argThat(r -> r.notificationPending()));
-        verify(requests, never()).markNotified(any());
+        verify(store, never()).delete();
+        assertEquals("43:19", lastFrame().digits());
     }
 
-    // BR-9, BR-10: a mail failure keeps the request marked; the speaker is still told
+    @Test
+    void holdingEscForTwoSecondsDeletesStartThenQuits() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(5));
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusSeconds(7));
+        sut.keyUp(Key.ESCAPE);
+
+        InOrder order = inOrder(store, exit);
+        order.verify(store).delete();
+        order.verify(exit).exit();
+    }
 
     @Test
-    void BR9_BR10_mail_failure_keeps_mark_and_speaker_is_told() {
-        givenTalk(TalkState.SUBMITTED);
-        when(clock.instant()).thenReturn(LATE);
-        when(requests.add(any())).thenReturn(REQUEST);
-        doThrow(new MailException("mail server down"))
-                .when(mailer).sendChangeRequest(any());
+    void releasingEscBeforeTwoSecondsIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
 
-        ChangeResult result = service.change(cmd(ADA, NEW));
+        at(T0.plusSeconds(5));
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusMillis(6_900));
+        sut.keyUp(Key.ESCAPE);
 
-        assertEquals(new ChangeResult.RequestReceived(REQUEST), result);
-        verify(requests).add(argThat(r -> r.notificationPending()));
-        verify(requests, never()).markNotified(any());
+        verify(store, never()).delete();
+        verify(exit, never()).exit();
+    }
+
+    @Test
+    void holdingEscWhileReadyAlsoQuits() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusSeconds(2));
+        sut.keyUp(Key.ESCAPE);
+
+        verify(exit).exit();
+    }
+
+    @Test
+    void savedStartInTheFutureIsDeletedAndClockIsReady() {
+        when(store.load()).thenReturn(Optional.of(T0.plusSeconds(60)));
+        at(T0);
+
+        sut.launch();
+
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void failedSaveStillRunsAndShowsNotSaved() throws Exception {
+        when(store.load()).thenReturn(Optional.empty());
+        doThrow(new StoreException("disk refuses write", null)).when(store).save(T0);
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.SPACE);
+        at(T0.plusSeconds(1));
+        sut.tick();
+
+        assertEquals(new Frame("44:59", Tone.GREEN, true), lastFrame());
     }
 }
-```
 
 ---
 
-STEP 2 (green): production code
+File: src/test/java/stageclock/FileStartStoreTest.java
 
-The tests above need these types. Each is the simplest thing that satisfies them.
+package stageclock;
 
-File: src/main/java/cfp/changeabstract/TalkId.java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-```java
-package cfp.changeabstract;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
-public record TalkId(String value) {}
-```
+class FileStartStoreTest {
 
-File: src/main/java/cfp/changeabstract/ChangeRequestId.java
+    @TempDir Path dir;
 
-```java
-package cfp.changeabstract;
+    @Test
+    void savedStartRoundTrips() throws Exception {
+        FileStartStore store = new FileStartStore(dir.resolve("start.txt"));
+        Instant start = Instant.parse("2026-12-25T10:00:00Z");
 
-public record ChangeRequestId(String value) {}
-```
+        store.save(start);
 
-File: src/main/java/cfp/changeabstract/TalkState.java
+        assertEquals(start, store.load().orElseThrow());
+    }
 
-```java
-package cfp.changeabstract;
+    @Test
+    void unreadableFileLoadsAsEmpty() throws Exception {
+        Path file = dir.resolve("start.txt");
+        Files.writeString(file, "not a timestamp");
 
-public enum TalkState { SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN }
-```
+        assertFalse(new FileStartStore(file).load().isPresent());
+    }
+}
 
-File: src/main/java/cfp/changeabstract/Talk.java
+---
 
-```java
-package cfp.changeabstract;
+File: src/main/java/stageclock/Key.java
 
-public record Talk(TalkId id, String title, String speakerId, String abstractText, TalkState state) {}
-```
+package stageclock;
 
-File: src/main/java/cfp/changeabstract/Conference.java
+public enum Key { SPACE, R, ESCAPE }
 
-```java
-package cfp.changeabstract;
+---
 
-import java.time.ZonedDateTime;
+File: src/main/java/stageclock/Tone.java
 
-public record Conference(ZonedDateTime deadline, String committeeAddress) {}
-```
+package stageclock;
 
-File: src/main/java/cfp/changeabstract/ChangeAbstractCommand.java
+public enum Tone { GREEN, YELLOW, RED }
 
-```java
-package cfp.changeabstract;
+---
 
-public record ChangeAbstractCommand(TalkId talkId, String requesterSpeakerId, String newAbstract) {}
-```
+File: src/main/java/stageclock/Frame.java
 
-File: src/main/java/cfp/changeabstract/ChangeRequest.java
+package stageclock;
 
-```java
-package cfp.changeabstract;
+public record Frame(String digits, Tone tone, boolean notSaved) {}
+
+---
+
+File: src/main/java/stageclock/StartStore.java
+
+package stageclock;
 
 import java.time.Instant;
-
-/** A late change, stored on its own. notificationPending == true is the "not notified" mark. */
-public record ChangeRequest(
-        TalkId talkId,
-        String talkTitle,
-        String speakerId,
-        String oldAbstract,
-        String newAbstract,
-        Instant receivedAt,
-        boolean notificationPending) {}
-```
-
-File: src/main/java/cfp/changeabstract/ChangeResult.java
-
-```java
-package cfp.changeabstract;
-
-public sealed interface ChangeResult {
-    record Refused(String reason) implements ChangeResult {}
-    record Unchanged() implements ChangeResult {}
-    record Saved() implements ChangeResult {}
-    record RequestReceived(ChangeRequestId requestId) implements ChangeResult {}
-}
-```
-
-Ports (the interfaces the service depends on, mocked in the tests):
-
-File: src/main/java/cfp/changeabstract/TalkRepository.java
-
-```java
-package cfp.changeabstract;
-
 import java.util.Optional;
 
-public interface TalkRepository {
-    Optional<Talk> findById(TalkId id);
-    void saveAbstract(TalkId id, String abstractText);
+public interface StartStore {
+    /** Empty when nothing is saved or the saved value is unreadable. */
+    Optional<Instant> load();
+
+    void save(Instant start) throws StoreException;
+
+    void delete();
 }
-```
 
-File: src/main/java/cfp/changeabstract/ChangeRequestRepository.java
+---
 
-```java
-package cfp.changeabstract;
+File: src/main/java/stageclock/StoreException.java
 
-public interface ChangeRequestRepository {
-    /** Must persist the request together with its notificationPending flag. */
-    ChangeRequestId add(ChangeRequest request);
-    void markNotified(ChangeRequestId id);
+package stageclock;
+
+public class StoreException extends Exception {
+    public StoreException(String message, Throwable cause) {
+        super(message, cause);
+    }
 }
-```
 
-File: src/main/java/cfp/changeabstract/CommitteeMailer.java
+---
 
-```java
-package cfp.changeabstract;
+File: src/main/java/stageclock/Display.java
 
-public interface CommitteeMailer {
-    /** Throws MailException when the mail cannot be sent. */
-    void sendChangeRequest(ChangeRequest request);
+package stageclock;
+
+public interface Display {
+    void show(Frame frame);
 }
-```
 
-File: src/main/java/cfp/changeabstract/MailException.java
+---
 
-```java
-package cfp.changeabstract;
+File: src/main/java/stageclock/Exit.java
 
-public class MailException extends RuntimeException {
-    public MailException(String message) { super(message); }
-    public MailException(String message, Throwable cause) { super(message, cause); }
+package stageclock;
+
+public interface Exit {
+    void exit();
 }
-```
 
-The service, which is the only class with behaviour:
+---
 
-File: src/main/java/cfp/changeabstract/ChangeAbstractService.java
+File: src/main/java/stageclock/TalkClock.java
 
-```java
-package cfp.changeabstract;
+package stageclock;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
-public final class ChangeAbstractService {
+public final class TalkClock {
 
-    private static final int MAX_CHARACTERS = 2000;
+    static final long TALK_SECONDS = 45 * 60;
+    static final long WARNING_SECONDS = 5 * 60;
+    static final Duration HOLD = Duration.ofSeconds(2);
 
-    private final TalkRepository talks;
-    private final ChangeRequestRepository requests;
-    private final CommitteeMailer mailer;
     private final Clock clock;
-    private final Conference conference;
+    private final StartStore store;
+    private final Display display;
+    private final Exit exit;
+    private final Map<Key, Instant> heldSince = new EnumMap<>(Key.class);
 
-    public ChangeAbstractService(TalkRepository talks,
-                                 ChangeRequestRepository requests,
-                                 CommitteeMailer mailer,
-                                 Clock clock,
-                                 Conference conference) {
-        this.talks = talks;
-        this.requests = requests;
-        this.mailer = mailer;
+    private Instant start;   // null while ready
+    private boolean notSaved;
+    private boolean quit;
+
+    public TalkClock(Clock clock, StartStore store, Display display, Exit exit) {
         this.clock = clock;
-        this.conference = conference;
+        this.store = store;
+        this.display = display;
+        this.exit = exit;
     }
 
-    public ChangeResult change(ChangeAbstractCommand command) {
-        Optional<Talk> found = talks.findById(command.talkId());
-        if (found.isEmpty()) {
-            return new ChangeResult.Refused("unknown talk");
+    public void launch() {
+        Instant now = clock.instant();
+        Optional<Instant> saved = store.load();
+        if (saved.isPresent()) {
+            if (saved.get().isAfter(now)) {
+                store.delete();
+            } else {
+                start = saved.get();
+            }
         }
-        Talk talk = found.get();
+        refresh(now);
+    }
 
-        // BR-1
-        if (!talk.speakerId().equals(command.requesterSpeakerId())) {
-            return new ChangeResult.Refused("only the submitting speaker may change the abstract");
+    public void keyDown(Key key) {
+        if (quit) return;
+        Instant now = clock.instant();
+        if (key == Key.SPACE) {
+            if (start == null) startTalk(now);
+        } else {
+            heldSince.putIfAbsent(key, now);
         }
+    }
 
-        // BR-2
-        if (talk.state() != TalkState.SUBMITTED && talk.state() != TalkState.ACCEPTED) {
-            return new ChangeResult.Refused("talk is " + talk.state());
+    public void keyUp(Key key) {
+        if (quit || key == Key.SPACE) return;
+        Instant now = clock.instant();
+        fireDueHolds(now);
+        heldSince.remove(key);
+    }
+
+    public void tick() {
+        if (quit) return;
+        Instant now = clock.instant();
+        fireDueHolds(now);
+        refresh(now);
+    }
+
+    private void fireDueHolds(Instant now) {
+        for (Key key : List.copyOf(heldSince.keySet())) {
+            Instant since = heldSince.get(key);
+            if (Duration.between(since, now).compareTo(HOLD) < 0) continue;
+            heldSince.remove(key);
+            if (key == Key.R && start != null) {
+                reset();
+            } else if (key == Key.ESCAPE) {
+                quitTalk();
+            }
         }
+    }
 
-        // BR-3
-        String text = command.newAbstract();
-        if (text == null || text.isBlank()
-                || text.codePointCount(0, text.length()) > MAX_CHARACTERS) {
-            return new ChangeResult.Refused("abstract must be non-blank and at most 2000 characters");
-        }
-
-        // BR-4: equal text is accepted and changes nothing; the clock is not needed
-        if (text.equals(talk.abstractText())) {
-            return new ChangeResult.Unchanged();
-        }
-
-        // BR-5
-        Instant receivedAt = clock.instant();
-        if (!receivedAt.isAfter(conference.deadline().toInstant())) {
-            // BR-6
-            talks.saveAbstract(talk.id(), text);
-            return new ChangeResult.Saved();
-        }
-
-        // BR-7: store the late change as its own request, marked "not notified" first
-        ChangeRequest request = new ChangeRequest(
-                talk.id(), talk.title(), talk.speakerId(),
-                talk.abstractText(), text, receivedAt, true);
-        ChangeRequestId id = requests.add(request);
-
+    private void startTalk(Instant now) {
+        start = now;
         try {
-            // BR-8
-            mailer.sendChangeRequest(request);
-            // BR-11
-            requests.markNotified(id);
-        } catch (MailException e) {
-            // BR-9: keep the request and its mark; retrying is out of scope
+            store.save(now);
+            notSaved = false;
+        } catch (StoreException e) {
+            notSaved = true;
         }
+        refresh(now);
+    }
 
-        // BR-10: the speaker is told in every case
-        return new ChangeResult.RequestReceived(id);
+    private void reset() {
+        store.delete();
+        start = null;
+        notSaved = false;
+        refresh(clock.instant());
+    }
+
+    private void quitTalk() {
+        store.delete();
+        quit = true;
+        exit.exit();
+    }
+
+    private void refresh(Instant now) {
+        if (quit) return;
+        display.show(frame(now));
+    }
+
+    Frame frame(Instant now) {
+        if (start == null) {
+            return new Frame(format(TALK_SECONDS), Tone.GREEN, false);
+        }
+        long elapsed = Duration.between(start, now).getSeconds();
+        long left = TALK_SECONDS - elapsed;
+        Tone tone = left > WARNING_SECONDS ? Tone.GREEN
+                  : left > 0 ? Tone.YELLOW
+                  : Tone.RED;
+        String digits = left >= 0 ? format(left) : "-" + format(-left);
+        return new Frame(digits, tone, notSaved);
+    }
+
+    static String format(long seconds) {
+        return String.format("%02d:%02d", seconds / 60, seconds % 60);
     }
 }
-```
 
-Notes:
+---
 
-- The tests are the spec for the unit layer. The Gherkin scenarios map onto them as follows: BR-1 to BR-4 and the BR-5/6 boundary, the BR-5/7 double request, the BR-7 crash, the BR-8/10/11 mailing, and the BR-9/10 mail failure. The Gherkin itself is not wired to a runner. An acceptance suite would run the same service with in-memory adapters for the ports, and I'd add it next.
-- The crash scenario works because the service stores the request with the mark before it mails, and only `markNotified` clears the mark. In a real adapter, `add` must write the request and its flag in one statement or transaction.
-- The service makes the decisions and the adapters do the I/O. The JDBC repositories and the SMTP mailer are not written here, and the mailer adapter must send to `conference.committeeAddress()` with the talk title, speaker, old and new abstract.
-- Choices I made where the spec was silent: an unknown talk is refused; length counts code points, so emoji count as one character; the clock is read only after the BR-4 check, so an unchanged text never touches time; a mail failure is any `MailException`, and any other exception from the mailer propagates, which is how the crash case is modelled.
-- Saving the abstract and storing a request are separate calls here. If the abstract save and the request store must be atomic in production, the adapter needs a single transaction.
+File: src/main/java/stageclock/FileStartStore.java
+
+package stageclock;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+
+public final class FileStartStore implements StartStore {
+
+    private final Path file;
+
+    public FileStartStore(Path file) {
+        this.file = file;
+    }
+
+    @Override
+    public Optional<Instant> load() {
+        try {
+            return Optional.of(Instant.parse(Files.readString(file).trim()));
+        } catch (IOException | DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void save(Instant start) throws StoreException {
+        try {
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(tmp, start.toString());
+            Files.move(tmp, file,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            throw new StoreException("cannot save talk start", e);
+        }
+    }
+
+    @Override
+    public void delete() {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot delete talk start", e);
+        }
+    }
+}
+
+---
+
+Next steps, which I could not do here: compile, run `mvn test` or the Gradle equivalent, and fix any API mismatches. The main remaining work is the wiring: a Display that fills the external monitor when present (BR-14) with large, high-contrast digits (BR-15), a key-event source, and a one-second scheduler that calls tick().

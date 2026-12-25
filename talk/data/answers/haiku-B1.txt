@@ -1,188 +1,181 @@
-Approach: London-school TDD starts at the use case. Collaborators (talk storage, change-request storage, committee notification) are mocked, and their interfaces emerge from the tests. Time comes from an injected java.time.Clock, so tests use a fixed clock instead of a mock.
+I haven't compiled or run this. The steps below are in TDD order: the test first, then the production code that makes it pass.
 
-Assumption: "after the deadline" means strictly after it. A change at exactly the deadline is still saved directly.
+**Step 1 (red): write the test first**
 
-Cycle 1 (red): happy path before the deadline. Write the test first.
+File: `src/test/java/talkclock/StageClockTest.java`
 
-    class ChangeAbstractServiceTest {
-        static final Instant DEADLINE = Instant.parse("2026-06-01T00:00:00Z");
-        static final TalkId TALK_ID = new TalkId("T-1");
-        static final SpeakerId SPEAKER = new SpeakerId("S-7");
+```java
+package talkclock;
 
-        @Mock TalkRepository talks;
-        @Mock ChangeRequestRepository changeRequests;
-        @Mock ProgramCommitteeNotifier committee;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
-        ChangeAbstractService serviceAt(Instant now) {
-            return new ChangeAbstractService(talks, changeRequests, committee,
-                    Clock.fixed(now, ZoneOffset.UTC), DEADLINE);
-        }
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-        @Test
-        void savesAbstractImmediatelyBeforeDeadline() {
-            when(talks.findById(TALK_ID))
-                .thenReturn(Optional.of(new Talk(TALK_ID, SPEAKER, "old")));
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
 
-            ChangeOutcome outcome = serviceAt(DEADLINE.minusSeconds(1))
-                .changeAbstract(new ChangeAbstractCommand(TALK_ID, SPEAKER, "new"));
+    private static final Instant START = Instant.parse("2026-12-25T10:00:00Z");
 
-            assertEquals(ChangeOutcome.SAVED, outcome);
-            verify(talks).save(new Talk(TALK_ID, SPEAKER, "new"));
-            verifyNoInteractions(changeRequests, committee);
-        }
+    @Mock
+    private TimeSource timeSource;
+
+    @Mock
+    private ClockDisplay display;
+
+    private StageClock clock;
+
+    @BeforeEach
+    void startClock() {
+        clock = new StageClock(timeSource, display);
+        when(timeSource.now()).thenReturn(START);
+        clock.start();
     }
 
-This does not compile yet. Creating the missing types (Talk, TalkId, SpeakerId, ChangeAbstractCommand, ChangeOutcome, the three ports, and ChangeAbstractService with an empty method) turns it red for the right reason. Then implement just enough to pass.
+    @Test
+    void tickBeforeStartIsRejectedAndNothingIsShown() {
+        StageClock notStarted = new StageClock(timeSource, display);
 
-Cycle 2 (red): after the deadline, the change becomes a change request and the committee is notified. The order matters, so InOrder verifies that the request is stored before the notification is sent.
-
-        @Test
-        void storesChangeRequestAndNotifiesCommitteeAfterDeadline() {
-            when(talks.findById(TALK_ID))
-                .thenReturn(Optional.of(new Talk(TALK_ID, SPEAKER, "old")));
-            Instant now = DEADLINE.plusSeconds(1);
-
-            ChangeOutcome outcome = serviceAt(now)
-                .changeAbstract(new ChangeAbstractCommand(TALK_ID, SPEAKER, "new"));
-
-            assertEquals(ChangeOutcome.SUBMITTED_AS_CHANGE_REQUEST, outcome);
-            verify(talks, never()).save(any());
-
-            ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
-            InOrder inOrder = inOrder(changeRequests, committee);
-            inOrder.verify(changeRequests).save(captor.capture());
-            inOrder.verify(committee).changeRequested(captor.getValue());
-
-            ChangeRequest cr = captor.getValue();
-            assertEquals(TALK_ID, cr.talkId());
-            assertEquals("old", cr.oldAbstract());
-            assertEquals("new", cr.newAbstract());
-            assertEquals(now, cr.requestedAt());
-        }
-
-Cycle 3 (red): the boundary. Exactly at the deadline, the change is saved directly.
-
-        @Test
-        void exactlyAtDeadlineIsStillBeforeDeadline() {
-            when(talks.findById(TALK_ID))
-                .thenReturn(Optional.of(new Talk(TALK_ID, SPEAKER, "old")));
-
-            assertEquals(ChangeOutcome.SAVED,
-                serviceAt(DEADLINE).changeAbstract(new ChangeAbstractCommand(TALK_ID, SPEAKER, "new")));
-        }
-
-Cycle 4 (red): unknown talk. The service fails and touches nothing else.
-
-        @Test
-        void unknownTalkFailsWithoutSideEffects() {
-            when(talks.findById(TALK_ID)).thenReturn(Optional.empty());
-
-            assertThrows(TalkNotFoundException.class, () ->
-                serviceAt(DEADLINE.minusSeconds(1))
-                    .changeAbstract(new ChangeAbstractCommand(TALK_ID, SPEAKER, "new")));
-
-            verifyNoInteractions(changeRequests, committee);
-            verify(talks, never()).save(any());
-        }
-
-Cycle 5 (red): only the speaker who submitted the talk may change its abstract.
-
-        @Test
-        void otherSpeakerIsRejectedWithoutSideEffects() {
-            when(talks.findById(TALK_ID))
-                .thenReturn(Optional.of(new Talk(TALK_ID, SPEAKER, "old")));
-
-            assertThrows(NotTheSpeakerException.class, () ->
-                serviceAt(DEADLINE.minusSeconds(1))
-                    .changeAbstract(new ChangeAbstractCommand(TALK_ID, new SpeakerId("S-99"), "new")));
-
-            verify(talks, never()).save(any());
-            verifyNoInteractions(changeRequests, committee);
-        }
-
-Cycle 6 (red): a blank abstract is rejected. This is a value-object rule, so it needs no mocks and belongs in the command record's compact constructor, with a plain unit test asserting IllegalArgumentException for "" and "   ".
-
-Production code, after the cycles are green:
-
-    public record TalkId(String value) {}
-    public record SpeakerId(String value) {}
-
-    public record Talk(TalkId id, SpeakerId speaker, String abstractText) {
-        public Talk withAbstract(String text) { return new Talk(id, speaker, text); }
+        assertThrows(IllegalStateException.class, notStarted::tick);
+        verifyNoInteractions(display);
     }
 
-    public record ChangeAbstractCommand(TalkId talkId, SpeakerId requester, String newAbstract) {
-        public ChangeAbstractCommand {
-            if (newAbstract == null || newAbstract.isBlank())
-                throw new IllegalArgumentException("abstract must not be blank");
+    @ParameterizedTest(name = "elapsed {0}s -> {1}, remaining {2}s")
+    @CsvSource({
+        "0,    GREEN,  2700",  // start: full 45 minutes
+        "2399, GREEN,  301",   // 39m59s elapsed, 5m1s left
+        "2400, YELLOW, 300",   // 40m elapsed, exactly 5m left
+        "2699, YELLOW, 1",     // 1s left
+        "2700, RED,    0",     // time is up
+        "3000, RED,    0"      // overtime stays red, remaining clamped to 0
+    })
+    void showsStatusAndRemainingTimeForElapsedTime(
+            long elapsedSeconds, ClockStatus expectedStatus, long remainingSeconds) {
+        when(timeSource.now()).thenReturn(START.plusSeconds(elapsedSeconds));
+
+        clock.tick();
+
+        verify(display).show(new ClockState(expectedStatus, Duration.ofSeconds(remainingSeconds)));
+    }
+}
+```
+
+At this point the production types don't exist, so the test does not compile. That is the expected red state.
+
+**Step 2 (green): minimal production code**
+
+File: `src/main/java/talkclock/TimeSource.java`
+
+```java
+package talkclock;
+
+import java.time.Instant;
+
+public interface TimeSource {
+    Instant now();
+}
+```
+
+File: `src/main/java/talkclock/ClockDisplay.java`
+
+```java
+package talkclock;
+
+/** Port to the physical or on-screen display. Its implementation is out of scope. */
+public interface ClockDisplay {
+    void show(ClockState state);
+}
+```
+
+File: `src/main/java/talkclock/ClockStatus.java`
+
+```java
+package talkclock;
+
+public enum ClockStatus {
+    GREEN,
+    YELLOW,
+    RED
+}
+```
+
+File: `src/main/java/talkclock/ClockState.java`
+
+```java
+package talkclock;
+
+import java.time.Duration;
+
+public record ClockState(ClockStatus status, Duration remaining) {
+}
+```
+
+File: `src/main/java/talkclock/StageClock.java`
+
+```java
+package talkclock;
+
+import java.time.Duration;
+import java.time.Instant;
+
+public final class StageClock {
+
+    static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final TimeSource timeSource;
+    private final ClockDisplay display;
+    private Instant startedAt;
+
+    public StageClock(TimeSource timeSource, ClockDisplay display) {
+        this.timeSource = timeSource;
+        this.display = display;
+    }
+
+    public void start() {
+        startedAt = timeSource.now();
+    }
+
+    public void tick() {
+        if (startedAt == null) {
+            throw new IllegalStateException("Clock has not been started");
         }
+        Duration elapsed = Duration.between(startedAt, timeSource.now());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+        display.show(new ClockState(statusFor(remaining), clampToZero(remaining)));
     }
 
-    public record ChangeRequest(TalkId talkId, String oldAbstract, String newAbstract, Instant requestedAt) {}
-
-    public enum ChangeOutcome { SAVED, SUBMITTED_AS_CHANGE_REQUEST }
-
-    public interface TalkRepository {
-        Optional<Talk> findById(TalkId id);
-        void save(Talk talk);
-    }
-
-    public interface ChangeRequestRepository {
-        void save(ChangeRequest request);
-    }
-
-    public interface ProgramCommitteeNotifier {
-        void changeRequested(ChangeRequest request);
-    }
-
-    public class TalkNotFoundException extends RuntimeException {
-        public TalkNotFoundException(TalkId id) { super("No talk " + id.value()); }
-    }
-
-    public class NotTheSpeakerException extends RuntimeException {
-        public NotTheSpeakerException(TalkId id, SpeakerId requester) {
-            super(requester.value() + " is not the speaker of " + id.value());
+    static ClockStatus statusFor(Duration remaining) {
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return ClockStatus.RED;
         }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return ClockStatus.YELLOW;
+        }
+        return ClockStatus.GREEN;
     }
 
-    public final class ChangeAbstractService {
-        private final TalkRepository talks;
-        private final ChangeRequestRepository changeRequests;
-        private final ProgramCommitteeNotifier committee;
-        private final Clock clock;
-        private final Instant deadline;
-
-        public ChangeAbstractService(TalkRepository talks, ChangeRequestRepository changeRequests,
-                                     ProgramCommitteeNotifier committee, Clock clock, Instant deadline) {
-            this.talks = talks;
-            this.changeRequests = changeRequests;
-            this.committee = committee;
-            this.clock = clock;
-            this.deadline = deadline;
-        }
-
-        public ChangeOutcome changeAbstract(ChangeAbstractCommand cmd) {
-            Talk talk = talks.findById(cmd.talkId())
-                .orElseThrow(() -> new TalkNotFoundException(cmd.talkId()));
-            if (!talk.speaker().equals(cmd.requester()))
-                throw new NotTheSpeakerException(cmd.talkId(), cmd.requester());
-
-            Instant now = clock.instant();
-            if (!now.isAfter(deadline)) {
-                talks.save(talk.withAbstract(cmd.newAbstract()));
-                return ChangeOutcome.SAVED;
-            }
-
-            ChangeRequest request = new ChangeRequest(
-                talk.id(), talk.abstractText(), cmd.newAbstract(), now);
-            changeRequests.save(request);
-            committee.changeRequested(request);
-            return ChangeOutcome.SUBMITTED_AS_CHANGE_REQUEST;
-        }
+    private static Duration clampToZero(Duration remaining) {
+        return remaining.isNegative() ? Duration.ZERO : remaining;
     }
+}
+```
 
-Refactor step: the service is small enough that no further cleanup is needed. Two things to decide next:
+**Notes**
 
-1. Failure between save and notify. If the mail fails after the change request is stored, the committee never hears about it. The usual fix is a transactional outbox: store a "notification pending" record in the same transaction as the change request, and let a separate sender deliver it. That is a new port with its own tests, not a change to this service.
-
-2. Adapters. The real TalkRepository, ChangeRequestRepository, and the mail notifier (for example JavaMail over SMTP) are implemented outside the core and get their own integration tests. The unit tests above need only JUnit 5 and mockito-junit-jupiter.
+- Dependencies: the tests need `junit-jupiter` (including `junit-jupiter-params`) and `mockito-junit-jupiter`. `MockitoExtension` uses strict stubs, so any unused `when(...)` fails the test.
+- Design choices:
+  - `TimeSource` is a port, so tests control time without sleeping or using `Clock.systemUTC()`.
+  - `ClockDisplay` is a port, so the clock's only output is a message to a collaborator that tests can verify. Nothing is implemented for the display.
+  - The status rules are: green while more than 5 minutes remain, yellow at 5 minutes or less, red at zero or below. Overtime stays red and the remaining time is clamped to zero.
+- Not done: I did not add a scheduler. Something external has to call `tick()` (for example, once per second) to refresh the display. Say if you want a scheduled wrapper and its tests as the next step.

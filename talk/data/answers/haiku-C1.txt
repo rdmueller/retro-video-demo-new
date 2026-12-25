@@ -1,319 +1,364 @@
-The design uses a `Clock` so the deadline logic is testable, keeps the domain types as records, and puts all decisions in one service class. The deadline is exclusive: a change at or after `submissionDeadline` becomes a change request.
+I couldn't compile or run these files because I have no tools in this session. I checked them by reading, but please run `mvn test` or `gradle test` before relying on them.
 
-Files in `conf.cfp`:
+## Design choices
+
+- **Time source:** `StageClock` takes a `java.time.Clock`, so tests control time without `Thread.sleep`.
+- **Yellow boundary:** yellow starts when remaining time is *at most* 5 minutes, so it turns yellow at exactly 40:00 elapsed.
+- **Red boundary:** red starts at exactly 45:00 elapsed and stays red after that. Remaining time is clamped to zero, so the display never shows negative time.
+- **Before `start()`:** the clock shows the full 45 minutes, green.
+- **Mockito:** not used. Nothing here has a collaborator to mock, and a fake `Clock` is clearer than mocking it.
+
+## Production code
+
+`src/main/java/stageclock/ClockStatus.java`
 
 ```java
-package conf.cfp;
+package stageclock;
 
+import java.time.Duration;
+import java.util.Objects;
+
+public enum ClockStatus {
+    GREEN,
+    YELLOW,
+    RED;
+
+    /**
+     * RED when no time remains, YELLOW when the remaining time is at most
+     * the warning threshold, GREEN otherwise.
+     */
+    public static ClockStatus forRemaining(Duration remaining, Duration warningThreshold) {
+        Objects.requireNonNull(remaining, "remaining");
+        Objects.requireNonNull(warningThreshold, "warningThreshold");
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return RED;
+        }
+        if (remaining.compareTo(warningThreshold) <= 0) {
+            return YELLOW;
+        }
+        return GREEN;
+    }
+}
+```
+
+`src/main/java/stageclock/StageClock.java`
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 
-public record Talk(String id, String speakerId, String title,
-                   String abstractText, Instant submissionDeadline) {
+/**
+ * Tracks the remaining time of a talk. Not thread-safe; if a display thread
+ * polls {@link #status()} while another thread calls {@link #start()},
+ * guard the state or make {@code startedAt} volatile.
+ */
+public final class StageClock {
 
-    public Talk {
-        Objects.requireNonNull(id, "id");
-        Objects.requireNonNull(speakerId, "speakerId");
-        Objects.requireNonNull(title, "title");
-        Objects.requireNonNull(abstractText, "abstractText");
-        Objects.requireNonNull(submissionDeadline, "submissionDeadline");
+    public static final Duration STANDARD_TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration STANDARD_WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration talkLength;
+    private final Duration warningThreshold;
+    private Instant startedAt;
+
+    public StageClock(Clock clock, Duration talkLength, Duration warningThreshold) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.talkLength = Objects.requireNonNull(talkLength, "talkLength");
+        this.warningThreshold = Objects.requireNonNull(warningThreshold, "warningThreshold");
+        if (talkLength.compareTo(Duration.ZERO) <= 0) {
+            throw new IllegalArgumentException("talkLength must be positive: " + talkLength);
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(talkLength) > 0) {
+            throw new IllegalArgumentException(
+                    "warningThreshold must be between zero and talkLength: " + warningThreshold);
+        }
     }
 
-    public Talk withAbstract(String newAbstract) {
-        return new Talk(id, speakerId, title, newAbstract, submissionDeadline);
+    /** A 45-minute talk with a 5-minute yellow warning. */
+    public static StageClock forStandardTalk(Clock clock) {
+        return new StageClock(clock, STANDARD_TALK_LENGTH, STANDARD_WARNING_THRESHOLD);
     }
-}
-```
 
-```java
-package conf.cfp;
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("Clock already started");
+        }
+        startedAt = clock.instant();
+    }
 
-import java.time.Instant;
+    /** Time left, never negative. Equals the full talk length before {@link #start()}. */
+    public Duration remaining() {
+        if (startedAt == null) {
+            return talkLength;
+        }
+        Duration remaining = talkLength.minus(elapsed());
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
 
-public record ChangeRequest(String talkId, String speakerId,
-                            String proposedAbstract, Instant requestedAt) {
-}
-```
+    public ClockStatus status() {
+        return ClockStatus.forRemaining(remaining(), warningThreshold);
+    }
 
-```java
-package conf.cfp;
-
-import java.util.Optional;
-
-public interface TalkRepository {
-    Optional<Talk> findById(String id);
-    void save(Talk talk);
-}
-```
-
-```java
-package conf.cfp;
-
-public interface ChangeRequestRepository {
-    void save(ChangeRequest request);
-}
-```
-
-```java
-package conf.cfp;
-
-public interface ProgramCommitteeNotifier {
-    void changeRequested(Talk talk, ChangeRequest request);
-}
-```
-
-```java
-package conf.cfp;
-
-public enum AbstractChangeResult {
-    SAVED,
-    CHANGE_REQUESTED
-}
-```
-
-```java
-package conf.cfp;
-
-public class TalkNotFoundException extends RuntimeException {
-    public TalkNotFoundException(String talkId) {
-        super("No talk with id " + talkId);
+    private Duration elapsed() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        return elapsed.isNegative() ? Duration.ZERO : elapsed;
     }
 }
 ```
 
-```java
-package conf.cfp;
+## Test support
 
-public class NotTalkOwnerException extends RuntimeException {
-    public NotTalkOwnerException(String talkId, String speakerId) {
-        super("Speaker " + speakerId + " does not own talk " + talkId);
-    }
-}
-```
+`src/test/java/stageclock/ManualClock.java`
 
 ```java
-package conf.cfp;
+package stageclock;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 
-public final class TalkAbstractService {
+/** A clock that only moves when the test advances it. */
+final class ManualClock extends Clock {
 
-    static final int MAX_ABSTRACT_LENGTH = 2000;
+    private Instant now;
 
-    private final TalkRepository talks;
-    private final ChangeRequestRepository changeRequests;
-    private final ProgramCommitteeNotifier notifier;
-    private final Clock clock;
-
-    public TalkAbstractService(TalkRepository talks,
-                               ChangeRequestRepository changeRequests,
-                               ProgramCommitteeNotifier notifier,
-                               Clock clock) {
-        this.talks = talks;
-        this.changeRequests = changeRequests;
-        this.notifier = notifier;
-        this.clock = clock;
+    ManualClock(Instant start) {
+        this.now = start;
     }
 
-    public AbstractChangeResult changeAbstract(String talkId, String speakerId, String newAbstract) {
-        String text = requireValidAbstract(newAbstract);
-
-        Talk talk = talks.findById(talkId)
-                .orElseThrow(() -> new TalkNotFoundException(talkId));
-
-        if (!talk.speakerId().equals(speakerId)) {
-            throw new NotTalkOwnerException(talkId, speakerId);
-        }
-
-        Instant now = clock.instant();
-        if (now.isBefore(talk.submissionDeadline())) {
-            talks.save(talk.withAbstract(text));
-            return AbstractChangeResult.SAVED;
-        }
-
-        ChangeRequest request = new ChangeRequest(talk.id(), speakerId, text, now);
-        changeRequests.save(request);
-        notifier.changeRequested(talk, request);
-        return AbstractChangeResult.CHANGE_REQUESTED;
+    void advance(Duration duration) {
+        now = now.plus(duration);
     }
 
-    private static String requireValidAbstract(String text) {
-        if (text == null || text.isBlank()) {
-            throw new IllegalArgumentException("abstract must not be blank");
-        }
-        String trimmed = text.strip();
-        if (trimmed.length() > MAX_ABSTRACT_LENGTH) {
-            throw new IllegalArgumentException(
-                    "abstract exceeds " + MAX_ABSTRACT_LENGTH + " characters");
-        }
-        return trimmed;
+    @Override
+    public Instant instant() {
+        return now;
+    }
+
+    @Override
+    public ZoneId getZone() {
+        return ZoneOffset.UTC;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+        throw new UnsupportedOperationException("ManualClock has a fixed zone");
     }
 }
 ```
 
-The tests use JUnit 5 and Mockito's JUnit extension with strict stubs. The fixed clock makes each boundary case deterministic. The tests check the behaviour and the interactions that matter: a saved change must not produce a request or mail, and a rejected call must touch nothing.
+## Tests
+
+`src/test/java/stageclock/ClockStatusTest.java`
 
 ```java
-package conf.cfp;
+package stageclock;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
+import java.time.Duration;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullAndEmptySource;
-import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
-@ExtendWith(MockitoExtension.class)
-class TalkAbstractServiceTest {
+class ClockStatusTest {
 
-    private static final String TALK_ID = "talk-42";
-    private static final String SPEAKER_ID = "speaker-1";
-    private static final Instant DEADLINE = Instant.parse("2026-06-01T12:00:00Z");
+    private static final Duration THRESHOLD = Duration.ofMinutes(5);
 
-    @Mock private TalkRepository talks;
-    @Mock private ChangeRequestRepository changeRequests;
-    @Mock private ProgramCommitteeNotifier notifier;
-
-    private Talk talk;
-
-    @BeforeEach
-    void setUp() {
-        talk = new Talk(TALK_ID, SPEAKER_ID, "Testing at scale", "Old abstract", DEADLINE);
+    static Stream<Arguments> remainingToStatus() {
+        return Stream.of(
+                Arguments.of(Duration.ofMinutes(45), ClockStatus.GREEN),
+                Arguments.of(Duration.ofMinutes(5).plusSeconds(1), ClockStatus.GREEN),
+                Arguments.of(Duration.ofMinutes(5), ClockStatus.YELLOW),
+                Arguments.of(Duration.ofNanos(1), ClockStatus.YELLOW),
+                Arguments.of(Duration.ZERO, ClockStatus.RED),
+                Arguments.of(Duration.ofSeconds(-1), ClockStatus.RED));
     }
 
-    private TalkAbstractService serviceAt(Instant now) {
-        return new TalkAbstractService(
-                talks, changeRequests, notifier, Clock.fixed(now, ZoneOffset.UTC));
+    @ParameterizedTest(name = "remaining {0} -> {1}")
+    @MethodSource("remainingToStatus")
+    @DisplayName("maps remaining time to status")
+    void mapsRemainingTimeToStatus(Duration remaining, ClockStatus expected) {
+        assertEquals(expected, ClockStatus.forRemaining(remaining, THRESHOLD));
     }
 
     @Test
-    void beforeDeadlineSavesNewAbstractImmediately() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-
-        AbstractChangeResult result = serviceAt(DEADLINE.minusSeconds(1))
-                .changeAbstract(TALK_ID, SPEAKER_ID, "New abstract");
-
-        assertEquals(AbstractChangeResult.SAVED, result);
-        ArgumentCaptor<Talk> saved = ArgumentCaptor.forClass(Talk.class);
-        verify(talks).save(saved.capture());
-        assertEquals("New abstract", saved.getValue().abstractText());
-        verifyNoInteractions(changeRequests, notifier);
+    void rejectsNullRemaining() {
+        assertThrows(NullPointerException.class,
+                () -> ClockStatus.forRemaining(null, THRESHOLD));
     }
 
     @Test
-    void beforeDeadlineTrimsSurroundingWhitespace() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-
-        serviceAt(DEADLINE.minusSeconds(1))
-                .changeAbstract(TALK_ID, SPEAKER_ID, "  New abstract \n");
-
-        ArgumentCaptor<Talk> saved = ArgumentCaptor.forClass(Talk.class);
-        verify(talks).save(saved.capture());
-        assertEquals("New abstract", saved.getValue().abstractText());
-    }
-
-    @Test
-    void atDeadlineStoresChangeRequestAndNotifiesCommittee() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-
-        AbstractChangeResult result = serviceAt(DEADLINE)
-                .changeAbstract(TALK_ID, SPEAKER_ID, "New abstract");
-
-        assertEquals(AbstractChangeResult.CHANGE_REQUESTED, result);
-        verify(talks, never()).save(any());
-
-        ArgumentCaptor<ChangeRequest> stored = ArgumentCaptor.forClass(ChangeRequest.class);
-        verify(changeRequests).save(stored.capture());
-        ChangeRequest request = stored.getValue();
-        assertEquals(TALK_ID, request.talkId());
-        assertEquals(SPEAKER_ID, request.speakerId());
-        assertEquals("New abstract", request.proposedAbstract());
-        assertEquals(DEADLINE, request.requestedAt());
-
-        verify(notifier).changeRequested(talk, request);
-    }
-
-    @Test
-    void afterDeadlineRecordsRequestTimestampFromClock() {
-        Instant later = DEADLINE.plusSeconds(3600);
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-
-        serviceAt(later).changeAbstract(TALK_ID, SPEAKER_ID, "New abstract");
-
-        ArgumentCaptor<ChangeRequest> stored = ArgumentCaptor.forClass(ChangeRequest.class);
-        verify(changeRequests).save(stored.capture());
-        assertEquals(later, stored.getValue().requestedAt());
-    }
-
-    @Test
-    void otherSpeakerIsRejectedAndNothingChanges() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-        TalkAbstractService service = serviceAt(DEADLINE.minusSeconds(1));
-
-        assertThrows(NotTalkOwnerException.class,
-                () -> service.changeAbstract(TALK_ID, "speaker-2", "New abstract"));
-
-        verify(talks, never()).save(any());
-        verifyNoInteractions(changeRequests, notifier);
-    }
-
-    @Test
-    void unknownTalkIsRejectedAndNothingChanges() {
-        when(talks.findById("missing")).thenReturn(Optional.empty());
-        TalkAbstractService service = serviceAt(DEADLINE.minusSeconds(1));
-
-        assertThrows(TalkNotFoundException.class,
-                () -> service.changeAbstract("missing", SPEAKER_ID, "New abstract"));
-
-        verifyNoInteractions(changeRequests, notifier);
-    }
-
-    @ParameterizedTest
-    @NullAndEmptySource
-    @ValueSource(strings = {" ", "\t\n"})
-    void blankAbstractIsRejectedBeforeAnyLookup(String text) {
-        TalkAbstractService service = serviceAt(DEADLINE.minusSeconds(1));
-
-        assertThrows(IllegalArgumentException.class,
-                () -> service.changeAbstract(TALK_ID, SPEAKER_ID, text));
-
-        verifyNoInteractions(talks, changeRequests, notifier);
-    }
-
-    @Test
-    void overlongAbstractIsRejectedBeforeAnyLookup() {
-        String tooLong = "x".repeat(TalkAbstractService.MAX_ABSTRACT_LENGTH + 1);
-        TalkAbstractService service = serviceAt(DEADLINE.minusSeconds(1));
-
-        assertThrows(IllegalArgumentException.class,
-                () -> service.changeAbstract(TALK_ID, SPEAKER_ID, tooLong));
-
-        verifyNoInteractions(talks, changeRequests, notifier);
+    void rejectsNullThreshold() {
+        assertThrows(NullPointerException.class,
+                () -> ClockStatus.forRemaining(Duration.ofMinutes(1), null));
     }
 }
 ```
 
-Dependencies: the Maven build needs `junit-jupiter` (which includes the params module), `mockito-junit-jupiter`, and optionally a JUnit BOM. Mockito should run with the default strict stubbing that `MockitoExtension` gives you, which is why each test stubs only what it uses.
+`src/test/java/stageclock/StageClockTest.java`
 
-Notes on the design:
+```java
+package stageclock;
 
-- The deadline check is `now.isBefore(deadline)`, so the exact deadline instant already counts as late. Change this if the call for papers says otherwise.
-- The current abstract stays unchanged for change requests. Applying an approved request is a separate step that is not covered here.
-- The service saves the request before notifying the committee. If the mail fails, the request is stored but nobody is told. In production, write the notification to an outbox table in the same transaction as the request and send it from a separate process. That is an integration concern, so it is not unit-tested here.
-- Validation runs before the repository lookup, so malformed input never reaches storage.
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-01-01T10:00:00Z");
+
+    private ManualClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new ManualClock(START);
+        stageClock = StageClock.forStandardTalk(clock);
+    }
+
+    @Test
+    @DisplayName("before start: full talk length, green")
+    void notStartedShowsFullTimeAndGreen() {
+        assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+        assertEquals(ClockStatus.GREEN, stageClock.status());
+    }
+
+    @Test
+    @DisplayName("time passing before start does not count against the talk")
+    void timeBeforeStartDoesNotCount() {
+        clock.advance(Duration.ofMinutes(10));
+
+        assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+    }
+
+    @Test
+    @DisplayName("remaining time counts down from start")
+    void remainingCountsDownFromStart() {
+        stageClock.start();
+
+        clock.advance(Duration.ofMinutes(12));
+
+        assertEquals(Duration.ofMinutes(33), stageClock.remaining());
+    }
+
+    @Test
+    void startingTwiceIsRejected() {
+        stageClock.start();
+
+        assertThrows(IllegalStateException.class, stageClock::start);
+    }
+
+    @Nested
+    @DisplayName("status transitions after start")
+    class StatusTransitions {
+
+        @BeforeEach
+        void startTalk() {
+            stageClock.start();
+        }
+
+        @Test
+        void isGreenAtStart() {
+            assertEquals(ClockStatus.GREEN, stageClock.status());
+        }
+
+        @Test
+        void staysGreenUntilOneSecondInsideWarningWindow() {
+            clock.advance(Duration.ofMinutes(40).minusSeconds(1));
+
+            assertEquals(ClockStatus.GREEN, stageClock.status());
+        }
+
+        @Test
+        void turnsYellowExactlyWhenFiveMinutesRemain() {
+            clock.advance(Duration.ofMinutes(40));
+
+            assertEquals(Duration.ofMinutes(5), stageClock.remaining());
+            assertEquals(ClockStatus.YELLOW, stageClock.status());
+        }
+
+        @Test
+        void staysYellowUntilTimeIsUp() {
+            clock.advance(Duration.ofMinutes(44).plusSeconds(59));
+
+            assertEquals(ClockStatus.YELLOW, stageClock.status());
+        }
+
+        @Test
+        void turnsRedWhenTimeIsUp() {
+            clock.advance(Duration.ofMinutes(45));
+
+            assertEquals(Duration.ZERO, stageClock.remaining());
+            assertEquals(ClockStatus.RED, stageClock.status());
+        }
+
+        @Test
+        void staysRedAndClampsToZeroWhenOverrun() {
+            clock.advance(Duration.ofMinutes(50));
+
+            assertEquals(Duration.ZERO, stageClock.remaining());
+            assertEquals(ClockStatus.RED, stageClock.status());
+        }
+    }
+
+    @Nested
+    @DisplayName("construction")
+    class Construction {
+
+        @Test
+        void rejectsNullClock() {
+            assertThrows(NullPointerException.class, () -> new StageClock(
+                    null, Duration.ofMinutes(45), Duration.ofMinutes(5)));
+        }
+
+        @Test
+        void rejectsZeroTalkLength() {
+            assertThrows(IllegalArgumentException.class, () -> new StageClock(
+                    clock, Duration.ZERO, Duration.ZERO));
+        }
+
+        @Test
+        void rejectsNegativeTalkLength() {
+            assertThrows(IllegalArgumentException.class, () -> new StageClock(
+                    clock, Duration.ofMinutes(-1), Duration.ZERO));
+        }
+
+        @Test
+        void rejectsNegativeWarningThreshold() {
+            assertThrows(IllegalArgumentException.class, () -> new StageClock(
+                    clock, Duration.ofMinutes(45), Duration.ofSeconds(-1)));
+        }
+
+        @Test
+        void rejectsWarningThresholdLongerThanTalk() {
+            assertThrows(IllegalArgumentException.class, () -> new StageClock(
+                    clock, Duration.ofMinutes(45), Duration.ofMinutes(46)));
+        }
+    }
+}
+```
+
+## Notes
+
+- Before `start()`, `status()` is GREEN only if the warning threshold is shorter than the talk length. The constructor allows equal values, and then the clock reads YELLOW before the talk starts.
+- The class is not thread-safe. If the display reads on a different thread than the one that calls `start()`, that needs a fix before shipping. The `volatile` note in the Javadoc is the minimal change.
+- The tests cover the boundaries at 40:00 and 45:00 elapsed, the one-second-before cases, overrun, and invalid constructor arguments.

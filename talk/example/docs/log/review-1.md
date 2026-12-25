@@ -1,39 +1,55 @@
-## Review of UC-1: not done yet
+# Review of UC-1 (Fagan inspection and OWASP Top 10)
 
-I found no defect in the main paths, but there are 2 major and 7 minor findings. All 21 tests pass on a forced rerun, and each of BR-1 to BR-11 has code and at least one test naming it.
+**Verdict: not done yet.** I found 3 major and 5 minor issues, and no critical ones. I changed nothing in the repo.
 
-I inspected the spec, ADR 1, code and tests by reading. My probe and mutation scripts were blocked by the permission checks, so **none of the findings has been reproduced by running code**. I changed nothing in the repo.
+All 69 tests pass on a fresh run (I said 65 earlier, which was a miscount). The findings come from reading the code: the sandbox blocked my probe programs, so I haven't reproduced them. I also haven't tried the real window, focus or full-screen behaviour.
 
-### Major
+## Major
 
-| # | Where | Finding | Suggested fix |
-|---|---|---|---|
-| M1 | `ChangeAbstract.java:30-47`, `Talks.java:9` | **BR-2 can be bypassed by a race.** The state is checked on a copy of the talk, then `saveAbstract` writes unconditionally. If the talk is withdrawn or rejected in between, its abstract still changes. | Make the save conditional on the state, and refuse if it no longer matches. |
-| M2 | `ChangeAbstract.java:58`, `CommitteeMailer.java` | **BR-10 fails if the mail server hangs.** The speaker's answer waits for the mail, and the `CommitteeMailer` contract covers only an exception, not a timeout. The speaker may resubmit, creating another request. | Require a time limit in the contract, or send the mail after answering. |
+**M1. Holding `R` before the start can wipe the talk (BR-8).** `StageClock.java:128`
+- **Cause:** if `R` goes down while the clock is ready, the hold keeps ageing. BR-8 only counts two seconds held *while running*.
+- **Effect:** hold `R` for 3 s, then press `Space` with `R` still down. The start is saved, then deleted at the next tick (about 50 ms), and the clock sits at `45:00` during the talk.
+- **Test gap:** `br8_onlyWhileRunning` never presses `Space`.
+- **Fix:** drop any `R` hold when the talk begins, and ignore repeats of that key until it is released.
 
-### Minor
+**M2. The clock can open on the wrong screen (BR-14).** `Screens.java:11`
+- **Cause:** "external" is implemented as "not the main screen".
+- **Effect:** if the external monitor is set as the main display, the clock opens on the laptop instead. `ScreensTest` has the same assumption built in.
+- **Fix:** see the question at the end.
 
-| # | Where | Finding | Suggested fix |
-|---|---|---|---|
-| m1 | `ChangeAbstract.java:39` | `isBlank()` doesn't count non-breaking or zero-width spaces, so an abstract that looks empty passes BR-3. | Define "blank" in BR-3, then test these characters. |
-| m2 | Spec BR-3 | The code counts Unicode code points, but the spec only says "characters". | Say "Unicode code points" in BR-3. |
-| m3 | Spec 3a, ADR 1 | The code handles a failure to clear the mark and cites ADR 1. The ADR covers only a crash there, and the spec doesn't mention it. | Add extension 3a2, and extend BR-10 and the ADR. |
-| m4 | ADR 1, last consequence | "The mark can be wrong only in this direction" is too strong. A mail can be accepted and then bounce, which clears the mark although the committee knows nothing. | Say that "sent" means accepted by the mail server. |
-| m5 | `ChangeAbstract.java:31` | An unknown talk throws an exception, which has no test. A caller can also tell unknown talks from other people's. | Add a test, and have the future web layer answer both cases alike. |
-| m6 | `ChangeAbstractTest.java:104` | "2,000 characters are saved" checks only the outcome, so a truncated save would pass. | Verify `saveAbstract` with the full text. |
-| m7 | `ChangeAbstractTest.java:131` | The comment claims a different server time zone, but converting to an `Instant` removes the zone, so that line tests nothing extra. | Remove the conversion and comment. |
+**M3. Digits can appear in another script (BR-3, BR-7).** `StageClock.java:158`
+- **Cause:** `String.format` uses the computer's locale. With `ar-EG`, for example, the clock shows `٤٥:٠٠`.
+- **Side effect:** the `[0-9]` size reference in `Painter` also stops matching.
+- **Fix:** pass `Locale.ROOT`, and add a test with a changed default locale.
 
-### OWASP Top 10
-- **Access control:** the ownership check comes first, but `speakerId` is trusted as passed in. The spec should state that the caller is authenticated.
-- **Injection:** title, name and abstracts reach the mailer unescaped. The mail adapter must block line breaks in headers and escape any HTML.
-- **Insecure design:** a speaker can trigger unlimited committee mails after the deadline (question 1).
-- **Other categories:** I found nothing else in this code. There are no runtime dependencies, but I didn't scan the test dependencies for known vulnerabilities.
+## Minor
 
-**Not reviewable yet:** storage, mail and web adapters don't exist. That the mark is stored together with the request, and that a request survives a crash, is so far only an interface promise tested with mocks.
+**m1. A failed delete is invisible (BR-8, BR-9; OWASP: exceptional conditions).** `StageClock.java:141`
+- After a reset or quit, the old start stays on disk and only a log line says so. The next launch then resumes the old talk.
+- The spec has no rule for this. Add one, for example showing `NOT DELETED` after a reset.
+- An unusable future start also stays on disk (BR-12). It can come back as a running talk once that time has passed.
 
-### Your decisions
-1. **Should an identical late resubmission create another request and mail?** BR-7 currently says yes, even for a double-click. I recommend treating text equal to the latest request as unchanged.
-2. **For M2, time limit or sending after the answer?** I recommend a time limit: it is smaller and keeps ADR 1 intact.
-3. **Should abstracts made only of invisible characters be refused?** I recommend yes.
+**m2. Hold times depend on the system clock (BR-8 to BR-10).** `StageClock.java:109`
+- If the clock is corrected forward by 2 s during a tap, the tap counts as a full hold. A backward correction delays the hold.
+- ADR 3 only covers the time left. Use a monotonic timer for holds, or record the risk there.
 
-Once you've decided, I can fix the findings test-first, starting with M1.
+**m3. The first start may not survive a power failure (minimal guarantee, ADR 2).** `FileStartStore.java`, `save` and `force`
+- When `data/` is newly created, its parent directory is never forced to disk.
+- `force` also swallows every error, including real disk errors on Linux, so `NOT SAVED` would not appear.
+
+**m4. Digits shift sideways as they change (BR-15).** `Painter.java`, `draw`
+- Text is centred on its own ink, so a narrow `1` at either end moves the whole line. Centre on the reference text instead.
+
+**m5. The spec omits behaviour that only the ADRs describe.**
+- Losing the focus ends a hold, a gap of up to 50 ms continues one, and `Alt+F4` keeps the saved start.
+- BR-10 read literally contradicts the 50 ms rule.
+
+## No findings
+- **Rules:** the time and colour boundaries, resume after a crash, and contrast match the spec.
+- **ADRs:** all the Pugh matrix totals add up.
+- **OWASP:** there is no network, login, secrets or injection path, and reads of the saved file are limited in size. Third-party libraries are used only in tests. Their checksums aren't verified, which I consider acceptable here.
+
+## Question for you
+**What should "external monitor" mean in BR-14?** Java has no portable way to tell which screen is built in. I recommend defining it as "a screen that is not the main one" and adding a precondition that the laptop is the main display. That settles M2 without new code. The catch is that speakers must check their display settings; the alternative is a key to switch screens.
+
+Once you've decided, I can fix the rest test-first, starting with M1.

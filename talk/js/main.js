@@ -23,7 +23,8 @@ const stage = new Stage(host, world), sound = new Sound(); stage.lang = lang;
 
 const DONE = 1e5;                         // "all cues long ago": the state in which a scene is left
 const cuesOf = (id) => [...Object.keys(PARSED[id]?.[lang].marks || {}), ...(EXTRA[id]?.cues || [])];
-const endState = (id, T) => new State(Object.fromEntries([['0', 0], ...cuesOf(id).map((c, i) => [c, 1 + i * 0.001])]), DONE, T, lang, { user: {}, level: 0, mode: 'end' });
+const endState = (id, T) => new State(Object.fromEntries([['0', 0], ...cuesOf(id).map((c, i) => [c, 1 + i * 0.001])]), DONE, T, lang, { user: {}, level: 0, mode: 'end', ...remains(mode === 'stage' ? null : TL[lang].duration - T) });
+const remains = (film) => (film === null ? { toEnd: clockNow().left, onStage: true } : { toEnd: film });                 // seconds to the end of the film or of the talk, for the clock on the last slides
 
 // ------------------------------------------------------------------ the film
 const film = {
@@ -35,7 +36,7 @@ const film = {
 };
 function drawFilm(t) {
   const tl = TL[lang], i = Math.max(0, tl.scenes.findLastIndex((s) => s.start <= t)), s = tl.scenes[i], prev = tl.scenes[i - 1];
-  const st = new State(s.cues, t - s.start, t, lang, { user: stage.user, level: sound.level(s.id, t - s.say, lang), mode: 'film', left: s.end - t });
+  const st = new State(s.cues, t - s.start, t, lang, { user: stage.user, level: sound.level(s.id, t - s.say, lang), mode: 'film', left: s.end - t, ...remains(tl.duration - t) });
   stage.render(s.id, st, prev?.id, prev && endState(prev.id, t));
   const sub = subsOn && mode === 'film' ? tl.subs.find((x) => t >= x.t0 - 0.05 && t <= x.t1 + 0.35)?.text || '' : ''; if ($('subs').textContent !== sub) $('subs').textContent = sub;
 }
@@ -65,8 +66,8 @@ const live = {
   voice() { const s = TL[lang].scenes.find((x) => x.id === this.id); if (!s || !sound.buf[lang][s.id]) return; if (this.speak) return this.quiet(); stage.user = {}; this.speak = { s, t0: sound.time() }; sound.play(TL[lang], s.start, s.end); },
   quiet() { sound.stop(); this.speak = null; this.enter(this.i, true); },
   state(T) {
-    if (this.speak) { const { s, t0 } = this.speak, n = sound.time() - t0; if (n > s.end - s.start - 0.05) this.quiet(); else return new State(s.cues, n, T, lang, { user: stage.user, level: sound.level(s.id, n - (s.say - s.start), lang), mode: 'film', left: 99 }); }
-    return new State(this.cues, wall() - this.t0, T, lang, { user: stage.user, level: 0, mode: 'stage', left: 99 });
+    if (this.speak) { const { s, t0 } = this.speak, n = sound.time() - t0; if (n > s.end - s.start - 0.05) this.quiet(); else return new State(s.cues, n, T, lang, { user: stage.user, level: sound.level(s.id, n - (s.say - s.start), lang), mode: 'film', left: 99, ...remains(null) }); }
+    return new State(this.cues, wall() - this.t0, T, lang, { user: stage.user, level: 0, mode: 'stage', left: 99, ...remains(null) });
   },
 };
 const firstWord = (id, c) => (PARSED[id] ? PARSED[id][lang].marks[c] === 0 : false);

@@ -1,4 +1,4 @@
-# Call for Papers – how we work
+# Stage clock – how we work
 
 Java 21, Gradle, JUnit 5, Mockito. No framework. Run `gradle test`.
 
