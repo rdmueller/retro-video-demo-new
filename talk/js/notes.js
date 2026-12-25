@@ -7,34 +7,34 @@ const blog = (slug, text) => `<a href="https://rdmueller.github.io/pages/blog/${
 const n = (long, short, de, en, skip = false) => ({ min: { long, short, film: 1 }, skip, de, en });
 export const NOTES = {
   open: n(2, 1.5, {
-    say: ['Anfangen wie jeder Vortrag: begrüßen, Thema, These. Dann bedanken und wirklich Schluss machen. Die Pause trägt den Witz.', 'Erst fragen, warum der Vortrag trotzdem im Programm steht, dann klicken: Der Kalender ist die Antwort.', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'],
-    eg: 'Simon Martinelli las es im Dezember „immer öfter“, 93 Tage nach dem ersten Einreichschluss. Er widerspricht: Weniger wichtig wird nur die Spec, die man für eine einzelne Aufgabe schreibt. Die Spec, die neben dem Code lebt und bei jedem Build geprüft wird, wird wichtiger.',
+    say: ['Begrüßen, Thema, These, danken, wirklich Schluss machen. Erst klicken, wenn der Saal unruhig wird.', 'Lass offen, wer da spricht. Antworte, dann klick: Der Kalender gibt dir recht.', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'],
+    eg: 'Simon Martinelli las es im Dezember „immer öfter“ und widerspricht: Weniger wichtig wird nur die Spec für eine einzelne Aufgabe. Die Spec, die neben dem Code lebt und bei jedem Build geprüft wird, wird wichtiger.',
     ask: 'Wer hat seit September das Tool gewechselt?',
-    you: `Berlin, 18. November, Software Architecture Gathering, mit Avraham Poupko: Da hast du es selbst gesagt. Dein Beleg: Ein Prompt aus sechzig Wörtern löste zwölf Tage Advent of Code, 24 von 24 Sternen, ohne SDD-Framework. Was blieb, waren deine Contracts. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
+    you: `Berlin, 18. November, mit Avraham Poupko: Da hast du es selbst gesagt. Dein Beleg: Sechzig Wörter Prompt lösten zwölf Tage Advent of Code, alle 24 Sterne, ohne SDD-Framework. Was blieb: deine Contracts. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
     next: { who: 'Wenn alles so schnell altert: Was gilt in einem halben Jahr noch? Und wer erzählt euch das?' },
     cut: 'Die Frage an den Saal weglassen. Den falschen Schluss nie kürzen.',
   }, {
-    say: ['Start like any talk: welcome, topic, thesis. Then say thank you and really stop. The pause carries the joke.', 'First ask why the talk is still on the programme, then click: the calendar is the answer.', 'Has anything else died in the meantime? Add it here.'],
-    eg: 'Simon Martinelli read it “more and more often” in December, 47 days after the deadline for this stage. He disagrees: only the spec written for a single task becomes less important. The spec that lives next to the code and is checked in every build becomes more important.',
+    say: ['Welcome, topic, thesis, thank you, and really stop. Click only when the room gets restless.', 'Do not say yet who is speaking. Answer, then click: the calendar proves you right.', 'Has anything else died in the meantime? Add it here.'],
+    eg: 'Simon Martinelli read it “more and more often” in December and disagrees: only the spec for a single task becomes less important. The spec that lives next to the code and is checked in every build becomes more important.',
     ask: 'Who has changed tools since October?',
-    you: `Berlin, 18 November, Software Architecture Gathering, with Avraham Poupko: you said it yourself. Your evidence: a prompt of sixty words solved twelve days of Advent of Code, 24 of 24 stars, without an SDD framework. What stayed were your contracts. (${blog('aoc-software-factory', 'blog, 12 December')})`,
+    you: `Berlin, 18 November, with Avraham Poupko: you said it yourself. Your evidence: a prompt of sixty words solved twelve days of Advent of Code, all 24 stars, without an SDD framework. What stayed: your contracts. (${blog('aoc-software-factory', 'blog, 12 December')})`,
     next: { who: 'If everything ages this fast, what will still be true in half a year? And who is telling you?' },
     cut: 'Leave out the question to the room. Never shorten the false ending.',
   }),
   who: n(2, 1, {
-    say: ['V drücken, die Maschine stellt dich vor. Nach „Einer muss ja die Fragen beantworten“ klicken und selbst weiterreden.', 'Wer du bist: arc42, docToolchain, Semantic Anchors.', 'Was sich ändert: Modelle, Tools, Preise. Was bleibt: das ist der Vortrag.'],
+    say: ['Der Saal hat die Maschine schon gehört, jetzt stellt sie sich vor. Red mit ihr wie mit einem Kollegen: fragen, klicken, ausreden lassen.', 'Wer du bist: arc42, docToolchain, Semantic Anchors.', 'Was sich ändert: Modelle, Tools, Preise. Was bleibt: das ist der Vortrag.'],
     eg: 'Die Stimme ist ein Klon. Den ganzen Film spricht sie, nicht du.',
     ask: 'Welchen Satz über Sprachmodelle musstet ihr dieses Jahr zurücknehmen?',
     you: `Der Zeichenroboter: Claude hat die Teile konstruiert und den Druck über die Webcams beobachtet. Die Hälfte davon hättest du ein Jahr vorher unter „das kann ein Sprachmodell nicht“ abgelegt. (${blog('drawing-robot', 'Blog, 5. Oktober')})`,
     next: { sea: 'Tools treiben. Was liegt fest?' },
-    cut: 'Nur die Stimme sprechen lassen.',
+    cut: 'Nur euch beide vorstellen, die Regel weglassen.',
   }, {
-    say: ['Press V and let the machine introduce you. After “Somebody has to answer the questions”, click and take over.', 'Who you are: arc42, docToolchain, Semantic Anchors.', 'What changes: models, tools, prices. What stays: that is this talk.'],
+    say: ['The room has heard the machine, now it introduces itself. Talk to it like to a colleague: ask, click, let it finish.', 'Who you are: arc42, docToolchain, Semantic Anchors.', 'What changes: models, tools, prices. What stays: that is this talk.'],
     eg: 'The voice is a clone. It speaks the whole film, you do not.',
     ask: 'Which sentence about language models did you have to take back this year?',
     you: `The drawing robot: Claude designed the parts and watched the print through the webcams. A year earlier you would have filed half of that under “not something a language model can do”. (${blog('drawing-robot', 'blog, 5 October')})`,
     next: { sea: 'Tools drift. What holds?' },
-    cut: 'Let the voice speak, nothing else.',
+    cut: 'Introduce the two of you and leave out the rule.',
   }),
   sea: n(3, 2, {
     say: ['Kein Tool-Bashing: Spec Kit, OpenSpec, BMAD und Kiro sind gut. Sie treiben nur.', 'Bei den Jahreszahlen langsamer werden. Der älteste Anker hier ist fünfzig Jahre alt.', 'Definition: Name für eine Methode, der im Modell ein ganzes Wissensgebiet aktiviert.'],
@@ -157,16 +157,16 @@ export const NOTES = {
     cut: 'Leave out the example, go straight to the crash.',
   }),
   ask: n(5, 2.5, {
-    say: ['Ein Satz genügt: „Interview me until you can write the spec.“', 'Das Interview ist echt und liegt im Repository. Die Fragen auf der Folie sind wörtlich die des Modells.', 'Warum höchstens drei: Zehn Fragen beantwortet niemand sorgfältig.', 'Merken, noch nichts sagen: In Frage 2 bot das Modell an, die Uhr zur geplanten Zeit zu starten. Wir nahmen die Taste. Das kommt wieder.'],
+    say: ['Ein Satz genügt: „Interview me until you can write the spec.“', 'Das Interview ist echt und liegt im Repository. Die Fragen auf der Folie sind wörtlich die des Modells, die Stimme kürzt sie.', 'Warum höchstens drei: Zehn Fragen beantwortet niemand sorgfältig.', 'Merken, noch nichts sagen: In Frage 2 bot das Modell an, die Uhr zur geplanten Zeit zu starten. Wir nahmen die Taste. Das kommt wieder.'],
     eg: 'Das Modell legte seine Annahmen offen und bat, eine davon besonders zu prüfen: nach einem Absturz wieder bei 45:00. Genau die war falsch.',
-    ask: 'Spielt den Auftraggeber: Was soll die Uhr zeigen, wenn die Zeit um ist? Zwei Antworten holen, sie werden sich widersprechen.',
+    ask: 'Die Maschine liest Frage 3 vor, der Saal spielt den Auftraggeber: a, b oder c? Abstimmen lassen, sie werden sich widersprechen. Erst dann klicken.',
     you: 'Welche Frage eines Modells hat dir ein Loch in deiner Anforderung gezeigt?',
     next: { uc: 'Sechs Antworten im Chat sind morgen vergessen. Also aufschreiben.' },
     cut: 'Das Rollenspiel weglassen. MECE nur nennen.',
   }, {
-    say: ['One sentence is enough: “Interview me until you can write the spec.”', 'The interview is real and is in the repository. The questions on the slide are the model’s, word for word.', 'Why at most three: nobody answers ten questions carefully.', 'Remember, but do not mention it yet: in question 2, the model offered to start the clock at the scheduled time. We chose the key. That will come back.'],
+    say: ['One sentence is enough: “Interview me until you can write the spec.”', 'The interview is real and is in the repository. The questions on the slide are the model’s, word for word. The voice shortens them.', 'Why at most three: nobody answers ten questions carefully.', 'Remember, but do not mention it yet: in question 2, the model offered to start the clock at the scheduled time. We chose the key. That will come back.'],
     eg: 'The model laid its assumptions open and asked to check one in particular: back to 45:00 after a crash. That was the wrong one.',
-    ask: 'Play the client: what should the clock show when the time is up? Get two answers, they will contradict each other.',
+    ask: 'The machine reads out question 3, the room plays the client: a, b or c? Take a vote, they will contradict each other. Only then click.',
     you: 'Which question from a model showed you a hole in your requirement?',
     next: { uc: 'Six answers in a chat are forgotten tomorrow. So write them down.' },
     cut: 'Leave out the role play. Only mention MECE.',
@@ -327,14 +327,14 @@ export const NOTES = {
     cut: 'Leave out poka-yoke.',
   }),
   found: n(3, 2, {
-    say: ['Echte Zahlen aus drei Runden: 8, 9, 5. Dazwischen war jedes Mal alles behoben.', 'Die leeren Kreise sind leichte Befunde, die vollen schwere: 3, 3, 1.', 'Null ist kein Ziel. „Beantwortet“ ist das entscheidende Wort.'],
+    say: ['Echte Zahlen aus drei Runden: 8, 9, 5. Dazwischen war jedes Mal alles behoben.', 'Die leeren Kreise sind leichte Befunde, die vollen schwere: 3, 3, 1.', 'Die Maschine meldet dreimal „fertig“, beim dritten Mal als Frage. Antworte jedes Mal nur mit der Zahl.', 'Null ist kein Ziel. „Beantwortet“ ist das entscheidende Wort.'],
     eg: 'Der schwere Befund aus Runde drei: Die Spec versprach, dass ein Absturz den Start nie kostet. Ging nach dem Neustart die Uhr des Rechners nach, war er doch weg.',
     ask: 'Wann hört ihr auf zu prüfen?',
     you: 'Welcher Befund hat dich trotz grüner Tests erwischt?',
     next: { radius: 'Acht, neun, fünf. Wird das je null?', wrong: 'Und dann gibt es Fehler, die kein Review findet.' },
     cut: 'Nur die drei Zahlen und das Wort „beantwortet“ nennen.',
   }, {
-    say: ['Real numbers from three rounds: 8, 9, 5. Everything was fixed each time in between.', 'Empty circles are minor findings, full ones major: 3, 3, 1.', 'Zero is not the goal. “Answered” is the word that matters.'],
+    say: ['Real numbers from three rounds: 8, 9, 5. Everything was fixed each time in between.', 'Empty circles are minor findings, full ones major: 3, 3, 1.', 'The machine says “done” three times, the third time as a question. Answer with the number, nothing else.', 'Zero is not the goal. “Answered” is the word that matters.'],
     eg: 'The major finding of round three: the spec promised that a crash never costs you the start. If the computer’s clock was slow after a reboot, the start was gone after all.',
     ask: 'When do you stop checking?',
     you: 'Which finding caught you in spite of green tests?',
@@ -342,14 +342,14 @@ export const NOTES = {
     cut: 'Mention only the three numbers and the word “answered”.',
   }),
   wrong: n(3, 2, {
-    say: ['Höhepunkt. Langsam.', 'Beim Grün der Uhr nichts erklären. Erst die Tür zeigen, dann warten.', 'Ehrlich erzählen: Das Modell hatte die Lösung angeboten, wir haben sie abgelehnt. Einer muss ja die Fragen beantworten. Nur sollte er wissen, wozu.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht. („Purpose vs. Task“ ist von Avraham Poupko.)'],
+    say: ['Höhepunkt. Langsam. Nach „auch nie gesagt“ eine Pause aushalten.', 'Beim Grün der Uhr nichts erklären. Erst die Tür zeigen, dann warten.', 'Die Maschine hat recht: Das Modell hatte die Lösung angeboten, wir haben sie abgelehnt.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht. („Purpose vs. Task“ ist von Avraham Poupko.)'],
     eg: 'Ariane 5, 1996: Ein Stück Software kam von der Ariane 4, samt einer Anforderung, die es bei der neuen Rakete nicht mehr gab. Rund 40 Sekunden nach Beginn der Startsequenz brach sie auseinander.',
     ask: 'Wer hätte das bei euch bemerkt?',
-    you: `Advent of Code, Tag 1: „Löse den Tag auch auf der Website.“ Du meintest: Hol die Sterne auf adventofcode.com. Claude baute ein Rätsel-Widget für Besucher. Gebaut und wieder entfernt im selben Pull Request. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
+    you: `Advent of Code, Tag 1: „Löse den Tag auch auf der Website.“ Du meintest: Hol die Sterne auf adventofcode.com. Claude baute ein Rätsel-Widget für Besucher. Im selben Pull Request flog es wieder raus. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
     next: { legacy: 'Das Warum steht nicht im Code. Was heißt das für Code, dessen Autoren längst weg sind?', purpose: 'Und wenn wir es ihm einfach sagen?' },
     cut: 'Ariane weglassen. Den Schlusssatz nie.',
   }, {
-    say: ['The climax. Slow down.', 'Do not explain the green clock. Show the door first, then wait.', 'Tell it honestly: the model had offered the solution, and we declined. Somebody has to answer the questions. It helps to know what for.', 'The line: you can delegate the task. Not the purpose. (“Purpose vs. task” is Avraham Poupko’s.)'],
+    say: ['The climax. Slow down. After “You never told me, either”, bear the silence.', 'Do not explain the green clock. Show the door first, then wait.', 'The machine is right: the model had offered the solution, and we declined.', 'The line: you can delegate the task. Not the purpose. (“Purpose vs. task” is Avraham Poupko’s.)'],
     eg: 'Ariane 5, 1996: a piece of software came from Ariane 4, along with a requirement the new rocket no longer had. It broke up about 40 seconds after the start sequence began.',
     ask: 'Who would have noticed that in your team?',
     you: `Advent of Code, day 1: “Solve the day on the website as well.” You meant: collect the stars on adventofcode.com. Claude built a puzzle widget for visitors. Built and removed in the same pull request. (${blog('aoc-software-factory', 'blog, 12 December')})`,
@@ -411,17 +411,17 @@ export const NOTES = {
     cut: 'Leave out the example. The sentence and the running clock are enough.',
   }),
   close: n(2, 1, {
-    say: ['Drei Sätze, drei Atempausen.', 'Letzter Klick bringt den Dank vom Anfang zurück: „Diesmal wirklich.“ Adresse und Uhr stehen lassen, dann Fragen, bis sie auf null ist.'],
+    say: ['Drei Sätze, drei Atempausen.', 'Der Dank vom Anfang kommt zurück: „Diesmal wirklich.“ Der letzte Klick gehört der Maschine. Sie hat verstanden, wozu die Uhr da ist.', 'Adresse und Uhr stehen lassen, dann Fragen, bis sie auf null ist.'],
     eg: 'Für Montag: Frag dein Modell, was es mit drei Namen aus deinem Team verbindet. Dauert fünf Minuten.',
     ask: 'Welchen Namen probiert ihr als Erstes?',
     cut: 'Nichts kürzen. Lieber vorher eine Vertiefung streichen.',
   }, {
-    say: ['Three sentences, three breaths.', 'The last click brings back the thanks from the opening: “This time for real.” Leave the address and the clock up, then questions until it reaches zero.'],
+    say: ['Three sentences, three breaths.', 'The thanks from the opening come back: “This time for real.” The last click belongs to the machine. It has understood what the clock is for.', 'Leave the address and the clock up, then questions until it reaches zero.'],
     eg: 'For Monday: ask your model what it associates with three names from your team. It takes five minutes.',
     ask: 'Which name will you try first?',
     cut: 'Cut nothing here. Rather drop a deep dive before it.',
   }),
 };
 // what the speaker reads besides the points: label and text, in the order of the talk
-export const LABELS = { de: { eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot' }, en: { eg: 'Example', ask: 'Ask the room', you: 'Your story', next: 'Bridge', cut: 'Short of time' } };
+export const LABELS = { de: { me: 'Du', machine: 'Maschine', duo: 'Dialog', eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot' }, en: { me: 'You', machine: 'Machine', duo: 'Dialogue', eg: 'Example', ask: 'Ask the room', you: 'Your story', next: 'Bridge', cut: 'Short of time' } };
 export const cutOf = (note, lang, set) => (note.skip ? (lang === 'de' ? `Szene überspringen (O), spart ${String(note.min[set]).replace('.', ',')} Min.` : `Skip the scene (O), saves ${note.min[set]} min.`) : note[lang].cut);
