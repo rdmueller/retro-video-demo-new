@@ -11,14 +11,31 @@ scene('map', { theme: 'day', title: { de: 'Jeder Schritt hat einen Namen', en: '
   frame(s, r) { r.c.forEach((el, i) => show(el, s.p(`p${i + 1}`, 0.5))); show(r.back, s.p('back', 0.5)); },
   thread(s) { let k = 0.03; for (let i = 1; i <= 5; i++) k += s.p(`p${i}`, 0.7) * 0.194; const b = s.p('back', 1.2), P = part(line(-60, 296, 1500, 296), k); return { pts: b > 0 ? [...P.slice(0, 159), ...part(curve([[1500, 296], [1545, 340], [1552, 420], [1552, 570], [1545, 650], [1500, 694], [1100, 694], [90, 694]], 20), Math.max(0.03, b))] : P, w: 10 }; } });
 
-// ------------------------------------------------------------------ find your own anchors
+// ------------------------------------------------------------------ find your own anchors: the live demo
+// Type a term, press Enter: claude.ai opens with the question filled in. Sending it and the voice mode are one click each over there.
+export const question = (L, term) => (L === 'de' ? `Was verbindest du mit „${term}“? Antworte in höchstens fünf kurzen Sätzen, so wie man spricht.` : `What do you associate with “${term}”? Answer in at most five short sentences, the way people talk.`);
+const ASKED = [['Working Backwards', [18, { de: 'Amazon und die Pressemitteilung', en: 'Amazon and the press release' }]], ['CERC', [9, { de: 'Krisenkommunikation', en: 'crisis communication' }], [8, { de: 'Strombehörde, Indien', en: 'electricity regulator, India' }], [1, { de: 'Cambridge', en: 'Cambridge' }]]];   // 18 runs per term, see data/demo.txt
+const TICK = ['background:var(--thread)', 'background:var(--fg)', 'box-shadow:inset 0 0 0 3px var(--dim)'];
 scene('own', { theme: 'deep', title: { de: 'So prüfst du deinen eigenen Anker', en: 'How to test your own anchor' },
-  html: (L) => { const de = L === 'de', st = (k, y, n, a, b) => `<div data-k="${k}" style="${at(90, y, 1420)}"><b class="big" style="${at(0, -6, 80)}font-size:76px">${n}</b><div style="${at(110, 0, 1310)}font-size:34px;line-height:1.3">${a}<div class="mono" style="font-size:26px;margin-top:8px;color:var(--code)">${b}</div></div></div>`; return `
-    ${st('a', 186, 1, de ? 'Frag in einer leeren Session, was das Modell verbindet.' : 'In an empty session, ask what the model associates.', 'What concepts do you associate with “Working Backwards”?')}
-    ${st('b', 336, 2, de ? 'Frag mindestens zweimal, auch das kleinste Modell.' : 'Ask at least twice, and ask the smallest model too.', de ? 'Kommt jedes Mal dasselbe?' : 'Is it the same every time?')}
-    ${st('c', 486, 3, de ? 'Lass eine kleine Aufgabe lösen, mit dem Namen und ohne.' : 'Have it do a small task, with the name and without.', 'claude -p "…" --setting-sources "" --strict-mcp-config')}
-    <div data-k="d" class="x red" style="${at(90, 676, 1420)}font-size:46px;letter-spacing:-.02em">${de ? 'Was nur mit dem Namen auftaucht, hat der Name gebracht.' : 'What appears only with the name is what the name brought.'}</div>`; },
-  frame(s, r) { for (const k of ['a', 'b', 'c', 'd']) show(r[k], s.p(k, 0.5)); }, thread() { return { pts: [[-60, 850], [1660, 850]], w: 9 }; } });
+  html: (L) => { const de = L === 'de', [head, tail] = question(L, '\n').split('\n'); return `<label for="term" style="${at(90, 168)}font-size:42px">${head.slice(0, -1)}</label>
+    <input data-k="term" id="term" maxlength="44" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="${de ? 'Begriff aus dem Saal' : 'a term from the room'}" style="${at(90, 222, 1420, 132)}">
+    <div style="${at(90, 390, 1060)}font-size:30px" class="dim">${tail.slice(2)}</div>
+    <a data-k="go" class="b red nw" target="_blank" rel="noopener" style="${at(1190, 384, 320)}text-align:right;font-size:36px;text-decoration:none">${de ? 'Claude fragen' : 'Ask Claude'} ↵</a>
+    ${ASKED.map(([name, ...hits], i) => `<div data-l="row" style="${at(90, 486 + i * 82, 1420)}"><b class="b nw" style="${at(0, 0, 400)}font-size:36px">${name}</b><div style="${at(420, 12)}display:flex;gap:7px">${hits.map(([n], j) => `<i style="width:16px;height:30px;border-radius:3px;${TICK[j]}"></i>`.repeat(n)).join('')}</div><div class="nw" style="${at(870, 4)}font-size:27px;line-height:1.3">${hits.map(([n, t], j) => `<span${j ? '' : ' class="red"'}>${n} × ${t[L]}</span>`).join(hits.length > 1 ? '<br>' : '')}</div></div>`).join('')}
+    <div data-k="c" style="${at(90, 712, 740)}font-size:32px;line-height:1.3">${de ? 'Dann eine kleine Aufgabe lösen lassen, mit dem Namen und ohne.' : 'Then have it do a small task, with the name and without.'}</div>
+    <div data-k="d" class="x red" style="${at(870, 710, 640)}font-size:38px;line-height:1.12;letter-spacing:-.02em">${de ? 'Was nur mit dem Namen auftaucht, hat der Name gebracht.' : 'What appears only with the name is what the name brought.'}</div>`; },
+  build(r, L) {
+    const { term, go } = r; let asked = null; const v = () => term.value.trim();
+    const sync = () => { go.href = `https://claude.ai/new?q=${encodeURIComponent(question(L, v()))}`; go.style.visibility = v() ? '' : 'hidden'; term.style.fontSize = `${Math.min(112, 2500 / Math.max(1, term.value.length))}px`; }; sync();
+    term.addEventListener('input', sync); for (const el of [term, go]) el.addEventListener('click', (e) => e.stopPropagation());
+    go.addEventListener('click', () => {           // a new tab ends full screen: the first key after coming back restores it
+      asked = v(); term.select(); if (document.fullscreenElement) window.addEventListener('focus', () => window.addEventListener('keydown', () => { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); }, { once: true, capture: true }), { once: true });
+    });
+    term.addEventListener('keydown', (e) => {      // letters go into the field; the keys that move the talk keep moving it while the field is empty or the question has been asked
+      const k = e.key, idle = !v() || v() === asked; if (k === 'Escape') term.blur(); else if (k === 'Enter' && v() && navigator.onLine) { e.preventDefault(); go.click(); } else if (/^(Page|F\d)/.test(k) || (idle && /^(Arrow|Home|End|Enter| $)/.test(k)) || (k === 'Enter' && v())) return; e.stopPropagation();
+    });
+  },
+  frame(s, r) { const fresh = s.mode === 'stage' && s.now < 1; if (fresh && !r.met) r.term.focus({ preventScroll: true }); r.met = fresh; r.row.forEach((el, i) => show(el, s.p('b', 0.5, i * 0.35))); for (const k of ['c', 'd']) show(r[k], s.p(k, 0.5)); }, thread() { return { pts: [[-60, 366], [1660, 366]], w: 9 }; } });
 
 // ------------------------------------------------------------------ the recorded run, for the day the network fails
 const LOG = [[4.7, 'Read', 'docs/spec.adoc, docs/adr/, build.gradle'], [14.4, '', '“The spec and ADR 1 cover UC-1, so I’ll go straight to TDD: tests and empty stubs first, then the code.”'], [38.9, 'Write', 'TalkState, Speaker, Talk, Conference, ChangeRequest …'], [45.8, 'Write', 'ChangeAbstract.java (empty)'], [60.9, 'Write', 'ChangeAbstractTest.java'], [64.4, 'gradle test', '21 tests, 21 failed', 'bad'], [65.6, '', '“All 21 fail for the expected reason. Now the implementation:”'], [71.4, 'Write', 'ChangeAbstract.java'], [74.6, 'gradle test', '21 tests, 21 passed', 'good'], [79.8, '', '“UC-1 is implemented and `gradle test` passes (21 test runs).”']];

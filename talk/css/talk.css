@@ -28,6 +28,7 @@ h2 { left: 90px; top: 58px; width: 1420px; font: 800 54px/1.1 'Next', sans-serif
 .scene { --bg: rgb(223, 232, 230); } .scene.deep { --bg: rgb(11, 43, 50); }
 pre { font: 400 22px/1.42 'Mono', monospace; white-space: pre; tab-size: 2; }
 .handle { cursor: ew-resize; touch-action: none; }
+#term { background: none; border: 0; padding: 0; outline: 0; color: inherit; caret-color: var(--thread); font-family: 'Next', sans-serif; font-weight: 800; letter-spacing: -0.03em; } #term::placeholder { color: var(--dim); opacity: 0.55; font-weight: 400; } #term::selection { background: var(--soft); color: inherit; }
 
 #subs { position: absolute; z-index: 6; left: 50%; bottom: 26px; transform: translateX(-50%); max-width: 1240px; padding: 8px 20px; border-radius: 6px; font: 400 30px/1.3 'Next'; text-align: center; text-wrap: balance; background: rgba(6, 24, 29, 0.86); color: #fff; }
 #subs:empty { display: none; }
@@ -58,7 +59,7 @@ pre { font: 400 22px/1.42 'Mono', monospace; white-space: pre; tab-size: 2; }
 #black { position: absolute; inset: 0; background: #000; z-index: 20; }
 #over { position: absolute; inset: 0; z-index: 15; background: #06181d; color: #e6f1ef; overflow: auto; padding: 32px clamp(16px, 4vw, 60px); font-size: 20px; }
 #over h3 { font: 800 28px 'Next'; margin: 24px 0 8px; } #over button { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #2f5a64; padding: 9px 6px; } #over button:hover, #over button.on { background: #123b44; } #over button span { color: #9abab9; font: 400 16px 'Mono'; margin-right: 14px; } #over p { color: #9abab9; margin-top: 18px; }
-#notes { position: absolute; z-index: 12; left: 0; right: 0; bottom: 0; max-height: 46%; overflow: auto; background: rgba(6, 24, 29, 0.95); color: #e6f1ef; padding: 18px 28px 22px; font-size: 21px; } #notes ul { margin: 6px 0 0; padding-left: 1.1em; } #notes .nx { color: #ff9c86; } #notes .tm { font: 400 17px 'Mono'; color: #9abab9; }
+#notes { position: absolute; z-index: 12; left: 0; right: 0; bottom: 0; max-height: 56%; overflow: auto; background: rgba(6, 24, 29, 0.95); color: #e6f1ef; padding: 18px 28px 22px; font-size: 21px; } #notes ul { margin: 6px 0 0; padding-left: 1.1em; } #notes dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; margin: 12px 0 0; } #notes dt, #notes dd.cut { color: #9abab9; } #notes dd { margin: 0; } #notes dd.you { color: #ffd9a0; } #notes .late { color: #ff9c86; } #notes .nx { color: #ff9c86; } #notes .tm { font: 400 17px 'Mono'; color: #9abab9; }
 #turn { position: absolute; left: 0; right: 0; bottom: 18%; text-align: center; color: #e6f1ef; font-size: 17px; z-index: 5; display: none; padding: 0 30px; } .upright #turn { display: block; } #talk:has(#boot:not(.hidden)) #turn { display: none; }
 .upright:has(#boot:not(.hidden)) #box { translate: 0 calc(28.125vw - 50vh); } .upright #boot { align-content: start; padding-top: calc(56.25vw + 20px); }
 #talk[data-theme='day'] #turn { color: #0e2a2f; }
