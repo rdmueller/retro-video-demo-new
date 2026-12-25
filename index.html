@@ -41,6 +41,9 @@
     .meta { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .08em; margin-top: 6px; }
     .cta { margin-top: 10px; font-family: var(--mono); font-size: 13px; letter-spacing: .2em; color: var(--c); }
     .encore { margin-top: 56px; }
+    .more { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px 22px; margin: 0 0 30px; }
+    .more a { display: block; padding: 13px 18px; border: 1px solid #1d2030; border-left: 3px solid var(--c); border-radius: 0 8px 8px 0; background: #0d0f17; text-decoration: none; color: #b4bace; font-size: 14.5px; line-height: 1.5; }
+    .more a:hover, .more a:focus-visible { border-color: var(--c); outline: none; } .more b { display: block; font-family: var(--mono); font-size: 14px; letter-spacing: .06em; color: var(--c); }
     :root { --c0: #ff9d7a; --c4: #62dfe4; --c3: #ffb45c; --c5: #ff6a4d; } a.card.first { grid-column: 1 / -1; } @media (min-width: 760px) { .films.history { grid-template-columns: 1fr 1fr; } }
     @media (min-width: 760px) { a.card.wide { grid-template-columns: 1.15fr 1fr; grid-template-rows: auto; align-items: center; background: #090c13; } a.card.wide .poster { background-color: transparent; } a.card.wide .body { align-content: center; padding: 26px 28px; } }
     footer { margin-top: 34px; color: var(--dim); font-size: 13.5px; line-height: 1.6; }
@@ -51,6 +54,10 @@
   <main>
     <p class="eyebrow">One prompt · three models · five films</p>
     <h1>From <b>Pong</b> to <b>open worlds</b>,<br>rendered live in your browser.</h1>
+    <nav class="more" aria-label="Also on this page">
+      <a href="talk/" style="--c: var(--c5)"><b>New: FROM SPEC TO FEATURE</b>The talk for JavaLand and JCON 2027, as a film and as a stage</a>
+      <a href="beam/" style="--c: var(--c3)"><b>ONE LINE AT A TIME</b>How an Atari 2600 paints a picture without a graphics card</a>
+    </nav>
     <blockquote>
       „Erstelle ein Video, welches in einem sauberen Übergang vom ersten Pong bis zu aktuellen Open-World-Spielen zeigt, wie sich Videospiele entwickelt haben. Zeige, was du kannst. Mache es super. Mache es awesome.“
       <span>Create a video that shows, in one clean transition from the first Pong to today's open-world games, how video games evolved. Show what you can do.</span>
