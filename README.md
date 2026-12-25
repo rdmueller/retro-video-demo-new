@@ -187,7 +187,7 @@ One page, two ways to use it:
 - **Film.** Thirteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
 - **Stage.** The same scenes, but each one waits for a click and the speaker talks. The long version (`?stage=long`, for JavaLand) has 28 scenes and a plan of 88 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
 
-**Your time on stage.** Enter the end of your slot on the start page, or in the link as `&end=14:45`. The speaker's window then counts to that end and says how much time you have to spare or how much to cut: a late start does not move the next speaker. Without an end it counts from your first click.
+**Your time on stage.** Enter the end of your slot on the start page, on stage with `E` and four digits, or in the link as `&end=14:45`. The speaker's window then counts to that end and says how much time you have to spare or how much to cut: a late start does not move the next speaker. Without an end it counts from your first click.
 
 The slide has a small sign for you next to its number: a dot means keep going, fast forward with a 3 means that three minutes have to go, pause with a 3 means that you are three minutes ahead and can slow down. The time for questions is not counted as ahead. `U` hides the sign.
 
@@ -197,6 +197,7 @@ The slide has a small sign for you next to its number: a dot means keep going, f
 | `N` / `P` | Speaker's guide in the page / in a window of its own, with the plan and your time |
 | `O` | Overview, click a scene to jump there |
 | `U` | Hide or show the sign for your pace |
+| `E`, then `1445` | The end of your slot is 14:45. `E` and `Enter` forgets it |
 | `V` | The machine speaks this scene |
 | `B` / `T` / `F` / `L` | Black / sound of the clicks / fullscreen / language |
 

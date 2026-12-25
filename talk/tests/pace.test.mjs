@@ -1,7 +1,7 @@
 // How is the speaker doing for time? Run: node --test talk/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { endOf, pace, tempo } from '../js/pace.js';
+import { endOf, pace, tempo, typedTime } from '../js/pace.js';
 
 const at = (h, m, s = 0) => new Date(2027, 2, 2, h, m, s).getTime(), min = 60;
 
@@ -22,3 +22,6 @@ test('enough time for the plan and the questions: keep going', () => { for (cons
 test('half a minute too little is no reason to rush', () => assert.equal(tempo({ spare: -29, reserve: 5 * min }).dir, 0));
 test('the plan no longer fits: faster, by what is missing', () => assert.deepEqual(tempo({ spare: -3 * min, reserve: 5 * min }), { dir: 1, by: 3 * min }));
 test('more time than the plan and the questions need: slower, by what is left over', () => assert.deepEqual(tempo({ spare: 9 * min, reserve: 5 * min }), { dir: -1, by: 4 * min }));
+
+test('digits typed on stage become a time of day', () => { assert.equal(typedTime('1445'), '14:45'); assert.equal(typedTime('945'), '09:45'); });
+test('digits that are no time of day are refused', () => { for (const x of ['2500', '1475', '14', '']) assert.equal(typedTime(x), null); });
