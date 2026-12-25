@@ -14,15 +14,19 @@ export function placeIrons(st, w, r, seen, all) { r.iron.forEach((el, i) => { if
 // where the camera is on its way from the boats to the anchors
 const track = (s) => { let k = 0; for (let i = 2; i <= 5; i++) k += s.p(`a${i}`, 1.6, -0.5); return k; };
 const depth = (s) => lerp(5.6, FLOOR + 6.6, s.p('dive', 4.2)), under = (y) => clamp((2.2 - y) / 6.5);
+const ARC42 = { de: ['Einführung und Ziele', 'Randbedingungen', 'Kontextabgrenzung', 'Lösungsstrategie', 'Bausteinsicht', 'Laufzeitsicht', 'Verteilungssicht', 'Querschnittliche Konzepte', 'Entscheidungen', 'Qualitätsanforderungen', 'Risiken, technische Schulden', 'Glossar'], en: ['Introduction and goals', 'Constraints', 'Context and scope', 'Solution strategy', 'Building block view', 'Runtime view', 'Deployment view', 'Crosscutting concepts', 'Decisions', 'Quality requirements', 'Risks, technical debt', 'Glossary'] };
 scene('sea', { theme: 'day', deep: (s) => under(depth(s)),
-  html: () => `${BOATS.map((n) => `<b data-l="boat" class="x nw" style="left:0;top:0;font-size:38px;letter-spacing:-.01em">${n}</b>`).join('')}${irons}`,
+  html: (L) => `${BOATS.map((n) => `<b data-l="boat" class="x nw" style="left:0;top:0;font-size:38px;letter-spacing:-.01em">${n}</b>`).join('')}${irons}
+    <div data-k="term" class="x nw" style="${at(90, 560)}font-size:52px;letter-spacing:-.025em;line-height:1">${L === 'de' ? 'Semantischer Anker' : 'Semantic anchor'}</div><div data-k="def" style="${at(90, 632, 530)}font-size:36px;line-height:1.3">${L === 'de' ? 'Ein kurzer Name ruft im Modell ein ganzes Wissensgebiet auf.' : 'A short name calls up a whole field of knowledge in the model.'}</div>
+    <div data-k="ex" class="b" style="${at(720, 566)}font-size:36px;line-height:1.2">arc42</div>${ARC42[L].map((c, i) => `<div data-l="ch" class="nw" style="${at(720 + 400 * Math.floor(i / 6), 626 + 37 * (i % 6))}font-size:28px;line-height:1.2"><span class="mono dim" style="display:inline-block;width:44px">${i + 1}</span>${c}</div>`).join('')}`,
   world(s) {
     const T = s.T, d = s.p('dive', 4.2), k = track(s), all = s.p('book', 2.6), y = depth(s), x = lerp(2, k * GAP + 3.6, ease(d));
-    return { T, deep: under(y), clear: 80 * all, cam: [lerp(x, 2 * GAP, all), lerp(y, FLOOR + 9, all), lerp(lerp(25, 17.5, d), 68, all)], look: [lerp(x + lerp(0, 0.4, d), 2 * GAP, all), lerp(lerp(2.2, FLOOR + 5.2, d), FLOOR + 6.2, all) - 9 * Math.sin(Math.PI * d) , lerp(-6, -2, d)], boats: fleet(T) };
+    return { T, deep: under(y), clear: 80 * all, cam: [lerp(x, 2 * GAP, all), lerp(y, FLOOR + 9, all), lerp(lerp(25, 17.5, d), 68, all)], look: [lerp(x + lerp(0, 0.4, d), 2 * GAP, all), lerp(lerp(2.2, FLOOR + 5.2, d), FLOOR + 6.2, all) - 9 * Math.sin(Math.PI * d) - 6.5 * s.p('anchor', 1.4), lerp(-6, -2, d)], boats: fleet(T) };
   },
   frame(s, r, st) {
     const w = st.world, up = 1 - s.p('dive', 0.5); r.boat.forEach((el, i) => { const p = w ? w.boatAt(i) : { x: 200 + i * 340, y: 480 }; el.style.transform = `translate(${p.x}px, ${p.y - 40}px) translateX(-50%)`; show(el, s.p(`n${i + 1}`, 0.4) * up); });
-    const all = s.p('book', 2.6); placeIrons(st, w, r, (i) => s.p(`a${i + 1}`, 0.6) * (all > 0 ? 1 : clamp(1.25 - Math.abs(track(s) - i) * 1.25)), all);
+    const all = s.p('book', 2.6), ex = s.p('ex', 0.5); placeIrons(st, w, r, (i) => s.p(`a${i + 1}`, 0.6) * (all > 0 ? 1 - (i === 2 ? 0 : 0.65 * ex) : clamp(1.25 - Math.abs(track(s) - i) * 1.25)), all);
+    show(r.term, s.p('anchor', 0.5, 0.7)); show(r.def, s.p('def', 0.5)); show(r.ex, ex); r.ch.forEach((el, i) => show(el, s.p('ex', 0.3, 0.5 + i * 0.16)));
   },
   thread(s, r, st) {                       // it lies on the water, then runs down to the anchor
     const w = st.world, d = s.p('dive', 1.7), k = track(s), all = s.p('book', 2.6), surf = Array.from({ length: 60 }, (_, i) => [-60 + i * 29.2, 700 + 16 * Math.sin(i * 0.33 + s.T * 0.7) + 8 * Math.sin(i * 0.71 - s.T * 0.9)]); if (!w) return { pts: surf };
