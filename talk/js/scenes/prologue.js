@@ -19,20 +19,21 @@ scene('open', { theme: 'day',
       <div data-k="jcon" style="${at(day(46), Y + 62, (227 - 46) * PX)}border-top:3px solid var(--fg);padding-top:10px;font-size:26px"><b class="b">JCON: 181 ${de ? 'Tage' : 'days'}</b> <span class="dim">${de ? '30. Oktober bis 29. April' : '30 October to 29 April'}</span></div>
       <div data-k="p1" class="panel" style="${at(90, 706, 470)}padding:16px 22px"><span class="dim mono" style="font-size:19px">instil.co, 19 June 2026</span><br><b class="b" style="font-size:28px;line-height:1.2;display:block;margin-top:4px">Spec-driven development is dead. Long live plan mode</b></div>
       <div data-k="p2" class="panel" style="${at(580, 706, 400)}padding:16px 22px"><span class="dim mono" style="font-size:19px">aymannadeem.com, 24 Sept 2026</span><br><b class="b" style="font-size:30px;line-height:1.2;display:block;margin-top:4px">Plan mode is dead</b></div>
-      <div data-k="joke" class="x" style="${at(90, 330, 1420)}font-size:150px;letter-spacing:-.04em;line-height:.95">Spec-Driven<br>Development</div><div data-k="fin" class="x red" style="${at(98, 640, 1300)}font-size:58px">${de ? 'Vielen Dank fürs Zuhören.' : 'Thank you for listening.'}</div>`;
+      <div data-k="joke" class="x" style="${at(90, 330, 1420)}font-size:150px;letter-spacing:-.04em;line-height:.95">Spec-Driven<br>Development</div><div data-k="with" class="b" style="${at(98, 640, 1300)}font-size:52px">${de ? 'mit semantischen Ankern' : 'with semantic anchors'}</div><div data-k="fin" class="x" style="${at(98, 640, 1400)}font-size:72px;letter-spacing:-.02em">${de ? 'Danke für eure Aufmerksamkeit.' : 'Thank you for your attention.'}</div>`;
   },
   frame(s, r) {
-    const b = s.p('but', 0.7, 0.1); show(r.h2, s.p('but', 0.7, 0.4)); show(r.joke, s.p(0, 0.3) * (1 - b)); show(r.fin, s.p('thanks', 0.3) * (1 - s.p('but', 0.4)));
+    const b = s.p('but', 0.7, 0.1); show(r.h2, s.p('but', 0.7, 0.4)); show(r.joke, s.p(0, 0.3) * (1 - 0.72 * s.p('cut', 0.6)) * (1 - s.p('over', 0.6))); show(r.with, s.p(0, 0.4, 0.8) * (1 - s.p('thanks', 0.25))); show(r.fin, s.p('thanks', 0.3, 0.2) * (1 - s.p('but', 0.4)));
     show(r.axis, s.p('but', 0.8, 0.5)); show(r.sub, s.p('but', 0.5, 0.9)); const k = s.l('jl', 1.9), n = Math.round(ease(k) * 169); r.n.textContent = n; show(r.num, s.p('jl', 0.3)); show(r.stg, s.p('jl', 0.4, 1.7)); show(r.jcon, s.p('jc', 0.5)); show(r.p1, s.p('dead1', 0.4), 14); show(r.p2, s.p('dead2', 0.4), 14);
   },
   thread(s) {
-    // under the title, struck through by the joke, then stretched from the deadline to the stage
-    const b = s.p('but', 1.0), k = s.p('jl', 1.9), no = s.p('no', 0.7), end = lerp(day(0) + 14, day(169), k);
-    const A = part(line(98, 592, 1010, 592), Math.max(0.02, s.p(0, 1.4, 0.2))), B = line(day(0), Y, end, Y), n = A.length;
+    // under the title, then it strikes the title out, drops off the empty stage and comes back as the time from the deadline to the stage
+    const b = s.p('but', 1.0), k = s.p('jl', 1.9), no = s.p('cut', 0.6), gone = s.p('over', 0.9) ** 2 * 420, end = lerp(day(0) + 14, day(169), k);
+    const A = part(line(98, 612, 1010, 612), Math.max(0.02, s.p(0, 1.4, 0.2))), B = line(day(0), Y, end, Y), n = A.length;
     const from = A, to = Array.from({ length: n }, (_, i) => [lerp(B[0][0], B[1][0], i / (n - 1)), Y]);
-    const d2 = s.p('dead2', 0.5), d1 = s.p('dead1', 0.5), more = [];
+    const d2 = s.p('dead2', 0.5), d1 = s.p('dead1', 0.5), more = [], cut = s.p('cut', 0.6, 0.35);
+    if (cut > 0 && b < 0.02) more.push({ pts: part(line(98, 402 + gone * 1.6, 940, 402 + gone * 1.6), Math.max(0.03, cut)), w: 14 });
     if (d1 > 0) more.push({ pts: part(line(day(-87), Y, day(-87), 706), Math.max(0.05, d1)), w: 4, a: d1 }); if (d2 > 0) more.push({ pts: part(line(day(10), Y, day(10), 706), Math.max(0.05, d2)), w: 4, a: d2 });
-    return { pts: from.map((p, i) => [lerp(p[0], to[i][0], b), lerp(p[1] - no * 0, to[i][1], b)]), w: lerp(14, 11, b), more };
+    return { pts: from.map((p, i) => [lerp(p[0], to[i][0], b), lerp(p[1] - no * 72 + gone, to[i][1], b)]), w: lerp(14, 11, b), more };
   } });
 
 // ------------------------------------------------------------------ the voice
