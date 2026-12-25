@@ -1,0 +1,19 @@
+// How is the speaker doing for time? Run: node --test talk/tests/*.test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { endOf, pace } from '../js/pace.js';
+
+const at = (h, m, s = 0) => new Date(2027, 2, 2, h, m, s).getTime(), min = 60;
+
+test('the end of the slot is a time of day, today', () => assert.equal(endOf('14:45', at(14, 6)), at(14, 45)));
+test('a slot that ends after midnight ends tomorrow', () => assert.equal(endOf('00:15', at(23, 30)), at(0, 15) + 864e5));
+test('a slot that ended a moment ago has ended today', () => assert.equal(endOf('14:45', at(14, 50)), at(14, 45)));
+test('no end, or no time of day, means no end', () => { for (const x of ['', null, undefined, 'soon', '25:00', '14:75']) assert.equal(endOf(x, at(14, 0)), null); });
+
+const plan = { here: 2 * min, after: 30 * min };
+test('six minutes late to start: the time left counts to the end of the slot', () => assert.equal(pace({ now: at(14, 6), end: at(14, 45), ...plan }).left, 39 * min));
+test('spare time is what the rest of the plan does not need', () => assert.equal(pace({ now: at(14, 6), end: at(14, 45), inScene: 0, ...plan }).spare, 7 * min));
+test('time spent in the scene as planned costs no spare time', () => assert.equal(pace({ now: at(14, 7), end: at(14, 45), inScene: 1 * min, ...plan }).spare, 7 * min));
+test('a scene that runs over its plan costs spare time', () => assert.equal(pace({ now: at(14, 10), end: at(14, 45), inScene: 4 * min, ...plan }).spare, 5 * min));
+test('too little time left: spare time is negative, that much has to go', () => assert.equal(pace({ now: at(14, 20), end: at(14, 45), inScene: 0, ...plan }).spare, -7 * min));
+test('after the end the time left is negative', () => assert.equal(pace({ now: at(14, 46, 30), end: at(14, 45), inScene: 0, here: 0, after: 0 }).left, -90));
