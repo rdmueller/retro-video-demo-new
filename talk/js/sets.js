@@ -11,8 +11,24 @@ export const EXTRA = {
   when: { cues: ['bug', 'feat', 'sys', 'ui'], say: { de: { bug: 'Bugfix', feat: 'Feature', sys: 'System', ui: 'Sonderfall Oberfläche' }, en: { bug: 'Bug fix', feat: 'Feature', sys: 'System', ui: 'User interfaces are special' } } },
 };
 
+// Where the film talks about Ralf or to a single viewer, the speaker reads what they would say themselves. '' is nothing to say.
+export const SAY = {
+  who: { de: { wave: 'Das ist Ralf ex Machina, die Stimme aus der Maschine.', real: 'Und ich bin der echte Ralf D. Müller.', rule: 'Ich habe eine Regel: Sag nie, ein Sprachmodell kann das nicht. In zwei Wochen kann es das.' }, en: { wave: 'This is Ralf ex Machina, the voice from the machine.', real: 'And I am the real Ralf D. Müller.', rule: 'I have a rule: never say a language model can’t do something. In two weeks it will.' } },
+  sea: { de: { anchor: 'Ich nenne sie semantische Anker.' }, en: { anchor: 'I call them semantic anchors.' } },
+  ab: { de: { task: 'Für diesen Vortrag ging der Auftrag an drei Modelle, an jedes dreimal.' }, en: { task: 'For this talk, the job went to three models, three times each.' } },
+  shannon: { de: { princ: 'Ich nenne das Eichhorst’s Principle: Verlässlicher Code kommt nicht vom perfekten Prompt, sondern von der Fehlerkorrektur drumherum.' }, en: { princ: 'I call it Eichhorst’s Principle: reliable code does not come from the perfect prompt, but from the error correction around it.' } },
+  purpose: { de: { own: 'Lacht nicht. Die Uhr für diesen Vortrag kannte das Ende ihres Slots auch nicht, bis zum 25. Dezember.' }, en: {} },
+  close: { de: { h: 'Die Boote treiben weiter. In einem Jahr sind es vermutlich andere.', k1: 'Nennt die Methode beim Namen.', k2: 'Schreibt auf, was gebaut wird und was fertig heißt.', k3: 'Prüft auf mehr als einer Ebene.', take: 'Die Liste der Anker und die Projektdatei könnt ihr mitnehmen.', bye: '' }, en: { h: 'The boats drift on. In a year, they will probably be different ones.', bye: '' } },
+};
+// What comes with a cue, as the speaker would say it, along with the cues that follow by themselves. p is the parsed text of the scene.
+export function wordsOf(p, id, lang, name) {
+  const all = Object.keys(p.here), out = []; let i = all.indexOf(name);
+  do out.push(SAY[id]?.[lang]?.[all[i]] ?? p.shown.slice(p.here[all[i]], p.here[all[i + 1]]).trim()); while (p.auto.includes(all[++i]));
+  return out.filter(Boolean).join(' ');
+}
+
 const film = SCRIPT.map((s) => s.id), after = (list, id, ...more) => { const i = list.indexOf(id); return [...list.slice(0, i + 1), ...more, ...list.slice(i + 1)]; };
-let j = after(film, 'crit', 'own'); j = after(j, 'run', 'replay', 'map', 'large', 'when'); j = after(j, 'found', 'radius'); j = after(j, 'wrong', 'legacy');   // each next to the scene that raises its question
+let j = after(film, 'crit', 'own'); j = after(j, 'again', 'legacy'); j = after(j, 'run', 'replay', 'when', 'map', 'large'); j = after(j, 'found', 'radius');   // each next to the scene that raises its question; nothing stands between the climax (wrong) and its answer (purpose)
 export const SETS = { film, long: j, short: after(film, 'run', 'replay') };
 export const SLOT = { long: 100, short: 45 };           // minutes on stage; what the plan leaves is for questions
 export const version = (name) => ({ javaland: 'long', jcon: 'short' }[name] || (SETS[name] ? name : 'long'));   // the first links carried the names of the conferences

@@ -72,9 +72,9 @@ export class Stage {
   root(id) {                           // the scene's elements, built when first needed
     if (this.roots[id]) return this.roots[id];
     const def = SCENES[id], root = document.createElement('section'), L = this.lang; root.className = `scene ${def.theme}`; root.dataset.id = id; root.style.visibility = 'hidden';
-    const title = def.title ? def.title[L] : SCRIPT.find((s) => s.id === id)?.title[L];
+    const title = def.title ? def.title[L] : SCRIPT.find((s) => s.id === id)?.title[L], q = def.first?.[L];      // first: the question above the scene until the cue that answers it
     let r = {};
-    try { root.innerHTML = `${title && !def.untitled ? `<h2 data-k="h2">${title}</h2>` : ''}${def.html ? def.html(L) : ''}`; } catch (err) { console.error(id, err); root.innerHTML = `<h2>${title}</h2>`; }      // a scene that fails still shows its sentence
+    try { root.innerHTML = `${title && !def.untitled ? `<h2 data-k="h2">${title}</h2>${q ? `<h2 data-k="h2q">${q}</h2>` : ''}` : ''}${def.html ? def.html(L) : ''}`; } catch (err) { console.error(id, err); root.innerHTML = `<h2>${title}</h2>`; }      // a scene that fails still shows its sentence
     $('#scenes', this.box).appendChild(root); for (const el of root.querySelectorAll('[data-k]')) r[el.dataset.k] = el; for (const el of root.querySelectorAll('[data-l]')) (r[el.dataset.l] ||= []).push(el);
     const me = { root, r, def }; this.roots[id] = me; try { def.build?.(r, L, this, root); } catch (err) { console.error(id, err); } return me;
   }
@@ -98,7 +98,7 @@ export class Stage {
     for (const e of A.more || []) drawCord(g, runOn(resample(e.pts, 120), ex, ey), { ex, ey, w: e.w ?? 6, color: col.thread, shade: col.shade, alpha: (e.a ?? 1) * (prev ? ease(now / move) : 1), halo });
     this.cord.style.zIndex = cur.def.over ? 4 : 1;
   }
-  run(x, st) { try { x.def.frame?.(st, x.r, this); } catch (err) { if (!x.bad) { x.bad = true; console.error(x.def.id, err); } } }
+  run(x, st) { if (x.def.first) { show(x.r.h2, st.p(x.def.first.at, 0.4, 0.2)); show(x.r.h2q, 1 - st.p(x.def.first.at, 0.25)); } try { x.def.frame?.(st, x.r, this); } catch (err) { if (!x.bad) { x.bad = true; console.error(x.def.id, err); } } }
   thread(x, st) {
     let t; try { t = x.def.thread?.(st, x.r, this); } catch (err) { if (!x.bad) { x.bad = true; console.error(x.def.id, err); } } t ||= { pts: [[-60, 860], [1660, 860]], a: 0 };
     const P = resample(t.pts), sway = t.sway ?? 0; if (sway) for (let i = 0; i < P.length; i++) { const u = i / (P.length - 1), q = Math.sin(Math.PI * u) * sway; P[i][1] += q * (Math.sin(st.T * 0.53 + u * 5.1) + 0.6 * Math.sin(st.T * 0.831 + u * 9.7)); P[i][0] += q * 0.5 * Math.sin(st.T * 0.377 + u * 6.3); }
