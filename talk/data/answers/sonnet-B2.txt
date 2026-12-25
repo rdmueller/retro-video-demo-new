@@ -1,229 +1,222 @@
-I had no tools here, so none of this has been compiled or run. The "red" notes are the failures I expect, not ones I observed.
+I had no tools here, so none of this has been compiled or run. The steps below are the intended TDD order, not an observed red/green log.
 
-Assumptions (please check them):
-- A change made exactly at the deadline still counts as "before".
-- After the deadline, the talk keeps its old abstract until the committee decides. Approving or rejecting is not part of this feature.
-- The caller has already checked that the speaker owns the talk.
+ASSUMPTIONS
 
-London School means starting at the use case, mocking the roles it needs, and letting those mocks define the interfaces. Time is a fixed Clock rather than a mock.
+- Yellow starts at exactly 5:00 left, and red at exactly 0:00.
+- After the time is up, the clock stays at zero and does not count overtime.
+- The speaker or host starts the clock by calling start() once. There is no pause or reset.
 
+TEST ORDER (outside in)
 
-CYCLE 1: before the deadline, the change is saved at once
+1. Starting the clock asks a Ticker for regular updates. This creates the Ticker role.
+2. A tick shows the full 45 minutes in green. This creates the ClockDisplay role and brings in InstantSource for the time.
+3. A later tick shows less time.
+4. At 5:00 left it turns yellow, and one second earlier it is still green.
+5. At 0:00 it turns red, and one second earlier it is still yellow.
+6. In overtime it stays at zero and red.
+7. The real Ticker repeats its task, even after the task has failed once.
 
-Test (the whole class is shown once; add the tests one per cycle):
+StageClockTest.java
 
-    package conf;
-
-    import org.junit.jupiter.api.Test;
-    import org.junit.jupiter.api.extension.ExtendWith;
-    import org.mockito.Mock;
-    import org.mockito.junit.jupiter.MockitoExtension;
-
-    import java.time.*;
-    import java.util.Optional;
-
-    import static org.junit.jupiter.api.Assertions.*;
-    import static org.mockito.Mockito.*;
-
-    @ExtendWith(MockitoExtension.class)
-    class ChangeAbstractTest {
-
-        static final Instant DEADLINE = Instant.parse("2027-01-31T23:00:00Z");
-        static final TalkId ID = new TalkId("t-1");
-        static final Talk TALK = new Talk(ID, "Mocks", "old");
-
-        @Mock Talks talks;
-        @Mock ChangeRequests changeRequests;
-        @Mock ProgramCommittee committee;
-
-        private ChangeAbstract at(Instant now) {
-            return new ChangeAbstract(talks, changeRequests, committee,
-                    DEADLINE, Clock.fixed(now, ZoneOffset.UTC));
-        }
-
-        // cycle 1
-        @Test
-        void savesAtOnceBeforeDeadline() {
-            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
-
-            var outcome = at(DEADLINE.minusSeconds(1)).change(ID, "new");
-
-            assertEquals(Outcome.SAVED, outcome);
-            verify(talks).save(new Talk(ID, "Mocks", "new"));
-            verifyNoInteractions(changeRequests, committee);
-        }
-
-        // cycle 2
-        @Test
-        void requestsChangeAndNotifiesCommitteeAfterDeadline() {
-            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
-            var now = DEADLINE.plusSeconds(1);
-
-            var outcome = at(now).change(ID, "new");
-
-            var request = new ChangeRequest(ID, "new", now);
-            var order = inOrder(changeRequests, committee);
-            order.verify(changeRequests).add(request);
-            order.verify(committee).notifyOf(TALK, request);
-            verify(talks, never()).save(any());
-            assertEquals(Outcome.CHANGE_REQUESTED, outcome);
-        }
-
-        // cycle 3
-        @Test
-        void deadlineInstantStillCountsAsBefore() {
-            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
-
-            assertEquals(Outcome.SAVED, at(DEADLINE).change(ID, "new"));
-        }
-
-        // cycle 4
-        @Test
-        void rejectsUnknownTalk() {
-            when(talks.findById(ID)).thenReturn(Optional.empty());
-
-            assertThrows(UnknownTalk.class,
-                    () -> at(DEADLINE).change(ID, "new"));
-            verifyNoInteractions(changeRequests, committee);
-        }
-    }
-
-How the cycles go:
-1. Red: nothing compiles. Green: create the types and ports, and always save.
-2. Red: no change request is added. Green: branch on the deadline.
-3. This should pass immediately if you used isAfter. It pins the boundary, so check that it fails if you temporarily write !now.isBefore(deadline).
-4. Red: NoSuchElementException from a plain orElseThrow(). Green: throw UnknownTalk.
-
-Production code after refactoring (each top-level type goes in its own file in package conf):
-
-    public record TalkId(String value) {}
-
-    public record Talk(TalkId id, String title, String abstractText) {
-        public Talk withAbstract(String newAbstract) {
-            return new Talk(id, title, newAbstract);
-        }
-    }
-
-    public record ChangeRequest(TalkId talkId, String proposedAbstract,
-                                java.time.Instant requestedAt) {}
-
-    public enum Outcome { SAVED, CHANGE_REQUESTED }
-
-    public class UnknownTalk extends RuntimeException {
-        public UnknownTalk(TalkId id) { super("Unknown talk: " + id.value()); }
-    }
-
-    public interface Talks {
-        java.util.Optional<Talk> findById(TalkId id);
-        void save(Talk talk);
-    }
-
-    public interface ChangeRequests {
-        void add(ChangeRequest request);
-    }
-
-    public interface ProgramCommittee {
-        void notifyOf(Talk talk, ChangeRequest request);
-    }
-
-    import java.time.Clock;
-    import java.time.Instant;
-
-    public class ChangeAbstract {
-        private final Talks talks;
-        private final ChangeRequests changeRequests;
-        private final ProgramCommittee committee;
-        private final Instant deadline;
-        private final Clock clock;
-
-        public ChangeAbstract(Talks talks, ChangeRequests changeRequests,
-                              ProgramCommittee committee,
-                              Instant deadline, Clock clock) {
-            this.talks = talks;
-            this.changeRequests = changeRequests;
-            this.committee = committee;
-            this.deadline = deadline;
-            this.clock = clock;
-        }
-
-        public Outcome change(TalkId id, String newAbstract) {
-            var talk = talks.findById(id).orElseThrow(() -> new UnknownTalk(id));
-            var now = clock.instant();
-
-            if (!now.isAfter(deadline)) {
-                talks.save(talk.withAbstract(newAbstract));
-                return Outcome.SAVED;
-            }
-            var request = new ChangeRequest(id, newAbstract, now);
-            changeRequests.add(request);
-            committee.notifyOf(talk, request);
-            return Outcome.CHANGE_REQUESTED;
-        }
-    }
-
-
-CYCLE 5: one level down, the notification becomes a mail
-
-Test:
-
-    package conf;
-
-    import org.junit.jupiter.api.Test;
-    import org.junit.jupiter.api.extension.ExtendWith;
-    import org.mockito.Mock;
-    import org.mockito.junit.jupiter.MockitoExtension;
-    import java.time.Instant;
-
+    import static org.mockito.ArgumentMatchers.eq;
     import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.when;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.ArgumentCaptor;
+    import org.mockito.Captor;
+    import org.mockito.InjectMocks;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
 
     @ExtendWith(MockitoExtension.class)
-    class MailingProgramCommitteeTest {
+    class StageClockTest {
+        private static final Instant START = Instant.parse("2030-01-01T10:00:00Z");
 
-        @Mock MailSender mailSender;
+        @Mock InstantSource time;
+        @Mock Ticker ticker;
+        @Mock ClockDisplay display;
+        @InjectMocks StageClock clock;
+        @Captor ArgumentCaptor<Runnable> tick;
 
-        @Test
-        void mailsProposedAbstractToCommittee() {
-            var id = new TalkId("t-1");
-            var committee = new MailingProgramCommittee(mailSender, "pc@example.org");
+        @Test void asksForRegularUpdatesWhenStarted() {
+            when(time.instant()).thenReturn(START);
 
-            committee.notifyOf(new Talk(id, "Mocks", "old"),
-                    new ChangeRequest(id, "new", Instant.EPOCH));
+            clock.start();
 
-            verify(mailSender).send(new Mail("pc@example.org",
-                    "Change request: Mocks",
-                    "Current abstract:\nold\n\nProposed abstract:\nnew"));
+            verify(ticker).every(eq(Duration.ofMillis(200)), tick.capture());
+        }
+
+        @Test void showsTheWholeTalkInGreenAtTheStart() {
+            assertShows(after(0, 0), left(45, 0), Light.GREEN);
+        }
+
+        @Test void countsDown() {
+            assertShows(after(10, 30), left(34, 30), Light.GREEN);
+        }
+
+        @Test void isStillGreenJustBeforeTheWarning() {
+            assertShows(after(39, 59), left(5, 1), Light.GREEN);
+        }
+
+        @Test void turnsYellowWithFiveMinutesLeft() {
+            assertShows(after(40, 0), left(5, 0), Light.YELLOW);
+        }
+
+        @Test void isStillYellowJustBeforeTheEnd() {
+            assertShows(after(44, 59), left(0, 1), Light.YELLOW);
+        }
+
+        @Test void turnsRedWhenTimeIsUp() {
+            assertShows(after(45, 0), left(0, 0), Light.RED);
+        }
+
+        @Test void staysAtZeroInOvertime() {
+            assertShows(after(47, 0), left(0, 0), Light.RED);
+        }
+
+        private void assertShows(Duration elapsed, Duration remaining, Light light) {
+            when(time.instant()).thenReturn(START, START.plus(elapsed));
+            clock.start();
+            verify(ticker).every(eq(Duration.ofMillis(200)), tick.capture());
+
+            tick.getValue().run();
+
+            verify(display).show(remaining, light);
+        }
+
+        private static Duration after(int minutes, int seconds) {
+            return Duration.ofMinutes(minutes).plusSeconds(seconds);
+        }
+
+        private static Duration left(int minutes, int seconds) {
+            return Duration.ofMinutes(minutes).plusSeconds(seconds);
         }
     }
 
-Code:
+ExecutorTickerTest.java (uses a real executor, because we don't mock types we don't own)
 
-    public record Mail(String to, String subject, String body) {}
+    import static org.junit.jupiter.api.Assertions.assertTrue;
 
-    public interface MailSender {
-        void send(Mail mail);
+    import java.time.Duration;
+    import java.util.concurrent.CountDownLatch;
+    import java.util.concurrent.TimeUnit;
+    import org.junit.jupiter.api.Test;
+
+    class ExecutorTickerTest {
+        @Test void keepsTickingAfterAFailedTick() throws InterruptedException {
+            var ticks = new CountDownLatch(3);
+            try (var ticker = new ExecutorTicker()) {
+                ticker.every(Duration.ofMillis(10), () -> {
+                    ticks.countDown();
+                    if (ticks.getCount() == 2) {
+                        throw new IllegalStateException("display hiccup");
+                    }
+                });
+
+                assertTrue(ticks.await(2, TimeUnit.SECONDS));
+            }
+        }
     }
 
-    public class MailingProgramCommittee implements ProgramCommittee {
-        private final MailSender mailSender;
-        private final String address;
+Light.java
 
-        public MailingProgramCommittee(MailSender mailSender, String address) {
-            this.mailSender = mailSender;
-            this.address = address;
+    public enum Light { GREEN, YELLOW, RED }
+
+ClockDisplay.java
+
+    import java.time.Duration;
+
+    public interface ClockDisplay {
+        void show(Duration remaining, Light light);
+    }
+
+Ticker.java
+
+    import java.time.Duration;
+
+    public interface Ticker {
+        void every(Duration period, Runnable task);
+    }
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+
+    public final class StageClock {
+        private static final Duration TALK = Duration.ofMinutes(45);
+        private static final Duration WARNING = Duration.ofMinutes(5);
+        private static final Duration REFRESH = Duration.ofMillis(200);
+
+        private final InstantSource time;
+        private final Ticker ticker;
+        private final ClockDisplay display;
+
+        public StageClock(InstantSource time, Ticker ticker, ClockDisplay display) {
+            this.time = time;
+            this.ticker = ticker;
+            this.display = display;
+        }
+
+        public void start() {
+            Instant end = time.instant().plus(TALK);
+            ticker.every(REFRESH, () -> show(Duration.between(time.instant(), end)));
+        }
+
+        private void show(Duration untilEnd) {
+            Duration remaining = untilEnd.isNegative() ? Duration.ZERO : untilEnd;
+            display.show(remaining, lightFor(remaining));
+        }
+
+        private static Light lightFor(Duration remaining) {
+            if (remaining.isZero()) return Light.RED;
+            return remaining.compareTo(WARNING) <= 0 ? Light.YELLOW : Light.GREEN;
+        }
+    }
+
+ExecutorTicker.java
+
+    import java.lang.System.Logger.Level;
+    import java.time.Duration;
+    import java.util.concurrent.Executors;
+    import java.util.concurrent.ScheduledExecutorService;
+    import java.util.concurrent.TimeUnit;
+
+    public final class ExecutorTicker implements Ticker, AutoCloseable {
+        private final ScheduledExecutorService executor =
+                Executors.newSingleThreadScheduledExecutor();
+
+        @Override
+        public void every(Duration period, Runnable task) {
+            executor.scheduleAtFixedRate(() -> {
+                try {
+                    task.run();
+                } catch (RuntimeException e) {
+                    // An escaping exception would silently cancel all later ticks.
+                    System.getLogger("stageclock").log(Level.ERROR, "Tick failed", e);
+                }
+            }, 0, period.toNanos(), TimeUnit.NANOSECONDS);
         }
 
         @Override
-        public void notifyOf(Talk talk, ChangeRequest request) {
-            mailSender.send(new Mail(address,
-                    "Change request: " + talk.title(),
-                    "Current abstract:\n" + talk.abstractText()
-                            + "\n\nProposed abstract:\n" + request.proposedAbstract()));
+        public void close() {
+            executor.shutdownNow();
         }
     }
 
+WIRING
 
-WHAT IS STILL OPEN
+    var ticker = new ExecutorTicker();
+    new StageClock(InstantSource.system(), ticker, myDisplay).start();
 
-- Talks, ChangeRequests and MailSender have no real implementations, so nothing is persisted or sent yet. These need your database and mail library, plus integration tests.
-- The tests use MockitoExtension, which comes from the mockito-junit-jupiter artifact.
-- If sending the mail fails, the change request is already stored but the caller gets an exception, and a retry creates a duplicate. If that matters, send the notification asynchronously through an outbox.
+NOTES FOR THE DISPLAY AND LIVE USE
+
+- The display receives fractions of a second. Round up to whole seconds, so that 0:00 appears only together with red.
+- InstantSource.system() follows the computer's clock, so a manual or large automatic time correction during the talk would shift the countdown.
+- Calling start() twice would schedule two competing countdowns. If a button triggers it, we should add a test that defines what a second press does.

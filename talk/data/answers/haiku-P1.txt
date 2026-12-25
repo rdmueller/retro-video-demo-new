@@ -1,0 +1,237 @@
+I can't write files or run the build in this session, so the code below is untested. Save the two files at the paths shown and run `mvn test` or `gradle test` to verify.
+
+**`src/main/java/talk/StageClock.java`**
+
+```java
+package talk;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Tracks the time left in a talk and reports a traffic-light status:
+ * GREEN while more than the yellow window remains, YELLOW when at most
+ * the yellow window remains, RED once the time is up.
+ */
+public final class StageClock {
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration YELLOW_WINDOW = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration talkLength;
+    private final Duration yellowWindow;
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this(clock, TALK_LENGTH, YELLOW_WINDOW);
+    }
+
+    StageClock(Clock clock, Duration talkLength, Duration yellowWindow) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.talkLength = Objects.requireNonNull(talkLength, "talkLength");
+        this.yellowWindow = Objects.requireNonNull(yellowWindow, "yellowWindow");
+        if (!talkLength.isPositive()) {
+            throw new IllegalArgumentException("talkLength must be positive");
+        }
+        if (yellowWindow.isNegative() || yellowWindow.compareTo(talkLength) > 0) {
+            throw new IllegalArgumentException("yellowWindow must be between 0 and talkLength");
+        }
+    }
+
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("talk already started");
+        }
+        startedAt = clock.instant();
+    }
+
+    public Duration elapsed() {
+        if (startedAt == null) {
+            throw new IllegalStateException("talk not started");
+        }
+        return Duration.between(startedAt, clock.instant());
+    }
+
+    /** Negative once the talk has run over. */
+    public Duration remaining() {
+        return talkLength.minus(elapsed());
+    }
+
+    public Status status() {
+        Duration remaining = remaining();
+        if (!remaining.isPositive()) {
+            return Status.RED;
+        }
+        if (remaining.compareTo(yellowWindow) <= 0) {
+            return Status.YELLOW;
+        }
+        return Status.GREEN;
+    }
+}
+```
+
+**`src/test/java/talk/StageClockTest.java`**
+
+```java
+package talk;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+import talk.StageClock.Status;
+
+class StageClockTest {
+
+    private static final Instant T0 = Instant.parse("2026-12-25T10:00:00Z");
+
+    /** A clock whose time the test moves forward explicitly. */
+    private static final class ManualClock extends Clock {
+        private Instant now;
+
+        ManualClock(Instant start) {
+            this.now = start;
+        }
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+
+    private final ManualClock clock = new ManualClock(T0);
+    private final StageClock stage = new StageClock(clock);
+
+    @Test
+    void throwsIfQueriedBeforeStart() {
+        assertThrows(IllegalStateException.class, stage::status);
+    }
+
+    @Test
+    void startsGreenWithFullTimeRemaining() {
+        stage.start();
+
+        assertEquals(Status.GREEN, stage.status());
+        assertEquals(Duration.ofMinutes(45), stage.remaining());
+    }
+
+    @Test
+    void staysGreenUntilFiveMinutesLeft() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesLeft() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(40));
+
+        assertEquals(Status.YELLOW, stage.status());
+        assertEquals(Duration.ofMinutes(5), stage.remaining());
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(44).plusSeconds(59));
+
+        assertEquals(Status.YELLOW, stage.status());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(45));
+
+        assertEquals(Status.RED, stage.status());
+        assertEquals(Duration.ZERO, stage.remaining());
+    }
+
+    @Test
+    void staysRedAfterGoingOver() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(50));
+
+        assertEquals(Status.RED, stage.status());
+        assertEquals(Duration.ofMinutes(-5), stage.remaining());
+    }
+
+    @Test
+    void elapsedTimeIsMeasuredFromStartNotFromClockEpoch() {
+        clock.advance(Duration.ofHours(3));
+        stage.start();
+        clock.advance(Duration.ofMinutes(10));
+
+        assertEquals(Duration.ofMinutes(10), stage.elapsed());
+        assertEquals(Duration.ofMinutes(35), stage.remaining());
+    }
+
+    @Test
+    void cannotStartTwice() {
+        stage.start();
+
+        assertThrows(IllegalStateException.class, stage::start);
+    }
+
+    @Test
+    void customLengthFollowsSameRules() {
+        StageClock shortTalk = new StageClock(clock, Duration.ofMinutes(10), Duration.ofMinutes(2));
+        shortTalk.start();
+
+        clock.advance(Duration.ofMinutes(7));
+        assertEquals(Status.GREEN, shortTalk.status());
+
+        clock.advance(Duration.ofMinutes(1));
+        assertEquals(Status.YELLOW, shortTalk.status());
+
+        clock.advance(Duration.ofMinutes(2));
+        assertEquals(Status.RED, shortTalk.status());
+    }
+
+    @Test
+    void rejectsYellowWindowLongerThanTalk() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(clock, Duration.ofMinutes(10), Duration.ofMinutes(11)));
+    }
+
+    @Test
+    void rejectsNonPositiveTalkLength() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(clock, Duration.ZERO, Duration.ofMinutes(5)));
+    }
+}
+```
+
+**Decisions I made:**
+
+- **Boundaries:** YELLOW starts at exactly 5:00 remaining, and RED starts at exactly 0:00 remaining.
+- **Clock injection:** `java.time.Clock` is passed in, so tests control time with a small `ManualClock`. Mockito isn't needed for this.
+- **Not started:** querying status before `start()` throws `IllegalStateException` rather than showing a full green clock, so a forgotten start is noticed.
+- **Overrun:** `remaining()` goes negative after time is up, which is useful if the next speaker needs to know how far over the talk ran.
+- **Package:** I used `talk` as the package name. Rename it to match your project.

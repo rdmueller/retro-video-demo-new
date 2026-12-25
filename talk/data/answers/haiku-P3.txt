@@ -1,0 +1,221 @@
+I couldn't compile or run these tests here, so treat the code as unverified until you run `mvn test` or the equivalent.
+
+The clock is a pure state object that reads time from an injected `java.time.Clock`. It has no display code. Tests use a manually advanced clock, so they don't sleep or depend on wall time.
+
+**File: `src/main/java/stageclock/TalkClock.java`**
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Tracks the remaining time of a single talk.
+ * Not thread-safe: intended to be driven by one stage-side controller.
+ */
+public final class TalkClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    private final Clock clock;
+    private final Duration length;
+    private final Duration warningThreshold;
+    private Instant startedAt;
+
+    public TalkClock(Clock clock) {
+        this(clock, TALK_LENGTH, WARNING_THRESHOLD);
+    }
+
+    TalkClock(Clock clock, Duration length, Duration warningThreshold) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.length = Objects.requireNonNull(length, "length");
+        this.warningThreshold = Objects.requireNonNull(warningThreshold, "warningThreshold");
+        if (length.isNegative() || length.isZero()) {
+            throw new IllegalArgumentException("length must be positive");
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(length) > 0) {
+            throw new IllegalArgumentException("warningThreshold must be within [0, length]");
+        }
+    }
+
+    /** Starts the talk. Can only be called once. */
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("talk already started");
+        }
+        startedAt = clock.instant();
+    }
+
+    public boolean isStarted() {
+        return startedAt != null;
+    }
+
+    /** Time left, never negative. Equals the full length before start(). */
+    public Duration remaining() {
+        if (startedAt == null) {
+            return length;
+        }
+        Duration left = length.minus(Duration.between(startedAt, clock.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    /**
+     * GREEN while more than the warning threshold remains,
+     * YELLOW when at most the threshold remains (and time is not up),
+     * RED once no time remains.
+     */
+    public Status status() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return Status.RED;
+        }
+        if (left.compareTo(warningThreshold) <= 0) {
+            return Status.YELLOW;
+        }
+        return Status.GREEN;
+    }
+}
+```
+
+**File: `src/test/java/stageclock/TalkClockTest.java`**
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import stageclock.TalkClock.Status;
+
+class TalkClockTest {
+
+    private ManualClock clock;
+    private TalkClock talk;
+
+    @BeforeEach
+    void setUp() {
+        clock = new ManualClock(Instant.parse("2026-12-25T10:00:00Z"));
+        talk = new TalkClock(clock);
+    }
+
+    @Test
+    void notStartedShowsFullTimeAndGreen() {
+        assertFalse(talk.isStarted());
+        assertEquals(Duration.ofMinutes(45), talk.remaining());
+        assertEquals(Status.GREEN, talk.status());
+    }
+
+    @Test
+    void startingDoesNotChangeRemainingAtStartInstant() {
+        talk.start();
+        assertTrue(talk.isStarted());
+        assertEquals(Duration.ofMinutes(45), talk.remaining());
+        assertEquals(Status.GREEN, talk.status());
+    }
+
+    @Test
+    void greenWhileMoreThanFiveMinutesRemain() {
+        talk.start();
+        clock.advance(Duration.ofMinutes(39).plusSeconds(59));
+        assertEquals(Status.GREEN, talk.status());
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), talk.remaining());
+    }
+
+    @Test
+    void turnsYellowExactlyWhenFiveMinutesRemain() {
+        talk.start();
+        clock.advance(Duration.ofMinutes(40));
+        assertEquals(Duration.ofMinutes(5), talk.remaining());
+        assertEquals(Status.YELLOW, talk.status());
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        talk.start();
+        clock.advance(Duration.ofMinutes(44).plusSeconds(59));
+        assertEquals(Status.YELLOW, talk.status());
+        assertEquals(Duration.ofSeconds(1), talk.remaining());
+    }
+
+    @Test
+    void turnsRedExactlyWhenTimeIsUp() {
+        talk.start();
+        clock.advance(Duration.ofMinutes(45));
+        assertEquals(Duration.ZERO, talk.remaining());
+        assertEquals(Status.RED, talk.status());
+    }
+
+    @Test
+    void remainingIsClampedToZeroAfterOvertime() {
+        talk.start();
+        clock.advance(Duration.ofMinutes(60));
+        assertEquals(Duration.ZERO, talk.remaining());
+        assertEquals(Status.RED, talk.status());
+    }
+
+    @Test
+    void startCanOnlyBeCalledOnce() {
+        talk.start();
+        assertThrows(IllegalStateException.class, talk::start);
+    }
+
+    @Test
+    void rejectsInvalidConfiguration() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new TalkClock(clock, Duration.ZERO, Duration.ofMinutes(5)));
+        assertThrows(IllegalArgumentException.class,
+                () -> new TalkClock(clock, Duration.ofMinutes(45), Duration.ofMinutes(50)));
+    }
+
+    /** Clock whose time only moves when the test says so. */
+    static final class ManualClock extends Clock {
+        private Instant now;
+
+        ManualClock(Instant start) {
+            this.now = start;
+        }
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}
+```
+
+**Choices I made**
+
+- **Boundaries:** Yellow starts at exactly 5:00 remaining, and red starts at exactly 0:00 remaining. Both are inclusive, since "five minutes left" and "time is up" were the only boundary rules you gave.
+- **Before start:** The clock reports 45:00 and green. It does not count down until `start()` is called.
+- **Overtime:** `remaining()` clamps to zero and does not show negative time. If the next speaker needs to know how far over the talk ran, add a separate `overtime()` method.
+- **Mockito:** Not used. A small manual `Clock` is simpler and more readable than mocking it for these tests. Mockito would only be useful if you later add a collaborator, such as an alert listener, that needs verifying.
+- **Concurrency:** The class is not thread-safe. If a display thread and a control thread will both touch it, make `start()` and the readers synchronized or use an `AtomicReference<Instant>`.

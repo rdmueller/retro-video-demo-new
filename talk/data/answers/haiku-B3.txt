@@ -1,305 +1,203 @@
-I can't run the build or tests in this environment, so this is untested. I wrote it as a London-school (mockist) TDD sequence: each test drives the service through its collaborators, and the mocks define the interactions the service must have.
+I can't run or compile anything in this session, so the code below is untested. I'm also not writing files to your working directory. Copy the pieces into your project.
 
-The order of work:
-1. Write the service test with mocks for the ports. It fails to compile until the types exist.
-2. Add the ports and the minimal types so it compiles, then implement the service until it passes.
-3. Add the deadline value object with its own test.
+I followed the London style: the tests define the collaborators (`ElapsedTimeSource` and `ClockDisplay`) through mocks, and the production code comes after the tests. Build with JUnit 5 and `mockito-junit-jupiter` so `MockitoExtension` is available.
 
-Build dependencies: org.junit.jupiter:junit-jupiter (5.10+), org.mockito:mockito-core and org.mockito:mockito-junit-jupiter (5.x). Mockito 5 uses the inline mock maker by default, so the non-final Talk class can be mocked.
+**Interpretation choices** (adjust if you disagree):
+- Yellow starts at exactly 5:00 remaining (inclusive).
+- Red starts when remaining reaches zero.
+- Remaining time never goes below zero, even in overtime.
 
-Step 1: the test (src/test/java/cfp/TalkAbstractServiceTest.java)
+## Step 1 (red): the tests
 
+Before writing `StageClock`, the tests need the collaborator interfaces and the enum to exist, so write those first. They are pure declarations.
+
+`src/main/java/talk/stageclock/ElapsedTimeSource.java`
 ```java
-package cfp;
+package talk.stageclock;
 
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import java.time.Duration;
 
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.util.Optional;
-import org.junit.jupiter.api.BeforeEach;
+public interface ElapsedTimeSource {
+    Duration elapsed();
+}
+```
+
+`src/main/java/talk/stageclock/ClockDisplay.java`
+```java
+package talk.stageclock;
+
+import java.time.Duration;
+
+public interface ClockDisplay {
+    void show(Duration remaining, ClockColor color);
+}
+```
+
+`src/main/java/talk/stageclock/ClockColor.java`
+```java
+package talk.stageclock;
+
+public enum ClockColor { GREEN, YELLOW, RED }
+```
+
+`src/test/java/talk/stageclock/StageClockTest.java`
+```java
+package talk.stageclock;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Duration;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
 @ExtendWith(MockitoExtension.class)
-class TalkAbstractServiceTest {
+class StageClockTest {
 
-    static final Instant NOW = Instant.parse("2026-03-01T10:00:00Z");
-    static final TalkId TALK_ID = new TalkId("talk-1");
-    static final SpeakerId SPEAKER = new SpeakerId("speaker-1");
-    static final String NEW_ABSTRACT = "A revised abstract";
+    @Mock ElapsedTimeSource timeSource;
+    @Mock ClockDisplay display;
 
-    @Mock TalkRepository talks;
-    @Mock ChangeRequestRepository changeRequests;
-    @Mock CommitteeNotifier committee;
-    @Mock SubmissionDeadline deadline;
-    @Mock Talk talk;
+    @Test
+    void asksTheTimeSourceForElapsedTimeOnTick() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO);
 
-    TalkAbstractService service;
+        new StageClock(timeSource, display).tick();
 
-    @BeforeEach
-    void setUp() {
-        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        service = new TalkAbstractService(talks, changeRequests, committee, deadline, clock);
+        verify(timeSource).elapsed();
     }
 
     @Test
-    void savesAbstractDirectlyBeforeDeadline() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
-        when(deadline.hasPassed(NOW)).thenReturn(false);
+    void showsFullTalkLengthInGreenAtStart() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO);
 
-        ChangeOutcome outcome = service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+        new StageClock(timeSource, display).tick();
 
-        assertEquals(ChangeOutcome.SAVED, outcome);
-        InOrder inOrder = inOrder(talk, talks);
-        inOrder.verify(talk).updateAbstract(NEW_ABSTRACT);
-        inOrder.verify(talks).save(talk);
-        verifyNoInteractions(changeRequests, committee);
+        verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        verifyNoMoreInteractions(display);
     }
 
     @Test
-    void storesChangeRequestAndNotifiesCommitteeAfterDeadline() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
-        when(deadline.hasPassed(NOW)).thenReturn(true);
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(39).plusSeconds(59));
 
-        ChangeOutcome outcome = service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+        new StageClock(timeSource, display).tick();
 
-        assertEquals(ChangeOutcome.REQUESTED, outcome);
-        ChangeRequest expected = new ChangeRequest(TALK_ID, SPEAKER, NEW_ABSTRACT, NOW);
-        InOrder inOrder = inOrder(changeRequests, committee);
-        inOrder.verify(changeRequests).save(expected);
-        inOrder.verify(committee).changeRequested(expected);
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), ClockColor.GREEN);
     }
 
     @Test
-    void doesNotTouchTheTalkAfterDeadline() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
-        when(deadline.hasPassed(NOW)).thenReturn(true);
+    void turnsYellowExactlyAtFiveMinutesRemaining() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(40));
 
-        service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+        new StageClock(timeSource, display).tick();
 
-        verify(talk, never()).updateAbstract(any());
-        verify(talks, never()).save(any());
+        verify(display).show(Duration.ofMinutes(5), ClockColor.YELLOW);
     }
 
     @Test
-    void rejectsSpeakerWhoDoesNotOwnTheTalk() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
-        when(talk.isOwnedBy(SPEAKER)).thenReturn(false);
+    void staysYellowUntilTimeIsUp() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(44).plusSeconds(59));
 
-        assertThrows(NotTalkOwnerException.class,
-                () -> service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT));
+        new StageClock(timeSource, display).tick();
 
-        verify(talk, never()).updateAbstract(any());
-        verify(talks, never()).save(any());
-        verifyNoInteractions(changeRequests, committee, deadline);
+        verify(display).show(Duration.ofSeconds(1), ClockColor.YELLOW);
     }
 
     @Test
-    void unknownTalkIsReported() {
-        when(talks.findById(TALK_ID)).thenReturn(Optional.empty());
+    void turnsRedWhenTimeIsUp() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(45));
 
-        assertThrows(TalkNotFoundException.class,
-                () -> service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT));
+        new StageClock(timeSource, display).tick();
 
-        verifyNoInteractions(changeRequests, committee);
+        verify(display).show(Duration.ZERO, ClockColor.RED);
     }
 
     @Test
-    void rejectsBlankAbstractWithoutTouchingAnything() {
-        assertThrows(IllegalArgumentException.class,
-                () -> service.changeAbstract(SPEAKER, TALK_ID, "   "));
+    void staysRedAndClampsToZeroInOvertime() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(52));
 
-        verifyNoInteractions(talks, changeRequests, committee, deadline);
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ZERO, ClockColor.RED);
+    }
+
+    @Test
+    void readsElapsedTimeFreshOnEveryTick() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO, Duration.ofMinutes(40));
+        StageClock clock = new StageClock(timeSource, display);
+
+        clock.tick();
+        clock.tick();
+
+        InOrder inOrder = inOrder(display);
+        inOrder.verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        inOrder.verify(display).show(Duration.ofMinutes(5), ClockColor.YELLOW);
+        verify(timeSource, times(2)).elapsed();
     }
 }
 ```
 
-Step 2: production code. Each type goes in its own file under src/main/java/cfp/. Shown together here for brevity.
+Expected result at this point: compilation fails because `StageClock` does not exist yet. That is the red step.
 
+## Step 2 (green): the minimal implementation
+
+`src/main/java/talk/stageclock/StageClock.java`
 ```java
-package cfp;
+package talk.stageclock;
 
-import java.time.Instant;
-import java.util.Optional;
+import java.time.Duration;
+import java.util.Objects;
 
-public record TalkId(String value) {}
+public final class StageClock {
 
-public record SpeakerId(String value) {}
+    static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
 
-public enum ChangeOutcome { SAVED, REQUESTED }
+    private final ElapsedTimeSource timeSource;
+    private final ClockDisplay display;
 
-public record ChangeRequest(TalkId talkId, SpeakerId requestedBy,
-                            String proposedAbstract, Instant requestedAt) {}
-
-// Ports: the service depends only on these, which is what the mocks replace.
-public interface TalkRepository {
-    Optional<Talk> findById(TalkId id);
-    void save(Talk talk);
-}
-
-public interface ChangeRequestRepository {
-    void save(ChangeRequest request);
-}
-
-public interface CommitteeNotifier {
-    void changeRequested(ChangeRequest request);
-}
-
-public interface SubmissionDeadline {
-    boolean hasPassed(Instant now);
-}
-
-public class TalkNotFoundException extends RuntimeException {
-    public TalkNotFoundException(TalkId id) {
-        super("No talk with id " + id.value());
-    }
-}
-
-public class NotTalkOwnerException extends RuntimeException {
-    public NotTalkOwnerException(TalkId talk, SpeakerId speaker) {
-        super("Speaker " + speaker.value() + " does not own talk " + talk.value());
-    }
-}
-```
-
-```java
-package cfp;
-
-public class Talk {
-    private final TalkId id;
-    private final SpeakerId speaker;
-    private String abstractText;
-
-    public Talk(TalkId id, SpeakerId speaker, String abstractText) {
-        this.id = id;
-        this.speaker = speaker;
-        this.abstractText = abstractText;
+    public StageClock(ElapsedTimeSource timeSource, ClockDisplay display) {
+        this.timeSource = Objects.requireNonNull(timeSource);
+        this.display = Objects.requireNonNull(display);
     }
 
-    public TalkId id() { return id; }
-
-    public boolean isOwnedBy(SpeakerId candidate) {
-        return speaker.equals(candidate);
+    public void tick() {
+        Duration remaining = remaining(timeSource.elapsed());
+        display.show(remaining, colorFor(remaining));
     }
 
-    public String abstractText() { return abstractText; }
-
-    public void updateAbstract(String newAbstract) {
-        this.abstractText = newAbstract;
-    }
-}
-```
-
-```java
-package cfp;
-
-import java.time.Clock;
-import java.time.Instant;
-
-public class TalkAbstractService {
-    private final TalkRepository talks;
-    private final ChangeRequestRepository changeRequests;
-    private final CommitteeNotifier committee;
-    private final SubmissionDeadline deadline;
-    private final Clock clock;
-
-    public TalkAbstractService(TalkRepository talks,
-                               ChangeRequestRepository changeRequests,
-                               CommitteeNotifier committee,
-                               SubmissionDeadline deadline,
-                               Clock clock) {
-        this.talks = talks;
-        this.changeRequests = changeRequests;
-        this.committee = committee;
-        this.deadline = deadline;
-        this.clock = clock;
+    private static Duration remaining(Duration elapsed) {
+        Duration left = TALK_LENGTH.minus(elapsed);
+        return left.isNegative() ? Duration.ZERO : left;
     }
 
-    public ChangeOutcome changeAbstract(SpeakerId speaker, TalkId talkId, String newAbstract) {
-        if (newAbstract == null || newAbstract.isBlank()) {
-            throw new IllegalArgumentException("Abstract must not be blank");
+    private static ClockColor colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return ClockColor.RED;
         }
-        Talk talk = talks.findById(talkId)
-                .orElseThrow(() -> new TalkNotFoundException(talkId));
-        if (!talk.isOwnedBy(speaker)) {
-            throw new NotTalkOwnerException(talkId, speaker);
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return ClockColor.YELLOW;
         }
-
-        Instant now = clock.instant();
-        if (!deadline.hasPassed(now)) {
-            talk.updateAbstract(newAbstract);
-            talks.save(talk);
-            return ChangeOutcome.SAVED;
-        }
-
-        ChangeRequest request = new ChangeRequest(talkId, speaker, newAbstract, now);
-        changeRequests.save(request);
-        committee.changeRequested(request);
-        return ChangeOutcome.REQUESTED;
+        return ClockColor.GREEN;
     }
 }
 ```
 
-Step 3: the deadline value object, test first (src/test/java/cfp/FixedSubmissionDeadlineTest.java):
+Expected result: all eight tests pass.
 
-```java
-package cfp;
+## Step 3 (refactor)
 
-import static org.junit.jupiter.api.Assertions.*;
+The code is small and already clear, so I made no refactoring changes. If the colour rules grow, extract them into a `ColorPolicy` collaborator and mock it in `StageClockTest`, the same way the other two are mocked.
 
-import java.time.Instant;
-import org.junit.jupiter.api.Test;
+## Not done
 
-class FixedSubmissionDeadlineTest {
-
-    static final Instant DEADLINE = Instant.parse("2026-03-31T23:59:59Z");
-    final SubmissionDeadline deadline = new FixedSubmissionDeadline(DEADLINE);
-
-    @Test
-    void notPassedBeforeDeadline() {
-        assertFalse(deadline.hasPassed(DEADLINE.minusSeconds(1)));
-    }
-
-    @Test
-    void passedExactlyAtDeadline() {
-        assertTrue(deadline.hasPassed(DEADLINE));
-    }
-
-    @Test
-    void passedAfterDeadline() {
-        assertTrue(deadline.hasPassed(DEADLINE.plusSeconds(1)));
-    }
-}
-```
-
-Production (src/main/java/cfp/FixedSubmissionDeadline.java):
-
-```java
-package cfp;
-
-import java.time.Instant;
-
-public record FixedSubmissionDeadline(Instant deadline) implements SubmissionDeadline {
-    @Override
-    public boolean hasPassed(Instant now) {
-        return !now.isBefore(deadline);
-    }
-}
-```
-
-Notes on the design:
-- Ownership is checked before the deadline is consulted, so a foreign speaker can never create a change request.
-- The InOrder checks enforce that the change request is stored before the committee is notified, so a mail never refers to a request that was not saved.
-- The blank-abstract check runs before any lookup, so invalid input never reaches the repositories.
-- The committee notification is a port. A real adapter (an SMTP mailer, for example) can be written later with its own tests, and this service stays unchanged.
-- Once the change request is stored, the talk's abstract stays the same until the committee accepts the request. Accepting it is outside this feature and would be a separate use case with its own tests.
+- I did not compile or run the tests, and I did not write any files to your working directory.
+- I did not commit anything.
+- No display implementation, as you asked.

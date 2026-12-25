@@ -1,0 +1,35 @@
+= ADR 4: Hold to Reset or Quit
+
+== Status
+
+Accepted
+
+== Context
+
+A stray key press must not stop the clock during the talk (BR-8 to BR-10, BR-18 to BR-20).
+
+Pugh matrix, compared with a confirmation dialog (-1 worse, 0 same, +1 better):
+
+[cols="3,2,2,2",options="header"]
+|===
+| Criterion | Key, then dialog (baseline) | Hold key for two seconds | Key combination
+| Protects against stray presses | 0 | 0 | -1
+| Time stays visible | 0 | +1 | +1
+| Works with one hand, without looking | 0 | +1 | 0
+| Simple to build | 0 | -1 | +1
+| *Total* | *0* | *+1* | *+1*
+|===
+
+The totals tie. Protection against stray presses is the purpose of this decision, so it breaks the tie in favor of holding.
+
+== Decision
+
+The speaker will hold `R` for two seconds to reset and `Esc` for two seconds to quit.
+
+== Consequences
+
+* The clock must track key press and release, not just key presses.
+* Some systems report a held key as a rapid series of presses and releases. The clock must recognize this as one hold: a press within 50 ms of a release continues it.
+* A release may never arrive if the window loses the focus, so losing the focus ends every hold. An `R` that has already reset the talk, or was held at the start, is remembered until its release. Otherwise the key repeat of a key still down would count as a new press. If that release never arrives, the next press of `R` does nothing, and the one after it works again. `Esc` held at the start is not remembered, because it may quit at any time (BR-9).
+* A hold is timed when its events are handled, not when the key moved. If the clock stalls for two seconds during a tap, the tap resets or quits, contrary to BR-10. We accept this as unlikely.
+* The operating system can still close the window its own way, for example with `Alt+F4`. That does not delete the saved start, so a relaunch goes on with the talk.

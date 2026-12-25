@@ -1,0 +1,32 @@
+= ADR 1: Swing for the Display
+
+== Status
+
+Accepted
+
+== Context
+
+The clock needs a full-screen window on a chosen monitor (BR-14), large text (BR-15), and both key-press and key-release events (BR-8 to BR-10). The project uses Java 21 without a framework.
+
+Pugh matrix, compared with Swing (-1 worse, 0 same, +1 better):
+
+[cols="3,1,1,2",options="header"]
+|===
+| Criterion | Swing (baseline) | JavaFX | Browser page served by the JDK
+| No added dependency | 0 | -1 | 0
+| Full screen on a chosen monitor | 0 | 0 | -1
+| Full control of `Esc` | 0 | 0 | -1
+| Few parts to start and to fail on stage | 0 | -1 | -1
+| Text rendering and layout | 0 | +1 | +1
+| *Total* | *0* | *-1* | *-2*
+|===
+
+== Decision
+
+We will build the display with Swing, which is part of the JDK.
+
+== Consequences
+
+* The clock needs nothing but a Java 21 runtime with desktop support.
+* We calculate the font size for the screen ourselves.
+* Display code stays thin, because Swing windows are hard to test. Time, color and key rules live outside it.

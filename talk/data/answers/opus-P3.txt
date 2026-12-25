@@ -1,0 +1,133 @@
+The clock counts down to the scheduled end of the slot, not 45 minutes from whenever the speaker begins. If a talk starts 5 minutes late, a clock started by the speaker would stay green or yellow into the next speaker's slot, which defeats the purpose. Here, a late start shortens the time left.
+
+I haven't compiled this or run the tests, and no files have been written.
+
+src/main/java/stageclock/StageClock.java
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Shows a speaker how much of their slot is left.
+ *
+ * The slot is fixed by its scheduled start: starting late does not move the
+ * end, so the next speaker can start on time.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** Time left and its color, both taken from the same instant. */
+    public record Reading(Duration timeLeft, Color color) {}
+
+    private final Instant scheduledEnd;
+    private final Clock clock;
+
+    public StageClock(Instant scheduledStart, Clock clock) {
+        this.scheduledEnd = Objects.requireNonNull(scheduledStart, "scheduledStart")
+                .plus(TALK_LENGTH);
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public Reading read() {
+        Duration timeLeft = timeLeftAt(clock.instant());
+        return new Reading(timeLeft, colorFor(timeLeft));
+    }
+
+    private Duration timeLeftAt(Instant now) {
+        Duration untilEnd = Duration.between(now, scheduledEnd);
+        if (untilEnd.isNegative()) {
+            return Duration.ZERO;
+        }
+        // Before the scheduled start, show the full talk length.
+        return untilEnd.compareTo(TALK_LENGTH) > 0 ? TALK_LENGTH : untilEnd;
+    }
+
+    private static Color colorFor(Duration timeLeft) {
+        if (timeLeft.isZero()) {
+            return Color.RED;
+        }
+        return timeLeft.compareTo(WARNING_TIME) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+src/test/java/stageclock/StageClockTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import stageclock.StageClock.Color;
+import stageclock.StageClock.Reading;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-06-01T10:00:00Z");
+
+    @ParameterizedTest(name = "{0} after scheduled start: {1} left, {2}")
+    @CsvSource({
+            "PT0S,         PT45M,     GREEN",
+            "PT20M,        PT25M,     GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,      YELLOW",
+            "PT44M59.999S, PT0.001S,  YELLOW",
+            "PT45M,        PT0S,      RED"
+    })
+    void showsTimeLeftAndColor(Duration elapsed, Duration timeLeft, Color color) {
+        assertEquals(new Reading(timeLeft, color), readingAt(START.plus(elapsed)));
+    }
+
+    @Test
+    @DisplayName("a clock first used 10 minutes late shows 35 minutes, not 45")
+    void lateStartDoesNotExtendTheSlot() {
+        Instant tenMinutesLate = START.plus(Duration.ofMinutes(10));
+
+        assertEquals(new Reading(Duration.ofMinutes(35), Color.GREEN),
+                readingAt(tenMinutesLate));
+    }
+
+    @Test
+    void staysRedAtZeroWhenTheSpeakerOverruns() {
+        assertEquals(new Reading(Duration.ZERO, Color.RED),
+                readingAt(START.plus(Duration.ofMinutes(50))));
+    }
+
+    @Test
+    void showsFullLengthBeforeTheScheduledStart() {
+        assertEquals(new Reading(StageClock.TALK_LENGTH, Color.GREEN),
+                readingAt(START.minus(Duration.ofMinutes(3))));
+    }
+
+    private static Reading readingAt(Instant now) {
+        return new StageClock(START, Clock.fixed(now, ZoneOffset.UTC)).read();
+    }
+}
+```
+
+In production, create it with `new StageClock(scheduledStart, Clock.systemUTC())`, and have the display call `read()` about once a second. The computer's time needs to be correct, since the end is a real time of day.
+
+A few things to know:
+- **Overrun:** the clock stays at zero and red. It doesn't show how far over the speaker is.
+- **Rounding:** the display should round seconds up. Otherwise it shows 0:00 for up to a second while still yellow.
+- **Mockito:** I didn't use it, because `Clock.fixed` covers the only dependency.
+- **Test dependency:** the parameterized test needs `junit-jupiter-params`, which is included in the `junit-jupiter` artifact.
+
+One question for you: does the 45-minute slot include Q&A and the changeover? If the next talk starts right at minute 45, red comes too late for a handover, and the clock should count down to an earlier end.

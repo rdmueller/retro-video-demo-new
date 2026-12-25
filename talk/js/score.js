@@ -18,7 +18,7 @@ const BED = {
   still: { bar: 4.8, step: 1, g: 0.85, cut: 480, set: GM, walk: [0], up: 0 },
 };
 // cues with a sound of their own, or with silence on purpose; every other cue plucks the thread
-const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], case: ['h', 'grey'], ab: ['strA', 'strB'], bp: ['strC'], crit: ['wb', 'wb0'], limit: ['h', 'own', 'lost'], instant: ['axis', 'hole', 'split'], adr: ['crash'], again: ['d1', 'd2'], file: ['names'], run: ['go', 'red', 'green'], shannon: ['h', 'no'], chan: ['send'], found: ['r1', 'r2', 'r3'], mail: ['btn', 'mail'], close: ['k', 'bye', 'end'] };
+const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], case: ['h', 'yellow', 'red'], ab: ['strA', 'strB'], bp: ['strC'], crit: ['wb', 'wb0'], limit: ['h', 'own', 'lost'], source: ['axis', 'hole', 'split'], adr: ['dead', 'jump'], again: ['d1', 'd2'], file: ['names'], run: ['go', 'red', 'green'], shannon: ['h', 'no'], chan: ['send'], found: ['r1', 'r2', 'r3'], wrong: ['door'], purpose: ['clock'], close: ['k', 'bye', 'end'] };
 
 export function score(tl) {
   const out = [], S = Object.fromEntries(tl.scenes.map((s) => [s.id, s])), at = (id, c) => S[id].start + S[id].cues[c], r = rand(4), chords = [];
@@ -53,7 +53,7 @@ export function score(tl) {
   // ---------------------------------------------------------------- names: on the water, then under it
   bed('day', S.who.start + 0.3, S.who.end); const dive = at('sea', 'dive'); surf(S.sea.start, dive + 1.4); bed('day', S.sea.start + 0.3, dive + 0.5); plunge(dive); bed('deep', dive + 1.6, S.sea.end);
   [45, 48, 50, 53, 57].forEach((m, i) => { clang(at('sea', `a${i + 1}`) + 0.15, m); clang(at('sea', 'book') + 1.6 + i * 0.16, m, 0.045); });
-  bed('deeper', S.case.start + 0.3, S.case.end); knock(at('case', 'grey') + 0.02, false);
+  bed('deeper', S.case.start + 0.3, S.case.end); pluck(at('case', 'yellow') + 0.6, 69, 0.2, { bus: 'fx' }); knock(at('case', 'red') + 0.9, false);
   // what came first, as you can hear it: code is low, a test is high
   const code = (t, first, last) => { for (let i = 0; i < 9; i++) { const p = { bus: 'fx', pan: (i / 8 - 0.5) * 0.7, stop: 0.35 }; pluck(t + i * 0.092, first + [0, 3, 5][i % 3], 0.13, p); pluck(t + 1.05 + i * 0.092, last + [0, 3, 5][i % 3], 0.11, p); } };
   bed('deep', S.ab.start + 0.3, S.ab.end); code(at('ab', 'strA'), 45, 69); code(at('ab', 'strB'), 69, 45); bed('deeper', S.bp.start + 0.3, S.bp.end); code(at('bp', 'strC'), 45, 69);
@@ -63,14 +63,15 @@ export function score(tl) {
   bed('deeper', own + 0.2, S.limit.end); dots(own + 0.95, 0.12, [50, 53, 55, 57, 60, 62, 65, 67, 69]); dots(lost + 0.1, 0.1, [50, 53, 55]); dots(lost + 1.6, 0.13, [69, 67, 65, 62, 60, 57], 0.1);
 
   // ---------------------------------------------------------------- spec: the clock ticks, and where the spec has a hole, so has the music
-  const hole = at('instant', 'hole'), split = at('instant', 'split'); pad(S.instant.start + 0.3, hole, [38, 50, 57], 0.03, 420); for (let t = at('instant', 'axis') + 0.2, i = 0; t < hole - 0.1; t += 1, i++) { tone(t, 0.02, i % 2 ? 1500 : 1900, 0.05, { at: 0.001 }); pluck(t, 50, 0.1, { stop: 0.4, dark: 0.3 }); }
-  for (let i = 0; i < 27; i++) pluck(split + 0.2 + (i % 11) * 0.05 + 0.3 * Math.floor(i / 11), i % 5 < 2 ? 69 : 70, 0.075, { bus: 'fx', pan: i % 5 < 2 ? -0.6 : 0.6 });          // eleven say A, sixteen say B flat
-  pad(split + 1.2, S.instant.end, [38, 50, 57, 58], 0.026, 460); bed('work', S.ask.start + 0.3, S.ask.end, { g: 0.82 }); bed('work', S.uc.start + 0.3, S.uc.end); const crash = at('adr', 'crash') + 2.2, fix = at('adr', 'fix');
-  bed('glad', S.adr.start + 0.3, crash); snap(crash, 0.55); tone(crash + 0.05, 0.5, 90, 0.1, { to: 36, at: 0.004 }); bed('glad', fix, S.adr.end);
+  const tick = (t, i, g = 1) => { tone(t, 0.02, i % 2 ? 1500 : 1900, 0.05 * g, { at: 0.001 }); pluck(t, 50, 0.1 * g, { stop: 0.4, dark: 0.3 }); }, hole = at('source', 'hole'), split = at('source', 'split');
+  pad(S.source.start + 0.3, hole, [38, 50, 57], 0.03, 420); for (let t = at('source', 'stop'), i = 0; t < hole - 0.1; t += 1, i++) tick(t, i);
+  dots(at('source', 's12') + 0.2, 0.05, same(12, 69), 0.075, { pan: -0.6 }); dots(at('source', 's15') + 0.2, 0.05, same(15, 70), 0.075, { pan: 0.6 });          // twelve say A, fifteen say B flat
+  pad(split + 1.2, S.source.end, [38, 50, 57, 58], 0.026, 460); bed('work', S.ask.start + 0.3, S.ask.end, { g: 0.82 }); bed('work', S.uc.start + 0.3, S.uc.end); const dead = at('adr', 'dead') + 0.1, jump = at('adr', 'jump');
+  for (let t = S.adr.start + 0.4, i = 0; t < dead - 0.2; t += 1, i++) tick(t, i); snap(dead, 0.5); tone(dead + 0.05, 0.5, 90, 0.1, { to: 36, at: 0.004 }); bed('glad', at('adr', 'wall'), S.adr.end); tick(jump, 0); tick(jump + 0.35, 1);          // the stopwatch ticks until it dies
   bed('glad', S.again.start + 0.3, S.again.end); dots(at('again', 'd1') + 0.75, 0.13, same(9, 69), 0.13); dots(at('again', 'd2') + 0.75, 0.13, same(9, 72), 0.13);                 // nine times the same answer is nine times the same note
   bed('day', S.file.start + 0.3, S.file.end); dots(at('file', 'names'), 0.133, [62, 65, 67, 69, 72, 74, 72, 69, 67, 69, 72, 74], 0.09); bed('work', S.run.start + 0.3, S.run.end - 0.4);
   const go = at('run', 'go'), red = at('run', 'red'), green = at('run', 'green'); for (let i = 0; i < 15; i++) click(go + 1.2 + (i * 1.1) / 15);
-  for (let i = 0; i < 21; i++) { const pan = (i % 7) / 6 - 0.5; pluck(red + 0.3 + i * 0.045, 41 + (i % 2), 0.17, { bus: 'fx', stop: 0.05, dark: 0.25, pan }); pluck(green + 0.2 + i * 0.04, [62, 65, 67, 69, 72][i % 5] + 12 * Math.floor(i / 5) - 5, 0.12, { bus: 'fx', pan }); }
+  for (let i = 0; i < 36; i++) { const pan = (i % 9) / 8 - 0.5; pluck(red + 0.3 + i * 0.03, 41 + (i % 2), 0.13, { bus: 'fx', stop: 0.05, dark: 0.25, pan }); if (i % 2 === 0) pluck(green + 0.2 + i * 0.03, [62, 65, 67, 69, 72][(i / 2) % 5] + 12 * Math.floor(i / 10) - 5, 0.12, { bus: 'fx', pan }); }
 
   // ---------------------------------------------------------------- noise: are we done? No. The channel gets into the music
   const no = at('shannon', 'no'), fig = at('shannon', 'fig'), proof = at('shannon', 'proof'); pluck(no, 38, 0.4, { bus: 'fx', dark: 0.3 }); bed('still', at('shannon', 'two'), S.shannon.end); hiss([[fig + 1, 0], [fig + 2.2, 0.03], [proof + 1.5, 0.03], [proof + 2.7, 0]], { f0: 1700, q: 0.5, seed: 41 });
@@ -78,10 +79,10 @@ export function score(tl) {
   hiss([[n1, 0], [n1 + 0.8, 0.028], [more + 0.4, 0.028], [more + 3.6, 0.085], [C.end - 0.6, 0.085], [C.end + 0.4, 0]], { f0: 1700, q: 0.5, seed: 42 });
   { const a = C.start + 0.3; for (let b = 0; a + b * BAR < C.end - 0.4; b++) { const c = GM[b % 4], t = a + b * BAR; pad(t, Math.min(C.end, t + BAR), c, 0.022, 600); for (let i = 0; i < 8; i++) { const q = t + i * E, wrong = q < n1 + 0.4 || (q > fixed + 0.3 && q < more + 1.2) ? 0 : q < fixed + 0.3 ? 0.3 : 0.75, m = c[[1, 3, 2, 3, 1, 3, 2, 3][i]]; if (q < C.end - 0.3) pluck(q, r() < wrong ? m + [-1, 1, 6, -6][Math.floor(r() * 4)] : m, 0.13, { pan: i % 2 ? 0.3 : -0.3 }); } } }
   { const [a, b, c] = ['l1', 'l2', 'l3'].map((l) => at('layers', l) + 0.3); bed('work', S.layers.start + 0.3, S.layers.end, { g: 0.82 }); hiss([[S.layers.start + 0.4, 0], [S.layers.start + 1.2, 0.06], [a, 0.06], [a + 0.8, 0.036], [b, 0.036], [b + 0.8, 0.016], [c, 0.016], [c + 0.8, 0]], { f0: 1700, q: 0.5, seed: 43 }); }            // every check takes some of it away
-  bed('few', S.found.start + 0.3, S.found.end); [[9, 'r1'], [9, 'r2'], [7, 'r3']].forEach(([n, k]) => dots(at('found', k) + 0.4, 0.085, same(n, 46).map((m, i) => m + (i % 3)), 0.12, { stop: 0.12, dark: 0.3 })); bed('still', S.wrong.start + 0.3, S.wrong.end);
+  bed('few', S.found.start + 0.3, S.found.end); [[8, 'r1'], [9, 'r2'], [5, 'r3']].forEach(([n, k]) => dots(at('found', k) + 0.4, 0.085, same(n, 46).map((m, i) => m + (i % 3)), 0.12, { stop: 0.12, dark: 0.3 })); const door = at('wrong', 'door'); bed('still', S.wrong.start + 0.3, door - 0.6); [0, 0.22, 0.44].forEach((d) => tone(door + 0.1 + d, 0.07, 170, 0.12, { to: 120, at: 0.002 })); bed('still', at('wrong', 'why'), S.wrong.end);          // somebody knocks
 
-  // ---------------------------------------------------------------- end: the button works, and the tune from the opening arrives
-  bed('glad', S.mail.start + 0.3, S.mail.end); knock(at('mail', 'btn') + 0.02, true); const sent = at('mail', 'mail'); hiss(shape(sent - 0.1, 0.55, (k) => 0.07 * Math.sin(Math.PI * k) ** 2), { f0: 700, f1: 3200, q: 1.1, seed: 7 }); pluck(sent + 0.45, 81, 0.14, { bus: 'fx' }); pluck(sent + 0.57, 86, 0.12, { bus: 'fx' });
+  // ---------------------------------------------------------------- end: the clock runs, and the tune from the opening arrives
+  bed('glad', S.purpose.start + 0.3, S.purpose.end); dots(at('purpose', 'six') + 0.55, 0.09, [45, 45, 45, 69, 69, 69, 72, 72, 72], 0.13); for (let t = at('purpose', 'clock') + 0.3, i = 0; i < 4; t += 1, i++) tick(t, i, 0.8);          // three overlook it, six hear it
   const down = at('close', 'k'), arrive = talk[talk.length - 1][1] + 0.55, again = arrive - 5 * BAR; surf(S.close.start, down + 1.4); bed('few', S.close.start + 0.3, down + 0.5); plunge(down, 0.8); bed('deep', down + 1.6, again); tune(again);
 
   // every other cue plucks the thread, in the chord of the moment

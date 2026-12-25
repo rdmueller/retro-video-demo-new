@@ -1,242 +1,247 @@
-This is worked outside-in: start at the use case, let the tests discover the roles it needs, then go one layer down to the mail adapter. I have not compiled or run the code.
+I worked outside-in: the StageClock tests came first, and the mocks in them revealed two roles, Display (told what to show) and Stopwatch (asked how much time has passed). I had no tools here, so none of this has been compiled or run; the red/green steps describe the intended order.
 
-DESIGN
+All files are in package stageclock.
 
-ChangeAbstract (use case) talks to three roles, which are mocked:
-- Talks: finds and saves talks
-- ChangeRequests: stores change requests
-- ProgramCommittee: is told about a change request
+STEP 1 - RED: starting the clock
 
-Talk, ChangeRequest and SubmissionDeadline are plain values, so the tests use real ones. Time comes from java.time.Clock, fixed in tests.
+The first test forces Display, Stopwatch and Signal into existence.
 
-STEP 1 - RED: before the deadline, save at once
+STEP 2 - RED: ticking, with the colour boundaries as examples
 
-    @ExtendWith(MockitoExtension.class)
-    class ChangeAbstractTest {
+Both steps end up in this test class:
 
-        static final Instant DEADLINE = Instant.parse("2027-03-01T00:00:00Z");
-        static final TalkId ID = new TalkId("talk-1");
-        static final Talk TALK = new Talk(ID, "Mocks and Roles", "old abstract");
+    // src/test/java/stageclock/StageClockTest.java
+    package stageclock;
 
-        @Mock Talks talks;
-        @Mock ChangeRequests changeRequests;
-        @Mock ProgramCommittee programCommittee;
+    import static org.mockito.Mockito.inOrder;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.verifyNoMoreInteractions;
+    import static org.mockito.Mockito.when;
 
-        @Test
-        void savesTheNewAbstractAtOnceBeforeTheDeadline() {
-            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
-
-            changeAbstractAt(DEADLINE.minusSeconds(1)).change(ID, "new abstract");
-
-            verify(talks).save(new Talk(ID, "Mocks and Roles", "new abstract"));
-            verifyNoInteractions(changeRequests, programCommittee);
-        }
-
-        private ChangeAbstract changeAbstractAt(Instant now) {
-            return new ChangeAbstract(talks, changeRequests, programCommittee,
-                    new SubmissionDeadline(DEADLINE), Clock.fixed(now, ZoneOffset.UTC));
-        }
-    }
-
-It does not compile yet; the test has dictated these types:
-
-    record TalkId(String value) {}
-
-    record Talk(TalkId id, String title, String abstractText) {
-        Talk withAbstract(String newAbstract) {
-            return new Talk(id, title, newAbstract);
-        }
-    }
-
-    interface Talks {
-        Optional<Talk> findById(TalkId id);
-        void save(Talk talk);
-    }
-
-    interface ChangeRequests {
-        void add(ChangeRequest request);
-    }
-
-    interface ProgramCommittee {
-        void notifyOf(ChangeRequest request);
-    }
-
-    record ChangeRequest(TalkId talkId, String proposedAbstract, Instant requestedAt) {}
-
-    record SubmissionDeadline(Instant endsAt) {}
-
-GREEN, the minimum in ChangeAbstract (constructor omitted here):
-
-    void change(TalkId id, String newAbstract) {
-        Talk talk = talks.findById(id).orElseThrow();
-        talks.save(talk.withAbstract(newAbstract));
-    }
-
-STEP 2 - RED: from the deadline on, store a request and notify
-
-    @Test
-    void storesAChangeRequestAndThenNotifiesTheCommitteeAfterTheDeadline() {
-        Instant now = DEADLINE.plusSeconds(1);
-        when(talks.findById(ID)).thenReturn(Optional.of(TALK));
-
-        changeAbstractAt(now).change(ID, "new abstract");
-
-        ChangeRequest expected = new ChangeRequest(ID, "new abstract", now);
-        InOrder inOrder = inOrder(changeRequests, programCommittee);
-        inOrder.verify(changeRequests).add(expected);
-        inOrder.verify(programCommittee).notifyOf(expected);
-        verify(talks, never()).save(any());
-    }
-
-The order is part of the contract: the committee must never get mail about a request that was not stored.
-
-The boundary belongs to the value object, so it gets its own test:
-
-    class SubmissionDeadlineTest {
-        final Instant end = Instant.parse("2027-03-01T00:00:00Z");
-        final SubmissionDeadline deadline = new SubmissionDeadline(end);
-
-        @Test void isOpenJustBeforeTheEnd() {
-            assertFalse(deadline.hasPassedAt(end.minusNanos(1)));
-        }
-
-        @Test void hasPassedExactlyAtTheEnd() {
-            assertTrue(deadline.hasPassedAt(end));
-        }
-    }
-
-GREEN:
-
-    record SubmissionDeadline(Instant endsAt) {
-        boolean hasPassedAt(Instant now) {
-            return !now.isBefore(endsAt);
-        }
-    }
-
-STEP 3 - RED: unknown talk
-
-    @Test
-    void rejectsAnUnknownTalk() {
-        when(talks.findById(ID)).thenReturn(Optional.empty());
-
-        assertThrows(UnknownTalkException.class,
-                () -> changeAbstractAt(DEADLINE.plusSeconds(1)).change(ID, "new abstract"));
-
-        verify(talks, never()).save(any());
-        verifyNoInteractions(changeRequests, programCommittee);
-    }
-
-GREEN and REFACTOR, the final use case:
-
-    class UnknownTalkException extends RuntimeException {
-        UnknownTalkException(TalkId id) {
-            super("Unknown talk: " + id.value());
-        }
-    }
-
-    class ChangeAbstract {
-        private final Talks talks;
-        private final ChangeRequests changeRequests;
-        private final ProgramCommittee programCommittee;
-        private final SubmissionDeadline deadline;
-        private final Clock clock;
-
-        ChangeAbstract(Talks talks, ChangeRequests changeRequests,
-                       ProgramCommittee programCommittee,
-                       SubmissionDeadline deadline, Clock clock) {
-            this.talks = talks;
-            this.changeRequests = changeRequests;
-            this.programCommittee = programCommittee;
-            this.deadline = deadline;
-            this.clock = clock;
-        }
-
-        void change(TalkId id, String newAbstract) {
-            Talk talk = talks.findById(id)
-                    .orElseThrow(() -> new UnknownTalkException(id));
-            Instant now = clock.instant();
-
-            if (deadline.hasPassedAt(now)) {
-                requestChange(new ChangeRequest(id, newAbstract, now));
-            } else {
-                talks.save(talk.withAbstract(newAbstract));
-            }
-        }
-
-        private void requestChange(ChangeRequest request) {
-            changeRequests.add(request);
-            programCommittee.notifyOf(request);
-        }
-    }
-
-STEP 4 - One layer down: the committee is notified by mail
-
-RED. The adapter needs a new role, Mailer:
-
-    @ExtendWith(MockitoExtension.class)
-    class MailingProgramCommitteeTest {
-        @Mock Mailer mailer;
-
-        @Test
-        void mailsTheChangeRequestToTheCommittee() {
-            var committee = new MailingProgramCommittee(mailer, "pc@conference.example");
-
-            committee.notifyOf(new ChangeRequest(new TalkId("talk-1"), "new abstract",
-                    Instant.parse("2027-03-02T10:00:00Z")));
-
-            verify(mailer).send(new Mail(
-                    "pc@conference.example",
-                    "Change request for talk talk-1",
-                    "Requested at 2027-03-02T10:00:00Z\n\nProposed abstract:\nnew abstract"));
-        }
-    }
-
-GREEN:
-
-    record Mail(String to, String subject, String body) {}
-
-    interface Mailer {
-        void send(Mail mail);
-    }
-
-    class MailingProgramCommittee implements ProgramCommittee {
-        private final Mailer mailer;
-        private final String address;
-
-        MailingProgramCommittee(Mailer mailer, String address) {
-            this.mailer = mailer;
-            this.address = address;
-        }
-
-        @Override
-        public void notifyOf(ChangeRequest request) {
-            mailer.send(new Mail(
-                    address,
-                    "Change request for talk " + request.talkId().value(),
-                    "Requested at " + request.requestedAt()
-                            + "\n\nProposed abstract:\n" + request.proposedAbstract()));
-        }
-    }
-
-IMPORTS FOR THE TESTS
-
-    import static org.junit.jupiter.api.Assertions.*;
-    import static org.mockito.ArgumentMatchers.any;
-    import static org.mockito.Mockito.*;
-    import java.time.*;
-    import java.util.Optional;
+    import java.time.Duration;
+    import org.junit.jupiter.api.BeforeEach;
     import org.junit.jupiter.api.Test;
     import org.junit.jupiter.api.extension.ExtendWith;
-    import org.mockito.InOrder;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
     import org.mockito.Mock;
     import org.mockito.junit.jupiter.MockitoExtension;
 
-WHAT IS LEFT
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
 
-The implementations of Talks, ChangeRequests and Mailer (database, SMTP) are still missing. Test those with integration tests against the real technology rather than by mocking JDBC or Jakarta Mail. One end-to-end test should then check the wiring, which mocks cannot do.
+        @Mock Stopwatch stopwatch;
+        @Mock Display display;
 
-PLEASE CONFIRM
+        StageClock clock;
 
-1. Exactly at the deadline counts as after it. I took "before the deadline" literally.
-2. Nothing checks that the caller is the talk's speaker. If the calling layer does not do this, the use case needs a speaker id and one more test.
-3. If the mail fails, the exception reaches the caller although the request is already stored, unless a surrounding transaction rolls it back. If mail must not block the speaker, use an outbox behind ProgramCommittee; the use case stays unchanged.
+        @BeforeEach
+        void createClock() {
+            clock = new StageClock(stopwatch, display);
+        }
+
+        @Test
+        void startsTheStopwatchAndShowsTheFullTalkTimeInGreen() {
+            when(stopwatch.elapsed()).thenReturn(Duration.ZERO);
+
+            clock.start();
+
+            var order = inOrder(stopwatch, display);
+            order.verify(stopwatch).start();
+            order.verify(display).show(Duration.ofMinutes(45), Signal.GREEN);
+        }
+
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT10M,        PT35M,      GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,       YELLOW",
+            "PT44M59.999S, PT0.001S,   YELLOW",
+            "PT45M,        PT0S,       RED",
+            "PT50M,        PT0S,       RED"
+        })
+        void showsTimeLeftAndSignalOnEachTick(
+                Duration elapsed, Duration left, Signal signal) {
+            when(stopwatch.elapsed()).thenReturn(elapsed);
+
+            clock.tick();
+
+            verify(display).show(left, signal);
+            verifyNoMoreInteractions(display);
+        }
+    }
+
+GREEN:
+
+    // src/main/java/stageclock/Signal.java
+    package stageclock;
+
+    public enum Signal { GREEN, YELLOW, RED }
+
+    // src/main/java/stageclock/Display.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public interface Display {
+        void show(Duration timeLeft, Signal signal);
+    }
+
+    // src/main/java/stageclock/Stopwatch.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public interface Stopwatch {
+        void start();
+
+        /** Time since start; zero if not started. */
+        Duration elapsed();
+    }
+
+    // src/main/java/stageclock/StageClock.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public final class StageClock {
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+        private final Stopwatch stopwatch;
+        private final Display display;
+
+        public StageClock(Stopwatch stopwatch, Display display) {
+            this.stopwatch = stopwatch;
+            this.display = display;
+        }
+
+        public void start() {
+            stopwatch.start();
+            tick();
+        }
+
+        public void tick() {
+            var left = timeLeft();
+            display.show(left, signalFor(left));
+        }
+
+        private Duration timeLeft() {
+            var left = TALK_LENGTH.minus(stopwatch.elapsed());
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        private static Signal signalFor(Duration left) {
+            if (left.isZero()) return Signal.RED;
+            if (left.compareTo(WARNING_TIME) <= 0) return Signal.YELLOW;
+            return Signal.GREEN;
+        }
+    }
+
+STEP 3 - one level in: the real Stopwatch
+
+This is the edge of the system, so there is nothing left to mock. The test controls a plain time value instead.
+
+RED:
+
+    // src/test/java/stageclock/NanoStopwatchTest.java
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    import java.time.Duration;
+    import org.junit.jupiter.api.Test;
+
+    class NanoStopwatchTest {
+
+        private long now = -500; // nanoTime may be negative
+        private final Stopwatch stopwatch = new NanoStopwatch(() -> now);
+
+        @Test
+        void hasNoElapsedTimeBeforeStart() {
+            assertEquals(Duration.ZERO, stopwatch.elapsed());
+        }
+
+        @Test
+        void measuresTimeSinceStart() {
+            stopwatch.start();
+            advance(Duration.ofMinutes(3));
+
+            assertEquals(Duration.ofMinutes(3), stopwatch.elapsed());
+        }
+
+        @Test
+        void startingAgainBeginsFromZero() {
+            stopwatch.start();
+            advance(Duration.ofMinutes(3));
+            stopwatch.start();
+            advance(Duration.ofSeconds(1));
+
+            assertEquals(Duration.ofSeconds(1), stopwatch.elapsed());
+        }
+
+        private void advance(Duration duration) {
+            now += duration.toNanos();
+        }
+    }
+
+GREEN:
+
+    // src/main/java/stageclock/NanoStopwatch.java
+    package stageclock;
+
+    import java.time.Duration;
+    import java.util.function.LongSupplier;
+
+    public final class NanoStopwatch implements Stopwatch {
+
+        private final LongSupplier nanoTime;
+        private boolean started;
+        private long startedAt;
+
+        public NanoStopwatch() {
+            this(System::nanoTime);
+        }
+
+        NanoStopwatch(LongSupplier nanoTime) {
+            this.nanoTime = nanoTime;
+        }
+
+        @Override
+        public void start() {
+            startedAt = nanoTime.getAsLong();
+            started = true;
+        }
+
+        @Override
+        public Duration elapsed() {
+            return started
+                ? Duration.ofNanos(nanoTime.getAsLong() - startedAt)
+                : Duration.ZERO;
+        }
+    }
+
+It uses System.nanoTime rather than the wall clock, so a system time correction during the talk cannot shift the countdown.
+
+WIRING
+
+Whoever builds the display implements Display and calls tick() regularly, for example:
+
+    var clock = new StageClock(new NanoStopwatch(), myDisplay);
+    var scheduler = Executors.newSingleThreadScheduledExecutor();
+    clock.start();
+    scheduler.scheduleAtFixedRate(clock::tick, 200, 200, TimeUnit.MILLISECONDS);
+
+The classes are not synchronized, so call start() before scheduling, as above, or run any restart on the scheduler thread. The scheduler must be shut down at the end. If the display is a GUI, show() must hand over to the UI thread.
+
+DECISIONS THE SPEC LEFT OPEN
+
+- Exactly 5:00 left is already yellow, and exactly 0:00 is red.
+- After the end, the clock stays at 0:00 in red. If the speaker should see overtime, drop the clamp in timeLeft() and make the red check "zero or negative".
+- Calling start() again restarts the talk. There is no pause.
+- The display receives the precise Duration, so rounding to seconds is up to it. Rounding up is the better fit: 5:00 and 0:00 then appear exactly when the colour changes.
+
+DEPENDENCIES
+
+org.junit.jupiter:junit-jupiter (includes the parameterized tests) and org.mockito:mockito-junit-jupiter (provides MockitoExtension; mockito-core alone does not).

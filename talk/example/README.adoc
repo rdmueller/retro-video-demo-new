@@ -1,20 +1,41 @@
-= Call for Papers
+= Stage Clock
 
-Try UC-1 with the demo data. The demo tokens are public: never use them for real.
+Shows a speaker how much of a 45-minute talk is left. See the link:docs/spec.adoc[specification].
 
-[source,sh]
+== Run
+
+You need Java 21. The Gradle wrapper in the project downloads the right Gradle and the libraries when first used, so run `./gradlew test` once on the stage computer while it is online. Always launch from the project directory: the saved start is in `data/` below it. On Windows, type `.\gradlew.bat` instead of `./gradlew`.
+
+[source,shell]
 ----
-cp -r sample-data data    # the server changes these files
-gradle run                # listens on 127.0.0.1:8080
-
-curl -i -X PUT http://127.0.0.1:8080/talks/t1/abstract \
-     -H 'Authorization: Bearer demo-ada-token' \
-     --data-binary 'How we really test.'
+./gradlew test   # automated tests, no display needed
+./gradlew run    # the clock
 ----
 
-To see a late change, set `deadline` in `data/conference.properties` to a past time and restart.
-The mail appears in `outbox/`.
+[cols="1,3",options="header"]
+|===
+| Key | Effect
+| `Space` | Start the talk
+| Hold `R` for two seconds | Reset
+| Hold `Esc` for two seconds | Quit and forget the start
+| `Alt+F4` | Quit and keep the start: the next launch goes on with the talk
+|===
 
-Arguments: `gradle run --args="<data directory> <outbox directory> <port>"`.
+== Manual Check
 
-Do not edit files in `data/` while the server is running: it does not lock them against other programs.
+The automated tests run without a display. They check how the window is set up, but not what the operating system does with it. Do this check on the stage computer with the external monitor connected, before the first talk and after any change to the computer or to `ClockWindow`.
+
+Set the laptop's own screen as the main display and switch off screen saver and sleep mode.
+
+[cols="1,3,3,1",options="header"]
+|===
+| Rule | Do | Expect | OK?
+| BR-14 | Run `./gradlew run`. | The clock fills the external monitor, with no title bar or task bar over it. |
+| BR-2 | Press `Space` without clicking anywhere first. | The clock counts down. |
+| BR-14 | Click on the laptop screen. | The clock stays visible on the external monitor. |
+| BR-19 | Click on the clock. Hold `Esc`, and within two seconds switch to another window with the mouse or `Alt+Tab`. | The clock does not quit. |
+| BR-22 | Run `./gradlew run` in a second terminal. | It fails with "The stage clock is already running." The first clock goes on. |
+| BR-20 | Click on the clock and press `Alt+F4`. | The clock quits. |
+| BR-11 | Run `./gradlew run` again. | The talk goes on with the time it would have shown without the interruption. |
+| BR-9 | Hold `Esc` for two seconds, then run `./gradlew run`. | The clock quits, and afterwards shows `45:00`, ready. |
+|===
