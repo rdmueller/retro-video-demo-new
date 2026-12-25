@@ -2,65 +2,70 @@
 export const TIMING = {
  "de": {
   "open": {
-   "dur": 45.711,
-   "lufs": -20.9,
+   "dur": 48.014,
+   "lufs": -20.8,
    "segs": [
     [
      0,
-     4.945,
+     5.025,
      0
     ],
     [
-     4.945,
-     9.275,
-     5.445
+     5.025,
+     9.515,
+     5.525
     ],
     [
-     9.275,
-     11.885,
-     10.275
+     9.515,
+     12.115,
+     10.515
     ],
     [
-     11.885,
-     14.2,
-     13.615
+     12.115,
+     14.435,
+     13.845
     ],
     [
-     14.2,
-     15.765,
-     16.505
+     14.435,
+     15.96,
+     16.74
     ],
     [
-     15.765,
-     20.915,
-     20.165
+     15.96,
+     19.315,
+     20.36
     ],
     [
-     20.915,
-     28.595,
-     25.815
+     19.315,
+     22.715,
+     24.245
     ],
     [
-     28.595,
-     34.29,
-     33.995
+     22.715,
+     30.27,
+     28.09
     ],
     [
-     34.29,
-     39.811,
-     40.19
+     30.27,
+     36.21,
+     36.145
+    ],
+    [
+     36.21,
+     41.639,
+     42.585
     ]
    ],
    "marks": {
-    "no": 5.7,
-    "cut": 8.58,
-    "thanks": 13.81,
-    "over": 16.625,
-    "but": 20.64,
-    "jl": 26.1,
-    "jc": 30.98,
-    "dead1": 34.36,
-    "dead2": 40.46
+    "no": 5.86,
+    "cut": 8.82,
+    "thanks": 14.05,
+    "over": 16.865,
+    "but": 24.53,
+    "jl": 28.335,
+    "jc": 33.175,
+    "dead1": 36.595,
+    "dead2": 42.855
    },
    "subs": [
     {
@@ -69,43 +74,48 @@ export const TIMING = {
      "text": "Willkommen zu meinem Vortrag über Spec-Driven Development mit semantischen Ankern."
     },
     {
-     "t0": 5.7,
-     "t1": 9.53,
+     "t0": 5.86,
+     "t1": 9.77,
      "text": "Die Kernhypothese, die ich eigentlich bringen wollte, macht keinen Sinn mehr."
     },
     {
-     "t0": 10.52,
-     "t1": 12.87,
+     "t0": 10.76,
+     "t1": 13.11,
      "text": "Für so etwas braucht man keine Frameworks mehr."
     },
     {
-     "t0": 13.81,
-     "t1": 15.92,
+     "t0": 14.05,
+     "t1": 16.04,
      "text": "Somit danke für eure Aufmerksamkeit."
     },
     {
-     "t0": 16.625,
-     "t1": 18.055,
+     "t0": 16.865,
+     "t1": 17.815,
      "text": "Das war der Vortrag."
     },
     {
-     "t0": 20.64,
-     "t1": 25.31,
-     "text": "Das Problem ist nur: So einen Vortrag reicht man Monate vorher ein."
+     "t0": 20.88,
+     "t1": 23.43,
+     "text": "Warum gibt es den Vortrag trotzdem im Programm?"
     },
     {
-     "t0": 26.1,
-     "t1": 33.21,
+     "t0": 24.53,
+     "t1": 27.48,
+     "text": "Weil man so einen Vortrag Monate vorher einreicht."
+    },
+    {
+     "t0": 28.335,
+     "t1": 35.365,
      "text": "Bei der JavaLand liegen 169 Tage zwischen Einreichschluss und Bühne, bei der JCON 181."
     },
     {
-     "t0": 34.36,
-     "t1": 39.47,
+     "t0": 36.595,
+     "t1": 41.865,
      "text": "Im Juni las man: Spec-Driven Development ist tot, es lebe der Plan Mode."
     },
     {
-     "t0": 40.46,
-     "t1": 45.65,
+     "t0": 42.855,
+     "t1": 47.965,
      "text": "Im September, zehn Tage nach dem Einreichschluss, war dann auch der Plan Mode tot."
     }
    ]
@@ -2231,65 +2241,70 @@ export const TIMING = {
  },
  "en": {
   "open": {
-   "dur": 41.256,
-   "lufs": -22.2,
+   "dur": 43.324,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     4.21,
+     4.2,
      0
     ],
     [
-     4.21,
-     7.73,
-     4.71
+     4.2,
+     7.835,
+     4.7
     ],
     [
-     7.73,
-     9.96,
-     8.73
+     7.835,
+     10.06,
+     8.835
     ],
     [
-     9.96,
-     11.875,
-     11.68
+     10.06,
+     11.895,
+     11.78
     ],
     [
-     11.875,
-     13.285,
-     14.15
+     11.895,
+     13.235,
+     14.17
     ],
     [
-     13.285,
-     18.01,
-     17.645
+     13.235,
+     16.38,
+     17.595
     ],
     [
-     18.01,
-     25.495,
-     22.87
+     16.38,
+     19.93,
+     21.25
     ],
     [
-     25.495,
-     30.86,
-     30.855
+     19.93,
+     26.945,
+     25.265
     ],
     [
-     30.86,
-     35.396,
-     36.72
+     26.945,
+     32.17,
+     32.78
+    ],
+    [
+     32.17,
+     36.989,
+     38.505
     ]
    ],
    "marks": {
     "no": 4.98,
     "cut": 6.9,
-    "thanks": 11.96,
-    "over": 14.355,
-    "but": 18.12,
-    "jl": 23.1,
-    "jc": 28.06,
-    "dead1": 31.2,
-    "dead2": 36.98
+    "thanks": 12.16,
+    "over": 14.395,
+    "but": 21.67,
+    "jl": 25.362,
+    "jc": 30.162,
+    "dead1": 33.115,
+    "dead2": 38.815
    },
    "subs": [
     {
@@ -2299,42 +2314,47 @@ export const TIMING = {
     },
     {
      "t0": 4.98,
-     "t1": 8.21,
+     "t1": 8.99,
      "text": "The core thesis I was going to present no longer makes sense."
     },
     {
-     "t0": 8.92,
-     "t1": 10.75,
+     "t0": 9.04,
+     "t1": 11.95,
      "text": "You don't need a framework for that any more."
     },
     {
-     "t0": 11.96,
-     "t1": 13.59,
+     "t0": 12.16,
+     "t1": 14.345,
      "text": "So thank you for your attention."
     },
     {
-     "t0": 14.355,
-     "t1": 15.545,
+     "t0": 14.395,
+     "t1": 18.03,
      "text": "That was the talk."
     },
     {
      "t0": 18.12,
-     "t1": 22.35,
-     "text": "The only trouble is: you submit a talk like this months in advance."
+     "t1": 21.5,
+     "text": "So why is this talk still on the programme?"
     },
     {
-     "t0": 23.1,
-     "t1": 30.87,
+     "t0": 21.67,
+     "t1": 25.298,
+     "text": "Because you submit a talk like this months in advance."
+    },
+    {
+     "t0": 25.362,
+     "t1": 33.025,
      "text": "At JavaLand, 169 days lie between the deadline and the stage, at JCON 181."
     },
     {
-     "t0": 31.2,
-     "t1": 35.99,
+     "t0": 33.115,
+     "t1": 38.725,
      "text": "In June we read: spec-driven development is dead, long live plan mode."
     },
     {
-     "t0": 36.98,
-     "t1": 41.21,
+     "t0": 38.815,
+     "t1": 43.285,
      "text": "In September, ten days after the deadline, plan mode was dead as well."
     }
    ]
