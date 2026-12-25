@@ -1,6 +1,6 @@
 # Films computed in the browser
 
-Six films that render live in the browser. No video files: every picture is computed by code while you watch.
+Seven films that render live in the browser. No video files: every picture is computed by code while you watch.
 
 **▶ Watch them: https://rdmueller.github.io/retro-video-demo-new/**
 
@@ -12,9 +12,11 @@ Six films that render live in the browser. No video files: every picture is comp
 | [`nextpoint/` — NEXT POINT WINS](https://rdmueller.github.io/retro-video-demo-new/nextpoint/) | Claude Opus 5.6 | The same prompt, a fourth take, this time a story: a father, a daughter and one match that takes fifty years. Every era looks the way it did then. |
 | [`lies/` — TEN BEAUTIFUL LIES](https://rdmueller.github.io/retro-video-demo-new/lies/) | Claude Opus 5.6 | The same prompt, a fifth take, narrated in English and German: ten classics everybody knows, and the tricks with which each of them fools your eye. 17 minutes. |
 | [`beam/` — ONE LINE AT A TIME](https://rdmueller.github.io/retro-video-demo-new/beam/) | Claude Fable 5.2 | A narrated explainer (English and German): how an Atari 2600 paints a picture without a frame buffer, and why its pixels are wide and thin. |
+| [`talk/` — FROM SPEC TO FEATURE](https://rdmueller.github.io/retro-video-demo-new/talk/) | Claude Opus 5.6 | A conference talk (German and English) as a narrated film, and as a stage that waits for the speaker's click: spec-driven agentic coding with semantic anchors. |
 
 The first five films answer one prompt: show, in one clean transition from the first Pong to today's open-world games, how video games evolved.
 The sixth answers a second prompt: explain how an Atari 2600 builds a picture without a graphics card.
+The seventh answers a third: prepare two talks, for JavaLand and JCON, as a film.
 
 ## TEN BEAUTIFUL LIES — how ten classics fool your eye
 
@@ -176,6 +178,55 @@ ELEVENLABS_API_KEY=... node beam/tools/narrate.mjs --verify
 
 Only changed takes are synthesised again. `--verify` transcribes each new take and compares it with the script.
 
+## FROM SPEC TO FEATURE — a talk as a film and as a stage
+
+Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) and JCON Europe (29 April 2027). A talk about AI is submitted half a year before it is given, so this one is built on what does not age: names of methods, written decisions, error correction. One small feature runs through it: change your abstract after the deadline.
+
+One page, two ways to use it:
+
+- **Film.** Twelve minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker.
+- **Stage.** The same scenes, but each one waits for a click and the speaker talks. `?stage=javaland` has 28 scenes and a plan of 88 minutes, `?stage=jcon` has 23 and a plan of 40; five scenes run only at JavaLand. The minutes in the notes are a plan, not a rehearsal.
+
+| Key on stage | Action |
+|--------------|--------|
+| `→` / `←`, `Space`, page keys of a presenter | Next / previous step |
+| `N` / `P` | Speaker notes in the page / in a window of their own, with plan and clock |
+| `O` | Overview, click a scene to jump there |
+| `V` | The machine speaks this scene |
+| `B` / `T` / `F` / `L` | Black / sound of the clicks / fullscreen / language |
+
+Circles are handles: drag them to move the deadline, the noise, the initial error or the size of the task.
+
+**Without a network:** [`talk/offline.html`](https://rdmueller.github.io/retro-video-demo-new/talk/offline.html) is the whole talk in one file of 28 MB. The deployment builds it; `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
+
+### What is real
+
+- **The measurement.** Three models, four prompts, three runs each. All 36 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`.
+- **The example.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADR, code, 119 tests and the records of three reviews. The film quotes from these files.
+- **The sources.** [Sources and raw data](https://rdmueller.github.io/retro-video-demo-new/talk/sources.html) lists them statement by statement and says what the film simplifies. [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) has the project file, the prompts and the anchors.
+
+### How it is made
+
+Every scene is a function of the seconds since each of its cues. In the film the narration fires the cues, on stage the click does, so there is one set of scenes and both can run backwards. The red thread is one line of 200 points that every scene only bends into shape.
+
+```
+talk/js/script.js           narration in two languages, with cues
+talk/js/scenes/             the scenes; deep.js holds those that only JavaLand sees
+talk/js/notes.js            speaker notes and minutes
+talk/js/sets.js             which scenes each stage shows
+talk/js/engine.js           scenes, transitions, handles
+talk/js/thread.js           the red thread
+talk/js/world.js            boats, sea and anchors (three.js)
+talk/js/data.js             what the film quotes from the example and the measurement
+talk/tools/bundle.mjs       writes the one-file version
+```
+
+To change the narration, edit `talk/js/script.js` and run the tool with your own key:
+
+```bash
+ELEVENLABS_API_KEY=... node beam/tools/narrate.mjs --film talk --verify
+```
+
 ## PLAYER ONE — a dot grows up
 
 The film follows a single protagonist through fifty years of technology:
@@ -224,11 +275,11 @@ fable/js/audio/             synthesizer, score, audio engine
 | `N` / `P` | Next / previous era |
 | `F` | Fullscreen |
 | `M` | Mute |
-| `L` / `C` | The two narrated films: switch language / subtitles |
+| `L` / `C` | The three narrated films: switch language / subtitles |
 
 ## Run it locally
 
-The site is static and has no build step:
+The site is static and has no build step; only the one-file version of the talk is written at deployment:
 
 ```bash
 python3 -m http.server 8000
@@ -244,4 +295,5 @@ Everything is original and procedural: no sprites, models, textures, fonts or sa
 - The first film loads fonts from Google Fonts. The other films have no external requests.
 - NEXT POINT WINS uses [Newsreader](https://github.com/productiontype/Newsreader) (SIL Open Font License, see `nextpoint/fonts/LICENSE`).
 - TEN BEAUTIFUL LIES uses [Big Shoulders](https://github.com/xotypeco/big_shoulders) (SIL Open Font License, see `lies/fonts/LICENSE`). Its narration was synthesised with [ElevenLabs](https://elevenlabs.io/).
+- FROM SPEC TO FEATURE uses [Atkinson Hyperlegible Next and Mono](https://github.com/googlefonts/atkinson-hyperlegible-next) (SIL Open Font License, see `talk/fonts/LICENSE`). Its narration is a cloned voice, used with the speaker's consent and synthesised with [ElevenLabs](https://elevenlabs.io/).
 - TEN BEAUTIFUL LIES, NEXT POINT WINS, RESOLUTION and the explainer use [IBM Plex](https://github.com/IBM/plex) (SIL Open Font License, see `beam/fonts/LICENSE`). The explainer's narration was synthesised with [ElevenLabs](https://elevenlabs.io/). Its programs are original, including the maze game's layout and figures and the 48-pixel boat; Pac-Man is named in the film only as the well-known game that used the same two techniques; "Atari" and "Atari 2600" are trademarks of their owner and are used here to describe the machine.
