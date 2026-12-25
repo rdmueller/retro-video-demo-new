@@ -184,7 +184,7 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 
 One page, two ways to use it:
 
-- **Film.** Thirteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker.
+- **Film.** Thirteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
 - **Stage.** The same scenes, but each one waits for a click and the speaker talks. The long version (`?stage=long`, for JavaLand) has 28 scenes and a plan of 88 minutes, the short one (`?stage=short`, for JCON) has 23 and a plan of 40. `&lang=en` starts in English. The minutes in the notes are a plan, not a rehearsal.
 
 | Key on stage | Action |
@@ -209,6 +209,8 @@ Circles are handles: drag them to move the deadline, the noise, the initial erro
 
 Every scene is a function of the seconds since each of its cues. In the film the narration fires the cues, on stage the click does, so there is one set of scenes and both can run backwards. The red thread is one line of 200 points that every scene only bends into shape.
 
+The music is computed in the browser, from the same cues. Its tune breaks off when the opening title is struck out, and only reaches its last chord with the last words of the film. Where the spec has a hole, so has the music; where the channel is noisy, notes come out wrong. A sound is only there when something in the picture moves, and the music stays 15 dB or more below the voice. The stage has no music.
+
 ```
 talk/js/script.js           narration in two languages, with cues
 talk/js/scenes/             the scenes; deep.js holds those that only the stage shows
@@ -217,6 +219,8 @@ talk/js/sets.js             which scenes each stage shows
 talk/js/engine.js           scenes, transitions, handles
 talk/js/thread.js           the red thread
 talk/js/world.js            boats, sea and anchors (three.js)
+talk/js/score.js            music and sounds of the film
+talk/js/sound.js            plays narration and score
 talk/js/data.js             what the film quotes from the example and the measurement
 talk/js/bundle.js           packs the talk into one file, in the browser and in Node
 ```

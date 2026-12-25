@@ -27,7 +27,7 @@ const endState = (id, T) => new State(Object.fromEntries([['0', 0], ...cuesOf(id
 const film = {
   t: 0, playing: false, t0: 0,
   now() { return this.playing ? this.t + (sound.time() - this.t0) : this.t; },
-  play() { if (this.playing) return; stage.user = {}; if (this.t >= TL[lang].duration - 0.05) this.t = 0; this.t0 = sound.time(); this.playing = true; sound.play(TL[lang], this.t); ui(); },
+  play() { if (this.playing) return; stage.user = {}; if (this.t >= TL[lang].duration - 0.05) this.t = 0; this.t0 = sound.time(); this.playing = true; sound.play(TL[lang], this.t, Infinity, true); ui(); },
   pause() { if (!this.playing) return; this.t = this.now(); this.playing = false; sound.stop(); ui(); },
   seek(t) { const p = this.playing; this.pause(); this.t = clamp(t, 0, TL[lang].duration - 0.01); stage.user = {}; if (p) this.play(); stage.dirty = true; },
 };
@@ -87,7 +87,7 @@ function home() { film.pause(); sound.stop(); live.speak = null; mode = 'boot'; 
 async function switchLang() {
   const was = film.playing, t = film.now(); film.pause(); const from = TL[lang]; lang = lang === 'de' ? 'en' : 'de'; film.t = translate(t, from, TL[lang]); stage.setLang(lang); if (mode === 'boot') boot(); marks(); ui(); if (mode === 'stage') tell(); await sound.load(TL[lang], lang).catch(() => {}); if (mode === 'boot') boot(); if (was) film.play();
 }
-function ui() { $('play').textContent = film.playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', film.playing ? 'Pause' : 'Play'); $('lang').textContent = lang === 'de' ? 'EN' : 'DE'; $('cc').classList.toggle('off', !subsOn); $('mute').classList.toggle('off', sound.muted); }
+function ui() { $('play').textContent = film.playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', film.playing ? 'Pause' : 'Play'); $('lang').textContent = lang === 'de' ? 'EN' : 'DE'; $('cc').classList.toggle('off', !subsOn); $('mute').classList.toggle('off', sound.muted); $('band').classList.toggle('off', !sound.withBand); for (const [id, de, en] of [['mute', 'Ton (M)', 'Sound (M)'], ['band', 'Musik und Geräusche (T)', 'Music and sounds (T)']]) { $(id).title = lang === 'de' ? de : en; $(id).setAttribute('aria-label', $(id).title); } }
 function marks() { const tl = TL[lang]; $('marks').innerHTML = tl.chapters.slice(1).map((c) => `<i style="left:${(c.t / tl.duration) * 100}%"></i>`).join(''); }
 const titleOf = (id) => (SCENES[id]?.title || SCRIPT.find((s) => s.id === id)?.title || {})[lang] || id;
 
@@ -111,16 +111,16 @@ function keys(e) {
   if (e.ctrlKey || e.metaKey || e.altKey || mode === 'boot') return; const c = e.code, full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
   if (c === 'KeyF') return full(); if (c === 'KeyL') return switchLang();
   if (mode === 'film') {
-    if (c === 'Space' || c === 'KeyK') { e.preventDefault(); film.playing ? film.pause() : film.play(); } else if (c === 'ArrowRight') film.seek(film.now() + 5); else if (c === 'ArrowLeft') film.seek(film.now() - 5); else if (c === 'KeyC') cc(); else if (c === 'KeyM') mute(); else if (c === 'Escape' && !document.fullscreenElement) home();
+    if (c === 'Space' || c === 'KeyK') { e.preventDefault(); film.playing ? film.pause() : film.play(); } else if (c === 'ArrowRight') film.seek(film.now() + 5); else if (c === 'ArrowLeft') film.seek(film.now() - 5); else if (c === 'KeyC') cc(); else if (c === 'KeyM') mute(); else if (c === 'KeyT') band(); else if (c === 'Escape' && !document.fullscreenElement) home();
     else if (c === 'PageDown' || c === 'KeyN') { const s = TL[lang].scenes.find((x) => x.start > film.now() + 0.3); if (s) film.seek(s.start); } else if (c === 'PageUp' || c === 'KeyP') { const s = TL[lang].scenes.findLast((x) => x.start < film.now() - 1.5); if (s) film.seek(s.start); } poke(); return;
   }
   if (['ArrowRight', 'PageDown', 'Space', 'Enter', 'ArrowDown'].includes(c)) { if (!$('over').classList.contains('hidden') && (c === 'Enter' || c === 'Space')) return; e.preventDefault(); live.next(); } else if (['ArrowLeft', 'PageUp', 'Backspace', 'ArrowUp'].includes(c)) { e.preventDefault(); live.back(); }
   else if (c === 'KeyN') $('notes').classList.toggle('hidden'); else if (c === 'KeyP') presenter(); else if (c === 'KeyO') overview(); else if (c === 'KeyB' || c === 'Period') $('black').classList.toggle('hidden'); else if (c === 'KeyV') live.voice(); else if (c === 'KeyT') sound.quietStage = !sound.quietStage; else if (c === 'Home') live.enter(0); else if (c === 'End') live.enter(live.set.length - 1); else if (c === 'Escape' && !document.fullscreenElement) home();
 }
 window.addEventListener('keydown', keys);
-const cc = () => { subsOn = !subsOn; ui(); }, mute = () => { sound.setMuted(!sound.muted); ui(); };
+const cc = () => { subsOn = !subsOn; ui(); }, mute = () => { sound.setMuted(!sound.muted); ui(); }, band = () => { sound.setBand(!sound.withBand); ui(); };
 $('boot').addEventListener('click', (e) => { const b = e.target.closest('[data-go]'); if (b) go(b.dataset.go); });
-$('play').onclick = () => (film.playing ? film.pause() : film.play()); $('lang').onclick = switchLang; $('cc').onclick = cc; $('mute').onclick = mute; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+$('play').onclick = () => (film.playing ? film.pause() : film.play()); $('lang').onclick = switchLang; $('cc').onclick = cc; $('mute').onclick = mute; $('band').onclick = band; $('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
 $('box').addEventListener('click', () => { if (mode === 'film') film.playing ? film.pause() : film.play(); else if (mode === 'stage') live.next(); });
 stage.onGrab = () => { if (mode === 'film') film.pause(); if (live.speak) live.quiet(); };
 { const s = $('scrub'), f = (e) => { const r = s.getBoundingClientRect(); return clamp((e.clientX - r.left) / r.width); }; let down = false;
@@ -130,7 +130,7 @@ let idle; const poke = () => { $('bar').classList.remove('idle'); document.body.
 window.addEventListener('pointermove', poke); window.addEventListener('pointerdown', poke);
 
 function tick() {
-  if (mode === 'film') { let t = film.now(); const d = TL[lang].duration; if (t >= d - 0.05) { film.pause(); film.t = t = d - 0.05; $('bar').classList.remove('idle'); } drawFilm(t); sound.follow(TL[lang], t, film.playing); $('fill').style.width = `${(t / d) * 100}%`; $('clock').textContent = `${fmt(t)} / ${fmt(d)}`; }
+  if (mode === 'film') { let t = film.now(); const d = TL[lang].duration; if (t >= d - 0.05) { film.pause(); film.t = t = d - 0.05; $('bar').classList.remove('idle'); } drawFilm(t); $('fill').style.width = `${(t / d) * 100}%`; $('clock').textContent = `${fmt(t)} / ${fmt(d)}`; }
   else if (mode === 'stage') { drawLive(); const el = [$('notes').querySelector('[data-clock]'), pop && !pop.closed ? pop.document.querySelector('[data-clock]') : null]; for (const x of el) if (x) x.textContent = fmt(live.started ? wall() - live.started : 0); }
   else if (mode === 'boot') stage.render('boot', new State({ 0: 0 }, wall() + 5, wall(), lang, { user: {}, level: 0 }));
   requestAnimationFrame(tick);
