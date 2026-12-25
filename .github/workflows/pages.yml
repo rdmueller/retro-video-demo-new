@@ -28,7 +28,6 @@ jobs:
           mkdir -p _site
           cp -r index.html posters opus fable resolution nextpoint lies beam talk vendor .nojekyll _site/
           rm -rf _site/beam/tools _site/talk/tools
-          node talk/tools/bundle.mjs _site/talk/offline.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
