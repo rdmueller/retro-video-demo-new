@@ -1,0 +1,15 @@
+@font-face { font-family: 'Next'; font-weight: 400; src: url(../fonts/next-400.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Next'; font-weight: 600; src: url(../fonts/next-600.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Next'; font-weight: 800; src: url(../fonts/next-800.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Mono'; font-weight: 400; src: url(../fonts/mono-400.woff2) format('woff2'); font-display: swap; }
+* { box-sizing: border-box; } html { background: #dfe8e6; color: #0e2a2f; font: 400 18px/1.55 'Next', system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+body { margin: 0; } main { max-width: 860px; margin: 0 auto; padding: 28px 20px 90px; }
+nav { display: flex; justify-content: space-between; gap: 20px; font-weight: 600; } nav button, button.copy { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+h1 { font: 800 clamp(40px, 8vw, 76px)/0.98 'Next'; letter-spacing: -0.035em; margin: 56px 0 22px; text-wrap: balance; } h2 { font: 800 clamp(26px, 4vw, 34px)/1.1 'Next'; letter-spacing: -0.02em; margin: 60px 0 14px; padding-top: 20px; border-top: 7px solid #c42a17; } h3 { font: 600 20px/1.3 'Next'; margin: 28px 0 6px; }
+p, li { max-width: 68ch; } p { margin: 10px 0; } ul { padding-left: 1.1em; margin: 8px 0; } li { margin: 6px 0; } a { color: #9c1f10; text-underline-offset: 3px; }
+:focus-visible { outline: 3px solid #c42a17; outline-offset: 3px; }
+.wrap { overflow-x: auto; } table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; margin: 14px 0; } th, td { text-align: left; vertical-align: top; padding: 9px 16px 9px 0; border-top: 1px solid #afc2c0; } th { font-weight: 600; color: #35525a; font-size: 16px; }
+pre { font: 400 15.5px/1.5 'Mono', ui-monospace, monospace; background: #f6faf9; padding: 18px 20px; border-radius: 6px; overflow-x: auto; margin: 12px 0; } code { font: 400 0.9em 'Mono', ui-monospace, monospace; }
+.dim { color: #35525a; } dl { margin: 10px 0; } dt { font-weight: 600; margin-top: 12px; } dd { margin: 0; }
+@media print { html { background: #fff; font-size: 11pt; } nav, button { display: none; } h2 { border-width: 3px; margin-top: 24pt; } a { color: inherit; } }
+@media (max-width: 560px) { table { font-size: 15px; } th { font-size: 13.5px; } th, td { padding-right: 9px; } td + td { white-space: nowrap; } .plain td + td { white-space: normal; } }
