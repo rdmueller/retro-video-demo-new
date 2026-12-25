@@ -11,5 +11,5 @@ export const EXTRA = {
 };
 
 const film = SCRIPT.map((s) => s.id), after = (list, id, ...more) => { const i = list.indexOf(id); return [...list.slice(0, i + 1), ...more, ...list.slice(i + 1)]; };
-let j = after(film, 'crit', 'own'); j = after(j, 'run', 'replay', 'map'); j = after(j, 'wrong', 'radius', 'legacy', 'when');
+let j = after(film, 'crit', 'own'); j = after(j, 'run', 'replay', 'map', 'when'); j = after(j, 'found', 'radius'); j = after(j, 'wrong', 'legacy');   // each next to the scene that raises its question
 export const SETS = { film, javaland: j, jcon: after(film, 'run', 'replay') };
