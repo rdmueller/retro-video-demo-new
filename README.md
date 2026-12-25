@@ -190,10 +190,14 @@ One page, two ways to use it:
 | Key on stage | Action |
 |--------------|--------|
 | `→` / `←`, `Space`, page keys of a presenter | Next / previous step |
-| `N` / `P` | Speaker notes in the page / in a window of their own, with plan and clock |
+| `N` / `P` | Speaker's guide in the page / in a window of its own, with plan, clock and delay |
 | `O` | Overview, click a scene to jump there |
 | `V` | The machine speaks this scene |
 | `B` / `T` / `F` / `L` | Black / sound of the clicks / fullscreen / language |
+
+**The live demo** is one field in the long version. Type a term from the audience and press `Enter`: [claude.ai](https://claude.ai) opens with the question filled in. Send it, tap the sound wave symbol, and Claude tells the room. Without a network, `Enter` shows 18 recorded runs per term instead. `Esc` leaves the field, so that the keys above work again.
+
+**The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The stage shows it with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
 
 Circles are handles: drag them to move the deadline, the noise, the initial error or the size of the task.
 
@@ -201,7 +205,7 @@ Circles are handles: drag them to move the deadline, the noise, the initial erro
 
 ### What is real
 
-- **The measurement.** Three models, four prompts, three runs each. All 36 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`.
+- **The measurement.** Three models, four prompts, three runs each. All 36 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`. The 60 answers behind the live demo are in `talk/data/demo.txt`.
 - **The example.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADR, code, 119 tests and the records of three reviews. The film quotes from these files.
 - **The sources.** [Sources and raw data](https://rdmueller.github.io/retro-video-demo-new/talk/sources.html) lists them statement by statement and says what the film simplifies. [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) has the project file, the prompts and the anchors.
 
@@ -214,7 +218,7 @@ The music is computed in the browser, from the same cues. Its tune breaks off wh
 ```
 talk/js/script.js           narration in two languages, with cues
 talk/js/scenes/             the scenes; deep.js holds those that only the stage shows
-talk/js/notes.js            speaker notes and minutes
+talk/js/notes.js            the speaker's guide and the minutes; guide.js shows it as a page
 talk/js/sets.js             which scenes each stage shows
 talk/js/engine.js           scenes, transitions, handles
 talk/js/thread.js           the red thread
