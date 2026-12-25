@@ -1,0 +1,414 @@
+This is the use case as one class with three mocked roles: `Talks`, `ChangeRequests` and `CommitteeMail`. I haven't compiled it or run the tests.
+
+## Tests (outside-in, in the order I would drive them)
+
+`src/test/java/cfp/ChangeAbstractTest.java`
+
+```java
+package cfp;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.time.ZonedDateTime;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class ChangeAbstractTest {
+
+    static final UUID TALK = UUID.randomUUID();
+    static final UUID REQUEST = UUID.randomUUID();
+    static final Speaker ADA = new Speaker(UUID.randomUUID(), "Ada");
+    static final Speaker BOB = new Speaker(UUID.randomUUID(), "Bob");
+
+    static final ZonedDateTime DEADLINE =
+            ZonedDateTime.parse("2027-03-31T23:59:59+02:00[Europe/Berlin]");
+    static final Instant ON_TIME = DEADLINE.toInstant();
+    static final Instant LATE = ON_TIME.plusNanos(1);
+    static final Conference CONFERENCE = new Conference(DEADLINE, "committee@example.org");
+
+    @Mock Talks talks;
+    @Mock ChangeRequests requests;
+    @Mock CommitteeMail mail;
+
+    Instant now = ON_TIME;
+    ChangeAbstract changeAbstract;
+
+    @BeforeEach
+    void setUp() {
+        changeAbstract = new ChangeAbstract(CONFERENCE, talks, requests, mail, () -> now);
+    }
+
+    @Test
+    void br5_br6_change_exactly_at_the_deadline_is_saved() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(Outcome.SAVED, changeAbstract.change(TALK, ADA.id(), "New"));
+
+        verify(talks).saveAbstract(TALK, "New");
+        verifyNoInteractions(requests, mail);
+    }
+
+    @Test
+    void br5_time_of_receipt_counts_not_time_of_processing() {
+        when(talks.byId(TALK)).thenAnswer(call -> {
+            now = LATE;
+            return talk(TalkState.SUBMITTED);
+        });
+
+        assertEquals(Outcome.SAVED, changeAbstract.change(TALK, ADA.id(), "New"));
+    }
+
+    @Test
+    void br1_another_speaker_is_refused() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(Outcome.REFUSED_NOT_THE_SPEAKER,
+                changeAbstract.change(TALK, BOB.id(), "New"));
+
+        verifyNothingChanged();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"SUBMITTED", "ACCEPTED"})
+    void br2_submitted_and_accepted_talks_can_change(TalkState state) {
+        givenTalk(state);
+
+        assertEquals(Outcome.SAVED, changeAbstract.change(TALK, ADA.id(), "New"));
+
+        verify(talks).saveAbstract(TALK, "New");
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"REJECTED", "WITHDRAWN"})
+    void br2_rejected_and_withdrawn_talks_cannot_change(TalkState state) {
+        givenTalk(state);
+
+        assertEquals(Outcome.REFUSED_TALK_STATE,
+                changeAbstract.change(TALK, ADA.id(), "New"));
+
+        verifyNothingChanged();
+    }
+
+    @Test
+    void br3_blank_text_is_refused() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(Outcome.REFUSED_TEXT, changeAbstract.change(TALK, ADA.id(), "   "));
+
+        verifyNothingChanged();
+    }
+
+    @Test
+    void br3_2000_characters_are_saved() {
+        givenTalk(TalkState.SUBMITTED);
+        String text = "x".repeat(2_000);
+
+        assertEquals(Outcome.SAVED, changeAbstract.change(TALK, ADA.id(), text));
+
+        verify(talks).saveAbstract(TALK, text);
+    }
+
+    @Test
+    void br3_an_emoji_counts_as_one_character() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(Outcome.SAVED,
+                changeAbstract.change(TALK, ADA.id(), "\uD83D\uDE00".repeat(2_000)));
+    }
+
+    @Test
+    void br3_2001_characters_are_refused() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(Outcome.REFUSED_TEXT,
+                changeAbstract.change(TALK, ADA.id(), "x".repeat(2_001)));
+
+        verifyNothingChanged();
+    }
+
+    @Test
+    void br4_unchanged_text_does_nothing_even_when_late() {
+        givenTalk(TalkState.SUBMITTED);
+        now = LATE;
+
+        assertEquals(Outcome.UNCHANGED, changeAbstract.change(TALK, ADA.id(), "Old"));
+
+        verifyNothingChanged();
+    }
+
+    @Test
+    void br7_br8_br10_br11_late_change_is_stored_then_mailed_then_unmarked() {
+        givenTalk(TalkState.SUBMITTED);
+        now = LATE;
+        when(requests.store(marked("New", LATE))).thenReturn(REQUEST);
+
+        assertEquals(Outcome.REQUEST_RECEIVED, changeAbstract.change(TALK, ADA.id(), "New"));
+
+        InOrder order = inOrder(requests, mail);
+        order.verify(requests).store(marked("New", LATE));
+        order.verify(mail).send("committee@example.org",
+                new LateChange("My Talk", "Ada", "Old", "New"));
+        order.verify(requests).clearNotNotified(REQUEST);
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    void br7_every_late_change_is_a_request_of_its_own() {
+        givenTalk(TalkState.SUBMITTED);
+        Instant later = LATE.plusSeconds(60);
+
+        now = LATE;
+        changeAbstract.change(TALK, ADA.id(), "New");
+        now = later;
+        changeAbstract.change(TALK, ADA.id(), "Newer");
+
+        verify(requests).store(marked("New", LATE));
+        verify(requests).store(marked("Newer", later));
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    void br7_crash_before_the_mail_leaves_the_mark() {
+        class Crash extends Error {}
+        givenTalk(TalkState.SUBMITTED);
+        now = LATE;
+        doThrow(new Crash()).when(mail).send(any(), any());
+
+        assertThrows(Crash.class, () -> changeAbstract.change(TALK, ADA.id(), "New"));
+
+        verify(requests).store(marked("New", LATE));
+        verify(requests, never()).clearNotNotified(any());
+    }
+
+    @Test
+    void br9_br10_request_survives_a_mail_failure() {
+        givenTalk(TalkState.SUBMITTED);
+        now = LATE;
+        doThrow(new IllegalStateException("mail server down")).when(mail).send(any(), any());
+
+        assertEquals(Outcome.REQUEST_RECEIVED, changeAbstract.change(TALK, ADA.id(), "New"));
+
+        verify(requests).store(marked("New", LATE));
+        verifyNoMoreInteractions(requests);
+    }
+
+    @Test
+    void br10_speaker_is_told_even_if_clearing_the_mark_fails() {
+        givenTalk(TalkState.SUBMITTED);
+        now = LATE;
+        when(requests.store(any())).thenReturn(REQUEST);
+        doThrow(new IllegalStateException("database down"))
+                .when(requests).clearNotNotified(REQUEST);
+
+        assertEquals(Outcome.REQUEST_RECEIVED, changeAbstract.change(TALK, ADA.id(), "New"));
+    }
+
+    private void givenTalk(TalkState state) {
+        when(talks.byId(TALK)).thenReturn(talk(state));
+    }
+
+    private static Talk talk(TalkState state) {
+        return new Talk(TALK, "My Talk", ADA, state, "Old");
+    }
+
+    private static ChangeRequest marked(String newAbstract, Instant receivedAt) {
+        return new ChangeRequest(TALK, newAbstract, receivedAt, true);
+    }
+
+    private void verifyNothingChanged() {
+        verify(talks, never()).saveAbstract(any(), any());
+        verifyNoInteractions(requests, mail);
+    }
+}
+```
+
+## Production code
+
+All files are in `src/main/java/cfp/`, one per type. Each needs `package cfp;` and the imports shown.
+
+```java
+// ChangeAbstract.java
+package cfp;
+
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.UUID;
+
+/**
+ * UC-1. Do not wrap change() in one transaction: the stored request must be
+ * committed before the mail is sent (BR-7).
+ */
+public final class ChangeAbstract {
+
+    private static final int MAX_CHARACTERS = 2_000;
+    private static final System.Logger LOG = System.getLogger(ChangeAbstract.class.getName());
+
+    private final Conference conference;
+    private final Talks talks;
+    private final ChangeRequests requests;
+    private final CommitteeMail mail;
+    private final InstantSource clock;
+
+    public ChangeAbstract(Conference conference, Talks talks, ChangeRequests requests,
+                          CommitteeMail mail, InstantSource clock) {
+        this.conference = conference;
+        this.talks = talks;
+        this.requests = requests;
+        this.mail = mail;
+        this.clock = clock;
+    }
+
+    public Outcome change(UUID talkId, UUID changedBy, String newAbstract) {
+        Instant receivedAt = clock.instant(); // first, so slow processing cannot make it late
+        Talk talk = talks.byId(talkId);
+
+        if (!talk.speaker().id().equals(changedBy)) return Outcome.REFUSED_NOT_THE_SPEAKER;
+        if (!talk.state().allowsChange()) return Outcome.REFUSED_TALK_STATE;
+        if (!isValidText(newAbstract)) return Outcome.REFUSED_TEXT;
+        if (newAbstract.equals(talk.abstractText())) return Outcome.UNCHANGED;
+
+        if (conference.isOnTime(receivedAt)) {
+            talks.saveAbstract(talkId, newAbstract);
+            return Outcome.SAVED;
+        }
+        UUID requestId = requests.store(
+                new ChangeRequest(talkId, newAbstract, receivedAt, true));
+        notifyCommittee(requestId, talk, newAbstract);
+        return Outcome.REQUEST_RECEIVED;
+    }
+
+    private void notifyCommittee(UUID requestId, Talk talk, String newAbstract) {
+        try {
+            mail.send(conference.committeeAddress(), new LateChange(
+                    talk.title(), talk.speaker().name(), talk.abstractText(), newAbstract));
+            requests.clearNotNotified(requestId);
+        } catch (RuntimeException e) {
+            // The request is stored, so the speaker is still told (BR-9, BR-10).
+            LOG.log(System.Logger.Level.WARNING,
+                    "Change request " + requestId + " stays marked as not notified", e);
+        }
+    }
+
+    private static boolean isValidText(String text) {
+        return !text.isBlank() && text.codePointCount(0, text.length()) <= MAX_CHARACTERS;
+    }
+}
+
+// Conference.java
+package cfp;
+
+import java.time.Instant;
+import java.time.ZonedDateTime;
+
+public record Conference(ZonedDateTime deadline, String committeeAddress) {
+    boolean isOnTime(Instant receivedAt) {
+        return !receivedAt.isAfter(deadline.toInstant());
+    }
+}
+
+// TalkState.java
+package cfp;
+
+public enum TalkState {
+    SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN;
+
+    boolean allowsChange() {
+        return this == SUBMITTED || this == ACCEPTED;
+    }
+}
+
+// Outcome.java
+package cfp;
+
+/** What the speaker is told. */
+public enum Outcome {
+    SAVED, UNCHANGED, REQUEST_RECEIVED,
+    REFUSED_NOT_THE_SPEAKER, REFUSED_TALK_STATE, REFUSED_TEXT
+}
+
+// Speaker.java
+package cfp;
+
+import java.util.UUID;
+
+public record Speaker(UUID id, String name) {}
+
+// Talk.java
+package cfp;
+
+import java.util.UUID;
+
+public record Talk(UUID id, String title, Speaker speaker, TalkState state,
+                   String abstractText) {}
+
+// ChangeRequest.java
+package cfp;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record ChangeRequest(UUID talkId, String newAbstract, Instant receivedAt,
+                            boolean notNotified) {}
+
+// LateChange.java
+package cfp;
+
+/** Content of the mail to the committee. */
+public record LateChange(String talkTitle, String speaker, String oldAbstract,
+                         String newAbstract) {}
+
+// Talks.java
+package cfp;
+
+import java.util.UUID;
+
+public interface Talks {
+    /** Throws if the talk does not exist. */
+    Talk byId(UUID talkId);
+
+    void saveAbstract(UUID talkId, String newAbstract);
+}
+
+// ChangeRequests.java
+package cfp;
+
+import java.util.UUID;
+
+public interface ChangeRequests {
+    /** Adds a new request and returns its id. It is durable (committed) on return. */
+    UUID store(ChangeRequest request);
+
+    void clearNotNotified(UUID requestId);
+}
+
+// CommitteeMail.java
+package cfp;
+
+public interface CommitteeMail {
+    /** Returns once the mail has been sent; throws a RuntimeException if it fails. */
+    void send(String committeeAddress, LateChange change);
+}
+```
+
+## Decisions to check
+
+- **Telling the speaker:** this is the returned `Outcome`, which the UI must display. If you want an email to the speaker, that needs another role.
+- **Characters:** the 2,000 limit counts Unicode code points, so a simple emoji counts as one. A database column or UI limit must count the same way.
+- **Clearing the mark fails after the mail was sent:** the speaker is still told, and the mark stays. A future retry could therefore mail the committee twice.
+- **Identity:** `changedBy` must come from the authenticated session, not from the request body.
+
+## Still missing
+
+- **Adapters:** the database and mail implementations of the three interfaces are not included, since you didn't name a technology. The mocks can't prove that `store` really commits before the mail goes out, so the database adapter needs an integration test for that.
+- **Concurrency:** a talk withdrawn between the check and `saveAbstract` would still be changed. If that matters, have the adapter use optimistic locking.

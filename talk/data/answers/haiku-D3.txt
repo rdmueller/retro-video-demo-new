@@ -1,0 +1,421 @@
+I can't create files or run builds here, so the code below is untested. Put each file in the path shown. The tests are written first, then the production code that makes them pass. Build with JUnit Jupiter (api and params) and Mockito 5 with the JUnit extension, on Java 21.
+
+Test-first order: create the empty ports and value types, write the test class, watch it fail, then implement one business rule at a time (BR-1, BR-2, BR-3, BR-4, BR-5/6, BR-7/8/10/11, BR-9). The final code is shown below.
+
+Production code (src/main/java/cfp/)
+
+```java
+// Talk.java
+package cfp;
+
+public record Talk(String id, String speaker, String title, TalkState state, String abstractText) {
+    public Talk withAbstract(String newText) {
+        return new Talk(id, speaker, title, state, newText);
+    }
+}
+```
+
+```java
+// TalkState.java
+package cfp;
+
+public enum TalkState { SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN }
+```
+
+```java
+// Conference.java
+package cfp;
+
+import java.time.ZonedDateTime;
+
+public record Conference(ZonedDateTime deadline, String committeeAddress) {}
+```
+
+```java
+// ChangeRequest.java
+package cfp;
+
+import java.time.Instant;
+
+public record ChangeRequest(
+        String talkId,
+        String speaker,
+        String talkTitle,
+        String oldAbstract,
+        String newAbstract,
+        Instant receivedAt,
+        boolean notified) {}
+```
+
+```java
+// ChangeResult.java
+package cfp;
+
+public enum ChangeResult { REFUSED, UNCHANGED, SAVED, REQUEST_RECEIVED }
+```
+
+```java
+// TalkRepository.java
+package cfp;
+
+import java.util.Optional;
+
+public interface TalkRepository {
+    Optional<Talk> findById(String talkId);
+    void save(Talk talk);
+}
+```
+
+```java
+// ChangeRequestRepository.java
+package cfp;
+
+public interface ChangeRequestRepository {
+    /** Stores the request and returns its id. */
+    String store(ChangeRequest request);
+    void markNotified(String requestId);
+}
+```
+
+```java
+// CommitteeMailer.java
+package cfp;
+
+public interface CommitteeMailer {
+    /** Throws MailFailedException when the mail cannot be sent. */
+    void sendChangeRequest(String committeeAddress, String talkTitle, ChangeRequest request);
+}
+```
+
+```java
+// MailFailedException.java
+package cfp;
+
+public class MailFailedException extends RuntimeException {
+    public MailFailedException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+```java
+// ChangeAbstract.java
+package cfp;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+
+public class ChangeAbstract {
+
+    static final int MAX_LENGTH = 2000;
+
+    private final TalkRepository talks;
+    private final ChangeRequestRepository requests;
+    private final CommitteeMailer mailer;
+    private final Clock clock;
+    private final Conference conference;
+
+    public ChangeAbstract(TalkRepository talks, ChangeRequestRepository requests,
+                          CommitteeMailer mailer, Clock clock, Conference conference) {
+        this.talks = talks;
+        this.requests = requests;
+        this.mailer = mailer;
+        this.clock = clock;
+        this.conference = conference;
+    }
+
+    public ChangeResult change(String speaker, String talkId, String newText) {
+        Optional<Talk> found = talks.findById(talkId);
+        if (found.isEmpty()) {
+            return ChangeResult.REFUSED;
+        }
+        Talk talk = found.get();
+
+        if (!talk.speaker().equals(speaker)) {                 // BR-1
+            return ChangeResult.REFUSED;
+        }
+        if (!isOpenForChange(talk.state())) {                  // BR-2
+            return ChangeResult.REFUSED;
+        }
+        if (!isValidText(newText)) {                           // BR-3
+            return ChangeResult.REFUSED;
+        }
+        if (newText.equals(talk.abstractText())) {             // BR-4
+            return ChangeResult.UNCHANGED;
+        }
+
+        Instant received = clock.instant();
+        if (!received.isAfter(conference.deadline().toInstant())) {   // BR-5
+            talks.save(talk.withAbstract(newText));                   // BR-6
+            return ChangeResult.SAVED;
+        }
+        return requestChange(talk, newText, received);
+    }
+
+    private ChangeResult requestChange(Talk talk, String newText, Instant received) {
+        ChangeRequest request = new ChangeRequest(
+                talk.id(), talk.speaker(), talk.title(),
+                talk.abstractText(), newText, received, false);   // BR-7
+        String requestId = requests.store(request);
+
+        try {
+            mailer.sendChangeRequest(conference.committeeAddress(), talk.title(), request); // BR-8
+            requests.markNotified(requestId);                                                // BR-11
+        } catch (MailFailedException e) {
+            // BR-9: the request keeps its "not notified" mark. Nothing is rolled back.
+        }
+        return ChangeResult.REQUEST_RECEIVED;                                                // BR-10
+    }
+
+    private static boolean isOpenForChange(TalkState state) {
+        return state == TalkState.SUBMITTED || state == TalkState.ACCEPTED;
+    }
+
+    private static boolean isValidText(String text) {
+        return text != null
+                && !text.isBlank()
+                && text.codePointCount(0, text.length()) <= MAX_LENGTH;
+    }
+}
+```
+
+Test code (src/test/java/cfp/)
+
+```java
+// ChangeAbstractTest.java
+package cfp;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ChangeAbstractTest {
+
+    // Deadline: 14:00 Berlin time on 2026-06-01 = 12:00Z
+    static final Instant DEADLINE = Instant.parse("2026-06-01T12:00:00Z");
+    static final Instant BEFORE = Instant.parse("2026-05-01T10:00:00Z");
+    static final Instant AFTER = Instant.parse("2026-06-02T10:00:00Z");
+    static final String COMMITTEE = "committee@example.org";
+
+    @Mock TalkRepository talks;
+    @Mock ChangeRequestRepository requests;
+    @Mock CommitteeMailer mailer;
+
+    private Conference conference;
+    private ChangeAbstract useCase;
+
+    @BeforeEach
+    void setUp() {
+        conference = new Conference(
+                ZonedDateTime.of(2026, 6, 1, 14, 0, 0, 0, ZoneId.of("Europe/Berlin")),
+                COMMITTEE);
+    }
+
+    private void at(Instant now) {
+        useCase = new ChangeAbstract(talks, requests, mailer,
+                Clock.fixed(now, ZoneOffset.UTC), conference);
+    }
+
+    private Talk givenTalk(TalkState state) {
+        Talk talk = new Talk("T1", "Ada", "Title", state, "Old");
+        when(talks.findById("T1")).thenReturn(Optional.of(talk));
+        return talk;
+    }
+
+    // BR-1
+    @Test
+    void anotherSpeakerIsRefused() {
+        givenTalk(TalkState.SUBMITTED);
+        at(BEFORE);
+
+        assertEquals(ChangeResult.REFUSED, useCase.change("Bob", "T1", "New"));
+        verify(talks, never()).save(any());
+        verifyNoInteractions(requests, mailer);
+    }
+
+    @Test
+    void unknownTalkIsRefused() {
+        when(talks.findById("T9")).thenReturn(Optional.empty());
+        at(BEFORE);
+
+        assertEquals(ChangeResult.REFUSED, useCase.change("Ada", "T9", "New"));
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-2
+    @ParameterizedTest
+    @CsvSource({
+            "SUBMITTED, SAVED",
+            "ACCEPTED, SAVED",
+            "REJECTED, REFUSED",
+            "WITHDRAWN, REFUSED"
+    })
+    void stateDecidesWhetherChangeIsRefused(TalkState state, ChangeResult expected) {
+        givenTalk(state);
+        at(BEFORE);
+
+        assertEquals(expected, useCase.change("Ada", "T1", "New"));
+        if (expected == ChangeResult.SAVED) {
+            verify(talks).save(new Talk("T1", "Ada", "Title", state, "New"));
+        } else {
+            verify(talks, never()).save(any());
+        }
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-3
+    @Test
+    void blankTextIsRefused() {
+        givenTalk(TalkState.SUBMITTED);
+        at(BEFORE);
+
+        assertEquals(ChangeResult.REFUSED, useCase.change("Ada", "T1", "   "));
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void textOf2000CharactersIsSaved() {
+        String text = "a".repeat(2000);
+        givenTalk(TalkState.SUBMITTED);
+        at(BEFORE);
+
+        assertEquals(ChangeResult.SAVED, useCase.change("Ada", "T1", text));
+        verify(talks).save(new Talk("T1", "Ada", "Title", TalkState.SUBMITTED, text));
+    }
+
+    @Test
+    void textOf2001CharactersIsRefused() {
+        givenTalk(TalkState.SUBMITTED);
+        at(BEFORE);
+
+        assertEquals(ChangeResult.REFUSED, useCase.change("Ada", "T1", "a".repeat(2001)));
+        verify(talks, never()).save(any());
+    }
+
+    // BR-4
+    @Test
+    void unchangedTextIsAcceptedWithoutRequestOrMail() {
+        givenTalk(TalkState.SUBMITTED);
+        at(AFTER);
+
+        assertEquals(ChangeResult.UNCHANGED, useCase.change("Ada", "T1", "Old"));
+        verify(talks, never()).save(any());
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-5, BR-6
+    @Test
+    void changeExactlyAtDeadlineIsSaved() {
+        givenTalk(TalkState.SUBMITTED);
+        at(DEADLINE);
+
+        assertEquals(ChangeResult.SAVED, useCase.change("Ada", "T1", "New"));
+        verify(talks).save(new Talk("T1", "Ada", "Title", TalkState.SUBMITTED, "New"));
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-7, BR-8, BR-10, BR-11
+    @Test
+    void lateChangeIsStoredAsRequestAndCommitteeIsMailed() {
+        givenTalk(TalkState.SUBMITTED);
+        when(requests.store(any(ChangeRequest.class))).thenReturn("R1");
+        at(AFTER);
+
+        assertEquals(ChangeResult.REQUEST_RECEIVED, useCase.change("Ada", "T1", "New"));
+
+        ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
+        InOrder order = inOrder(requests, mailer);
+        order.verify(requests).store(captor.capture());
+        order.verify(mailer).sendChangeRequest(COMMITTEE, "Title", captor.getValue());
+        order.verify(requests).markNotified("R1");
+
+        ChangeRequest stored = captor.getValue();
+        assertEquals("Old", stored.oldAbstract());
+        assertEquals("New", stored.newAbstract());
+        assertEquals(AFTER, stored.receivedAt());
+        assertFalse(stored.notified());
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void everyLateChangeIsARequestOfItsOwn() {
+        givenTalk(TalkState.SUBMITTED);
+        when(requests.store(any(ChangeRequest.class))).thenReturn("R1", "R2");
+        Instant second = AFTER.plusSeconds(60);
+
+        at(AFTER);
+        useCase.change("Ada", "T1", "New");
+        at(second);
+        useCase.change("Ada", "T1", "Newer");
+
+        ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
+        verify(requests, times(2)).store(captor.capture());
+        List<ChangeRequest> stored = captor.getAllValues();
+        assertEquals(List.of("New", "Newer"),
+                stored.stream().map(ChangeRequest::newAbstract).toList());
+        assertEquals(List.of(AFTER, second),
+                stored.stream().map(ChangeRequest::receivedAt).toList());
+        verify(talks, never()).save(any());
+    }
+
+    // BR-7: crash between store and mail
+    @Test
+    void crashBeforeMailLeavesRequestMarkedNotNotified() {
+        givenTalk(TalkState.SUBMITTED);
+        when(requests.store(any(ChangeRequest.class))).thenReturn("R1");
+        // Not a MailFailedException, so nothing catches it: it stands in for a crash.
+        doThrow(new IllegalStateException("crash"))
+                .when(mailer).sendChangeRequest(any(), any(), any());
+        at(AFTER);
+
+        assertThrows(IllegalStateException.class,
+                () -> useCase.change("Ada", "T1", "New"));
+        verify(requests).store(argThat(r -> !r.notified()));
+        verify(requests, never()).markNotified(any());
+    }
+
+    // BR-9, BR-10: mail failure
+    @Test
+    void mailFailureKeepsRequestMarkedAndSpeakerIsStillTold() {
+        givenTalk(TalkState.SUBMITTED);
+        when(requests.store(any(ChangeRequest.class))).thenReturn("R1");
+        doThrow(new MailFailedException("smtp down", null))
+                .when(mailer).sendChangeRequest(any(), any(), any());
+        at(AFTER);
+
+        assertEquals(ChangeResult.REQUEST_RECEIVED, useCase.change("Ada", "T1", "New"));
+        verify(requests).store(argThat(r -> !r.notified()));
+        verify(requests, never()).markNotified(any());
+        verify(talks, never()).save(any());
+    }
+}
+```
+
+Notes on the result:
+
+- Every rule has at least one test, and the acceptance scenarios map onto the test names.
+- A refused change returns REFUSED and touches neither the talk nor the request store (minimal guarantee).
+- The request is stored before the mail goes out, and the mark is cleared only after a successful send. A crash or a failed mail leaves the request marked not notified.
+- Because I could not compile or run anything, please run `mvn test` or `gradle test` first. The most likely problems are dependency versions and Mockito strict-stubbing complaints. Those would be real signals, not noise.
+- Persistence, the mail adapter, and the speaker-facing UI are not implemented. They belong behind the three ports, and this use case does not depend on them.

@@ -1,0 +1,255 @@
+I had no tools for this, so none of the code has been compiled or run. The red and green steps below describe what I expect to happen.
+
+Assumptions:
+- A change made exactly at the deadline still counts as "before".
+- The deadline is an Instant, so the time zone is settled in configuration.
+- Mockito includes mockito-junit-jupiter.
+- Each top-level type goes in its own file.
+
+
+STEP 0: OUTER ACCEPTANCE TEST (stays red until the end)
+
+    import static org.junit.jupiter.api.Assertions.*;
+    import java.time.*;
+    import java.util.*;
+    import org.junit.jupiter.api.Test;
+
+    class ChangeAbstractAcceptanceTest {
+
+        @Test
+        void lateChangeWaitsForTheCommittee() {
+            var id = UUID.randomUUID();
+            var stored = new HashMap<UUID, Talk>();
+            stored.put(id, new Talk(id, "TDD", "old"));
+            var requests = new ArrayList<ChangeRequest>();
+            var mails = new ArrayList<Mail>();
+
+            TalkRepository talks = new TalkRepository() {
+                public Optional<Talk> findById(UUID talkId) {
+                    return Optional.ofNullable(stored.get(talkId));
+                }
+                public void save(Talk talk) {
+                    stored.put(talk.id(), talk);
+                }
+            };
+            var deadline = Instant.parse("2027-01-31T23:59:59Z");
+            var clock = Clock.fixed(deadline.plusSeconds(60), ZoneOffset.UTC);
+            var service = new ChangeAbstract(talks, requests::add,
+                    new MailingProgramCommittee(mails::add, "pc@conf.example"),
+                    deadline, clock);
+
+            service.change(id, "new");
+
+            assertEquals("old", stored.get(id).abstractText());
+            assertEquals(1, requests.size());
+            assertEquals(1, mails.size());
+        }
+    }
+
+
+STEPS 1 TO 4: THE USE CASE, DRIVEN BY MOCKS
+
+The tests are listed in the order they were written. The setup is shown in its final form.
+
+    import static org.junit.jupiter.api.Assertions.*;
+    import static org.mockito.Mockito.*;
+    import java.time.*;
+    import java.util.*;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.InOrder;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class ChangeAbstractTest {
+
+        static final Instant DEADLINE = Instant.parse("2027-01-31T23:59:59Z");
+        static final UUID ID = UUID.randomUUID();
+        static final Talk TALK = new Talk(ID, "TDD", "old");
+
+        @Mock TalkRepository talks;
+        @Mock ChangeRequestRepository changeRequests;
+        @Mock ProgramCommittee committee;
+
+        ChangeAbstract at(Instant now) {
+            return new ChangeAbstract(talks, changeRequests, committee,
+                    DEADLINE, Clock.fixed(now, ZoneOffset.UTC));
+        }
+
+        // 1
+        @Test
+        void savesAtOnceBeforeTheDeadline() {
+            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+
+            var outcome = at(DEADLINE.minusSeconds(1)).change(ID, "new");
+
+            assertEquals(Outcome.APPLIED, outcome);
+            verify(talks).save(new Talk(ID, "TDD", "new"));
+            verifyNoInteractions(changeRequests, committee);
+        }
+
+        // 2
+        @Test
+        void storesARequestAndThenNotifiesAfterTheDeadline() {
+            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+            var now = DEADLINE.plusSeconds(1);
+
+            var outcome = at(now).change(ID, "new");
+
+            assertEquals(Outcome.PENDING_APPROVAL, outcome);
+            var request = new ChangeRequest(ID, "new", now);
+            InOrder order = inOrder(changeRequests, committee);
+            order.verify(changeRequests).save(request);
+            order.verify(committee).notifyOf(request);
+            verify(talks, never()).save(any());
+        }
+
+        // 3: passes immediately, it pins down the boundary
+        @Test
+        void theDeadlineItselfIsStillInTime() {
+            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+
+            assertEquals(Outcome.APPLIED, at(DEADLINE).change(ID, "new"));
+        }
+
+        // 4
+        @Test
+        void rejectsAnUnknownTalk() {
+            when(talks.findById(ID)).thenReturn(Optional.empty());
+
+            assertThrows(UnknownTalkException.class,
+                    () -> at(DEADLINE).change(ID, "new"));
+            verifyNoInteractions(changeRequests, committee);
+        }
+    }
+
+Green after test 1 was just find, save the changed talk, return APPLIED. Test 2 forced the deadline branch, and test 4 replaced a bare orElseThrow(). The result:
+
+    import java.time.*;
+    import java.util.UUID;
+
+    public class ChangeAbstract {
+        private final TalkRepository talks;
+        private final ChangeRequestRepository changeRequests;
+        private final ProgramCommittee committee;
+        private final Instant deadline;
+        private final Clock clock;
+
+        public ChangeAbstract(TalkRepository talks,
+                              ChangeRequestRepository changeRequests,
+                              ProgramCommittee committee,
+                              Instant deadline, Clock clock) {
+            this.talks = talks;
+            this.changeRequests = changeRequests;
+            this.committee = committee;
+            this.deadline = deadline;
+            this.clock = clock;
+        }
+
+        public Outcome change(UUID talkId, String newAbstract) {
+            var talk = talks.findById(talkId)
+                    .orElseThrow(() -> new UnknownTalkException(talkId));
+            var now = clock.instant();
+            if (!now.isAfter(deadline)) {
+                talks.save(talk.withAbstract(newAbstract));
+                return Outcome.APPLIED;
+            }
+            var request = new ChangeRequest(talk.id(), newAbstract, now);
+            changeRequests.save(request);
+            committee.notifyOf(request);
+            return Outcome.PENDING_APPROVAL;
+        }
+    }
+
+The types discovered through the tests:
+
+    public record Talk(UUID id, String title, String abstractText) {
+        public Talk withAbstract(String newAbstract) {
+            return new Talk(id, title, newAbstract);
+        }
+    }
+
+    public record ChangeRequest(UUID talkId, String proposedAbstract,
+                                Instant requestedAt) {}
+
+    public enum Outcome { APPLIED, PENDING_APPROVAL }
+
+    public interface TalkRepository {
+        Optional<Talk> findById(UUID id);
+        void save(Talk talk);
+    }
+
+    public interface ChangeRequestRepository {
+        void save(ChangeRequest request);
+    }
+
+    public interface ProgramCommittee {
+        void notifyOf(ChangeRequest request);
+    }
+
+    public class UnknownTalkException extends RuntimeException {
+        public UnknownTalkException(UUID id) {
+            super("Unknown talk: " + id);
+        }
+    }
+
+
+STEP 5: ONE LEVEL DOWN, THE MAIL NOTIFICATION
+
+Test first:
+
+    @ExtendWith(MockitoExtension.class)
+    class MailingProgramCommitteeTest {
+
+        @Mock MailGateway gateway;
+        @Captor ArgumentCaptor<Mail> mail;
+
+        @Test
+        void mailsTheProposedAbstractToTheCommittee() {
+            var id = UUID.randomUUID();
+
+            new MailingProgramCommittee(gateway, "pc@conf.example")
+                    .notifyOf(new ChangeRequest(id, "new", Instant.EPOCH));
+
+            verify(gateway).send(mail.capture());
+            assertEquals("pc@conf.example", mail.getValue().to());
+            assertTrue(mail.getValue().subject().contains(id.toString()));
+            assertTrue(mail.getValue().body().contains("new"));
+        }
+    }
+
+(Imports are as above, plus org.mockito.Captor and org.mockito.ArgumentCaptor.)
+
+Then the code, which should also turn the acceptance test green:
+
+    public record Mail(String to, String subject, String body) {}
+
+    public interface MailGateway {
+        void send(Mail mail);
+    }
+
+    public class MailingProgramCommittee implements ProgramCommittee {
+        private final MailGateway gateway;
+        private final String address;
+
+        public MailingProgramCommittee(MailGateway gateway, String address) {
+            this.gateway = gateway;
+            this.address = address;
+        }
+
+        @Override
+        public void notifyOf(ChangeRequest request) {
+            gateway.send(new Mail(address,
+                    "Change request for talk " + request.talkId(),
+                    "Proposed abstract:\n\n" + request.proposedAbstract()));
+        }
+    }
+
+
+STILL OPEN
+
+- Real adapters: SMTP and persistence are not implemented. Java 21, JUnit and Mockito include no mail library, so MailGateway needs something like Jakarta Mail.
+- Authorization: nothing checks that the speaker owns the talk. Do this before exposing the feature, unless a layer above already does it.
+- Mail failure: the request is saved first, so it is not lost, but the caller gets an exception and a retry creates a second request. An outbox would solve this.
+- Product questions: should a second late change replace the pending request? How does the committee approve or reject one?

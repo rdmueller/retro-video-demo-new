@@ -1,0 +1,334 @@
+I haven't compiled or run this. It assumes JUnit's `junit-jupiter-params` and Mockito's `mockito-junit-jupiter` are on the classpath.
+
+The requirement leaves some points open, so I decided them as follows. Please check them with the organisers.
+
+- A change made exactly at the deadline is still on time.
+- Only the talk's speaker may change the abstract.
+- A blank abstract is rejected, and an unchanged one does nothing, so the committee gets no pointless mail.
+- If the mail fails, the change request is kept and the result says the committee was not notified. Failing the whole call would invite a retry and a duplicate request.
+
+Production code, one public type per file in package `conference.talks`:
+
+```java
+// Talk.java
+package conference.talks;
+
+import java.util.UUID;
+
+public record Talk(UUID id, String speakerId, String title, String abstractText) {
+    public Talk withAbstract(String newAbstract) {
+        return new Talk(id, speakerId, title, newAbstract);
+    }
+}
+
+// ChangeRequest.java
+package conference.talks;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record ChangeRequest(UUID talkId, String proposedAbstract, Instant requestedAt) {}
+
+// ChangeResult.java
+package conference.talks;
+
+public sealed interface ChangeResult {
+    record Saved() implements ChangeResult {}
+    record Unchanged() implements ChangeResult {}
+    record Requested(boolean committeeNotified) implements ChangeResult {}
+}
+
+// Talks.java
+package conference.talks;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface Talks {
+    Optional<Talk> findById(UUID id);
+    void save(Talk talk);
+}
+
+// ChangeRequests.java
+package conference.talks;
+
+public interface ChangeRequests {
+    void add(ChangeRequest request);
+}
+
+// CommitteeNotifier.java
+package conference.talks;
+
+public interface CommitteeNotifier {
+    /** @throws NotificationException if the committee could not be notified */
+    void changeRequested(Talk talk, ChangeRequest request);
+}
+
+// NotificationException.java
+package conference.talks;
+
+public class NotificationException extends RuntimeException {
+    public NotificationException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+
+// AbstractChangeService.java
+package conference.talks;
+
+import java.lang.System.Logger.Level;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+public class AbstractChangeService {
+    private static final System.Logger LOG =
+            System.getLogger(AbstractChangeService.class.getName());
+
+    private final Talks talks;
+    private final ChangeRequests changeRequests;
+    private final CommitteeNotifier notifier;
+    private final Clock clock;
+    private final Instant deadline;
+
+    public AbstractChangeService(Talks talks, ChangeRequests changeRequests,
+            CommitteeNotifier notifier, Clock clock, Instant deadline) {
+        this.talks = talks;
+        this.changeRequests = changeRequests;
+        this.notifier = notifier;
+        this.clock = clock;
+        this.deadline = deadline;
+    }
+
+    public ChangeResult changeAbstract(UUID talkId, String speakerId, String newAbstract) {
+        if (newAbstract == null || newAbstract.isBlank()) {
+            throw new IllegalArgumentException("Abstract must not be blank");
+        }
+        Talk talk = talks.findById(talkId)
+                .orElseThrow(() -> new NoSuchElementException("No talk " + talkId));
+        if (!talk.speakerId().equals(speakerId)) {
+            throw new SecurityException("Not the speaker of talk " + talkId);
+        }
+        String text = newAbstract.strip();
+        if (text.equals(talk.abstractText())) {
+            return new ChangeResult.Unchanged();
+        }
+
+        Instant now = clock.instant();
+        if (!now.isAfter(deadline)) {
+            talks.save(talk.withAbstract(text));
+            return new ChangeResult.Saved();
+        }
+
+        var request = new ChangeRequest(talkId, text, now);
+        changeRequests.add(request);
+        return new ChangeResult.Requested(notifyCommittee(talk, request));
+    }
+
+    private boolean notifyCommittee(Talk talk, ChangeRequest request) {
+        try {
+            notifier.changeRequested(talk, request);
+            return true;
+        } catch (NotificationException e) {
+            LOG.log(Level.ERROR, "Committee not notified about talk " + talk.id(), e);
+            return false;
+        }
+    }
+}
+
+// MailSender.java
+package conference.talks;
+
+public interface MailSender {
+    /** @throws NotificationException if the mail could not be sent */
+    void send(String to, String subject, String body);
+}
+
+// MailCommitteeNotifier.java
+package conference.talks;
+
+public class MailCommitteeNotifier implements CommitteeNotifier {
+    private final MailSender mail;
+    private final String committeeAddress;
+
+    public MailCommitteeNotifier(MailSender mail, String committeeAddress) {
+        this.mail = mail;
+        this.committeeAddress = committeeAddress;
+    }
+
+    @Override
+    public void changeRequested(Talk talk, ChangeRequest request) {
+        mail.send(committeeAddress,
+                "Change request: " + talk.title(),
+                """
+                Talk: %s
+
+                Current abstract:
+                %s
+
+                Proposed abstract:
+                %s
+                """.formatted(talk.id(), talk.abstractText(), request.proposedAbstract()));
+    }
+}
+```
+
+Tests:
+
+```java
+// AbstractChangeServiceTest.java
+package conference.talks;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class AbstractChangeServiceTest {
+
+    private static final Instant DEADLINE = Instant.parse("2027-01-15T23:59:59Z");
+    private static final Instant BEFORE = DEADLINE.minusSeconds(3600);
+    private static final Instant AFTER = DEADLINE.plusMillis(1);
+    private static final Talk TALK =
+            new Talk(UUID.randomUUID(), "alice", "Records", "Old abstract");
+
+    private final Map<UUID, Talk> stored = new HashMap<>(Map.of(TALK.id(), TALK));
+    private final List<ChangeRequest> requests = new ArrayList<>();
+
+    private final Talks talks = new Talks() {
+        public Optional<Talk> findById(UUID id) {
+            return Optional.ofNullable(stored.get(id));
+        }
+        public void save(Talk talk) {
+            stored.put(talk.id(), talk);
+        }
+    };
+
+    @Mock
+    private CommitteeNotifier notifier;
+
+    private AbstractChangeService serviceAt(Instant now) {
+        return new AbstractChangeService(talks, requests::add, notifier,
+                Clock.fixed(now, ZoneOffset.UTC), DEADLINE);
+    }
+
+    @Test
+    void savesImmediatelyBeforeTheDeadline() {
+        var result = serviceAt(BEFORE).changeAbstract(TALK.id(), "alice", "New abstract");
+
+        assertEquals(new ChangeResult.Saved(), result);
+        assertEquals(TALK.withAbstract("New abstract"), stored.get(TALK.id()));
+        assertTrue(requests.isEmpty());
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void treatsTheDeadlineItselfAsOnTime() {
+        var result = serviceAt(DEADLINE).changeAbstract(TALK.id(), "alice", "New abstract");
+
+        assertEquals(new ChangeResult.Saved(), result);
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void createsAChangeRequestAndNotifiesAfterTheDeadline() {
+        var result = serviceAt(AFTER).changeAbstract(TALK.id(), "alice", "New abstract");
+
+        var expected = new ChangeRequest(TALK.id(), "New abstract", AFTER);
+        assertEquals(new ChangeResult.Requested(true), result);
+        assertEquals(List.of(expected), requests);
+        assertEquals(TALK, stored.get(TALK.id()));
+        verify(notifier).changeRequested(TALK, expected);
+    }
+
+    @Test
+    void keepsTheChangeRequestWhenNotificationFails() {
+        doThrow(new NotificationException("SMTP down", null))
+                .when(notifier).changeRequested(any(), any());
+
+        var result = serviceAt(AFTER).changeAbstract(TALK.id(), "alice", "New abstract");
+
+        assertEquals(new ChangeResult.Requested(false), result);
+        assertEquals(1, requests.size());
+    }
+
+    @Test
+    void ignoresAnUnchangedAbstract() {
+        var result = serviceAt(AFTER).changeAbstract(TALK.id(), "alice", "  Old abstract\n");
+
+        assertEquals(new ChangeResult.Unchanged(), result);
+        assertTrue(requests.isEmpty());
+        verifyNoInteractions(notifier);
+    }
+
+    @Test
+    void rejectsSomeoneElsesChange() {
+        var service = serviceAt(BEFORE);
+
+        assertThrows(SecurityException.class,
+                () -> service.changeAbstract(TALK.id(), "mallory", "New abstract"));
+        assertEquals(TALK, stored.get(TALK.id()));
+    }
+
+    @Test
+    void rejectsAnUnknownTalk() {
+        var service = serviceAt(BEFORE);
+
+        assertThrows(NoSuchElementException.class,
+                () -> service.changeAbstract(UUID.randomUUID(), "alice", "New abstract"));
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\n\t"})
+    void rejectsABlankAbstract(String blank) {
+        var service = serviceAt(BEFORE);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.changeAbstract(TALK.id(), "alice", blank));
+        assertEquals(TALK, stored.get(TALK.id()));
+    }
+}
+
+// MailCommitteeNotifierTest.java
+package conference.talks;
+
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class MailCommitteeNotifierTest {
+
+    @Test
+    void mailsBothAbstractsToTheCommittee() {
+        MailSender mail = mock();
+        var talk = new Talk(UUID.randomUUID(), "alice", "Records", "Old abstract");
+        var request = new ChangeRequest(talk.id(), "New abstract", Instant.EPOCH);
+
+        new MailCommitteeNotifier(mail, "pc@example.org").changeRequested(talk, request);
+
+        verify(mail).send(
+                eq("pc@example.org"),
+                eq("Change request: Records"),
+                argThat(body -> body.contains("Old abstract")
+                        && body.contains("New abstract")));
+    }
+}
+```
+
+Still open for production: an SMTP implementation of `MailSender`, persistence, and protection against concurrent edits. A durable outbox would be the way to retry failed mails. You should also decide whether a newer change request replaces an older pending one; at present both are kept.

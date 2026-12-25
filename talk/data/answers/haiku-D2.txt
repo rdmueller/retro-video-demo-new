@@ -1,0 +1,475 @@
+I have no tools in this session, so I haven't compiled or run anything. The code below is written to Java 21, JUnit 5 and Mockito 5, but treat it as unverified until you run `mvn test`.
+
+The order follows the TDD cycle. First the unit tests, which drive out the collaborators (ports) and the service's behaviour, one business rule at a time. Then the production types that make the tests compile and pass. Each test should fail before its rule is implemented.
+
+Build: Java 21 (`release 21`), `junit-jupiter` 5.10+ (includes the params module), `mockito-core` 5.x.
+
+---
+
+STEP 1 (red): tests first
+
+File: src/test/java/cfp/changeabstract/ChangeAbstractServiceTest.java
+
+```java
+package cfp.changeabstract;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class ChangeAbstractServiceTest {
+
+    static final TalkId TALK = new TalkId("T-1");
+    static final ChangeRequestId REQUEST = new ChangeRequestId("R-1");
+    static final String ADA = "ada";
+    static final String BOB = "bob";
+    static final String OLD = "Old";
+    static final String NEW = "New";
+
+    static final ZonedDateTime DEADLINE_AT =
+            ZonedDateTime.of(2026, 6, 1, 12, 0, 0, 0, ZoneId.of("Europe/Berlin"));
+    static final Instant DEADLINE = DEADLINE_AT.toInstant();
+    static final Instant BEFORE_DEADLINE = DEADLINE.minusSeconds(1);
+    static final Instant AT_DEADLINE = DEADLINE;
+    static final Instant LATE = DEADLINE.plusSeconds(1);
+    static final Conference CONFERENCE = new Conference(DEADLINE_AT, "pc@example.org");
+
+    @Mock TalkRepository talks;
+    @Mock ChangeRequestRepository requests;
+    @Mock CommitteeMailer mailer;
+    @Mock Clock clock;
+
+    ChangeAbstractService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new ChangeAbstractService(talks, requests, mailer, clock, CONFERENCE);
+    }
+
+    private void givenTalk(TalkState state) {
+        when(talks.findById(TALK))
+                .thenReturn(Optional.of(new Talk(TALK, "Title", ADA, OLD, state)));
+    }
+
+    private static ChangeAbstractCommand cmd(String speaker, String text) {
+        return new ChangeAbstractCommand(TALK, speaker, text);
+    }
+
+    // Collaborator: talk lookup
+
+    @Test
+    void unknown_talk_is_refused() {
+        when(talks.findById(TALK)).thenReturn(Optional.empty());
+
+        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, NEW)));
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-1: only the submitting speaker may change the abstract
+
+    @Test
+    void BR1_another_speaker_is_refused() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(BOB, NEW)));
+        verify(talks, never()).saveAbstract(any(), any());
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-2: only submitted or accepted talks accept changes
+
+    @ParameterizedTest
+    @EnumSource(value = TalkState.class, names = {"SUBMITTED", "ACCEPTED"})
+    void BR2_submitted_or_accepted_talk_accepts_change(TalkState state) {
+        givenTalk(state);
+        when(clock.instant()).thenReturn(BEFORE_DEADLINE);
+
+        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, NEW)));
+        verify(talks).saveAbstract(TALK, NEW);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = TalkState.class, names = {"REJECTED", "WITHDRAWN"})
+    void BR2_rejected_or_withdrawn_talk_refuses_change(TalkState state) {
+        givenTalk(state);
+
+        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, NEW)));
+        verify(talks, never()).saveAbstract(any(), any());
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-3: blank or longer than 2,000 characters is refused
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void BR3_blank_text_is_refused(String text) {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertInstanceOf(ChangeResult.Refused.class, service.change(cmd(ADA, text)));
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    void BR3_2001_characters_are_refused() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertInstanceOf(ChangeResult.Refused.class,
+                service.change(cmd(ADA, "a".repeat(2001))));
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    void BR3_2000_characters_are_accepted() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(BEFORE_DEADLINE);
+        String text = "a".repeat(2000);
+
+        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, text)));
+        verify(talks).saveAbstract(TALK, text);
+    }
+
+    // BR-4: unchanged text is accepted without request or mail
+
+    @Test
+    void BR4_unchanged_text_is_accepted_without_request_or_mail() {
+        givenTalk(TalkState.SUBMITTED);
+
+        assertEquals(new ChangeResult.Unchanged(), service.change(cmd(ADA, OLD)));
+        verify(talks, never()).saveAbstract(any(), any());
+        verifyNoInteractions(clock, requests, mailer);
+    }
+
+    // BR-5, BR-6: a change at or before the deadline is saved at once
+
+    @Test
+    void BR5_BR6_change_exactly_at_deadline_is_saved() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(AT_DEADLINE);
+
+        assertEquals(new ChangeResult.Saved(), service.change(cmd(ADA, NEW)));
+        verify(talks).saveAbstract(TALK, NEW);
+        verifyNoInteractions(requests, mailer);
+    }
+
+    // BR-5, BR-7, BR-8, BR-10, BR-11: a late change is a request, mailed and cleared
+
+    @Test
+    void BR7_BR8_BR10_BR11_late_change_is_stored_mailed_and_cleared() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(LATE);
+        when(requests.add(any())).thenReturn(REQUEST);
+
+        ChangeResult result = service.change(cmd(ADA, NEW));
+
+        assertEquals(new ChangeResult.RequestReceived(REQUEST), result);
+        verify(talks, never()).saveAbstract(any(), any());
+
+        ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
+        InOrder order = inOrder(requests, mailer);
+        order.verify(requests).add(captor.capture());
+        ChangeRequest stored = captor.getValue();
+        assertEquals(new ChangeRequest(TALK, "Title", ADA, OLD, NEW, LATE, true), stored);
+
+        order.verify(mailer).sendChangeRequest(stored);
+        order.verify(requests).markNotified(REQUEST);
+    }
+
+    @Test
+    void BR5_BR7_each_late_change_is_a_request_of_its_own() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(LATE, LATE.plusSeconds(1));
+        when(requests.add(any()))
+                .thenReturn(new ChangeRequestId("R-1"), new ChangeRequestId("R-2"));
+
+        service.change(cmd(ADA, NEW));
+        service.change(cmd(ADA, "Newer"));
+
+        verify(requests, times(2)).add(any());
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    // BR-7: a crash before the mail leaves the request marked
+
+    @Test
+    void BR7_crash_before_mail_leaves_request_marked() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(LATE);
+        when(requests.add(any())).thenReturn(REQUEST);
+        doThrow(new IllegalStateException("crash"))
+                .when(mailer).sendChangeRequest(any());
+
+        assertThrows(IllegalStateException.class, () -> service.change(cmd(ADA, NEW)));
+
+        verify(requests).add(argThat(r -> r.notificationPending()));
+        verify(requests, never()).markNotified(any());
+    }
+
+    // BR-9, BR-10: a mail failure keeps the request marked; the speaker is still told
+
+    @Test
+    void BR9_BR10_mail_failure_keeps_mark_and_speaker_is_told() {
+        givenTalk(TalkState.SUBMITTED);
+        when(clock.instant()).thenReturn(LATE);
+        when(requests.add(any())).thenReturn(REQUEST);
+        doThrow(new MailException("mail server down"))
+                .when(mailer).sendChangeRequest(any());
+
+        ChangeResult result = service.change(cmd(ADA, NEW));
+
+        assertEquals(new ChangeResult.RequestReceived(REQUEST), result);
+        verify(requests).add(argThat(r -> r.notificationPending()));
+        verify(requests, never()).markNotified(any());
+    }
+}
+```
+
+---
+
+STEP 2 (green): production code
+
+The tests above need these types. Each is the simplest thing that satisfies them.
+
+File: src/main/java/cfp/changeabstract/TalkId.java
+
+```java
+package cfp.changeabstract;
+
+public record TalkId(String value) {}
+```
+
+File: src/main/java/cfp/changeabstract/ChangeRequestId.java
+
+```java
+package cfp.changeabstract;
+
+public record ChangeRequestId(String value) {}
+```
+
+File: src/main/java/cfp/changeabstract/TalkState.java
+
+```java
+package cfp.changeabstract;
+
+public enum TalkState { SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN }
+```
+
+File: src/main/java/cfp/changeabstract/Talk.java
+
+```java
+package cfp.changeabstract;
+
+public record Talk(TalkId id, String title, String speakerId, String abstractText, TalkState state) {}
+```
+
+File: src/main/java/cfp/changeabstract/Conference.java
+
+```java
+package cfp.changeabstract;
+
+import java.time.ZonedDateTime;
+
+public record Conference(ZonedDateTime deadline, String committeeAddress) {}
+```
+
+File: src/main/java/cfp/changeabstract/ChangeAbstractCommand.java
+
+```java
+package cfp.changeabstract;
+
+public record ChangeAbstractCommand(TalkId talkId, String requesterSpeakerId, String newAbstract) {}
+```
+
+File: src/main/java/cfp/changeabstract/ChangeRequest.java
+
+```java
+package cfp.changeabstract;
+
+import java.time.Instant;
+
+/** A late change, stored on its own. notificationPending == true is the "not notified" mark. */
+public record ChangeRequest(
+        TalkId talkId,
+        String talkTitle,
+        String speakerId,
+        String oldAbstract,
+        String newAbstract,
+        Instant receivedAt,
+        boolean notificationPending) {}
+```
+
+File: src/main/java/cfp/changeabstract/ChangeResult.java
+
+```java
+package cfp.changeabstract;
+
+public sealed interface ChangeResult {
+    record Refused(String reason) implements ChangeResult {}
+    record Unchanged() implements ChangeResult {}
+    record Saved() implements ChangeResult {}
+    record RequestReceived(ChangeRequestId requestId) implements ChangeResult {}
+}
+```
+
+Ports (the interfaces the service depends on, mocked in the tests):
+
+File: src/main/java/cfp/changeabstract/TalkRepository.java
+
+```java
+package cfp.changeabstract;
+
+import java.util.Optional;
+
+public interface TalkRepository {
+    Optional<Talk> findById(TalkId id);
+    void saveAbstract(TalkId id, String abstractText);
+}
+```
+
+File: src/main/java/cfp/changeabstract/ChangeRequestRepository.java
+
+```java
+package cfp.changeabstract;
+
+public interface ChangeRequestRepository {
+    /** Must persist the request together with its notificationPending flag. */
+    ChangeRequestId add(ChangeRequest request);
+    void markNotified(ChangeRequestId id);
+}
+```
+
+File: src/main/java/cfp/changeabstract/CommitteeMailer.java
+
+```java
+package cfp.changeabstract;
+
+public interface CommitteeMailer {
+    /** Throws MailException when the mail cannot be sent. */
+    void sendChangeRequest(ChangeRequest request);
+}
+```
+
+File: src/main/java/cfp/changeabstract/MailException.java
+
+```java
+package cfp.changeabstract;
+
+public class MailException extends RuntimeException {
+    public MailException(String message) { super(message); }
+    public MailException(String message, Throwable cause) { super(message, cause); }
+}
+```
+
+The service, which is the only class with behaviour:
+
+File: src/main/java/cfp/changeabstract/ChangeAbstractService.java
+
+```java
+package cfp.changeabstract;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+
+public final class ChangeAbstractService {
+
+    private static final int MAX_CHARACTERS = 2000;
+
+    private final TalkRepository talks;
+    private final ChangeRequestRepository requests;
+    private final CommitteeMailer mailer;
+    private final Clock clock;
+    private final Conference conference;
+
+    public ChangeAbstractService(TalkRepository talks,
+                                 ChangeRequestRepository requests,
+                                 CommitteeMailer mailer,
+                                 Clock clock,
+                                 Conference conference) {
+        this.talks = talks;
+        this.requests = requests;
+        this.mailer = mailer;
+        this.clock = clock;
+        this.conference = conference;
+    }
+
+    public ChangeResult change(ChangeAbstractCommand command) {
+        Optional<Talk> found = talks.findById(command.talkId());
+        if (found.isEmpty()) {
+            return new ChangeResult.Refused("unknown talk");
+        }
+        Talk talk = found.get();
+
+        // BR-1
+        if (!talk.speakerId().equals(command.requesterSpeakerId())) {
+            return new ChangeResult.Refused("only the submitting speaker may change the abstract");
+        }
+
+        // BR-2
+        if (talk.state() != TalkState.SUBMITTED && talk.state() != TalkState.ACCEPTED) {
+            return new ChangeResult.Refused("talk is " + talk.state());
+        }
+
+        // BR-3
+        String text = command.newAbstract();
+        if (text == null || text.isBlank()
+                || text.codePointCount(0, text.length()) > MAX_CHARACTERS) {
+            return new ChangeResult.Refused("abstract must be non-blank and at most 2000 characters");
+        }
+
+        // BR-4: equal text is accepted and changes nothing; the clock is not needed
+        if (text.equals(talk.abstractText())) {
+            return new ChangeResult.Unchanged();
+        }
+
+        // BR-5
+        Instant receivedAt = clock.instant();
+        if (!receivedAt.isAfter(conference.deadline().toInstant())) {
+            // BR-6
+            talks.saveAbstract(talk.id(), text);
+            return new ChangeResult.Saved();
+        }
+
+        // BR-7: store the late change as its own request, marked "not notified" first
+        ChangeRequest request = new ChangeRequest(
+                talk.id(), talk.title(), talk.speakerId(),
+                talk.abstractText(), text, receivedAt, true);
+        ChangeRequestId id = requests.add(request);
+
+        try {
+            // BR-8
+            mailer.sendChangeRequest(request);
+            // BR-11
+            requests.markNotified(id);
+        } catch (MailException e) {
+            // BR-9: keep the request and its mark; retrying is out of scope
+        }
+
+        // BR-10: the speaker is told in every case
+        return new ChangeResult.RequestReceived(id);
+    }
+}
+```
+
+Notes:
+
+- The tests are the spec for the unit layer. The Gherkin scenarios map onto them as follows: BR-1 to BR-4 and the BR-5/6 boundary, the BR-5/7 double request, the BR-7 crash, the BR-8/10/11 mailing, and the BR-9/10 mail failure. The Gherkin itself is not wired to a runner. An acceptance suite would run the same service with in-memory adapters for the ports, and I'd add it next.
+- The crash scenario works because the service stores the request with the mark before it mails, and only `markNotified` clears the mark. In a real adapter, `add` must write the request and its flag in one statement or transaction.
+- The service makes the decisions and the adapters do the I/O. The JDBC repositories and the SMTP mailer are not written here, and the mailer adapter must send to `conference.committeeAddress()` with the talk title, speaker, old and new abstract.
+- Choices I made where the spec was silent: an unknown talk is refused; length counts code points, so emoji count as one character; the clock is read only after the BR-4 check, so an unchanged text never touches time; a mail failure is any `MailException`, and any other exception from the mailer propagates, which is how the crash case is modelled.
+- Saving the abstract and storing a request are separate calls here. If the abstract save and the request store must be atomic in production, the adapter needs a single transaction.

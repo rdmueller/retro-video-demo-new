@@ -1,0 +1,310 @@
+I have not compiled or run this code.
+
+Assumptions:
+- "Before the deadline" is strict: a change at exactly the deadline becomes a change request.
+- Only the speaker who submitted the talk may change it.
+- The published abstract stays unchanged while a change request is pending.
+
+
+PRODUCTION CODE (package cfp, one file per public type)
+
+    // Talk.java
+    package cfp;
+
+    public record Talk(String id, String speakerId, String title, String abstractText) {
+
+        public Talk withAbstract(String newAbstract) {
+            return new Talk(id, speakerId, title, newAbstract);
+        }
+
+        public boolean belongsTo(String candidateSpeakerId) {
+            return speakerId.equals(candidateSpeakerId);
+        }
+    }
+
+    // CallForPapers.java
+    package cfp;
+
+    import java.time.Instant;
+
+    public record CallForPapers(Instant submissionDeadline, String committeeAddress) {
+
+        public boolean isOpenAt(Instant time) {
+            return time.isBefore(submissionDeadline);
+        }
+    }
+
+    // ChangeRequest.java
+    package cfp;
+
+    import java.time.Instant;
+
+    public record ChangeRequest(String talkId, String proposedAbstract, Instant requestedAt) {
+    }
+
+    // TalkRepository.java
+    package cfp;
+
+    import java.util.Optional;
+
+    public interface TalkRepository {
+        Optional<Talk> findById(String id);
+        void save(Talk talk);
+    }
+
+    // ChangeRequestRepository.java
+    package cfp;
+
+    public interface ChangeRequestRepository {
+        void save(ChangeRequest request);
+    }
+
+    // Mail.java
+    package cfp;
+
+    public record Mail(String to, String subject, String body) {
+    }
+
+    // MailSender.java
+    package cfp;
+
+    public interface MailSender {
+        void send(Mail mail);
+    }
+
+    // ChangeOutcome.java
+    package cfp;
+
+    public enum ChangeOutcome { SAVED, CHANGE_REQUESTED }
+
+    // TalkNotFoundException.java
+    package cfp;
+
+    public class TalkNotFoundException extends RuntimeException {
+        public TalkNotFoundException(String talkId) {
+            super("No talk with id " + talkId);
+        }
+    }
+
+    // NotTalkOwnerException.java
+    package cfp;
+
+    public class NotTalkOwnerException extends RuntimeException {
+        public NotTalkOwnerException(String talkId) {
+            super("Talk " + talkId + " belongs to another speaker");
+        }
+    }
+
+    // AbstractChangeService.java
+    package cfp;
+
+    import java.time.Clock;
+    import java.time.Instant;
+
+    public class AbstractChangeService {
+
+        private final CallForPapers callForPapers;
+        private final TalkRepository talks;
+        private final ChangeRequestRepository changeRequests;
+        private final MailSender mailSender;
+        private final Clock clock;
+
+        public AbstractChangeService(CallForPapers callForPapers,
+                                     TalkRepository talks,
+                                     ChangeRequestRepository changeRequests,
+                                     MailSender mailSender,
+                                     Clock clock) {
+            this.callForPapers = callForPapers;
+            this.talks = talks;
+            this.changeRequests = changeRequests;
+            this.mailSender = mailSender;
+            this.clock = clock;
+        }
+
+        public ChangeOutcome changeAbstract(String talkId, String speakerId, String newAbstract) {
+            Talk talk = talks.findById(talkId)
+                    .orElseThrow(() -> new TalkNotFoundException(talkId));
+            if (!talk.belongsTo(speakerId)) {
+                throw new NotTalkOwnerException(talkId);
+            }
+
+            Instant now = clock.instant();
+            if (callForPapers.isOpenAt(now)) {
+                talks.save(talk.withAbstract(newAbstract));
+                return ChangeOutcome.SAVED;
+            }
+
+            changeRequests.save(new ChangeRequest(talkId, newAbstract, now));
+            mailSender.send(committeeMail(talk, newAbstract));
+            return ChangeOutcome.CHANGE_REQUESTED;
+        }
+
+        private Mail committeeMail(Talk talk, String newAbstract) {
+            return new Mail(
+                    callForPapers.committeeAddress(),
+                    "Abstract change requested: " + talk.title(),
+                    "Current abstract:\n" + talk.abstractText()
+                            + "\n\nProposed abstract:\n" + newAbstract);
+        }
+    }
+
+
+TESTS
+
+    // AbstractChangeServiceTest.java
+    package cfp;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+    import static org.junit.jupiter.api.Assertions.assertTrue;
+    import static org.mockito.Mockito.mock;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.verifyNoInteractions;
+
+    import java.time.Clock;
+    import java.time.Instant;
+    import java.time.ZoneOffset;
+    import java.util.ArrayList;
+    import java.util.HashMap;
+    import java.util.List;
+    import java.util.Map;
+    import java.util.Optional;
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.mockito.ArgumentCaptor;
+
+    class AbstractChangeServiceTest {
+
+        private static final Instant DEADLINE = Instant.parse("2030-03-31T22:00:00Z");
+        private static final Instant BEFORE_DEADLINE = DEADLINE.minusMillis(1);
+        private static final Instant AFTER_DEADLINE = DEADLINE.plusMillis(1);
+        private static final String COMMITTEE = "committee@example.org";
+
+        private static final Talk TALK =
+                new Talk("talk-1", "alice", "Testing in Practice", "Old abstract");
+
+        private final InMemoryTalks talks = new InMemoryTalks();
+        private final InMemoryChangeRequests changeRequests = new InMemoryChangeRequests();
+        private final MailSender mailSender = mock(MailSender.class);
+
+        @BeforeEach
+        void submitTalk() {
+            talks.save(TALK);
+        }
+
+        @Test
+        void savesNewAbstractAtOnceBeforeDeadline() {
+            ChangeOutcome outcome = serviceAt(BEFORE_DEADLINE)
+                    .changeAbstract("talk-1", "alice", "New abstract");
+
+            assertEquals(ChangeOutcome.SAVED, outcome);
+            assertEquals("New abstract", storedAbstract());
+        }
+
+        @Test
+        void involvesNoCommitteeBeforeDeadline() {
+            serviceAt(BEFORE_DEADLINE).changeAbstract("talk-1", "alice", "New abstract");
+
+            assertTrue(changeRequests.saved.isEmpty());
+            verifyNoInteractions(mailSender);
+        }
+
+        @Test
+        void storesChangeRequestAndKeepsAbstractAfterDeadline() {
+            ChangeOutcome outcome = serviceAt(AFTER_DEADLINE)
+                    .changeAbstract("talk-1", "alice", "New abstract");
+
+            assertEquals(ChangeOutcome.CHANGE_REQUESTED, outcome);
+            assertEquals(
+                    List.of(new ChangeRequest("talk-1", "New abstract", AFTER_DEADLINE)),
+                    changeRequests.saved);
+            assertEquals("Old abstract", storedAbstract());
+        }
+
+        @Test
+        void mailsCommitteeAfterDeadline() {
+            serviceAt(AFTER_DEADLINE).changeAbstract("talk-1", "alice", "New abstract");
+
+            ArgumentCaptor<Mail> captor = ArgumentCaptor.forClass(Mail.class);
+            verify(mailSender).send(captor.capture());
+            Mail mail = captor.getValue();
+            assertEquals(COMMITTEE, mail.to());
+            assertTrue(mail.subject().contains("Testing in Practice"), mail.subject());
+            assertTrue(mail.body().contains("New abstract"), mail.body());
+        }
+
+        @Test
+        void treatsChangeExactlyAtDeadlineAsChangeRequest() {
+            ChangeOutcome outcome = serviceAt(DEADLINE)
+                    .changeAbstract("talk-1", "alice", "New abstract");
+
+            assertEquals(ChangeOutcome.CHANGE_REQUESTED, outcome);
+        }
+
+        @Test
+        void rejectsChangeByAnotherSpeaker() {
+            AbstractChangeService service = serviceAt(BEFORE_DEADLINE);
+
+            assertThrows(NotTalkOwnerException.class,
+                    () -> service.changeAbstract("talk-1", "mallory", "New abstract"));
+
+            assertEquals("Old abstract", storedAbstract());
+        }
+
+        @Test
+        void rejectsChangeToUnknownTalk() {
+            AbstractChangeService service = serviceAt(BEFORE_DEADLINE);
+
+            assertThrows(TalkNotFoundException.class,
+                    () -> service.changeAbstract("unknown", "alice", "New abstract"));
+        }
+
+        private AbstractChangeService serviceAt(Instant now) {
+            return new AbstractChangeService(
+                    new CallForPapers(DEADLINE, COMMITTEE),
+                    talks, changeRequests, mailSender,
+                    Clock.fixed(now, ZoneOffset.UTC));
+        }
+
+        private String storedAbstract() {
+            return talks.findById("talk-1").orElseThrow().abstractText();
+        }
+
+        private static class InMemoryTalks implements TalkRepository {
+            private final Map<String, Talk> byId = new HashMap<>();
+
+            @Override
+            public Optional<Talk> findById(String id) {
+                return Optional.ofNullable(byId.get(id));
+            }
+
+            @Override
+            public void save(Talk talk) {
+                byId.put(talk.id(), talk);
+            }
+        }
+
+        private static class InMemoryChangeRequests implements ChangeRequestRepository {
+            private final List<ChangeRequest> saved = new ArrayList<>();
+
+            @Override
+            public void save(ChangeRequest request) {
+                saved.add(request);
+            }
+        }
+    }
+
+
+WHY THE TESTS LOOK THIS WAY
+
+- The clock is injected and fixed, so the tests are deterministic and can check 1 ms before, exactly at and 1 ms after the deadline.
+- Repositories are in-memory fakes, so tests check the resulting state rather than which methods were called. That keeps them stable under refactoring.
+- Mockito is used only for mail. Sending a mail is an outgoing side effect with no state to inspect, so verifying the interaction is appropriate.
+- The mail test checks the recipient, title and proposed abstract, not the full wording, so copy edits do not break it.
+
+
+OPEN POINTS BEFORE PRODUCTION
+
+- Mail failure: the request is stored first, then the mail is sent. If sending fails, the exception reaches the caller although the request may already be stored, and a retry would create a duplicate. A transactional outbox would solve this.
+- Validation: blank or overlong abstracts are not rejected, because the feature does not specify limits.
+- Adapters: the database repositories and the real mail sender still need implementations, with their own integration tests.

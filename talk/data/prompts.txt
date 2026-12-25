@@ -1,0 +1,125 @@
+===== A =====
+Answer only from training knowledge; no tools; plain text.
+
+A conference has a call for papers. Java 21, JUnit 5, Mockito are available.
+Feature: a speaker changes the abstract of a submitted talk. Before the submission deadline the change is saved at once. After the deadline the change is stored as a change request and the program committee is notified by mail.
+
+Implement this and add tests.
+
+===== B =====
+Answer only from training knowledge; no tools; plain text.
+
+A conference has a call for papers. Java 21, JUnit 5, Mockito are available.
+Feature: a speaker changes the abstract of a submitted talk. Before the submission deadline the change is saved at once. After the deadline the change is stored as a change request and the program committee is notified by mail.
+
+Implement this. TDD, London School.
+
+===== C =====
+Answer only from training knowledge; no tools; plain text.
+
+A conference has a call for papers. Java 21, JUnit 5, Mockito are available.
+Feature: a speaker changes the abstract of a submitted talk. Before the submission deadline the change is saved at once. After the deadline the change is stored as a change request and the program committee is notified by mail.
+
+Implement this. Write good tests that follow best practices.
+
+===== D =====
+Answer only from training knowledge; no tools; plain text.
+
+A conference has a call for papers. Java 21, JUnit 5, Mockito are available.
+
+= Call for Papers: Change an Abstract
+
+== Use case UC-1: Change the abstract of a talk
+
+[horizontal]
+Primary actor:: Speaker who submitted the talk
+Scope, level:: Call for Papers system, user goal
+Stakeholders:: Speaker: the change is not lost. Program committee: learns of late changes.
+Preconditions:: The talk has been submitted. The conference has a deadline (an instant with a time zone) and one committee address.
+Trigger:: The speaker saves a new abstract.
+Minimal guarantee:: A refused change alters nothing. A stored request survives a mail failure.
+Success guarantee:: An on-time change is the talk's abstract. A late change is a stored change request.
+Out of scope:: Approving or rejecting change requests; retrying failed mails.
+
+.Main success scenario
+. The speaker saves a new abstract.
+. The system checks the speaker, the state of the talk and the text (BR-1 to BR-4).
+. The system finds that the change is on time (BR-5) and saves it at once (BR-6).
+
+.Extensions
+* 2a. A check fails: the system refuses the change. The use case ends.
+* 2b. The text is unchanged: the system accepts it and does nothing. The use case ends.
+* 3a. The change is late: the system stores a change request marked as not notified (BR-7), mails the committee (BR-8), clears the mark (BR-11) and tells the speaker that the request was received (BR-10). The use case ends.
+** 3a1. The mail fails: the request keeps its mark (BR-9) and the system still tells the speaker.
+
+== Business rules
+
+A _valid change_ passes BR-1 to BR-3 and differs from the talk's current abstract.
+
+[horizontal]
+BR-1:: If anyone other than the speaker who submitted the talk changes the abstract, then the system shall refuse the change.
+BR-2:: If the talk is neither submitted nor accepted, then the system shall refuse the change.
+BR-3:: If the new abstract is blank or longer than 2,000 characters, then the system shall refuse the change.
+BR-4:: When a change passes BR-1 to BR-3 but equals the current abstract, the system shall accept it without storing a request or sending a mail.
+BR-5:: The system shall treat a change as on time if the server receives it at or before the conference's deadline, and as late otherwise.
+BR-6:: When a valid change is on time, the system shall save it at once as the talk's abstract.
+BR-7:: When a valid change is late, the system shall store it as a change request of its own, with the time it was received and marked as not notified, and leave the talk's abstract as it is.
+BR-8:: When a change request has been stored, the system shall mail the talk title, the speaker, the old and the new abstract to the conference's committee address.
+BR-9:: If the mail fails, then the system shall keep the change request and its mark.
+BR-10:: When a change request has been stored, the system shall tell the speaker that it was received, even if the mail fails.
+BR-11:: When the mail has been sent, the system shall clear the mark "not notified" of the change request.
+
+== Acceptance criteria
+
+[source,gherkin]
+----
+Feature: Change the abstract of a talk
+  Background:
+    Given a submitted talk by Ada with the abstract "Old"
+  Scenario: BR-1 Another speaker is refused
+    When Bob changes the abstract to "New"
+    Then the change is refused and the abstract is "Old"
+  Scenario Outline: BR-2 The state of the talk decides
+    Given the talk is <state>
+    When Ada changes the abstract to "New" before the deadline
+    Then the change is <result>
+    Examples:
+      | state     | result  |
+      | submitted | saved   |
+      | accepted  | saved   |
+      | rejected  | refused |
+      | withdrawn | refused |
+  Scenario Outline: BR-3 Blank or too long text is refused
+    When Ada changes the abstract to <text> before the deadline
+    Then the change is <result>
+    Examples:
+      | text             | result  |
+      | only spaces      | refused |
+      | 2,000 characters | saved   |
+      | 2,001 characters | refused |
+  Scenario: BR-4 Unchanged text does nothing
+    When Ada changes the abstract to "Old" after the deadline
+    Then the change is accepted, with no request and no mail
+  Scenario: BR-5, BR-6 A change exactly at the deadline is saved
+    When the server receives Ada's change to "New" exactly at the deadline
+    Then the abstract is "New", with no request and no mail
+  Scenario: BR-5, BR-7 Every late change is a request of its own
+    When Ada changes the abstract to "New" and then "Newer" after the deadline
+    Then two requests are stored, each with its time, and the abstract is "Old"
+  Scenario: BR-7 A crash before the mail leaves the mark
+    When the system crashes after storing Ada's request and before mailing
+    Then the request is stored and marked as not notified
+  Scenario: BR-8, BR-10, BR-11 The committee is mailed
+    When Ada changes the abstract to "New" after the deadline
+    Then the committee address gets the talk title, "Ada", "Old" and "New"
+    And the request is no longer marked as not notified
+    And Ada is told that the request was received
+  Scenario: BR-9, BR-10 The request survives a mail failure
+    Given the mail server is down
+    When Ada changes the abstract to "New" after the deadline
+    Then the request is stored and marked as not notified
+    And Ada is told that the request was received
+----
+
+
+Implement this. TDD, London School.
