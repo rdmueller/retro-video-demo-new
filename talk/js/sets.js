@@ -13,4 +13,5 @@ export const EXTRA = {
 const film = SCRIPT.map((s) => s.id), after = (list, id, ...more) => { const i = list.indexOf(id); return [...list.slice(0, i + 1), ...more, ...list.slice(i + 1)]; };
 let j = after(film, 'crit', 'own'); j = after(j, 'run', 'replay', 'map', 'when'); j = after(j, 'found', 'radius'); j = after(j, 'wrong', 'legacy');   // each next to the scene that raises its question
 export const SETS = { film, long: j, short: after(film, 'run', 'replay') };
+export const SLOT = { long: 100, short: 45 };           // minutes on stage; what the plan leaves is for questions
 export const version = (name) => ({ javaland: 'long', jcon: 'short' }[name] || (SETS[name] ? name : 'long'));   // the first links carried the names of the conferences

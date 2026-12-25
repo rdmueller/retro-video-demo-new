@@ -12,3 +12,8 @@ export function endOf(time, now) {
 export function pace({ now, end, inScene = 0, here, after }) {
   const left = (end - now) / 1000; return { left, spare: left - after - Math.max(0, here - inScene) };
 }
+
+// What the speaker should do: 1 faster, -1 slower, 0 keep going. `reserve` is the time kept free for questions.
+export function tempo({ spare, reserve }) {
+  if (spare < -30) return { dir: 1, by: -spare }; if (spare - reserve > 120) return { dir: -1, by: spare - reserve }; return { dir: 0, by: 0 };
+}

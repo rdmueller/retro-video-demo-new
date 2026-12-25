@@ -56,7 +56,7 @@ pre { font: 400 22px/1.42 'Mono', monospace; white-space: pre; tab-size: 2; }
 
 /* stage */
 #count { position: absolute; z-index: 5; right: 28px; bottom: 20px; font: 400 18px 'Mono'; color: var(--cc, #48646a); }
-#talk[data-theme='deep'] #count { --cc: #9abab9; }
+#talk[data-theme='deep'] #count { --cc: #9abab9; } #count { display: flex; align-items: center; gap: 0.9em; } #count.hidden, #tempo.hidden { display: none; } #tempo { display: flex; align-items: center; gap: 0.35em; font-size: 24px; font-weight: 700; } #tempo.fast { color: #c42a17; } #talk[data-theme='deep'] #tempo.fast { color: #ff6a4d; } #tempo svg { height: 0.8em; fill: currentColor; }
 #black { position: absolute; inset: 0; background: #000; z-index: 20; }
 #over { position: absolute; inset: 0; z-index: 15; background: #06181d; color: #e6f1ef; overflow: auto; padding: 32px clamp(16px, 4vw, 60px); font-size: 20px; }
 #over h3 { font: 800 28px 'Next'; margin: 24px 0 8px; } #over button { display: block; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid #2f5a64; padding: 9px 6px; } #over button:hover, #over button.on { background: #123b44; } #over button span { color: #9abab9; font: 400 16px 'Mono'; margin-right: 14px; } #over p { color: #9abab9; margin-top: 18px; }
