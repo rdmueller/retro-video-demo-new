@@ -6,19 +6,19 @@ scene('boot', { theme: 'day', untitled: true, thread: (s) => ({ pts: curve([[-80
 
 // ------------------------------------------------------------------ the calendar
 // days are counted from 14 September 2026, the day the JavaLand call for papers closed
-const X0 = 545, PX = 4.25, day = (d) => X0 + d * PX;
-const MONTHS = [['Jun', -105], ['Jul', -75], ['Aug', -44], ['Sep', -13], ['Okt', 17, 'Oct'], ['Nov', 48], ['Dez', 78, 'Dec'], ['Jan', 109], ['Feb', 140], ['Mär', 168, 'Mar'], ['Apr', 199], ['Mai', 229, 'May']];
-const Y = 560;
+const X0 = 190, PX = 5.8, day = (d) => X0 + d * PX;
+const MONTHS = [['Sep', -13], ['Okt', 17, 'Oct'], ['Nov', 48], ['Dez', 78, 'Dec'], ['Jan', 109], ['Feb', 140], ['Mär', 168, 'Mar'], ['Apr', 199], ['Mai', 229, 'May']];
+const Y = 500;
 scene('open', { theme: 'day',
   html: (L) => {
     const de = L === 'de', pin = (k, d, y, a, b, up = true) => `<div data-k="${k}" style="${at(day(d), 0)}"><i class="abs" style="left:-1px;top:${up ? y + 84 : Y}px;width:3px;height:${up ? Y - y - 84 : y - Y}px;background:var(--fg)"></i><div class="abs nw" style="left:0;top:${y}px"><b class="b" style="font-size:30px">${a}</b><br><span class="dim" style="font-size:24px">${b}</span></div></div>`;
     return `<div data-k="axis" style="inset:0">${MONTHS.map(([m, d, en]) => `<span class="abs dim mono" style="left:${day(d) + 6}px;top:${Y + 20}px;font-size:20px">${de ? m : en || m}</span><i class="abs" style="left:${day(d)}px;top:${Y - 2}px;width:2px;height:22px;background:var(--dim)"></i>`).join('')}</div>
-      ${pin('sub', 0, 400, de ? 'Einreichschluss' : 'Deadline', de ? 'JavaLand, 14. September' : 'JavaLand, 14 September')}
-      <div data-k="num" class="big red" style="${at(day(0) + 232, 226, 700)}"><span data-k="n">169</span> <span style="font-size:52px;letter-spacing:-.01em">${de ? 'Tage' : 'days'}</span></div>
-      ${pin('stg', 169, 400, de ? 'Bühne' : 'Stage', de ? 'JavaLand, 2. März' : 'JavaLand, 2 March')}
-      <div data-k="jcon" style="${at(day(46), Y + 62, (227 - 46) * PX)}border-top:3px solid var(--fg);padding-top:10px;font-size:26px"><b class="b">JCON: 181 ${de ? 'Tage' : 'days'}</b> <span class="dim">${de ? '30. Oktober bis 29. April' : '30 October to 29 April'}</span></div>
-      <div data-k="p1" class="panel" style="${at(90, 706, 470)}padding:16px 22px"><span class="dim mono" style="font-size:19px">instil.co, 19 June 2026</span><br><b class="b" style="font-size:28px;line-height:1.2;display:block;margin-top:4px">Spec-driven development is dead. Long live plan mode</b></div>
-      <div data-k="p2" class="panel" style="${at(580, 706, 400)}padding:16px 22px"><span class="dim mono" style="font-size:19px">aymannadeem.com, 24 Sept 2026</span><br><b class="b" style="font-size:30px;line-height:1.2;display:block;margin-top:4px">Plan mode is dead</b></div>
+      ${pin('sub', 0, 340, de ? 'Einreichschluss' : 'Deadline', de ? 'JavaLand, 14. September' : 'JavaLand, 14 September')}
+      <div data-k="num" class="big red" style="${at(day(0) + 232, 172, 700)}"><span data-k="n">169</span> <span style="font-size:52px;letter-spacing:-.01em">${de ? 'Tage' : 'days'}</span></div>
+      ${pin('stg', 169, 340, de ? 'Bühne' : 'Stage', de ? 'JavaLand, 2. März' : 'JavaLand, 2 March')}
+      <div data-k="jcon" style="${at(day(46), Y + 62, (227 - 46) * PX)}border-top:3px solid var(--fg);padding-top:10px;font-size:26px;text-align:right"><b class="b">JCON: 181 ${de ? 'Tage' : 'days'}</b> <span class="dim">${de ? '30. Oktober bis 29. April' : '30 October to 29 April'}</span></div>
+      <div data-k="p1" class="panel" style="${at(day(10) - 8, 624, 410)}padding:16px 22px"><span class="dim mono" style="font-size:19px">aymannadeem.com, 24 Sept 2026</span><br><b class="b" style="font-size:30px;line-height:1.2;display:block;margin-top:4px">Plan mode is dead</b></div>
+      <div data-k="p2" class="panel" style="${at(day(93) - 8, 624, 810)}padding:16px 22px"><span class="dim mono" style="font-size:19px">Simon Martinelli, martinelli.ch, 16 Dec 2026</span><br><b class="b" style="font-size:30px;line-height:1.2;display:block;margin:4px 0 6px">Is Spec-Driven Development dead?</b><span class="dim" style="font-size:22px;line-height:1.3;display:block">“… I read it more and more often: Spec-Driven Development is already dead.”</span></div>
       <div data-k="joke" class="x" style="${at(90, 330, 1420)}font-size:150px;letter-spacing:-.04em;line-height:.95">Spec-Driven<br>Development</div><div data-k="with" class="b" style="${at(98, 640, 1300)}font-size:52px">${de ? 'mit semantischen Ankern' : 'with semantic anchors'}</div><div data-k="fin" class="x" style="${at(98, 640, 1400)}font-size:72px;letter-spacing:-.02em">${de ? 'Danke für eure Aufmerksamkeit.' : 'Thank you for your attention.'}</div>`;
   },
   frame(s, r) {
@@ -32,7 +32,7 @@ scene('open', { theme: 'day',
     const from = A, to = Array.from({ length: n }, (_, i) => [lerp(B[0][0], B[1][0], i / (n - 1)), Y]);
     const d2 = s.p('dead2', 0.5), d1 = s.p('dead1', 0.5), more = [], cut = s.p('cut', 0.6, 0.35);
     if (cut > 0 && b < 0.02) more.push({ pts: part(line(98, 402 + gone * 1.6, 940, 402 + gone * 1.6), Math.max(0.03, cut)), w: 14 });
-    if (d1 > 0) more.push({ pts: part(line(day(-87), Y, day(-87), 706), Math.max(0.05, d1)), w: 4, a: d1 }); if (d2 > 0) more.push({ pts: part(line(day(10), Y, day(10), 706), Math.max(0.05, d2)), w: 4, a: d2 });
+    if (d1 > 0) more.push({ pts: part(line(day(10), Y, day(10), 624), Math.max(0.05, d1)), w: 4, a: d1 }); if (d2 > 0) more.push({ pts: part(line(day(93), Y, day(93), 624), Math.max(0.05, d2)), w: 4, a: d2 });
     return { pts: from.map((p, i) => [lerp(p[0], to[i][0], b), lerp(p[1] - no * 72 + gone, to[i][1], b)]), w: lerp(14, 11, b), more };
   } });
 
