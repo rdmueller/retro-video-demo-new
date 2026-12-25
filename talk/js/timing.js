@@ -2,88 +2,110 @@
 export const TIMING = {
  "de": {
   "open": {
-   "dur": 33.126,
-   "lufs": -20.1,
+   "dur": 45.711,
+   "lufs": -20.9,
    "segs": [
     [
      0,
-     1.72,
+     4.945,
      0
     ],
     [
-     1.72,
-     4.725,
-     2.035
+     4.945,
+     9.275,
+     5.445
     ],
     [
-     4.725,
-     6.48,
-     5.79
+     9.275,
+     11.885,
+     10.275
     ],
     [
-     6.48,
-     10.04,
-     9.165
+     11.885,
+     14.2,
+     13.615
     ],
     [
-     10.04,
-     17.43,
-     13.17
+     14.2,
+     15.765,
+     16.505
     ],
     [
-     17.43,
-     23.295,
-     21.06
+     15.765,
+     20.915,
+     20.165
     ],
     [
-     23.295,
-     28.996,
-     27.425
+     20.915,
+     28.595,
+     25.815
+    ],
+    [
+     28.595,
+     34.29,
+     33.995
+    ],
+    [
+     34.29,
+     39.811,
+     40.19
     ]
    ],
    "marks": {
-    "no": 2.235,
-    "thanks": 6.105,
-    "but": 9.405,
-    "jl": 13.37,
-    "jc": 18.21,
-    "dead1": 21.39,
-    "dead2": 27.65
+    "no": 5.7,
+    "cut": 8.58,
+    "thanks": 13.81,
+    "over": 16.625,
+    "but": 20.64,
+    "jl": 26.1,
+    "jc": 30.98,
+    "dead1": 34.36,
+    "dead2": 40.46
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.71,
-     "text": "Spec-Driven Development."
+     "t1": 4.71,
+     "text": "Willkommen zu meinem Vortrag über Spec-Driven Development mit semantischen Ankern."
     },
     {
-     "t0": 2.235,
-     "t1": 4.785,
-     "text": "Dafür braucht man eigentlich keine Frameworks mehr."
+     "t0": 5.7,
+     "t1": 9.53,
+     "text": "Die Kernhypothese, die ich eigentlich bringen wollte, macht keinen Sinn mehr."
     },
     {
-     "t0": 6.105,
-     "t1": 7.375,
-     "text": "Vielen Dank fürs Zuhören."
+     "t0": 10.52,
+     "t1": 12.87,
+     "text": "Für so etwas braucht man keine Frameworks mehr."
     },
     {
-     "t0": 9.405,
-     "t1": 12.715,
-     "text": "Nur reicht man so einen Vortrag Monate vorher ein."
+     "t0": 13.81,
+     "t1": 15.92,
+     "text": "Somit danke für eure Aufmerksamkeit."
     },
     {
-     "t0": 13.37,
-     "t1": 20.4,
+     "t0": 16.625,
+     "t1": 18.055,
+     "text": "Das war der Vortrag."
+    },
+    {
+     "t0": 20.64,
+     "t1": 25.31,
+     "text": "Das Problem ist nur: So einen Vortrag reicht man Monate vorher ein."
+    },
+    {
+     "t0": 26.1,
+     "t1": 33.21,
      "text": "Bei der JavaLand liegen 169 Tage zwischen Einreichschluss und Bühne, bei der JCON 181."
     },
     {
-     "t0": 21.39,
-     "t1": 26.74,
+     "t0": 34.36,
+     "t1": 39.47,
      "text": "Im Juni las man: Spec-Driven Development ist tot, es lebe der Plan Mode."
     },
     {
-     "t0": 27.65,
-     "t1": 33.08,
+     "t0": 40.46,
+     "t1": 45.65,
      "text": "Im September, zehn Tage nach dem Einreichschluss, war dann auch der Plan Mode tot."
     }
    ]
@@ -2058,229 +2080,261 @@ export const TIMING = {
    ]
   },
   "close": {
-   "dur": 36.126,
-   "lufs": -20,
+   "dur": 38.557,
+   "lufs": -20.2,
    "segs": [
     [
      0,
-     1.87,
+     1.77,
      0
     ],
     [
-     1.87,
-     4.99,
-     2.19
+     1.77,
+     4.615,
+     2.09
     ],
     [
-     4.99,
-     7.15,
-     5.715
+     4.615,
+     6.775,
+     5.34
     ],
     [
-     7.15,
-     9.23,
-     8.795
+     6.775,
+     9.345,
+     8.42
     ],
     [
-     9.23,
-     13.125,
-     11.215
+     9.345,
+     13.055,
+     11.33
     ],
     [
-     13.125,
-     15.47,
-     15.555
+     13.055,
+     15.4,
+     15.485
     ],
     [
-     15.47,
-     17.195,
-     18.25
+     15.4,
+     17.01,
+     18.18
     ],
     [
-     17.195,
-     18.97,
-     20.275
+     17.01,
+     18.935,
+     20.09
     ],
     [
-     18.97,
-     22.485,
-     22.325
+     18.935,
+     22.49,
+     22.29
     ],
     [
-     22.485,
+     22.49,
      25.07,
-     26.34
+     26.345
     ],
     [
      25.07,
-     27.045,
+     27.07,
      29.48
     ],
     [
-     27.045,
-     30.746,
-     32.425
+     27.07,
+     31.025,
+     32.45
+    ],
+    [
+     31.025,
+     32.522,
+     37.06
     ]
    ],
    "marks": {
     "h": 0,
-    "k": 5.765,
+    "k": 5.725,
     "k1": 8.925,
-    "k2": 11.345,
-    "k3": 15.657,
-    "old": 18.38,
-    "take": 22.395,
-    "bye": 26.442,
-    "end": 32.5
+    "k2": 11.425,
+    "k3": 15.55,
+    "old": 18.3,
+    "take": 22.422,
+    "bye": 26.415,
+    "end": 32.607
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.39,
+     "t1": 2.31,
      "text": "Die Boote treiben weiter."
     },
     {
-     "t0": 2.48,
-     "t1": 5.715,
+     "t0": 2.373,
+     "t1": 5.595,
      "text": "Bis zum Vortrag sind es vermutlich andere."
     },
     {
-     "t0": 5.765,
-     "t1": 8.875,
+     "t0": 5.725,
+     "t1": 8.755,
      "text": "Darunter bleibt es ruhig."
     },
     {
      "t0": 8.925,
-     "t1": 11.295,
+     "t1": 11.375,
      "text": "Nenne die Methode beim Namen."
     },
     {
-     "t0": 11.345,
-     "t1": 15.593,
+     "t0": 11.425,
+     "t1": 15.5,
      "text": "Schreib auf, was gebaut wird und was fertig heißt."
     },
     {
-     "t0": 15.657,
-     "t1": 18.33,
+     "t0": 15.55,
+     "t1": 18.25,
      "text": "Prüfe auf mehr als einer Ebene."
     },
     {
-     "t0": 18.38,
-     "t1": 20.279,
+     "t0": 18.3,
+     "t1": 20.119,
      "text": "Nichts davon ist neu."
     },
     {
-     "t0": 20.351,
-     "t1": 22.345,
+     "t0": 20.191,
+     "t1": 22.358,
      "text": "Deshalb hält es."
     },
     {
-     "t0": 22.395,
-     "t1": 26.378,
+     "t0": 22.422,
+     "t1": 26.365,
      "text": "Die Liste der Anker und die Projektdatei kannst du mitnehmen."
     },
     {
-     "t0": 26.442,
+     "t0": 26.415,
      "t1": 29.547,
      "text": "Den Rest erzählt der echte Ralf."
     },
     {
      "t0": 29.583,
-     "t1": 32.45,
+     "t1": 32.543,
      "text": "Falls sich bis dahin nichts ändert."
     },
     {
-     "t0": 32.5,
-     "t1": 36.17,
-     "text": "Und diesmal wirklich: Vielen Dank fürs Zuhören."
+     "t0": 32.607,
+     "t1": 37.145,
+     "text": "Und diesmal wirklich: Danke für eure Aufmerksamkeit."
+    },
+    {
+     "t0": 37.235,
+     "t1": 38.585,
+     "text": "Das war der Vortrag."
     }
    ]
   }
  },
  "en": {
   "open": {
-   "dur": 31.416,
-   "lufs": -21.4,
+   "dur": 41.256,
+   "lufs": -22.2,
    "segs": [
     [
      0,
-     1.72,
+     4.21,
      0
     ],
     [
-     1.72,
-     4.6,
-     2.035
+     4.21,
+     7.73,
+     4.71
     ],
     [
-     4.6,
-     6.05,
-     5.67
+     7.73,
+     9.96,
+     8.73
     ],
     [
-     6.05,
-     9.845,
-     8.735
+     9.96,
+     11.875,
+     11.68
     ],
     [
-     9.845,
-     17.685,
-     13.015
+     11.875,
+     13.285,
+     14.15
     ],
     [
-     17.685,
-     22.56,
-     21.355
+     13.285,
+     18.01,
+     17.645
     ],
     [
-     22.56,
-     27.246,
-     26.73
+     18.01,
+     25.495,
+     22.87
+    ],
+    [
+     25.495,
+     30.86,
+     30.855
+    ],
+    [
+     30.86,
+     35.396,
+     36.72
     ]
    ],
    "marks": {
-    "no": 2.235,
-    "thanks": 5.95,
-    "but": 9.005,
-    "jl": 13.25,
-    "jc": 18.29,
-    "dead1": 21.43,
-    "dead2": 26.97
+    "no": 4.98,
+    "cut": 6.9,
+    "thanks": 11.96,
+    "over": 14.355,
+    "but": 18.12,
+    "jl": 23.1,
+    "jc": 28.06,
+    "dead1": 31.2,
+    "dead2": 36.98
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.71,
-     "text": "Spec-driven development."
+     "t1": 4.19,
+     "text": "Welcome to my talk on spec-driven development with semantic anchors."
     },
     {
-     "t0": 2.235,
-     "t1": 4.905,
-     "text": "You don't really need a framework for that any more."
+     "t0": 4.98,
+     "t1": 8.21,
+     "text": "The core thesis I was going to present no longer makes sense."
     },
     {
-     "t0": 5.95,
-     "t1": 8.755,
-     "text": "Thank you for listening."
+     "t0": 8.92,
+     "t1": 10.75,
+     "text": "You don't need a framework for that any more."
     },
     {
-     "t0": 9.005,
-     "t1": 12.515,
-     "text": "Except that you submit a talk like this months in advance."
+     "t0": 11.96,
+     "t1": 13.59,
+     "text": "So thank you for your attention."
     },
     {
-     "t0": 13.25,
-     "t1": 21.38,
+     "t0": 14.355,
+     "t1": 15.545,
+     "text": "That was the talk."
+    },
+    {
+     "t0": 18.12,
+     "t1": 22.35,
+     "text": "The only trouble is: you submit a talk like this months in advance."
+    },
+    {
+     "t0": 23.1,
+     "t1": 30.87,
      "text": "At JavaLand, 169 days lie between the deadline and the stage, at JCON 181."
     },
     {
-     "t0": 21.43,
-     "t1": 26.22,
+     "t0": 31.2,
+     "t1": 35.99,
      "text": "In June we read: spec-driven development is dead, long live plan mode."
     },
     {
-     "t0": 26.97,
-     "t1": 31.36,
+     "t0": 36.98,
+     "t1": 41.21,
      "text": "In September, ten days after the deadline, plan mode was dead as well."
     }
    ]
@@ -4250,141 +4304,151 @@ export const TIMING = {
    ]
   },
   "close": {
-   "dur": 35.226,
-   "lufs": -22.4,
+   "dur": 36.591,
+   "lufs": -22.3,
    "segs": [
     [
      0,
-     1.58,
+     1.715,
      0
     ],
     [
-     1.58,
-     5.285,
-     1.87
+     1.715,
+     5.78,
+     2.005
     ],
     [
-     5.285,
-     7.65,
-     6.075
+     5.78,
+     7.925,
+     6.57
     ],
     [
-     7.65,
-     9.81,
-     9.33
+     7.925,
+     10.055,
+     9.605
     ],
     [
-     9.81,
-     13.285,
-     11.825
+     10.055,
+     13.25,
+     12.07
     ],
     [
-     13.285,
-     15.445,
-     15.72
+     13.25,
+     15.325,
+     15.685
     ],
     [
-     15.445,
-     16.735,
-     18.22
+     15.325,
+     16.645,
+     18.1
     ],
     [
-     16.735,
-     18.575,
-     19.805
+     16.645,
+     18.165,
+     19.715
     ],
     [
-     18.575,
-     22.015,
-     21.945
+     18.165,
+     21.615,
+     21.535
     ],
     [
-     22.015,
-     24.305,
-     25.875
+     21.615,
+     23.9,
+     25.475
     ],
     [
-     24.305,
-     26.73,
-     28.745
+     23.9,
+     26.17,
+     28.34
     ],
     [
-     26.73,
-     29.806,
-     32.15
+     26.17,
+     29.32,
+     31.59
+    ],
+    [
+     29.32,
+     30.511,
+     35.4
     ]
    ],
    "marks": {
     "h": 0,
-    "k": 6.75,
-    "k1": 9.52,
-    "k2": 11.935,
-    "k3": 15.795,
-    "old": 18.295,
-    "take": 22.01,
-    "bye": 25.94,
-    "end": 32.247
+    "k": 6.63,
+    "k1": 9.68,
+    "k2": 12.175,
+    "k3": 15.928,
+    "old": 18.215,
+    "take": 21.583,
+    "bye": 25.54,
+    "end": 31.687
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.12,
+     "t1": 2.28,
      "text": "The boats drift on."
     },
     {
-     "t0": 2.17,
-     "t1": 6.38,
+     "t0": 2.33,
+     "t1": 6.58,
      "text": "By the time of the talk, they will probably be different ones."
     },
     {
-     "t0": 6.75,
-     "t1": 9.43,
+     "t0": 6.63,
+     "t1": 9.63,
      "text": "Below, all is calm."
     },
     {
-     "t0": 9.52,
-     "t1": 11.885,
+     "t0": 9.68,
+     "t1": 12.125,
      "text": "Call the method by its name."
     },
     {
-     "t0": 11.935,
-     "t1": 15.745,
+     "t0": 12.175,
+     "t1": 15.812,
      "text": "Write down what to build and what done means."
     },
     {
-     "t0": 15.795,
-     "t1": 18.245,
+     "t0": 15.928,
+     "t1": 18.165,
      "text": "Check on more than one level."
     },
     {
-     "t0": 18.295,
-     "t1": 19.82,
+     "t0": 18.215,
+     "t1": 19.74,
      "text": "None of this is new."
     },
     {
-     "t0": 19.87,
-     "t1": 21.96,
+     "t0": 19.79,
+     "t1": 21.547,
      "text": "That is why it holds."
     },
     {
-     "t0": 22.01,
-     "t1": 25.89,
+     "t0": 21.583,
+     "t1": 25.49,
      "text": "The list of anchors and the project file are yours to take."
     },
     {
-     "t0": 25.94,
-     "t1": 28.79,
+     "t0": 25.54,
+     "t1": 28.457,
      "text": "The real Ralf will tell you the rest."
     },
     {
-     "t0": 28.84,
-     "t1": 32.183,
+     "t0": 28.573,
+     "t1": 31.623,
      "text": "Unless something changes before then."
     },
     {
-     "t0": 32.247,
-     "t1": 35.25,
-     "text": "And this time for real: thank you for listening."
+     "t0": 31.687,
+     "t1": 35.483,
+     "text": "And this time for real: thank you for your attention."
+    },
+    {
+     "t0": 35.547,
+     "t1": 36.63,
+     "text": "That was the talk."
     }
    ]
   }

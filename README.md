@@ -197,7 +197,7 @@ One page, two ways to use it:
 
 Circles are handles: drag them to move the deadline, the noise, the initial error or the size of the task.
 
-**Without a network:** the page [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) saves the whole talk as one file of 29 MB. `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
+**Without a network:** the page [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) saves the whole talk as one file of 30 MB. `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
 
 ### What is real
 
