@@ -59,7 +59,11 @@ final class StageClock {
         store.load().ifPresent(saved -> {
             if (!saved.isAfter(now)) {
                 start = saved;
-            } else if (!deleteSavedStart()) {
+                return;
+            }
+            System.getLogger(StageClock.class.getName()).log(Level.WARNING,
+                    "Deleting the saved start " + saved + ", which lies in the future");
+            if (!deleteSavedStart()) {
                 // Left on disk, it would become a running talk once its time has passed.
                 warning = Warning.NOT_DELETED;
             }
@@ -120,9 +124,12 @@ final class StageClock {
         }
     }
 
-    /** Drops all holds, because their key releases may never arrive. */
+    /**
+     * Ends all holds, because their key releases may never arrive. A spent hold stays until its
+     * release: forgotten, the key repeat of a key still down would start a new hold (BR-8).
+     */
     void releaseAll() {
-        holds.clear();
+        holds.values().removeIf(hold -> !hold.done);
     }
 
     private static boolean heldLongEnough(Hold hold, long now) {
@@ -135,6 +142,7 @@ final class StageClock {
 
     private void begin(Instant now) {
         start = now;
+        boolean oldStartOnDisk = warning == Warning.NOT_DELETED;
         // Saving replaces whatever could not be deleted.
         warning = Warning.NONE;
         // A hold of R that began before the talk must not reset it (BR-8).
@@ -145,7 +153,7 @@ final class StageClock {
         try {
             store.save(now);
         } catch (UncheckedIOException e) {
-            warning = Warning.NOT_SAVED;
+            warning = oldStartOnDisk ? Warning.NOT_SAVED_OLD_START_ON_DISK : Warning.NOT_SAVED;
             log("Cannot save the start", e);
         }
     }
@@ -179,7 +187,8 @@ final class StageClock {
     }
 
     private View view(Instant now) {
-        long elapsed = start == null ? 0 : Duration.between(start, now).getSeconds();
+        // Never negative, even if the system clock was set back during the talk (BR-3).
+        long elapsed = start == null ? 0 : Math.max(0, Duration.between(start, now).getSeconds());
         long left = TALK_SECONDS - elapsed;
         Background background = left > WARNING_SECONDS ? Background.GREEN
                 : left > 0 ? Background.YELLOW : Background.RED;

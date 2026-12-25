@@ -9,6 +9,7 @@ import static java.nio.file.StandardOpenOption.WRITE;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.lang.System.Logger.Level;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -41,13 +42,26 @@ final class FileStartStore implements StartStore {
         this.sync = sync;
     }
 
-    /** Windows refuses to open directories, which we accept. Every other failure counts. */
+    /** Opens a directory for forcing it to disk. */
+    interface Opener {
+        FileChannel open(Path directory) throws IOException;
+    }
+
     static void forceDirectory(Path directory) throws IOException {
+        boolean windows = System.getProperty("os.name").startsWith("Windows");
+        forceDirectory(directory, windows, path -> FileChannel.open(path, READ));
+    }
+
+    /** Windows refuses to open directories, which we accept. Every other failure counts. */
+    static void forceDirectory(Path directory, boolean windows, Opener opener) throws IOException {
         FileChannel channel;
         try {
-            channel = FileChannel.open(directory, READ);
+            channel = opener.open(directory);
         } catch (AccessDeniedException e) {
-            return;
+            if (windows) {
+                return;
+            }
+            throw e;
         }
         try (channel) {
             channel.force(true);
@@ -56,19 +70,29 @@ final class FileStartStore implements StartStore {
 
     @Override
     public Optional<Instant> load() {
-        if (!Files.isRegularFile(file)) {
+        if (Files.notExists(file)) {
             return Optional.empty();
+        }
+        if (!Files.isRegularFile(file)) {
+            return unreadable("it is not a regular file", null);
         }
         try (InputStream in = Files.newInputStream(file)) {
             byte[] bytes = in.readNBytes(MAX_BYTES + 1);
             if (bytes.length > MAX_BYTES) {
-                return Optional.empty();
+                return unreadable("it is too long", null);
             }
             String text = new String(bytes, StandardCharsets.US_ASCII).strip();
             return Optional.of(Instant.parse(text));
         } catch (IOException | DateTimeParseException e) {
-            return Optional.empty();
+            return unreadable("it cannot be read or parsed", e);
         }
+    }
+
+    /** Logs why a talk could not be resumed (BR-12). */
+    private Optional<Instant> unreadable(String reason, Exception cause) {
+        System.getLogger(FileStartStore.class.getName()).log(Level.WARNING,
+                "Ignoring the saved start " + file + ": " + reason, cause);
+        return Optional.empty();
     }
 
     /** Writes a temporary file, forces it to disk and renames it, so no half file remains. */
@@ -97,7 +121,9 @@ final class FileStartStore implements StartStore {
     @Override
     public void delete() {
         try {
-            if (Files.deleteIfExists(file)) {
+            Files.deleteIfExists(file);
+            // Also without a file: an earlier deletion may not have reached the disk.
+            if (Files.isDirectory(file.getParent())) {
                 sync.force(file.getParent());
             }
         } catch (IOException e) {

@@ -10,9 +10,17 @@ public final class Main {
     /** Short enough that the display lags a full second by no more than this. */
     private static final int TICK_MILLIS = 50;
 
+    /** Referenced until the process ends, so the lock is held that long. */
+    private static InstanceLock lock;
+
     private Main() {}
 
     public static void main(String[] args) {
+        lock = InstanceLock.tryAcquire(Path.of("data", "clock.lock")).orElse(null);
+        if (lock == null) {
+            System.err.println("The stage clock is already running.");
+            System.exit(1);
+        }
         SwingUtilities.invokeLater(Main::launch);
     }
 

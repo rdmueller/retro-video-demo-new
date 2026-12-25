@@ -12,7 +12,7 @@ scene('map', { theme: 'day', title: { de: 'Jeder Schritt hat einen Namen', en: '
   thread(s) { let k = 0.03; for (let i = 1; i <= 5; i++) k += s.p(`p${i}`, 0.7) * 0.194; const b = s.p('back', 1.2), P = part(line(-60, 296, 1500, 296), k); return { pts: b > 0 ? [...P.slice(0, 159), ...part(curve([[1500, 296], [1545, 340], [1552, 420], [1552, 570], [1545, 650], [1500, 694], [1100, 694], [90, 694]], 20), Math.max(0.03, b))] : P, w: 10 }; } });
 
 // ------------------------------------------------------------------ the same steps on a real product
-const SIZE = [['Use Cases', '1', '8'], [{ de: 'Szenarien', en: 'Scenarios' }, '19', '46'], ['ADRs', '4', '12'], [{ de: 'Zeilen Code', en: 'Lines of code' }, '600', { de: '34.000', en: '34,000' }], [{ de: 'Zeilen Tests', en: 'Lines of tests' }, '900', { de: '60.000', en: '60,000' }]];
+const SIZE = [['Use Cases', '1', '8'], [{ de: 'Szenarien', en: 'Scenarios' }, '26', '46'], ['ADRs', '5', '12'], [{ de: 'Zeilen Code', en: 'Lines of code' }, '700', { de: '34.000', en: '34,000' }], [{ de: 'Zeilen Tests', en: 'Lines of tests' }, { de: '1.100', en: '1,100' }, { de: '60.000', en: '60,000' }]];
 scene('large', { theme: 'day', title: { de: 'Im Großen sind es dieselben Schritte', en: 'On a larger scale, the steps are the same' },
   html: (L) => { const de = L === 'de', t = (x) => x[L] || x; return `
     <div data-k="h1" class="b" style="${at(500, 176, 300)}font-size:32px;text-align:right">${de ? 'Die Uhr' : 'The clock'}</div><div data-k="h2b" class="b red" style="${at(900, 176, 610)}font-size:32px;text-align:right">Bausteinsicht</div>

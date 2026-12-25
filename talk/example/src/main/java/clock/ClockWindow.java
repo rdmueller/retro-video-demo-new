@@ -24,11 +24,24 @@ final class ClockWindow implements Display {
     ClockWindow(GraphicsDevice screen) {
         this.screen = screen;
         frame = new JFrame("Stage clock", screen.getDefaultConfiguration());
+        configure(frame, screen);
+        frame.setContentPane(panel);
+    }
+
+    /** Separate from the constructor, so it can be tested without a display. */
+    static void configure(JFrame frame, GraphicsDevice screen) {
         frame.setUndecorated(true);
         // Closing the window the system's way keeps the saved start (ADR 4).
         frame.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         frame.setBounds(screen.getDefaultConfiguration().getBounds());
-        frame.setContentPane(panel);
+    }
+
+    static void putOnScreen(JFrame frame, GraphicsDevice screen) {
+        if (screen.isFullScreenSupported()) {
+            screen.setFullScreenWindow(frame);
+        } else {
+            frame.setVisible(true);
+        }
     }
 
     @Override
@@ -44,11 +57,7 @@ final class ClockWindow implements Display {
         panel.addKeyListener(input);
         panel.addFocusListener(input);
         panel.setFocusable(true);
-        if (screen.isFullScreenSupported()) {
-            screen.setFullScreenWindow(frame);
-        } else {
-            frame.setVisible(true);
-        }
+        putOnScreen(frame, screen);
         panel.requestFocusInWindow();
     }
 }

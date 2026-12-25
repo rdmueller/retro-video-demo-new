@@ -8,12 +8,15 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -122,6 +125,76 @@ class FileStartStoreTest {
         assertDoesNotThrow(() -> FileStartStore.forceDirectory(dir));
         assertThrows(IOException.class,
                 () -> FileStartStore.forceDirectory(dir.resolve("missing")));
+    }
+
+    private static final FileStartStore.Opener DENIED = directory -> {
+        throw new AccessDeniedException(directory.toString());
+    };
+
+    @Test
+    @DisplayName("BR-13 Windows refuses to open directories, which is accepted")
+    void br13_deniedOnWindows() {
+        assertDoesNotThrow(() -> FileStartStore.forceDirectory(dir, true, DENIED));
+    }
+
+    @Test
+    @DisplayName("BR-13 elsewhere a directory that denies access is reported")
+    void br13_deniedElsewhere() {
+        assertThrows(AccessDeniedException.class,
+                () -> FileStartStore.forceDirectory(dir, false, DENIED));
+    }
+
+    @Test
+    @DisplayName("BR-17 a repeated deletion keeps failing while it cannot be forced to disk")
+    void br17_forceFailsAgain() throws IOException {
+        store().save(T0);
+        doThrow(new IOException("I/O error")).when(sync).force(any());
+        FileStartStore store = syncedStore();
+        assertThrows(UncheckedIOException.class, store::delete);
+        assertThrows(UncheckedIOException.class, store::delete);
+    }
+
+    @Test
+    @DisplayName("BR-9 there is nothing to force to disk before the directory exists")
+    void br9_deleteWithoutDirectory() {
+        syncedStore().delete();
+        verifyNoInteractions(sync);
+    }
+
+    private List<String> logOfLoad() {
+        try (CapturedLog log = new CapturedLog(FileStartStore.class)) {
+            assertEquals(Optional.empty(), store().load());
+            return log.messages();
+        }
+    }
+
+    @ParameterizedTest(name = "BR-12 the log says why \"{0}\" is unreadable")
+    @ValueSource(strings = {"", "yesterday"})
+    void br12_garbageLogged(String content) throws IOException {
+        Files.createDirectories(file().getParent());
+        Files.writeString(file(), content);
+        assertEquals(1, logOfLoad().size());
+    }
+
+    @Test
+    @DisplayName("BR-12 an oversized file is logged")
+    void br12_oversizedLogged() throws IOException {
+        Files.createDirectories(file().getParent());
+        Files.writeString(file(), T0 + " ".repeat(10_000));
+        assertEquals(1, logOfLoad().size());
+    }
+
+    @Test
+    @DisplayName("BR-12 a directory in place of the file is logged")
+    void br12_directoryLogged() throws IOException {
+        Files.createDirectories(file());
+        assertEquals(1, logOfLoad().size());
+    }
+
+    @Test
+    @DisplayName("BR-12 a missing start is normal and not logged")
+    void br12_missingNotLogged() {
+        assertEquals(List.of(), logOfLoad());
     }
 
     @Test

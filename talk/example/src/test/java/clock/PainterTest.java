@@ -91,7 +91,8 @@ class PainterTest {
     @ParameterizedTest(name = "BR-13/17 {2} is drawn below the digits on {0}x{1}")
     @CsvSource({
         "1920,1080,NOT_SAVED", "3840,720,NOT_SAVED", "1080,1920,NOT_SAVED",
-        "1920,1080,NOT_DELETED", "3840,720,NOT_DELETED", "1080,1920,NOT_DELETED"
+        "1920,1080,NOT_DELETED", "3840,720,NOT_DELETED", "1080,1920,NOT_DELETED",
+        "1920,1080,NOT_SAVED_OLD_START_ON_DISK", "1080,1920,NOT_SAVED_OLD_START_ON_DISK"
     })
     void br13_br17_warningBelowDigits(int width, int height, Warning warning) {
         BufferedImage image = paint(width, height, new View("45:00", Background.GREEN, warning));

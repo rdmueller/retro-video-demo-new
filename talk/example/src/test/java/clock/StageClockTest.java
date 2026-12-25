@@ -7,6 +7,7 @@ import static clock.Key.ESC;
 import static clock.Key.R;
 import static clock.Key.SPACE;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -438,6 +439,80 @@ class StageClockTest {
     void br11_kept() {
         launchWithSavedStart(T0);
         verify(store, never()).delete();
+    }
+
+    @Test
+    @DisplayName("BR-21 a failed save keeps saying that the old start is still on disk")
+    void br21_notSavedAndOldStartOnDisk() {
+        refuseDelete();
+        start();
+        clock.press(R);
+        pass(2_000);
+        clock.release(R);
+        doThrow(new UncheckedIOException(new IOException("read-only"))).when(store).save(any());
+        clock.press(SPACE);
+        Warning both = Warning.NOT_SAVED_OLD_START_ON_DISK;
+        assertEquals(new View("45:00", GREEN, both), shown());
+        pass(2_400_000);
+        assertEquals(new View("05:00", YELLOW, both), shown());
+    }
+
+    @Test
+    @DisplayName("BR-8 a hold from before the start stays spent when the focus is lost")
+    void br8_heldBeforeStartAcrossFocusLoss() {
+        clock.launch();
+        clock.press(R);
+        clock.press(SPACE);
+        clock.releaseAll();
+        clock.press(R); // key repeat of the key that is still down
+        pass(3_000);
+        verify(store, never()).delete();
+    }
+
+    @Test
+    @DisplayName("BR-19 after the release of a spent hold, R can be held again")
+    void br19_spentHoldEndsAtRelease() {
+        clock.launch();
+        clock.press(R);
+        clock.press(SPACE);
+        clock.releaseAll();
+        clock.press(R);
+        clock.release(R);
+        pass(100);
+        clock.press(R);
+        pass(2_000);
+        verify(store).delete();
+    }
+
+    @Test
+    @DisplayName("BR-19 Esc held since before the start can be held anew after a focus loss")
+    void br19_escHeldAtStartAcrossFocusLoss() {
+        clock.launch();
+        clock.press(ESC);
+        clock.press(SPACE);
+        clock.releaseAll();
+        clock.press(ESC); // key repeat of the key that is still down
+        pass(2_000);
+        verify(quit).run();
+    }
+
+    @ParameterizedTest(name = "BR-3 a system clock set back by {0} ms shows 45:00")
+    @ValueSource(longs = {1, 60_000})
+    void br3_clockSetBack(long millis) {
+        start();
+        now = now.minusMillis(millis);
+        clock.tick();
+        assertEquals(new View("45:00", GREEN, Warning.NONE), shown());
+    }
+
+    @Test
+    @DisplayName("BR-12 deleting a start in the future is logged")
+    void br12_futureLogged() {
+        try (CapturedLog log = new CapturedLog(StageClock.class)) {
+            launchWithSavedStart(T0.plusSeconds(60));
+            assertTrue(log.messages().stream().anyMatch(m -> m.contains("2026-03-01T10:01:00Z")),
+                    log.messages().toString());
+        }
     }
 
     @Test

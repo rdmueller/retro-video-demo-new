@@ -30,5 +30,6 @@ The speaker will hold `R` for two seconds to reset and `Esc` for two seconds to 
 
 * The clock must track key press and release, not just key presses.
 * Some systems report a held key as a rapid series of presses and releases. The clock must recognize this as one hold: a press within 50 ms of a release continues it.
-* A release may never arrive if the window loses the focus, so losing the focus ends every hold.
+* A release may never arrive if the window loses the focus, so losing the focus ends every hold. An `R` that has already reset the talk, or was held at the start, is remembered until its release. Otherwise the key repeat of a key still down would count as a new press. If that release never arrives, the next press of `R` does nothing, and the one after it works again. `Esc` held at the start is not remembered, because it may quit at any time (BR-9).
+* A hold is timed when its events are handled, not when the key moved. If the clock stalls for two seconds during a tap, the tap resets or quits, contrary to BR-10. We accept this as unlikely.
 * The operating system can still close the window its own way, for example with `Alt+F4`. That does not delete the saved start, so a relaunch goes on with the talk.

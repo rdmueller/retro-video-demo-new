@@ -14,11 +14,13 @@ page((de) => `<h1>${de ? 'Zum Mitnehmen' : 'To take home'}</h1>
 <pre id="file">${esc(FILE)}</pre><p><button type="button" class="copy" data-for="file">${de ? 'kopieren' : 'copy'}</button> · <a href="take-home/AGENTS.md" download>${de ? 'herunterladen' : 'download'}</a></p>
 <h2>${de ? 'Danach reichen drei kurze Prompts' : 'After that, three short prompts are enough'}</h2>
 <pre>${esc(de ? `<Feature in zwei Sätzen>
+Purpose: <wozu, in einem Satz>
 
 Interview me until you can write the spec. Do not write any file yet.` : `<the feature in two sentences>
+Purpose: <what for, in one sentence>
 
 Interview me until you can write the spec. Do not write any file yet.`)}</pre><pre>Implement UC-1.</pre><pre>Review UC-1.</pre>
-<p>${de ? 'Der dritte gehört in eine frische Session, am besten mit einem anderen Modell.' : 'The third one belongs in a fresh session, ideally with a different model.'}</p>
+<p>${de ? 'Die Zeile mit dem Zweck kann dir niemand abnehmen. Im Beispiel des Vortrags entschied sie, ob die Uhr rechtzeitig rot wird.' : 'Nobody can write the line with the purpose for you. In the example of the talk, it decided whether the clock turns red in time.'} ${de ? 'Der dritte Prompt gehört in eine frische Session, am besten mit einem anderen Modell.' : 'The third prompt belongs in a fresh session, ideally with a different model.'}</p>
 <h2>${de ? 'Die Anker, sortiert nach Arbeitsschritt' : 'The anchors, sorted by step'}</h2>
 ${A.map(([h, l]) => `<h3>${h[de ? 0 : 1]}</h3><div class="wrap plain"><table>${l.map(([n, s, d, e]) => `<tr><td style="width:44%"><a href="${C}${s}">${n}</a></td><td>${de ? d : e}</td></tr>`).join('')}</table></div>`).join('')}
 <p>${de ? 'Der ganze Katalog' : 'The whole catalogue'}: <a href="https://llm-coding.github.io/Semantic-Anchors/">llm-coding.github.io/Semantic-Anchors</a></p>

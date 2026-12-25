@@ -212,7 +212,7 @@ Circles are handles: drag them to move the noise, the initial error or the size 
 ### What is real
 
 - **The measurement.** Three models, five prompts, three runs each. All 45 answers are in `talk/data/answers/`, the prompts in `talk/data/prompts.txt`. The 60 answers behind the live demo are in `talk/data/demo.txt`.
-- **The example.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADR, code, 119 tests and the records of three reviews. The film quotes from these files.
+- **The example.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADRs, code, 121 tests, the records of three reviews, and the answer to the question nobody had asked: what is the clock for? The film quotes from these files.
 - **The sources.** [Sources and raw data](https://rdmueller.github.io/retro-video-demo-new/talk/sources.html) lists them statement by statement and says what the film simplifies. [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) has the project file, the prompts and the anchors.
 
 ### How it is made
