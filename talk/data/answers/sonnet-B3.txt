@@ -1,0 +1,216 @@
+I had no way to run code here, so none of this has been compiled or executed. The "red" notes say what I expect each test to do. I assume mockito-junit-jupiter is on the classpath for MockitoExtension.
+
+Assumptions: the deadline instant itself still counts as "before", and after the deadline the talk stays unchanged until the committee decides.
+
+
+CYCLE 1: before the deadline, save at once
+
+London School starts at the outer behaviour and discovers collaborators as interfaces. Test first (ChangeAbstractTest.java):
+
+    import static org.mockito.Mockito.*;
+    import static org.junit.jupiter.api.Assertions.*;
+
+    import java.time.*;
+    import java.util.Optional;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class ChangeAbstractTest {
+
+        static final Instant DEADLINE = Instant.parse("2027-01-31T23:00:00Z");
+        static final TalkId ID = new TalkId("talk-1");
+        static final Talk TALK = new Talk(ID, "Mocks", "old");
+
+        @Mock Talks talks;
+
+        ChangeAbstract at(Instant now) {
+            return new ChangeAbstract(talks, DEADLINE, Clock.fixed(now, ZoneOffset.UTC));
+        }
+
+        @Test
+        void savesAtOnceBeforeDeadline() {
+            when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+
+            at(DEADLINE.minusSeconds(1)).change(ID, "new");
+
+            verify(talks).save(new Talk(ID, "Mocks", "new"));
+        }
+    }
+
+Red: the types do not exist. Green:
+
+    public record TalkId(String value) {}
+
+    public record Talk(TalkId id, String title, String abstractText) {
+        Talk withAbstract(String newAbstract) {
+            return new Talk(id, title, newAbstract);
+        }
+    }
+
+    public interface Talks {
+        Optional<Talk> findById(TalkId id);
+        void save(Talk talk);
+    }
+
+ChangeAbstract at this stage just loads the talk and saves it with the new abstract.
+
+
+CYCLES 2 AND 3: after the deadline, store a change request, then notify
+
+Add to the test class (the at method now also passes changeRequests and committee):
+
+    @Mock ChangeRequests changeRequests;
+    @Mock ProgramCommittee committee;
+
+    @Test
+    void storesChangeRequestAfterDeadline() {
+        when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+        Instant now = DEADLINE.plusSeconds(1);
+
+        at(now).change(ID, "new");
+
+        verify(changeRequests).add(new ChangeRequest(ID, "new", now));
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void notifiesCommitteeOnceTheRequestIsStored() {
+        when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+        Instant now = DEADLINE.plusSeconds(1);
+
+        at(now).change(ID, "new");
+
+        var order = inOrder(changeRequests, committee);
+        order.verify(changeRequests).add(new ChangeRequest(ID, "new", now));
+        order.verify(committee).changeRequested(TALK, new ChangeRequest(ID, "new", now));
+    }
+
+Also add this line to the first test:
+
+    verifyNoInteractions(changeRequests, committee);
+
+
+CYCLE 4: edge cases
+
+    @Test
+    void stillSavesExactlyAtDeadline() {
+        when(talks.findById(ID)).thenReturn(Optional.of(TALK));
+
+        at(DEADLINE).change(ID, "new");
+
+        verify(talks).save(TALK.withAbstract("new"));
+    }
+
+    @Test
+    void rejectsUnknownTalk() {
+        when(talks.findById(ID)).thenReturn(Optional.empty());
+
+        assertThrows(UnknownTalk.class, () -> at(DEADLINE).change(ID, "new"));
+
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+The boundary test should pass immediately because of isAfter. It pins down the decision rather than driving new code. The unknown talk test is red until UnknownTalk exists.
+
+Resulting production code:
+
+    public record ChangeRequest(TalkId talkId, String newAbstract, Instant requestedAt) {}
+
+    public interface ChangeRequests {
+        void add(ChangeRequest request);
+    }
+
+    public interface ProgramCommittee {
+        void changeRequested(Talk talk, ChangeRequest request);
+    }
+
+    public class UnknownTalk extends RuntimeException {
+        UnknownTalk(TalkId id) { super("Unknown talk: " + id.value()); }
+    }
+
+    import java.time.*;
+
+    public class ChangeAbstract {
+        private final Talks talks;
+        private final ChangeRequests changeRequests;
+        private final ProgramCommittee committee;
+        private final Instant deadline;
+        private final Clock clock;
+
+        public ChangeAbstract(Talks talks, ChangeRequests changeRequests,
+                              ProgramCommittee committee, Instant deadline, Clock clock) {
+            this.talks = talks;
+            this.changeRequests = changeRequests;
+            this.committee = committee;
+            this.deadline = deadline;
+            this.clock = clock;
+        }
+
+        public void change(TalkId id, String newAbstract) {
+            Talk talk = talks.findById(id).orElseThrow(() -> new UnknownTalk(id));
+            Instant now = clock.instant();
+            if (now.isAfter(deadline)) {
+                var request = new ChangeRequest(id, newAbstract, now);
+                changeRequests.add(request);
+                committee.changeRequested(talk, request);
+            } else {
+                talks.save(talk.withAbstract(newAbstract));
+            }
+        }
+    }
+
+
+CYCLE 5: one level in, the mail
+
+ProgramCommittee was a role we discovered. Now implement it, which reveals a MailGateway.
+
+    @ExtendWith(MockitoExtension.class)
+    class MailingProgramCommitteeTest {
+
+        @Mock MailGateway mail;
+
+        @Test
+        void mailsTheRequestedChange() {
+            var talk = new Talk(new TalkId("talk-1"), "Mocks", "old");
+            var request = new ChangeRequest(talk.id(), "new", Instant.EPOCH);
+
+            new MailingProgramCommittee(mail, "pc@example.org").changeRequested(talk, request);
+
+            verify(mail).send(eq("pc@example.org"),
+                    eq("Change request: Mocks"),
+                    contains("new"));
+        }
+    }
+
+    public interface MailGateway {
+        void send(String to, String subject, String body);
+    }
+
+    public class MailingProgramCommittee implements ProgramCommittee {
+        private final MailGateway mail;
+        private final String address;
+
+        public MailingProgramCommittee(MailGateway mail, String address) {
+            this.mail = mail;
+            this.address = address;
+        }
+
+        @Override
+        public void changeRequested(Talk talk, ChangeRequest request) {
+            mail.send(address,
+                    "Change request: " + talk.title(),
+                    "Talk " + talk.id().value() + "\n\nProposed abstract:\n" + request.newAbstract());
+        }
+    }
+
+
+NOT COVERED YET
+
+1. Adapters for Talks, ChangeRequests and MailGateway. They depend on your database and mail library, and need integration tests, not mocks.
+2. Authorization. Nothing checks that the speaker owns the talk. Before exposing this, pass in the speaker's ID and add a test that rejects other people's talks.
+3. Mail failure. The request is stored, but the exception reaches the speaker, and a retry creates a second request. If that matters, send the mail asynchronously through an outbox.
+4. Approving or rejecting a change request, which the feature description does not ask for.

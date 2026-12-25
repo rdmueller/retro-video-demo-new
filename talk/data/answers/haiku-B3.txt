@@ -1,0 +1,305 @@
+I can't run the build or tests in this environment, so this is untested. I wrote it as a London-school (mockist) TDD sequence: each test drives the service through its collaborators, and the mocks define the interactions the service must have.
+
+The order of work:
+1. Write the service test with mocks for the ports. It fails to compile until the types exist.
+2. Add the ports and the minimal types so it compiles, then implement the service until it passes.
+3. Add the deadline value object with its own test.
+
+Build dependencies: org.junit.jupiter:junit-jupiter (5.10+), org.mockito:mockito-core and org.mockito:mockito-junit-jupiter (5.x). Mockito 5 uses the inline mock maker by default, so the non-final Talk class can be mocked.
+
+Step 1: the test (src/test/java/cfp/TalkAbstractServiceTest.java)
+
+```java
+package cfp;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class TalkAbstractServiceTest {
+
+    static final Instant NOW = Instant.parse("2026-03-01T10:00:00Z");
+    static final TalkId TALK_ID = new TalkId("talk-1");
+    static final SpeakerId SPEAKER = new SpeakerId("speaker-1");
+    static final String NEW_ABSTRACT = "A revised abstract";
+
+    @Mock TalkRepository talks;
+    @Mock ChangeRequestRepository changeRequests;
+    @Mock CommitteeNotifier committee;
+    @Mock SubmissionDeadline deadline;
+    @Mock Talk talk;
+
+    TalkAbstractService service;
+
+    @BeforeEach
+    void setUp() {
+        Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
+        service = new TalkAbstractService(talks, changeRequests, committee, deadline, clock);
+    }
+
+    @Test
+    void savesAbstractDirectlyBeforeDeadline() {
+        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
+        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
+        when(deadline.hasPassed(NOW)).thenReturn(false);
+
+        ChangeOutcome outcome = service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+
+        assertEquals(ChangeOutcome.SAVED, outcome);
+        InOrder inOrder = inOrder(talk, talks);
+        inOrder.verify(talk).updateAbstract(NEW_ABSTRACT);
+        inOrder.verify(talks).save(talk);
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+    @Test
+    void storesChangeRequestAndNotifiesCommitteeAfterDeadline() {
+        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
+        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
+        when(deadline.hasPassed(NOW)).thenReturn(true);
+
+        ChangeOutcome outcome = service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+
+        assertEquals(ChangeOutcome.REQUESTED, outcome);
+        ChangeRequest expected = new ChangeRequest(TALK_ID, SPEAKER, NEW_ABSTRACT, NOW);
+        InOrder inOrder = inOrder(changeRequests, committee);
+        inOrder.verify(changeRequests).save(expected);
+        inOrder.verify(committee).changeRequested(expected);
+    }
+
+    @Test
+    void doesNotTouchTheTalkAfterDeadline() {
+        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
+        when(talk.isOwnedBy(SPEAKER)).thenReturn(true);
+        when(deadline.hasPassed(NOW)).thenReturn(true);
+
+        service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT);
+
+        verify(talk, never()).updateAbstract(any());
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void rejectsSpeakerWhoDoesNotOwnTheTalk() {
+        when(talks.findById(TALK_ID)).thenReturn(Optional.of(talk));
+        when(talk.isOwnedBy(SPEAKER)).thenReturn(false);
+
+        assertThrows(NotTalkOwnerException.class,
+                () -> service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT));
+
+        verify(talk, never()).updateAbstract(any());
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, committee, deadline);
+    }
+
+    @Test
+    void unknownTalkIsReported() {
+        when(talks.findById(TALK_ID)).thenReturn(Optional.empty());
+
+        assertThrows(TalkNotFoundException.class,
+                () -> service.changeAbstract(SPEAKER, TALK_ID, NEW_ABSTRACT));
+
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+    @Test
+    void rejectsBlankAbstractWithoutTouchingAnything() {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.changeAbstract(SPEAKER, TALK_ID, "   "));
+
+        verifyNoInteractions(talks, changeRequests, committee, deadline);
+    }
+}
+```
+
+Step 2: production code. Each type goes in its own file under src/main/java/cfp/. Shown together here for brevity.
+
+```java
+package cfp;
+
+import java.time.Instant;
+import java.util.Optional;
+
+public record TalkId(String value) {}
+
+public record SpeakerId(String value) {}
+
+public enum ChangeOutcome { SAVED, REQUESTED }
+
+public record ChangeRequest(TalkId talkId, SpeakerId requestedBy,
+                            String proposedAbstract, Instant requestedAt) {}
+
+// Ports: the service depends only on these, which is what the mocks replace.
+public interface TalkRepository {
+    Optional<Talk> findById(TalkId id);
+    void save(Talk talk);
+}
+
+public interface ChangeRequestRepository {
+    void save(ChangeRequest request);
+}
+
+public interface CommitteeNotifier {
+    void changeRequested(ChangeRequest request);
+}
+
+public interface SubmissionDeadline {
+    boolean hasPassed(Instant now);
+}
+
+public class TalkNotFoundException extends RuntimeException {
+    public TalkNotFoundException(TalkId id) {
+        super("No talk with id " + id.value());
+    }
+}
+
+public class NotTalkOwnerException extends RuntimeException {
+    public NotTalkOwnerException(TalkId talk, SpeakerId speaker) {
+        super("Speaker " + speaker.value() + " does not own talk " + talk.value());
+    }
+}
+```
+
+```java
+package cfp;
+
+public class Talk {
+    private final TalkId id;
+    private final SpeakerId speaker;
+    private String abstractText;
+
+    public Talk(TalkId id, SpeakerId speaker, String abstractText) {
+        this.id = id;
+        this.speaker = speaker;
+        this.abstractText = abstractText;
+    }
+
+    public TalkId id() { return id; }
+
+    public boolean isOwnedBy(SpeakerId candidate) {
+        return speaker.equals(candidate);
+    }
+
+    public String abstractText() { return abstractText; }
+
+    public void updateAbstract(String newAbstract) {
+        this.abstractText = newAbstract;
+    }
+}
+```
+
+```java
+package cfp;
+
+import java.time.Clock;
+import java.time.Instant;
+
+public class TalkAbstractService {
+    private final TalkRepository talks;
+    private final ChangeRequestRepository changeRequests;
+    private final CommitteeNotifier committee;
+    private final SubmissionDeadline deadline;
+    private final Clock clock;
+
+    public TalkAbstractService(TalkRepository talks,
+                               ChangeRequestRepository changeRequests,
+                               CommitteeNotifier committee,
+                               SubmissionDeadline deadline,
+                               Clock clock) {
+        this.talks = talks;
+        this.changeRequests = changeRequests;
+        this.committee = committee;
+        this.deadline = deadline;
+        this.clock = clock;
+    }
+
+    public ChangeOutcome changeAbstract(SpeakerId speaker, TalkId talkId, String newAbstract) {
+        if (newAbstract == null || newAbstract.isBlank()) {
+            throw new IllegalArgumentException("Abstract must not be blank");
+        }
+        Talk talk = talks.findById(talkId)
+                .orElseThrow(() -> new TalkNotFoundException(talkId));
+        if (!talk.isOwnedBy(speaker)) {
+            throw new NotTalkOwnerException(talkId, speaker);
+        }
+
+        Instant now = clock.instant();
+        if (!deadline.hasPassed(now)) {
+            talk.updateAbstract(newAbstract);
+            talks.save(talk);
+            return ChangeOutcome.SAVED;
+        }
+
+        ChangeRequest request = new ChangeRequest(talkId, speaker, newAbstract, now);
+        changeRequests.save(request);
+        committee.changeRequested(request);
+        return ChangeOutcome.REQUESTED;
+    }
+}
+```
+
+Step 3: the deadline value object, test first (src/test/java/cfp/FixedSubmissionDeadlineTest.java):
+
+```java
+package cfp;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+
+class FixedSubmissionDeadlineTest {
+
+    static final Instant DEADLINE = Instant.parse("2026-03-31T23:59:59Z");
+    final SubmissionDeadline deadline = new FixedSubmissionDeadline(DEADLINE);
+
+    @Test
+    void notPassedBeforeDeadline() {
+        assertFalse(deadline.hasPassed(DEADLINE.minusSeconds(1)));
+    }
+
+    @Test
+    void passedExactlyAtDeadline() {
+        assertTrue(deadline.hasPassed(DEADLINE));
+    }
+
+    @Test
+    void passedAfterDeadline() {
+        assertTrue(deadline.hasPassed(DEADLINE.plusSeconds(1)));
+    }
+}
+```
+
+Production (src/main/java/cfp/FixedSubmissionDeadline.java):
+
+```java
+package cfp;
+
+import java.time.Instant;
+
+public record FixedSubmissionDeadline(Instant deadline) implements SubmissionDeadline {
+    @Override
+    public boolean hasPassed(Instant now) {
+        return !now.isBefore(deadline);
+    }
+}
+```
+
+Notes on the design:
+- Ownership is checked before the deadline is consulted, so a foreign speaker can never create a change request.
+- The InOrder checks enforce that the change request is stored before the committee is notified, so a mail never refers to a request that was not saved.
+- The blank-abstract check runs before any lookup, so invalid input never reaches the repositories.
+- The committee notification is a port. A real adapter (an SMTP mailer, for example) can be written later with its own tests, and this service stays unchanged.
+- Once the change request is stored, the talk's abstract stays the same until the committee accepts the request. Accepting it is outside this feature and would be a separate use case with its own tests.

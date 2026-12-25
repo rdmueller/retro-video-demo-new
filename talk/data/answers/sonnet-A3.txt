@@ -1,0 +1,259 @@
+I assumed the following, since the description leaves it open:
+
+1. A change at exactly the deadline instant counts as late.
+2. Only the talk's own speaker may change it.
+3. An unchanged abstract does nothing, and a blank one is rejected.
+4. If the mail fails, the change request stays stored and the caller is told.
+
+I had no tools here, so none of this has been compiled or run.
+
+
+FILE src/main/java/cfp/Talk.java
+
+package cfp;
+
+import java.util.UUID;
+
+public record Talk(UUID id, String speakerId, String abstractText) {
+    public Talk withAbstract(String newAbstract) {
+        return new Talk(id, speakerId, newAbstract);
+    }
+}
+
+
+FILE src/main/java/cfp/ChangeRequest.java
+
+package cfp;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record ChangeRequest(UUID talkId, String speakerId, String proposedAbstract, Instant requestedAt) {}
+
+
+FILE src/main/java/cfp/TalkRepository.java
+
+package cfp;
+
+import java.util.Optional;
+import java.util.UUID;
+
+public interface TalkRepository {
+    Optional<Talk> findById(UUID id);
+    void save(Talk talk);
+}
+
+
+FILE src/main/java/cfp/ChangeRequestRepository.java
+
+package cfp;
+
+public interface ChangeRequestRepository {
+    void save(ChangeRequest request);
+}
+
+
+FILE src/main/java/cfp/MailSender.java
+
+package cfp;
+
+public interface MailSender {
+    void send(String to, String subject, String body);
+}
+
+
+FILE src/main/java/cfp/ChangeResult.java
+
+package cfp;
+
+public enum ChangeResult {
+    SAVED,
+    CHANGE_REQUESTED,
+    CHANGE_REQUESTED_MAIL_FAILED,
+    UNCHANGED
+}
+
+
+FILE src/main/java/cfp/AbstractService.java
+
+package cfp;
+
+import java.lang.System.Logger.Level;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+public class AbstractService {
+    private static final System.Logger LOG = System.getLogger(AbstractService.class.getName());
+
+    private final TalkRepository talks;
+    private final ChangeRequestRepository changeRequests;
+    private final MailSender mail;
+    private final String committeeAddress;
+    private final Instant deadline;
+    private final Clock clock;
+
+    public AbstractService(TalkRepository talks, ChangeRequestRepository changeRequests,
+                           MailSender mail, String committeeAddress,
+                           Instant deadline, Clock clock) {
+        this.talks = talks;
+        this.changeRequests = changeRequests;
+        this.mail = mail;
+        this.committeeAddress = committeeAddress;
+        this.deadline = deadline;
+        this.clock = clock;
+    }
+
+    public ChangeResult changeAbstract(UUID talkId, String speakerId, String newAbstract) {
+        if (newAbstract == null || newAbstract.isBlank()) {
+            throw new IllegalArgumentException("Abstract must not be blank");
+        }
+        Talk talk = talks.findById(talkId)
+                .orElseThrow(() -> new NoSuchElementException("Unknown talk " + talkId));
+        if (!talk.speakerId().equals(speakerId)) {
+            throw new SecurityException("Talk belongs to another speaker");
+        }
+        if (talk.abstractText().equals(newAbstract)) {
+            return ChangeResult.UNCHANGED;
+        }
+
+        Instant now = clock.instant();
+        if (now.isBefore(deadline)) {
+            talks.save(talk.withAbstract(newAbstract));
+            return ChangeResult.SAVED;
+        }
+
+        changeRequests.save(new ChangeRequest(talkId, speakerId, newAbstract, now));
+        try {
+            mail.send(committeeAddress,
+                    "Abstract change requested for talk " + talkId,
+                    "Current abstract:\n" + talk.abstractText()
+                            + "\n\nProposed abstract:\n" + newAbstract);
+        } catch (RuntimeException e) {
+            LOG.log(Level.ERROR, "Committee mail failed for talk " + talkId, e);
+            return ChangeResult.CHANGE_REQUESTED_MAIL_FAILED;
+        }
+        return ChangeResult.CHANGE_REQUESTED;
+    }
+}
+
+
+FILE src/test/java/cfp/AbstractServiceTest.java
+
+package cfp;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class AbstractServiceTest {
+    static final Instant DEADLINE = Instant.parse("2027-03-01T23:59:00Z");
+    static final UUID ID = UUID.randomUUID();
+    static final String COMMITTEE = "pc@example.org";
+
+    final TalkRepository talks = mock(TalkRepository.class);
+    final ChangeRequestRepository requests = mock(ChangeRequestRepository.class);
+    final MailSender mail = mock(MailSender.class);
+
+    @BeforeEach
+    void existingTalk() {
+        when(talks.findById(ID)).thenReturn(Optional.of(new Talk(ID, "alice", "old")));
+    }
+
+    AbstractService serviceAt(Instant now) {
+        return new AbstractService(talks, requests, mail, COMMITTEE, DEADLINE,
+                Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    @Test
+    void savesDirectlyJustBeforeDeadline() {
+        var result = serviceAt(DEADLINE.minusNanos(1)).changeAbstract(ID, "alice", "new");
+
+        assertEquals(ChangeResult.SAVED, result);
+        verify(talks).save(new Talk(ID, "alice", "new"));
+        verifyNoInteractions(requests, mail);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, 1, 86_400})
+    void createsChangeRequestFromDeadlineOn(long secondsAfter) {
+        Instant now = DEADLINE.plusSeconds(secondsAfter);
+
+        var result = serviceAt(now).changeAbstract(ID, "alice", "new");
+
+        assertEquals(ChangeResult.CHANGE_REQUESTED, result);
+        verify(talks, never()).save(any());
+        var order = inOrder(requests, mail);
+        order.verify(requests).save(new ChangeRequest(ID, "alice", "new", now));
+        order.verify(mail).send(eq(COMMITTEE), contains(ID.toString()), contains("new"));
+    }
+
+    @Test
+    void keepsChangeRequestWhenMailFails() {
+        doThrow(new RuntimeException("SMTP down"))
+                .when(mail).send(anyString(), anyString(), anyString());
+
+        var result = serviceAt(DEADLINE).changeAbstract(ID, "alice", "new");
+
+        assertEquals(ChangeResult.CHANGE_REQUESTED_MAIL_FAILED, result);
+        verify(requests).save(any());
+    }
+
+    @Test
+    void ignoresUnchangedAbstract() {
+        var result = serviceAt(DEADLINE).changeAbstract(ID, "alice", "old");
+
+        assertEquals(ChangeResult.UNCHANGED, result);
+        verify(talks, never()).save(any());
+        verifyNoInteractions(requests, mail);
+    }
+
+    @Test
+    void rejectsOtherSpeaker() {
+        var service = serviceAt(DEADLINE);
+
+        assertThrows(SecurityException.class, () -> service.changeAbstract(ID, "bob", "new"));
+        verify(talks, never()).save(any());
+        verifyNoInteractions(requests, mail);
+    }
+
+    @Test
+    void rejectsUnknownTalk() {
+        var service = serviceAt(DEADLINE);
+
+        assertThrows(NoSuchElementException.class,
+                () -> service.changeAbstract(UUID.randomUUID(), "alice", "new"));
+        verifyNoInteractions(requests, mail);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   "})
+    void rejectsBlankAbstract(String blank) {
+        var service = serviceAt(DEADLINE);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.changeAbstract(ID, "alice", blank));
+        verifyNoInteractions(talks, requests, mail);
+    }
+}
+
+
+The parameterized tests need the junit-jupiter-params artifact, which is part of the junit-jupiter aggregate dependency.
+
+Still open for production:
+
+1. MailSender and the two repositories are interfaces, so you need to supply the SMTP and database implementations.
+2. A failed mail is only logged and reported. If the committee must never miss one, use an outbox with retries.
+3. Several late changes create several requests. Also, submitting the current abstract again does not withdraw a pending request. Decide whether a newer request should replace or cancel older ones.

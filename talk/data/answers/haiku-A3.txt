@@ -1,0 +1,363 @@
+I couldn't compile or run these here, so treat them as untested until `mvn test` or your IDE confirms them. The tests need `junit-jupiter` and `mockito-junit-jupiter` on the classpath, plus `junit-jupiter-params` for the parameterized test.
+
+The design keeps the deadline logic in one service. Repositories and the committee notifier are interfaces, and the clock is injected so tests can control time.
+
+**Domain types**
+
+```java
+package cfp.abstracts;
+
+public record Talk(String id, String speakerId, String title, String abstractText) {
+    public Talk withAbstract(String newAbstract) {
+        return new Talk(id, speakerId, title, newAbstract);
+    }
+}
+```
+
+```java
+package cfp.abstracts;
+
+import java.time.Instant;
+
+public record ChangeRequest(
+        String id,
+        String talkId,
+        String speakerId,
+        String currentAbstract,
+        String proposedAbstract,
+        Instant requestedAt) {
+}
+```
+
+```java
+package cfp.abstracts;
+
+public sealed interface UpdateResult permits UpdateResult.Applied, UpdateResult.PendingReview {
+
+    record Applied(Talk talk) implements UpdateResult {}
+
+    record PendingReview(ChangeRequest request) implements UpdateResult {}
+}
+```
+
+**Ports**
+
+```java
+package cfp.abstracts;
+
+import java.util.Optional;
+
+public interface TalkRepository {
+    Optional<Talk> findById(String id);
+    void save(Talk talk);
+}
+```
+
+```java
+package cfp.abstracts;
+
+public interface ChangeRequestRepository {
+    void save(ChangeRequest request);
+}
+```
+
+```java
+package cfp.abstracts;
+
+public interface CommitteeNotifier {
+    void changeRequestSubmitted(ChangeRequest request);
+}
+```
+
+**Service**
+
+```java
+package cfp.abstracts;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.UUID;
+
+public final class AbstractChangeService {
+
+    static final int MAX_ABSTRACT_LENGTH = 2000;
+
+    private final TalkRepository talks;
+    private final ChangeRequestRepository changeRequests;
+    private final CommitteeNotifier committee;
+    private final Instant submissionDeadline;
+    private final Clock clock;
+
+    public AbstractChangeService(TalkRepository talks,
+                                 ChangeRequestRepository changeRequests,
+                                 CommitteeNotifier committee,
+                                 Instant submissionDeadline,
+                                 Clock clock) {
+        this.talks = Objects.requireNonNull(talks);
+        this.changeRequests = Objects.requireNonNull(changeRequests);
+        this.committee = Objects.requireNonNull(committee);
+        this.submissionDeadline = Objects.requireNonNull(submissionDeadline);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    /**
+     * Before the deadline (exclusive) the abstract is replaced immediately.
+     * At or after the deadline the change is stored as a change request and
+     * the program committee is notified.
+     */
+    public UpdateResult changeAbstract(String talkId, String speakerId, String newAbstract) {
+        Talk talk = talks.findById(talkId)
+                .orElseThrow(() -> new TalkNotFoundException(talkId));
+
+        if (!talk.speakerId().equals(speakerId)) {
+            throw new NotTalkOwnerException(talkId, speakerId);
+        }
+
+        String proposed = validate(newAbstract);
+
+        if (proposed.equals(talk.abstractText())) {
+            return new UpdateResult.Applied(talk);
+        }
+
+        Instant now = clock.instant();
+
+        if (now.isBefore(submissionDeadline)) {
+            Talk updated = talk.withAbstract(proposed);
+            talks.save(updated);
+            return new UpdateResult.Applied(updated);
+        }
+
+        ChangeRequest request = new ChangeRequest(
+                UUID.randomUUID().toString(),
+                talk.id(),
+                speakerId,
+                talk.abstractText(),
+                proposed,
+                now);
+        changeRequests.save(request);
+        committee.changeRequestSubmitted(request);
+        return new UpdateResult.PendingReview(request);
+    }
+
+    private static String validate(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new InvalidAbstractException("abstract must not be blank");
+        }
+        String stripped = raw.strip();
+        if (stripped.length() > MAX_ABSTRACT_LENGTH) {
+            throw new InvalidAbstractException(
+                    "abstract exceeds " + MAX_ABSTRACT_LENGTH + " characters");
+        }
+        return stripped;
+    }
+
+    public static final class TalkNotFoundException extends RuntimeException {
+        public TalkNotFoundException(String talkId) {
+            super("No talk with id " + talkId);
+        }
+    }
+
+    public static final class NotTalkOwnerException extends RuntimeException {
+        public NotTalkOwnerException(String talkId, String speakerId) {
+            super("Speaker " + speakerId + " does not own talk " + talkId);
+        }
+    }
+
+    public static final class InvalidAbstractException extends RuntimeException {
+        public InvalidAbstractException(String message) {
+            super(message);
+        }
+    }
+}
+```
+
+**Tests**
+
+```java
+package cfp.abstracts;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AbstractChangeServiceTest {
+
+    static final Instant DEADLINE = Instant.parse("2026-02-01T00:00:00Z");
+    static final Clock BEFORE_DEADLINE =
+            Clock.fixed(Instant.parse("2026-01-15T10:00:00Z"), ZoneOffset.UTC);
+    static final Clock AFTER_DEADLINE =
+            Clock.fixed(Instant.parse("2026-02-10T10:00:00Z"), ZoneOffset.UTC);
+    static final Clock AT_DEADLINE = Clock.fixed(DEADLINE, ZoneOffset.UTC);
+
+    static final Talk TALK = new Talk("t-1", "speaker-7", "Testing", "Old abstract");
+
+    @Mock TalkRepository talks;
+    @Mock ChangeRequestRepository changeRequests;
+    @Mock CommitteeNotifier committee;
+
+    AbstractChangeService service(Clock clock) {
+        return new AbstractChangeService(talks, changeRequests, committee, DEADLINE, clock);
+    }
+
+    @Test
+    void beforeDeadlineSavesNewAbstractImmediately() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        UpdateResult result = service(BEFORE_DEADLINE)
+                .changeAbstract("t-1", "speaker-7", "New abstract");
+
+        ArgumentCaptor<Talk> saved = ArgumentCaptor.forClass(Talk.class);
+        verify(talks).save(saved.capture());
+        assertEquals("New abstract", saved.getValue().abstractText());
+        assertInstanceOf(UpdateResult.Applied.class, result);
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+    @Test
+    void afterDeadlineStoresChangeRequestAndNotifiesCommittee() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        UpdateResult result = service(AFTER_DEADLINE)
+                .changeAbstract("t-1", "speaker-7", "New abstract");
+
+        verify(talks, never()).save(any());
+
+        ArgumentCaptor<ChangeRequest> captor = ArgumentCaptor.forClass(ChangeRequest.class);
+        verify(changeRequests).save(captor.capture());
+        ChangeRequest request = captor.getValue();
+        assertEquals("t-1", request.talkId());
+        assertEquals("speaker-7", request.speakerId());
+        assertEquals("Old abstract", request.currentAbstract());
+        assertEquals("New abstract", request.proposedAbstract());
+        assertEquals(AFTER_DEADLINE.instant(), request.requestedAt());
+
+        verify(committee).changeRequestSubmitted(request);
+        assertInstanceOf(UpdateResult.PendingReview.class, result);
+    }
+
+    @Test
+    void exactlyAtDeadlineIsTreatedAsAfterDeadline() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        service(AT_DEADLINE).changeAbstract("t-1", "speaker-7", "New abstract");
+
+        verify(talks, never()).save(any());
+        verify(changeRequests).save(any(ChangeRequest.class));
+        verify(committee).changeRequestSubmitted(any(ChangeRequest.class));
+    }
+
+    @Test
+    void changeRequestIsStoredBeforeCommitteeIsNotified() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        service(AFTER_DEADLINE).changeAbstract("t-1", "speaker-7", "New abstract");
+
+        InOrder inOrder = inOrder(changeRequests, committee);
+        inOrder.verify(changeRequests).save(any(ChangeRequest.class));
+        inOrder.verify(committee).changeRequestSubmitted(any(ChangeRequest.class));
+    }
+
+    @Test
+    void unchangedAbstractAfterDeadlineCausesNoChangeRequest() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        UpdateResult result = service(AFTER_DEADLINE)
+                .changeAbstract("t-1", "speaker-7", "Old abstract");
+
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, committee);
+        assertInstanceOf(UpdateResult.Applied.class, result);
+    }
+
+    @Test
+    void abstractIsStrippedOfSurroundingWhitespace() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        service(BEFORE_DEADLINE).changeAbstract("t-1", "speaker-7", "  New abstract \n");
+
+        ArgumentCaptor<Talk> saved = ArgumentCaptor.forClass(Talk.class);
+        verify(talks).save(saved.capture());
+        assertEquals("New abstract", saved.getValue().abstractText());
+    }
+
+    @Test
+    void otherSpeakerCannotChangeAbstract() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        AbstractChangeService svc = service(BEFORE_DEADLINE);
+        assertThrows(AbstractChangeService.NotTalkOwnerException.class,
+                () -> svc.changeAbstract("t-1", "someone-else", "New abstract"));
+
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+    @Test
+    void unknownTalkIsRejected() {
+        when(talks.findById("missing")).thenReturn(Optional.empty());
+
+        AbstractChangeService svc = service(BEFORE_DEADLINE);
+        assertThrows(AbstractChangeService.TalkNotFoundException.class,
+                () -> svc.changeAbstract("missing", "speaker-7", "New abstract"));
+
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, committee);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "   ", "\n\t"})
+    void blankAbstractIsRejected(String blank) {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        AbstractChangeService svc = service(BEFORE_DEADLINE);
+        assertThrows(AbstractChangeService.InvalidAbstractException.class,
+                () -> svc.changeAbstract("t-1", "speaker-7", blank));
+
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void nullAbstractIsRejected() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        AbstractChangeService svc = service(BEFORE_DEADLINE);
+        assertThrows(AbstractChangeService.InvalidAbstractException.class,
+                () -> svc.changeAbstract("t-1", "speaker-7", null));
+    }
+
+    @Test
+    void tooLongAbstractIsRejected() {
+        when(talks.findById("t-1")).thenReturn(Optional.of(TALK));
+
+        String tooLong = "x".repeat(AbstractChangeService.MAX_ABSTRACT_LENGTH + 1);
+        AbstractChangeService svc = service(BEFORE_DEADLINE);
+        assertThrows(AbstractChangeService.InvalidAbstractException.class,
+                () -> svc.changeAbstract("t-1", "speaker-7", tooLong));
+
+        verify(talks, never()).save(any());
+    }
+}
+```
+
+**Notes on the design**
+
+- The deadline is exclusive: a change at exactly the deadline instant is treated as late.
+- The change request is saved before the committee is notified. If the mail fails after the save, the request is stored but nobody was told. For production, consider an outbox table where the mail is sent from a separate step.
+- The service does not check talk status (for example, withdrawn or accepted talks). Add that check if your domain needs it.
+- Multiple pending change requests per talk are allowed. If the committee should see only one at a time, add a check against the change request repository.

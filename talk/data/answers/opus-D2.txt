@@ -1,0 +1,399 @@
+This is the use case with its tests, written outside-in with mocks only for the ports the use case owns. I haven't compiled or run any of it. Adapters (web, database, SMTP) are not included.
+
+## Tests, in the order I would drive them
+
+`src/test/java/cfp/ChangeAbstractTest.java`
+
+```java
+package cfp;
+
+import static cfp.ChangeResult.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class ChangeAbstractTest {
+
+    static final Speaker ADA = new Speaker("ada-id", "Ada");
+    static final String BOB_ID = "bob-id";
+    static final String TALK_ID = "talk-1";
+
+    // 23:59 in Berlin (UTC+2 on that day) is 21:59 UTC
+    static final Conference CONFERENCE = new Conference(
+            ZonedDateTime.of(2027, 3, 31, 23, 59, 0, 0, ZoneId.of("Europe/Berlin")),
+            "committee@example.org");
+    static final Instant AT_DEADLINE = Instant.parse("2027-03-31T21:59:00Z");
+    static final Instant ON_TIME = AT_DEADLINE.minusSeconds(60);
+    static final Instant LATE = AT_DEADLINE.plusNanos(1);
+
+    @Mock Talks talks;
+    @Mock ChangeRequests changeRequests;
+    @Mock CommitteeMailer mailer;
+
+    ChangeAbstract changeAbstract;
+
+    @BeforeEach
+    void setUp() {
+        changeAbstract = new ChangeAbstract(CONFERENCE, talks, changeRequests, mailer);
+        givenTalk(TalkState.SUBMITTED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"SUBMITTED", "ACCEPTED"})
+    @DisplayName("BR-2, BR-6: on-time change of an open talk is saved")
+    void savesOnTimeChange(TalkState state) {
+        givenTalk(state);
+
+        assertEquals(SAVED, adaChangesTo("New", ON_TIME));
+
+        assertSavedDirectly("New");
+    }
+
+    @Test
+    @DisplayName("BR-5, BR-6: change exactly at the deadline is saved")
+    void savesChangeAtDeadline() {
+        assertEquals(SAVED, adaChangesTo("New", AT_DEADLINE));
+
+        assertSavedDirectly("New");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"New", "Old"})
+    @DisplayName("BR-1: another speaker is refused, even with unchanged text")
+    void refusesOtherSpeaker(String text) {
+        assertEquals(REFUSED_NOT_THE_SPEAKER,
+                changeAbstract.change(TALK_ID, BOB_ID, text, ON_TIME));
+
+        assertNothingAltered();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"REJECTED", "WITHDRAWN"})
+    @DisplayName("BR-2: closed talk is refused")
+    void refusesClosedTalk(TalkState state) {
+        givenTalk(state);
+
+        assertEquals(REFUSED_TALK_CLOSED, adaChangesTo("New", ON_TIME));
+
+        assertNothingAltered();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"' ', 3", "x, 2001"})
+    @DisplayName("BR-3: blank or too long text is refused")
+    void refusesInvalidText(String unit, int count) {
+        assertEquals(REFUSED_INVALID_TEXT, adaChangesTo(unit.repeat(count), ON_TIME));
+
+        assertNothingAltered();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"x", "😀"})
+    @DisplayName("BR-3: 2,000 characters are saved")
+    void savesLongestText(String character) {
+        String text = character.repeat(2000);
+
+        assertEquals(SAVED, adaChangesTo(text, ON_TIME));
+
+        assertSavedDirectly(text);
+    }
+
+    @Test
+    @DisplayName("BR-1, BR-7: an invalid late change is refused, not stored")
+    void refusesInvalidLateChange() {
+        assertEquals(REFUSED_NOT_THE_SPEAKER,
+                changeAbstract.change(TALK_ID, BOB_ID, "New", LATE));
+
+        assertNothingAltered();
+    }
+
+    @Test
+    @DisplayName("BR-4: unchanged text does nothing")
+    void acceptsUnchangedText() {
+        assertEquals(UNCHANGED, adaChangesTo("Old", LATE));
+
+        assertNothingAltered();
+    }
+
+    @Test
+    @DisplayName("BR-7, BR-8, BR-10, BR-11: late change is stored, mailed, then unmarked")
+    void storesAndMailsLateChange() {
+        assertEquals(REQUEST_RECEIVED, adaChangesTo("New", LATE));
+
+        var stored = ArgumentCaptor.forClass(ChangeRequest.class);
+        var order = inOrder(changeRequests, mailer);
+        order.verify(changeRequests).store(stored.capture());
+        order.verify(mailer).send(new LateChangeMail(
+                "committee@example.org", "Mocks, not stubs", "Ada", "Old", "New"));
+        order.verify(changeRequests).markNotified(stored.getValue().id());
+        assertUnnotifiedRequest(stored.getValue(), "New", LATE);
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    @DisplayName("BR-5, BR-7: every late change is a request of its own")
+    void storesEachLateChange() {
+        Instant later = LATE.plusSeconds(60);
+
+        adaChangesTo("New", LATE);
+        adaChangesTo("Newer", later);
+
+        var stored = ArgumentCaptor.forClass(ChangeRequest.class);
+        verify(changeRequests, times(2)).store(stored.capture());
+        List<ChangeRequest> requests = stored.getAllValues();
+        assertUnnotifiedRequest(requests.get(0), "New", LATE);
+        assertUnnotifiedRequest(requests.get(1), "Newer", later);
+        assertNotEquals(requests.get(0).id(), requests.get(1).id());
+        verify(talks, never()).saveAbstract(any(), any());
+    }
+
+    @Test
+    @DisplayName("BR-9, BR-10: request and mark survive a mail failure")
+    void keepsMarkWhenMailFails() {
+        doThrow(new IllegalStateException("mail server down")).when(mailer).send(any());
+
+        assertEquals(REQUEST_RECEIVED, adaChangesTo("New", LATE));
+
+        assertOnlyStoredUnnotified();
+    }
+
+    @Test
+    @DisplayName("BR-7: a crash before the mail leaves the mark")
+    void keepsMarkWhenSystemCrashes() {
+        class Crash extends Error {}
+        doThrow(new Crash()).when(mailer).send(any());
+
+        assertThrows(Crash.class, () -> adaChangesTo("New", LATE));
+
+        assertOnlyStoredUnnotified();
+    }
+
+    @Test
+    @DisplayName("BR-10: the speaker is told even if clearing the mark fails")
+    void tellsSpeakerWhenClearingMarkFails() {
+        doThrow(new IllegalStateException("database down"))
+                .when(changeRequests).markNotified(any());
+
+        assertEquals(REQUEST_RECEIVED, adaChangesTo("New", LATE));
+    }
+
+    private void givenTalk(TalkState state) {
+        // lenient: some tests replace the background talk
+        lenient().when(talks.get(TALK_ID)).thenReturn(
+                new Talk(TALK_ID, "Mocks, not stubs", ADA, state, "Old"));
+    }
+
+    private ChangeResult adaChangesTo(String text, Instant receivedAt) {
+        return changeAbstract.change(TALK_ID, ADA.id(), text, receivedAt);
+    }
+
+    private void assertSavedDirectly(String text) {
+        verify(talks).saveAbstract(TALK_ID, text);
+        verifyNoInteractions(changeRequests, mailer);
+    }
+
+    private void assertNothingAltered() {
+        verify(talks, never()).saveAbstract(any(), any());
+        verifyNoInteractions(changeRequests, mailer);
+    }
+
+    private void assertOnlyStoredUnnotified() {
+        var stored = ArgumentCaptor.forClass(ChangeRequest.class);
+        verify(changeRequests).store(stored.capture());
+        assertUnnotifiedRequest(stored.getValue(), "New", LATE);
+        verify(changeRequests, never()).markNotified(any());
+    }
+
+    private static void assertUnnotifiedRequest(
+            ChangeRequest request, String text, Instant receivedAt) {
+        assertEquals(
+                new ChangeRequest(request.id(), TALK_ID, text, receivedAt, false), request);
+    }
+}
+```
+
+## Production code
+
+Each type goes in its own file under `src/main/java/cfp/`, starting with `package cfp;`.
+
+```java
+// ChangeAbstract.java
+import java.lang.System.Logger;
+import java.lang.System.Logger.Level;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * UC-1. Do not call this inside a surrounding transaction: a stored request
+ * must be committed before the mail is sent (BR-7).
+ */
+public class ChangeAbstract {
+
+    private static final Logger LOG = System.getLogger(ChangeAbstract.class.getName());
+
+    private final Conference conference;
+    private final Talks talks;
+    private final ChangeRequests changeRequests;
+    private final CommitteeMailer mailer;
+
+    public ChangeAbstract(Conference conference, Talks talks,
+                          ChangeRequests changeRequests, CommitteeMailer mailer) {
+        this.conference = conference;
+        this.talks = talks;
+        this.changeRequests = changeRequests;
+        this.mailer = mailer;
+    }
+
+    /** @param receivedAt when the server received the change */
+    public ChangeResult change(String talkId, String speakerId,
+                               String newAbstract, Instant receivedAt) {
+        Talk talk = talks.get(talkId);
+
+        Optional<ChangeResult> refusal = talk.refusalOf(speakerId, newAbstract);
+        if (refusal.isPresent()) {
+            return refusal.get();
+        }
+        if (newAbstract.equals(talk.abstractText())) {
+            return ChangeResult.UNCHANGED;
+        }
+        if (conference.isOnTime(receivedAt)) {
+            talks.saveAbstract(talkId, newAbstract);
+            return ChangeResult.SAVED;
+        }
+
+        var request = new ChangeRequest(
+                UUID.randomUUID(), talkId, newAbstract, receivedAt, false);
+        changeRequests.store(request);
+        notifyCommittee(talk, request);
+        return ChangeResult.REQUEST_RECEIVED;
+    }
+
+    private void notifyCommittee(Talk talk, ChangeRequest request) {
+        try {
+            mailer.send(new LateChangeMail(conference.committeeAddress(), talk.title(),
+                    talk.speaker().name(), talk.abstractText(), request.newAbstract()));
+            changeRequests.markNotified(request.id());
+        } catch (RuntimeException e) {
+            // The request is stored, so the speaker is still told (BR-9, BR-10).
+            LOG.log(Level.WARNING,
+                    "Change request " + request.id() + " stays marked as not notified", e);
+        }
+    }
+}
+
+// Talk.java
+import java.util.Optional;
+
+public record Talk(String id, String title, Speaker speaker,
+                   TalkState state, String abstractText) {
+
+    private static final int MAX_ABSTRACT_LENGTH = 2000;
+
+    /** BR-1 to BR-3; empty if the change passes. */
+    Optional<ChangeResult> refusalOf(String speakerId, String newAbstract) {
+        if (!speaker.id().equals(speakerId)) {
+            return Optional.of(ChangeResult.REFUSED_NOT_THE_SPEAKER);
+        }
+        if (state != TalkState.SUBMITTED && state != TalkState.ACCEPTED) {
+            return Optional.of(ChangeResult.REFUSED_TALK_CLOSED);
+        }
+        if (newAbstract.isBlank()
+                || newAbstract.codePointCount(0, newAbstract.length()) > MAX_ABSTRACT_LENGTH) {
+            return Optional.of(ChangeResult.REFUSED_INVALID_TEXT);
+        }
+        return Optional.empty();
+    }
+}
+
+// Conference.java
+import java.time.Instant;
+import java.time.ZonedDateTime;
+
+public record Conference(ZonedDateTime deadline, String committeeAddress) {
+
+    boolean isOnTime(Instant receivedAt) {
+        return !receivedAt.isAfter(deadline.toInstant());
+    }
+}
+
+// Speaker.java
+public record Speaker(String id, String name) {}
+
+// TalkState.java
+public enum TalkState { SUBMITTED, ACCEPTED, REJECTED, WITHDRAWN }
+
+// ChangeResult.java
+/** What the speaker is told. */
+public enum ChangeResult {
+    SAVED,
+    UNCHANGED,
+    REQUEST_RECEIVED,
+    REFUSED_NOT_THE_SPEAKER,
+    REFUSED_TALK_CLOSED,
+    REFUSED_INVALID_TEXT
+}
+
+// ChangeRequest.java
+import java.time.Instant;
+import java.util.UUID;
+
+public record ChangeRequest(UUID id, String talkId, String newAbstract,
+                            Instant receivedAt, boolean notified) {}
+
+// LateChangeMail.java
+public record LateChangeMail(String to, String talkTitle, String speakerName,
+                             String oldAbstract, String newAbstract) {}
+
+// Talks.java
+public interface Talks {
+    /** Throws if the talk does not exist. */
+    Talk get(String talkId);
+
+    void saveAbstract(String talkId, String newAbstract);
+}
+
+// ChangeRequests.java
+import java.util.UUID;
+
+public interface ChangeRequests {
+    /** The request is durably committed when this returns. */
+    void store(ChangeRequest request);
+
+    void markNotified(UUID requestId);
+}
+
+// CommitteeMailer.java
+public interface CommitteeMailer {
+    /** Sends synchronously; throws a RuntimeException if the mail fails. */
+    void send(LateChangeMail mail);
+}
+```
+
+## Decisions to check
+
+- **Time received:** the web adapter must take `receivedAt` from the server clock when the request arrives, never from the client.
+- **Characters:** I count Unicode code points, so a simple emoji counts as one character. If you meant Java `length()`, change that line and drop the emoji test case.
+- **Telling the speaker:** this is the return value, which the UI turns into a message.
+- **Mark not cleared:** if the mail is sent but clearing the mark fails, the speaker is still told and the request stays marked. A later retry could therefore mail the committee twice.
+
+## What the mocks don't prove
+
+The tests check that the request is stored before the mail is sent, but not that it is really committed. The `ChangeRequests` adapter needs an integration test against the real database for that. The `Talks` adapter should also guard against a talk being withdrawn between `get` and `saveAbstract`, for example with optimistic locking.

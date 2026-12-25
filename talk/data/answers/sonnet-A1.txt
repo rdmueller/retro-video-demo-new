@@ -1,0 +1,296 @@
+I chose these rules where the request didn't specify them:
+
+- A change made exactly at the deadline still counts as on time.
+- Only the talk's own speaker may change the abstract, and a blank abstract is rejected.
+- After the deadline, the talk keeps its old abstract until the committee decides.
+- If the mail fails, the change request stays stored and the result reports that the committee was not notified.
+
+I have not compiled or run the code.
+
+Each type goes in its own file under src/main/java/conference.
+
+    // Talk.java
+    package conference;
+
+    import java.util.UUID;
+
+    public record Talk(UUID id, UUID speakerId, String title, String abstractText) {
+        public Talk withAbstract(String newAbstract) {
+            return new Talk(id, speakerId, title, newAbstract);
+        }
+    }
+
+    // ChangeRequest.java
+    package conference;
+
+    import java.time.Instant;
+    import java.util.UUID;
+
+    public record ChangeRequest(UUID talkId, String proposedAbstract, Instant requestedAt) {}
+
+    // TalkRepository.java
+    package conference;
+
+    import java.util.Optional;
+    import java.util.UUID;
+
+    public interface TalkRepository {
+        Optional<Talk> findById(UUID id);
+        void save(Talk talk);
+    }
+
+    // ChangeRequestRepository.java
+    package conference;
+
+    public interface ChangeRequestRepository {
+        void save(ChangeRequest request);
+    }
+
+    // CommitteeNotifier.java
+    package conference;
+
+    public interface CommitteeNotifier {
+        void changeRequested(Talk talk, ChangeRequest request);
+    }
+
+    // MailSender.java
+    package conference;
+
+    public interface MailSender {
+        void send(String to, String subject, String body);
+    }
+
+    // MailCommitteeNotifier.java
+    package conference;
+
+    public class MailCommitteeNotifier implements CommitteeNotifier {
+        private final MailSender mailSender;
+        private final String committeeAddress;
+
+        public MailCommitteeNotifier(MailSender mailSender, String committeeAddress) {
+            this.mailSender = mailSender;
+            this.committeeAddress = committeeAddress;
+        }
+
+        @Override
+        public void changeRequested(Talk talk, ChangeRequest request) {
+            mailSender.send(
+                committeeAddress,
+                "Change request: " + talk.title(),
+                "Talk " + talk.id()
+                    + "\n\nCurrent abstract:\n" + talk.abstractText()
+                    + "\n\nProposed abstract:\n" + request.proposedAbstract());
+        }
+    }
+
+    // ChangeResult.java
+    package conference;
+
+    public sealed interface ChangeResult {
+        record Saved() implements ChangeResult {}
+        record Requested(boolean committeeNotified) implements ChangeResult {}
+    }
+
+    // AbstractService.java
+    package conference;
+
+    import java.lang.System.Logger.Level;
+    import java.time.Clock;
+    import java.time.Instant;
+    import java.util.NoSuchElementException;
+    import java.util.UUID;
+
+    public class AbstractService {
+        private static final System.Logger LOG =
+            System.getLogger(AbstractService.class.getName());
+
+        private final TalkRepository talks;
+        private final ChangeRequestRepository changeRequests;
+        private final CommitteeNotifier notifier;
+        private final Clock clock;
+        private final Instant deadline;
+
+        public AbstractService(TalkRepository talks, ChangeRequestRepository changeRequests,
+                               CommitteeNotifier notifier, Clock clock, Instant deadline) {
+            this.talks = talks;
+            this.changeRequests = changeRequests;
+            this.notifier = notifier;
+            this.clock = clock;
+            this.deadline = deadline;
+        }
+
+        public ChangeResult changeAbstract(UUID talkId, UUID speakerId, String newAbstract) {
+            if (newAbstract == null || newAbstract.isBlank()) {
+                throw new IllegalArgumentException("Abstract must not be blank");
+            }
+            Talk talk = talks.findById(talkId)
+                .orElseThrow(() -> new NoSuchElementException("Unknown talk: " + talkId));
+            if (!talk.speakerId().equals(speakerId)) {
+                throw new SecurityException("Only the speaker may change this talk");
+            }
+
+            Instant now = clock.instant();
+            if (!now.isAfter(deadline)) {
+                talks.save(talk.withAbstract(newAbstract));
+                return new ChangeResult.Saved();
+            }
+
+            var request = new ChangeRequest(talkId, newAbstract, now);
+            changeRequests.save(request);
+            try {
+                notifier.changeRequested(talk, request);
+                return new ChangeResult.Requested(true);
+            } catch (RuntimeException e) {
+                LOG.log(Level.ERROR, "Committee not notified about talk " + talkId, e);
+                return new ChangeResult.Requested(false);
+            }
+        }
+    }
+
+The tests go under src/test/java/conference. They need the mockito-junit-jupiter artifact for MockitoExtension.
+
+    // AbstractServiceTest.java
+    package conference;
+
+    import static org.junit.jupiter.api.Assertions.*;
+    import static org.mockito.ArgumentMatchers.any;
+    import static org.mockito.Mockito.*;
+
+    import java.time.*;
+    import java.util.*;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class AbstractServiceTest {
+        static final Instant DEADLINE = Instant.parse("2027-01-31T23:59:59Z");
+        static final UUID SPEAKER = UUID.randomUUID();
+        static final Talk TALK = new Talk(UUID.randomUUID(), SPEAKER, "Title", "old");
+
+        @Mock TalkRepository talks;
+        @Mock ChangeRequestRepository requests;
+        @Mock CommitteeNotifier notifier;
+
+        AbstractService serviceAt(Instant now) {
+            return new AbstractService(talks, requests, notifier,
+                Clock.fixed(now, ZoneOffset.UTC), DEADLINE);
+        }
+
+        void talkExists() {
+            when(talks.findById(TALK.id())).thenReturn(Optional.of(TALK));
+        }
+
+        void assertSavedDirectly(Instant now) {
+            talkExists();
+
+            var result = serviceAt(now).changeAbstract(TALK.id(), SPEAKER, "new");
+
+            assertEquals(new ChangeResult.Saved(), result);
+            verify(talks).save(TALK.withAbstract("new"));
+            verifyNoInteractions(requests, notifier);
+        }
+
+        @Test
+        void savesDirectlyBeforeDeadline() {
+            assertSavedDirectly(DEADLINE.minusSeconds(60));
+        }
+
+        @Test
+        void savesDirectlyExactlyAtDeadline() {
+            assertSavedDirectly(DEADLINE);
+        }
+
+        @Test
+        void storesRequestThenNotifiesAfterDeadline() {
+            talkExists();
+            var now = DEADLINE.plusNanos(1);
+
+            var result = serviceAt(now).changeAbstract(TALK.id(), SPEAKER, "new");
+
+            var expected = new ChangeRequest(TALK.id(), "new", now);
+            assertEquals(new ChangeResult.Requested(true), result);
+            var order = inOrder(requests, notifier);
+            order.verify(requests).save(expected);
+            order.verify(notifier).changeRequested(TALK, expected);
+            verify(talks, never()).save(any());
+        }
+
+        @Test
+        void keepsRequestWhenMailFails() {
+            talkExists();
+            doThrow(new IllegalStateException("SMTP down"))
+                .when(notifier).changeRequested(any(), any());
+
+            var result = serviceAt(DEADLINE.plusSeconds(1))
+                .changeAbstract(TALK.id(), SPEAKER, "new");
+
+            assertEquals(new ChangeResult.Requested(false), result);
+            verify(requests).save(any());
+        }
+
+        @Test
+        void rejectsOtherSpeaker() {
+            talkExists();
+            var service = serviceAt(DEADLINE);
+
+            assertThrows(SecurityException.class,
+                () -> service.changeAbstract(TALK.id(), UUID.randomUUID(), "new"));
+
+            verify(talks, never()).save(any());
+            verifyNoInteractions(requests, notifier);
+        }
+
+        @Test
+        void rejectsUnknownTalk() {
+            var id = UUID.randomUUID();
+            when(talks.findById(id)).thenReturn(Optional.empty());
+            var service = serviceAt(DEADLINE);
+
+            assertThrows(NoSuchElementException.class,
+                () -> service.changeAbstract(id, SPEAKER, "new"));
+
+            verifyNoInteractions(requests, notifier);
+        }
+
+        @Test
+        void rejectsBlankAbstract() {
+            var service = serviceAt(DEADLINE);
+
+            assertThrows(IllegalArgumentException.class,
+                () -> service.changeAbstract(TALK.id(), SPEAKER, "  "));
+
+            verifyNoInteractions(talks, requests, notifier);
+        }
+    }
+
+    // MailCommitteeNotifierTest.java
+    package conference;
+
+    import static org.mockito.ArgumentMatchers.*;
+    import static org.mockito.Mockito.*;
+
+    import java.time.Instant;
+    import java.util.UUID;
+    import org.junit.jupiter.api.Test;
+
+    class MailCommitteeNotifierTest {
+        @Test
+        void mailsOldAndProposedAbstractToCommittee() {
+            MailSender sender = mock(MailSender.class);
+            var talk = new Talk(UUID.randomUUID(), UUID.randomUUID(), "Title", "old text");
+            var request = new ChangeRequest(talk.id(), "new text", Instant.EPOCH);
+
+            new MailCommitteeNotifier(sender, "pc@example.org")
+                .changeRequested(talk, request);
+
+            verify(sender).send(
+                eq("pc@example.org"),
+                eq("Change request: Title"),
+                argThat((String body) ->
+                    body.contains("old text") && body.contains("new text")));
+        }
+    }
+
+For production, the repositories and MailSender still need real implementations. Also consider what should happen when a speaker submits several late changes: currently each one creates a new request and a new mail. A failed notification is only logged and returned to the caller, so add a retry if the committee must reliably receive every mail.

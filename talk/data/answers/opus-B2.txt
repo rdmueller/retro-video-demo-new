@@ -1,0 +1,304 @@
+I haven't compiled or run this code. The steps are in the order I would write them, outside-in: the use case comes first, its mocked collaborators define the ports, and then each port gets its own implementation.
+
+DESIGN
+
+ChangeAbstract (use case) talks to four roles:
+- Talks: find and save talks
+- SubmissionDeadline: has it passed?
+- ChangeRequests: store a change request
+- ProgramCommittee: gets notified (the use case does not know about mail)
+
+Value objects are real in the tests; only roles are mocked. All types are in package cfp, one public type per file; package lines are omitted below.
+
+
+STEP 1: USE CASE TESTS
+
+Write one test at a time and see it fail before moving on.
+
+```java
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class ChangeAbstractTest {
+
+    static final TalkId ID = new TalkId("talk-1");
+    static final TalkAbstract OLD = new TalkAbstract("old abstract");
+    static final TalkAbstract NEW = new TalkAbstract("new abstract");
+    static final Talk TALK = new Talk(ID, "Mocks and Roles", OLD);
+
+    @Mock Talks talks;
+    @Mock SubmissionDeadline deadline;
+    @Mock ChangeRequests changeRequests;
+    @Mock ProgramCommittee programCommittee;
+
+    ChangeAbstract changeAbstract;
+
+    @BeforeEach
+    void setUp() {
+        changeAbstract = new ChangeAbstract(
+            talks, deadline, changeRequests, programCommittee);
+    }
+
+    @Test
+    void savesTheChangeAtOnceBeforeTheDeadline() {
+        when(talks.find(ID)).thenReturn(Optional.of(TALK));
+        when(deadline.hasPassed()).thenReturn(false);
+
+        changeAbstract.execute(ID, NEW);
+
+        verify(talks).save(new Talk(ID, "Mocks and Roles", NEW));
+        verifyNoInteractions(changeRequests, programCommittee);
+    }
+
+    @Test
+    void storesAChangeRequestThenNotifiesTheCommitteeAfterTheDeadline() {
+        when(talks.find(ID)).thenReturn(Optional.of(TALK));
+        when(deadline.hasPassed()).thenReturn(true);
+
+        changeAbstract.execute(ID, NEW);
+
+        var request = new ChangeRequest(ID, "Mocks and Roles", NEW);
+        InOrder inOrder = inOrder(changeRequests, programCommittee);
+        inOrder.verify(changeRequests).add(request);
+        inOrder.verify(programCommittee).notifyOf(request);
+        verify(talks, never()).save(any());
+    }
+
+    @Test
+    void rejectsAnUnknownTalk() {
+        when(talks.find(ID)).thenReturn(Optional.empty());
+
+        assertThrows(UnknownTalkException.class,
+            () -> changeAbstract.execute(ID, NEW));
+
+        verify(talks, never()).save(any());
+        verifyNoInteractions(changeRequests, programCommittee);
+    }
+}
+```
+
+Green: the first test needs only find and save behind the deadline check, the second adds the change request branch, and the third adds orElseThrow.
+
+```java
+public class ChangeAbstract {
+
+    private final Talks talks;
+    private final SubmissionDeadline deadline;
+    private final ChangeRequests changeRequests;
+    private final ProgramCommittee programCommittee;
+
+    public ChangeAbstract(Talks talks, SubmissionDeadline deadline,
+                          ChangeRequests changeRequests,
+                          ProgramCommittee programCommittee) {
+        this.talks = talks;
+        this.deadline = deadline;
+        this.changeRequests = changeRequests;
+        this.programCommittee = programCommittee;
+    }
+
+    public void execute(TalkId id, TalkAbstract newAbstract) {
+        Talk talk = talks.find(id)
+            .orElseThrow(() -> new UnknownTalkException(id));
+
+        if (deadline.hasPassed()) {
+            requestChange(talk, newAbstract);
+        } else {
+            talks.save(talk.withAbstract(newAbstract));
+        }
+    }
+
+    private void requestChange(Talk talk, TalkAbstract newAbstract) {
+        var request = new ChangeRequest(talk.id(), talk.title(), newAbstract);
+        changeRequests.add(request);
+        programCommittee.notifyOf(request);
+    }
+}
+```
+
+Roles and values discovered by these tests:
+
+```java
+public interface Talks {
+    Optional<Talk> find(TalkId id);   // import java.util.Optional
+    void save(Talk talk);
+}
+
+public interface SubmissionDeadline {
+    boolean hasPassed();
+}
+
+public interface ChangeRequests {
+    void add(ChangeRequest request);
+}
+
+public interface ProgramCommittee {
+    void notifyOf(ChangeRequest request);
+}
+
+public record TalkId(String value) {}
+
+public record TalkAbstract(String text) {}
+
+public record Talk(TalkId id, String title, TalkAbstract talkAbstract) {
+    public Talk withAbstract(TalkAbstract newAbstract) {
+        return new Talk(id, title, newAbstract);
+    }
+}
+
+public record ChangeRequest(TalkId talkId, String talkTitle,
+                            TalkAbstract proposedAbstract) {}
+
+public class UnknownTalkException extends RuntimeException {
+    public UnknownTalkException(TalkId id) {
+        super("Unknown talk: " + id.value());
+    }
+}
+```
+
+
+STEP 2: THE DEADLINE
+
+No mocks here: Clock.fixed is enough.
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class ClockSubmissionDeadlineTest {
+
+    static final Instant DEADLINE = Instant.parse("2027-03-01T00:00:00Z");
+
+    @ParameterizedTest
+    @CsvSource({
+        "2027-02-28T23:59:59Z, false",
+        "2027-03-01T00:00:00Z, true",
+        "2027-03-01T00:00:01Z, true"
+    })
+    void hasPassedFromTheDeadlineInstantOnwards(Instant now, boolean passed) {
+        var clock = Clock.fixed(now, ZoneOffset.UTC);
+
+        assertEquals(passed,
+            new ClockSubmissionDeadline(DEADLINE, clock).hasPassed());
+    }
+}
+```
+
+```java
+import java.time.Clock;
+import java.time.Instant;
+
+public class ClockSubmissionDeadline implements SubmissionDeadline {
+
+    private final Instant deadline;
+    private final Clock clock;
+
+    public ClockSubmissionDeadline(Instant deadline, Clock clock) {
+        this.deadline = deadline;
+        this.clock = clock;
+    }
+
+    @Override
+    public boolean hasPassed() {
+        return !clock.instant().isBefore(deadline);
+    }
+}
+```
+
+
+STEP 3: NOTIFYING BY MAIL
+
+The next layer in. This test discovers one more role, MailSender.
+
+```java
+import static org.mockito.Mockito.verify;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class MailProgramCommitteeTest {
+
+    @Mock MailSender mailSender;
+
+    @Test
+    void mailsTheProposedAbstractToTheCommittee() {
+        var committee = new MailProgramCommittee("pc@conf.example", mailSender);
+
+        committee.notifyOf(new ChangeRequest(
+            new TalkId("talk-1"), "Mocks and Roles",
+            new TalkAbstract("new abstract")));
+
+        verify(mailSender).send(new Mail(
+            "pc@conf.example",
+            "Change request: Mocks and Roles",
+            """
+            A speaker asks to change the abstract of talk talk-1.
+
+            Proposed abstract:
+            new abstract
+            """));
+    }
+}
+```
+
+```java
+public record Mail(String to, String subject, String body) {}
+
+public interface MailSender {
+    void send(Mail mail);
+}
+
+public class MailProgramCommittee implements ProgramCommittee {
+
+    private final String address;
+    private final MailSender mailSender;
+
+    public MailProgramCommittee(String address, MailSender mailSender) {
+        this.address = address;
+        this.mailSender = mailSender;
+    }
+
+    @Override
+    public void notifyOf(ChangeRequest request) {
+        mailSender.send(new Mail(
+            address,
+            "Change request: " + request.talkTitle(),
+            """
+            A speaker asks to change the abstract of talk %s.
+
+            Proposed abstract:
+            %s
+            """.formatted(request.talkId().value(),
+                          request.proposedAbstract().text())));
+    }
+}
+```
+
+
+WHAT IS STILL MISSING
+
+Talks, ChangeRequests and MailSender need real adapters (database, SMTP). Cover those with integration tests against the real technology, not by mocking JDBC or Jakarta Mail. Add one end-to-end test to check the wiring, since mocks alone cannot prove that the parts fit together.
+
+DECISIONS TO CHECK
+
+1. The exact deadline instant counts as "after". The requirement leaves this open; the middle row of the CsvSource pins it down.
+2. The request is stored before the mail is sent. If the mail fails, the exception reaches the caller but the request may already be stored, so a retry could create a duplicate. If that matters, use an outbox.
+3. There is no check that the caller is the talk's speaker. I assumed this happens before the use case. If not, pass a SpeakerId into execute and start with a failing test for a foreign talk.
+4. Committee approval or rejection of a change request is not part of this feature.
