@@ -17,3 +17,5 @@ export function pace({ now, end, inScene = 0, here, after }) {
 export function tempo({ spare, reserve }) {
   if (spare < -30) return { dir: 1, by: -spare }; if (spare - reserve > 120) return { dir: -1, by: spare - reserve }; return { dir: 0, by: 0 };
 }
+
+export function typedTime(digits) { const d = digits.padStart(4, '0'), t = `${d.slice(0, 2)}:${d.slice(2)}`; return digits.length > 2 && endOf(t, 0) !== null ? t : null; }
