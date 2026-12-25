@@ -197,7 +197,7 @@ One page, two ways to use it:
 
 Circles are handles: drag them to move the deadline, the noise, the initial error or the size of the task.
 
-**Without a network:** [`talk/offline.html`](https://rdmueller.github.io/retro-video-demo-new/talk/offline.html) is the whole talk in one file of 28 MB. The deployment builds it; `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
+**Without a network:** the page [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) saves the whole talk as one file of 28 MB. `node talk/tools/bundle.mjs` writes the same file to `talk/dist/`.
 
 ### What is real
 
@@ -218,7 +218,7 @@ talk/js/engine.js           scenes, transitions, handles
 talk/js/thread.js           the red thread
 talk/js/world.js            boats, sea and anchors (three.js)
 talk/js/data.js             what the film quotes from the example and the measurement
-talk/tools/bundle.mjs       writes the one-file version
+talk/js/bundle.js           packs the talk into one file, in the browser and in Node
 ```
 
 To change the narration, edit `talk/js/script.js` and run the tool with your own key:
@@ -279,7 +279,7 @@ fable/js/audio/             synthesizer, score, audio engine
 
 ## Run it locally
 
-The site is static and has no build step; only the one-file version of the talk is written at deployment:
+The site is static and has no build step:
 
 ```bash
 python3 -m http.server 8000

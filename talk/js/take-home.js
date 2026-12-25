@@ -23,7 +23,19 @@ Interview me until you can write the spec. Do not write any file yet.`)}</pre><p
 ${A.map(([h, l]) => `<h3>${h[de ? 0 : 1]}</h3><div class="wrap plain"><table>${l.map(([n, s, d, e]) => `<tr><td style="width:44%"><a href="${C}${s}">${n}</a></td><td>${de ? d : e}</td></tr>`).join('')}</table></div>`).join('')}
 <p>${de ? 'Der ganze Katalog' : 'The whole catalogue'}: <a href="https://llm-coding.github.io/Semantic-Anchors/">llm-coding.github.io/Semantic-Anchors</a></p>
 <h2>${de ? 'Der Vortrag passt in eine Datei' : 'The talk fits into one file'}</h2>
-<p>${de ? 'Film und Bühne in beiden Sprachen, mit Ton, 28 MB. Einmal speichern, danach läuft sie ohne Netz.' : 'Film and stage in both languages, with sound, 28 MB. Save it once and it runs without a network.'} <a href="offline.html" download="from-spec-to-feature.html">${de ? 'Herunterladen' : 'Download'}</a></p>
+<p>${de ? 'Film und Bühne in beiden Sprachen, mit Ton, 28 MB. Einmal speichern, danach läuft sie ohne Netz.' : 'Film and stage in both languages, with sound, 28 MB. Save it once and it runs without a network.'}</p>
+<p><button type="button" class="copy" data-pack>${de ? 'Datei speichern' : 'Save the file'}</button></p>
 <h2>${de ? 'Einen eigenen Anker prüfst du in drei Schritten' : 'Test an anchor of your own in three steps'}</h2>
 <ul><li>${de ? 'Frag in einer leeren Session: „What concepts do you associate with ‚…‘?“ Mindestens zweimal, auch das kleinste Modell.' : 'Ask in an empty session: “What concepts do you associate with ‘…’?” At least twice, and ask the smallest model too.'}</li><li>${de ? 'Lass eine kleine Aufgabe lösen, einmal mit dem Namen und einmal ohne.' : 'Have it do a small task, once with the name and once without.'}</li><li>${de ? 'Vergleiche. Was nur mit dem Namen auftaucht, hat der Name gebracht.' : 'Compare. What appears only with the name is what the name brought.'}</li></ul>
 <p><a href="https://llm-coding.github.io/Semantic-Anchors/anchor-prior-test">${de ? 'Die ausführliche Anleitung' : 'The detailed guide'}</a> · <a href="sources.html?lang=${de ? 'de' : 'en'}">${de ? 'Quellen und Rohdaten zum Vortrag' : 'Sources and raw data for the talk'}</a></p>`);
+// the file is put together here, in the browser, from what the page is made of
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-pack]'); if (!b || b.disabled) return; const de = document.documentElement.lang === 'de'; b.disabled = true;
+  try {
+    const { bundle } = await import('./bundle.js'), read = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error(`${r.status} ${u}`); return new Uint8Array(await r.arrayBuffer()); };
+    const { html } = await bundle(read, undefined, (n, of) => { b.textContent = de ? `Aufnahme ${n} von ${of}` : `Take ${n} of ${of}`; });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = 'from-spec-to-feature.html'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    b.textContent = de ? 'gespeichert' : 'saved';
+  } catch (err) { console.error(err); b.textContent = de ? 'Das hat nicht geklappt. Noch einmal versuchen' : 'That did not work. Try again'; }
+  b.disabled = false;
+});
