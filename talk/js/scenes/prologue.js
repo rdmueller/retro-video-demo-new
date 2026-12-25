@@ -2,7 +2,7 @@ import { scene, show, at, lerp, ease, clamp, out } from '../engine.js';
 import { line, curve, part } from '../thread.js';
 
 // the start page: the thread alone
-scene('boot', { theme: 'day', untitled: true, thread: (s) => ({ pts: curve([[-80, 850], [330, 838], [740, 846], [1010, 770], [1150, 590], [1240, 400], [1370, 300], [1490, 380], [1450, 510], [1310, 500], [1280, 370], [1410, 220], [1680, 120]]), w: 16, sway: 10 }) });
+scene('boot', { theme: 'day', untitled: true, thread: (s) => ({ pts: curve([[-80, 850], [330, 838], [740, 848], [1130, 850], [1400, 790], [1490, 650], [1440, 500], [1300, 430], [1230, 310], [1300, 200], [1430, 215], [1450, 340], [1330, 440], [1190, 420], [1130, 250], [1230, 90], [1420, -40]]), w: 16, sway: 10 }) });
 
 // ------------------------------------------------------------------ the calendar
 // days are counted from 14 September 2026, the day the JavaLand call for papers closed

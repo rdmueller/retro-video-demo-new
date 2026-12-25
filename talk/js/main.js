@@ -1,7 +1,7 @@
 // Two ways to show the same scenes: as a film that the narration drives, and as a stage that waits for the speaker.
 import { SCRIPT, TITLE } from './script.js';
 import { Stage, State, SCENES, PARSED, buildTimeline, translate, clamp } from './engine.js';
-import { SETS, EXTRA } from './sets.js';
+import { SETS, EXTRA, version } from './sets.js';
 import { NOTES } from './notes.js';
 import { Sound } from './sound.js';
 import { World } from './world.js';
@@ -10,8 +10,8 @@ import './scenes.js';
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), host = $('talk');
 const STILL = params.has('still') || params.has('t'); let lang = params.get('lang') || (params.get('stage') === 'jcon' ? 'en' : (navigator.language || 'de').startsWith('de') ? 'de' : 'en'); if (lang !== 'de') lang = 'en';
 const UI = {
-  de: { lead: 'Spec-Driven Agentic Coding mit semantischen Ankern, als Film und als Bühne. Der Film läuft mit der Stimme von Ralf ex Machina. Auf der Bühne wartet jede Szene auf deinen Klick.', film: (m) => `Film ansehen, ${m} Minuten`, jl: 'Bühne JavaLand', jc: 'Bühne JCON', load: 'Der Film lädt …', other: 'English', take: 'Zum Mitnehmen', src: 'Quellen', home: 'Weitere Filme', turn: 'Quer halten: Der Vortrag ist für die Leinwand gemacht.', next: 'Als Nächstes', keys: '→ weiter · ← zurück · N Notizen · P Fenster für dich · O Übersicht · V die Maschine spricht die Szene · T Ton · B schwarz · F Vollbild · L Sprache · Esc Startseite', end: 'Ende der Szene, weiter mit:', extra: 'Vertiefung' },
-  en: { lead: 'Spec-driven agentic coding with semantic anchors, as a film and as a stage. The film runs with the voice of Ralf ex Machina. On stage, every scene waits for your click.', film: (m) => `Watch the film, ${m} minutes`, jl: 'Stage JavaLand', jc: 'Stage JCON', load: 'Loading the film …', other: 'Deutsch', take: 'To take home', src: 'Sources', home: 'More films', turn: 'Turn your phone: this talk is made for the big screen.', next: 'Next', keys: '→ next · ← back · N notes · P window for you · O overview · V the machine speaks the scene · T sound · B black · F full screen · L language · Esc start page', end: 'End of scene, next:', extra: 'Deep dive' },
+  de: { lead: 'Spec-Driven Agentic Coding mit semantischen Ankern, als Film und als Bühne. Der Film läuft mit der Stimme von Ralf ex Machina. Auf der Bühne wartet jede Szene auf deinen Klick.', film: (m) => `Film ansehen, ${m} Minuten`, long: (m) => `Bühne Langversion, ${m} Minuten`, short: (m) => `Bühne Kurzversion, ${m} Minuten`, load: 'Der Film lädt …', other: 'English', take: 'Zum Mitnehmen', src: 'Quellen', home: 'Weitere Filme', turn: 'Quer halten: Der Vortrag ist für die Leinwand gemacht.', next: 'Als Nächstes', keys: '→ weiter · ← zurück · N Notizen · P Fenster für dich · O Übersicht · V die Maschine spricht die Szene · T Ton · B schwarz · F Vollbild · L Sprache · Esc Startseite', end: 'Ende der Szene, weiter mit:', extra: 'Vertiefung' },
+  en: { lead: 'Spec-driven agentic coding with semantic anchors, as a film and as a stage. The film runs with the voice of Ralf ex Machina. On stage, every scene waits for your click.', film: (m) => `Watch the film, ${m} minutes`, long: (m) => `Stage long version, ${m} minutes`, short: (m) => `Stage short version, ${m} minutes`, load: 'Loading the film …', other: 'Deutsch', take: 'To take home', src: 'Sources', home: 'More films', turn: 'Turn your phone: this talk is made for the big screen.', next: 'Next', keys: '→ next · ← back · N notes · P window for you · O overview · V the machine speaks the scene · T sound · B black · F full screen · L language · Esc start page', end: 'End of scene, next:', extra: 'Deep dive' },
 };
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const TL = { de: buildTimeline('de'), en: buildTimeline('en') };
@@ -41,7 +41,7 @@ function drawFilm(t) {
 // ------------------------------------------------------------------ the stage
 const live = {
   set: [], i: 0, k: 0, cues: { 0: 0 }, t0: 0, started: 0, speak: null,
-  open(name) { this.name = name; this.set = SETS[name] || SETS.film; this.i = 0; this.enter(0); this.started = 0; },
+  open(name) { this.name = version(name); this.set = SETS[this.name]; this.i = 0; this.enter(0); this.started = 0; },
   get id() { return this.set[this.i]; },
   clicks() { const auto = new Set([...(PARSED[this.id]?.[lang].auto || []), ...(EXTRA[this.id]?.auto || [])]); return cuesOf(this.id).filter((c) => !auto.has(c)); },
   enter(i, end = false) {
@@ -73,15 +73,14 @@ function drawLive() { const T = wall(), prev = live.set[live.i - 1]; stage.rende
 // ------------------------------------------------------------------ interface
 const SITE = window.__base || '';                                                  // the one-file version links to the published pages
 let mode = 'boot', subsOn = params.get('cc') === '1' || window.innerWidth < 720, pop = null;
-const total = () => Math.round(TL[lang].duration / 60);
+const total = () => Math.round(TL[lang].duration / 60), plan = (name) => SETS[name].reduce((a, id) => a + (NOTES[id]?.min?.[name] ?? 1.5), 0);
 function boot() {
   const u = UI[lang], b = $('boot'); document.documentElement.lang = lang; $('turn').textContent = u.turn;
-  b.innerHTML = `<h1>${TITLE[lang]}</h1><p>${u.lead}</p><div class="go"><button class="first" data-go="film" ${sound.ready ? '' : 'disabled'}>${sound.ready ? u.film(total()) : u.load}</button><button data-go="javaland">${u.jl}</button><button data-go="jcon">${u.jc}</button></div><p class="small"><button data-go="lang">${u.other}</button><a href="${SITE}take-home.html?lang=${lang}">${u.take}</a><a href="${SITE}sources.html?lang=${lang}">${u.src}</a><a href="${SITE}../">${u.home}</a></p>`;
+  b.innerHTML = `<h1>${TITLE[lang]}</h1><p>${u.lead}</p><div class="go"><button class="first" data-go="film" ${sound.ready ? '' : 'disabled'}>${sound.ready ? u.film(total()) : u.load}</button><button data-go="long">${u.long(plan('long'))}</button><button data-go="short">${u.short(plan('short'))}</button></div><p class="small"><button data-go="lang">${u.other}</button><a href="${SITE}take-home.html?lang=${lang}">${u.take}</a><a href="${SITE}sources.html?lang=${lang}">${u.src}</a><a href="${SITE}../">${u.home}</a></p>`;
 }
 async function go(what) {
   if (what === 'lang') return switchLang();
   $('boot').classList.add('hidden'); stage.cover = false; stage.resize(); if (what === 'film') { mode = 'film'; await sound.resume(); $('bar').classList.remove('hidden'); film.t = 0; film.play(); poke(); return; }
-  if (lang !== (what === 'jcon' ? 'en' : 'de')) switchLang();             // the stage does not wait for the narration
   mode = 'stage'; sound.resume(); sound.quietStage = true; $('count').classList.remove('hidden'); live.open(what); document.documentElement.requestFullscreen?.().catch(() => {});
 }
 function home() { film.pause(); sound.stop(); live.speak = null; mode = 'boot'; for (const x of ['bar', 'count', 'notes', 'over', 'black']) $(x).classList.add('hidden'); $('subs').textContent = ''; $('boot').classList.remove('hidden'); stage.cover = true; stage.resize(); boot(); }
@@ -139,7 +138,7 @@ function tick() {
 
 await Promise.all(['400 20px Next', '600 20px Next', '800 20px Next', '400 20px Mono', '700 20px Mono'].map((f) => document.fonts.load(f)));
 marks(); ui(); if (mode === 'boot') { stage.cover = true; stage.resize(); } boot();
-window.__talk = { film, live, stage, sound, TL, drawFilm, get lang() { return lang; }, go, switchLang, scene: (id, cue, plus = 0) => { const s = TL[lang].scenes.find((x) => x.id === id); return cue === 'end' ? s.end - 0.05 : s.start + (s.cues[cue || 0] ?? 0) + plus; }, still(t) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); drawFilm(t); }, stillStage(id, k, plus = 6) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); live.set = [id]; live.name = 'javaland'; live.i = 0; live.enter(0); for (let i = live.k; i < k; i++) live.fire(); live.t0 -= plus; for (const c of Object.keys(live.cues)) live.cues[c] = Math.min(live.cues[c], 0.001); drawLive(); } };
+window.__talk = { film, live, stage, sound, TL, drawFilm, get lang() { return lang; }, go, switchLang, scene: (id, cue, plus = 0) => { const s = TL[lang].scenes.find((x) => x.id === id); return cue === 'end' ? s.end - 0.05 : s.start + (s.cues[cue || 0] ?? 0) + plus; }, still(t) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); drawFilm(t); }, stillStage(id, k, plus = 6) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); live.set = [id]; live.name = 'long'; live.i = 0; live.enter(0); for (let i = live.k; i < k; i++) live.fire(); live.t0 -= plus; for (const c of Object.keys(live.cues)) live.cues[c] = Math.min(live.cues[c], 0.001); drawLive(); } };
 if (params.has('stage')) { mode = 'stage'; stage.cover = false; stage.resize(); sound.quietStage = true; $('boot').classList.add('hidden'); $('count').classList.remove('hidden'); live.open(params.get('stage')); const i = live.set.indexOf(params.get('scene')); if (i > 0) live.enter(i); }
 if (!STILL) requestAnimationFrame(tick); if (params.has('t')) window.__talk.still(Number(params.get('t'))); window.__ready = true;
 if (!STILL) sound.load(TL[lang], lang).then(() => { if (mode === 'boot') boot(); }).catch((e) => { console.warn('no narration', e); sound.ready = true; if (mode === 'boot') boot(); });
