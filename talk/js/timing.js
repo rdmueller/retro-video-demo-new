@@ -2957,6 +2957,35 @@ export const TIMING = {
      "text": "Aber fasst euch kurz: Der nächste Vortrag soll pünktlich anfangen."
     }
    ]
+  },
+  "map-1": {
+   "dur": 3.264,
+   "lufs": -17.7,
+   "segs": [
+    [
+     0,
+     1.495,
+     0
+    ],
+    [
+     1.495,
+     3.004,
+     1.755
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.272,
+     "t1": 1.77,
+     "text": "Alle zwanzig."
+    },
+    {
+     "t0": 2.02,
+     "t1": 3.29,
+     "text": "Und ihr?"
+    }
+   ]
   }
  },
  "en": {
@@ -5914,6 +5943,35 @@ export const TIMING = {
      "t0": 2.98,
      "t1": 6.29,
      "text": "But keep them short, so the next speaker can start on time."
+    }
+   ]
+  },
+  "map-1": {
+   "dur": 2.209,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     1.07,
+     0
+    ],
+    [
+     1.07,
+     1.959,
+     1.32
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.44,
+     "text": "All twenty."
+    },
+    {
+     "t0": 1.53,
+     "t1": 2.24,
+     "text": "Do you?"
     }
    ]
   }

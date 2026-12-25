@@ -14,7 +14,7 @@ export const BREATH = 0.3;                // seconds of air after a sentence
 export const TIGHT = true;                // this voice hardly pauses: cut at the quietest point
 export const LIFT = 4.5;                  // a stressed word is at most this many dB louder than its neighbours: the voice tends to shout
 
-export const TITLE = { en: 'From spec to feature', de: 'Vom Spec zum Feature' };
+export const TITLE = { en: 'From spec to feature', de: 'Von der Spec zum Feature' };
 
 export const CHAPTERS = [
   { id: 'open', en: 'Submitted months ago', de: 'Vor Monaten eingereicht' },
