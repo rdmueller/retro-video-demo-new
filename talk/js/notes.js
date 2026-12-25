@@ -329,14 +329,14 @@ export const NOTES = {
     cut: 'Mention only the three numbers and the word “answered”.',
   }),
   wrong: n(3, 2, {
-    say: ['Höhepunkt. Langsam.', 'Beide schweren Befunde der dritten Runde betrafen Regeln, nicht Code.', 'Rückgriff auf den Anfang: Einer muss ja die Fragen beantworten. Diesmal ohne Lachen.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht.'],
+    say: ['Höhepunkt. Langsam.', 'Beide schweren Befunde der dritten Runde betrafen Regeln, nicht Code.', 'Rückgriff auf den Anfang: Einer muss ja die Fragen beantworten. Diesmal ohne Lachen.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht. („Purpose vs. Task“ ist von Avraham Poupko.)'],
     eg: 'Ariane 5, 1996: Ein Stück Software kam von der Ariane 4, samt einer Anforderung, die es bei der neuen Rakete nicht mehr gab. Rund 40 Sekunden nach Beginn der Startsequenz brach sie auseinander.',
     ask: 'Wer hätte das bei euch bemerkt?',
     you: `Advent of Code, Tag 1: „Löse den Tag auch auf der Website.“ Du meintest: Hol die Sterne auf adventofcode.com. Claude baute ein Rätsel-Widget für Besucher. Gebaut und wieder entfernt im selben Pull Request. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
     next: { legacy: 'Das Warum steht nicht im Code. Was heißt das für Code, dessen Autoren längst weg sind?', mail: 'Zurück zu meinem Abstract. Auch da entscheidet am Ende ein Mensch.' },
     cut: 'Ariane weglassen. Den Schlusssatz nie.',
   }, {
-    say: ['The climax. Slow down.', 'Both major findings of the third round were about rules, not code.', 'Back to the beginning: somebody has to answer the questions. This time without the laugh.', 'The line: you can delegate the task. Not the purpose.'],
+    say: ['The climax. Slow down.', 'Both major findings of the third round were about rules, not code.', 'Back to the beginning: somebody has to answer the questions. This time without the laugh.', 'The line: you can delegate the task. Not the purpose. (“Purpose vs. task” is Avraham Poupko’s.)'],
     eg: 'Ariane 5, 1996: a piece of software came from Ariane 4, along with a requirement the new rocket no longer had. It broke up about 40 seconds after the start sequence began.',
     ask: 'Who would have noticed that in your team?',
     you: `Advent of Code, day 1: “Solve the day on the website as well.” You meant: collect the stars on adventofcode.com. Claude built a puzzle widget for visitors. Built and removed in the same pull request. (${blog('aoc-software-factory', 'blog, 12 December')})`,
