@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? true; };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', opt('--film') || 'beam');
-const { SCRIPT, VOICE, BREATH = 0, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
+const { SCRIPT, VOICE, BREATH = 0, TIGHT = false, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
 const CACHE = path.join(ROOT, 'tools', '.cache');
 const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
@@ -56,8 +56,14 @@ function quietPoint(pcm, t0, t1) {
     const quiet = Math.sqrt(e / hop) < 0.012 * 32768;
     if (quiet) { run = run || { from: h, to: h }; run.to = h; if (!best || run.to - run.from > best.to - best.from) best = { ...run }; } else run = null;
   }
-  if (!best || (best.to - best.from + 1) * hop / SR < 0.07) return null;
+  if (!best || (best.to - best.from + 1) * hop / SR < 0.07) return TIGHT ? lowPoint(pcm, t0, t1) : null;
   return ((best.from + best.to + 1) / 2) * hop / SR;
+}
+// a voice that hardly pauses (TIGHT): the quietest 20 ms around the end of the sentence, if they are quiet enough
+function lowPoint(pcm, t0, t1) {
+  const SR = 44100, n = 882; let best = null;
+  for (let a = Math.max(0, Math.floor((t0 - 0.06) * SR)); a + n < Math.min(pcm.length, (t1 + 0.06) * SR); a += 220) { let e = 0; for (let i = a; i < a + n; i++) e += pcm[i] * pcm[i]; if (!best || e < best.e) best = { e, a }; }
+  return best && Math.sqrt(best.e / n) < 0.008 * 32768 ? (best.a + n / 2) / SR : null;
 }
 // a film may leave more air after its sentences (BREATH, in seconds): all of it after a long one, less after a short one
 function breath(text, at) {
