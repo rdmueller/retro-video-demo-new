@@ -1,5 +1,5 @@
 // Two ways to show the same scenes: as a film that the narration drives, and as a stage that waits for the speaker.
-import { SCRIPT, TITLE } from './script.js';
+import { SCRIPT, TITLE, plain } from './script.js';
 import { Stage, State, SCENES, PARSED, buildTimeline, translate, clamp } from './engine.js';
 import { SETS, EXTRA, version } from './sets.js';
 import { NOTES } from './notes.js';
@@ -93,7 +93,7 @@ const titleOf = (id) => (SCENES[id]?.title || SCRIPT.find((s) => s.id === id)?.t
 
 function tell() {                          // notes for the speaker, on the page and in the second window
   const u = UI[lang], id = live.id, c = live.clicks(), n = NOTES[id]?.[lang] || [], p = PARSED[id]?.[lang]; $('count').textContent = `${live.i + 1}/${live.set.length}`;
-  const seg = (name) => { if (!p || !name) return EXTRA[id]?.say?.[lang]?.[name] || name || ''; const a = p.marks[name], rest = Object.values(p.marks).filter((x) => x > a); return p.spoken.slice(a, rest.length ? Math.min(...rest) : undefined).trim(); };
+  const seg = (name) => { if (!p || !name) return EXTRA[id]?.say?.[lang]?.[name] || name || ''; const a = p.marks[name], rest = Object.values(p.marks).filter((x) => x > a); return plain(p.spoken.slice(a, rest.length ? Math.min(...rest) : undefined)).trim(); };
   let min = 0; for (let i = 0; i < live.i; i++) min += NOTES[live.set[i]]?.min?.[live.name] ?? 1.5; const here = NOTES[id]?.min?.[live.name] ?? 1.5;
   const nextLine = live.k < c.length ? seg(c[live.k]) : `${u.end} ${titleOf(live.set[live.i + 1])}`;
   const html = (big) => `<div class="tm">${live.i + 1}/${live.set.length} · ${lang === 'de' ? 'Plan' : 'plan'} ${fmt(min * 60)}–${fmt((min + here) * 60)} · <span data-clock></span></div><b>${titleOf(id)}</b><ul>${n.map((x) => `<li>${x}</li>`).join('')}</ul><p class="nx">${u.next}: ${nextLine}</p>${big ? `<p class="tm">${u.keys}</p>` : ''}`;

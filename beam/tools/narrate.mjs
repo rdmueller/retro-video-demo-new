@@ -22,7 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? true; };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', opt('--film') || 'beam');
-const { SCRIPT, VOICE, BREATH = 0, TIGHT = false, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
+const { SCRIPT, VOICE, BREATH = 0, TIGHT = false, plain = (s) => s, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
 const CACHE = path.join(ROOT, 'tools', '.cache');
 const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
@@ -67,7 +67,7 @@ function lowPoint(pcm, t0, t1) {
 }
 // a film may leave more air after its sentences (BREATH, in seconds): all of it after a long one, less after a short one
 function breath(text, at) {
-  const m = text.slice(0, at).match(/([^.?!]*)[.?!]["”“]?\s*$/); return m ? +(BREATH * Math.min(1, m[1].trim().length / 60)).toFixed(3) : 0;
+  const m = plain(text.slice(0, at)).match(/([^.?!]*)[.?!]["”“]?\s*$/); return m ? +(BREATH * Math.min(1, m[1].trim().length / 60)).toFixed(3) : 0;
 }
 async function transcribe(file, lang) {
   const form = new FormData();
@@ -88,8 +88,8 @@ for (const lang of LANGS) {
   const parsed = SCRIPT.map((t) => parseTake(t[lang]));
   for (let i = 0; i < SCRIPT.length; i++) {
     const take = SCRIPT[i], p = parsed[i];
-    const prev = i > 0 && SCRIPT[i - 1].ch === take.ch ? parsed[i - 1].spoken : '';
-    const next = i + 1 < SCRIPT.length && SCRIPT[i + 1].ch === take.ch ? parsed[i + 1].spoken : '';
+    const prev = i > 0 && SCRIPT[i - 1].ch === take.ch ? plain(parsed[i - 1].spoken) : '';
+    const next = i + 1 < SCRIPT.length && SCRIPT[i + 1].ch === take.ch ? plain(parsed[i + 1].spoken) : '';
     const seed = take.seed?.[lang] || 0;
     const key = crypto.createHash('sha1').update(JSON.stringify(seed ? [voice, p.spoken, prev, next, seed] : [voice, p.spoken, prev, next])).digest('hex').slice(0, 16);
     const cacheFile = path.join(CACHE, lang, `${take.id}.${key}.json`), mp3 = path.join(ROOT, 'audio', lang, `${take.id}.mp3`);
@@ -108,13 +108,14 @@ for (const lang of LANGS) {
     const al = data.alignment, starts = al.character_start_times_seconds, ends = al.character_end_times_seconds;
     if (al.characters.length !== p.spoken.length) console.warn(`  ! ${lang}/${take.id}: alignment has ${al.characters.length} characters, text has ${p.spoken.length}`);
     const scale = al.characters.length / p.spoken.length;
-    const at = (idx) => { let k = Math.min(starts.length - 1, Math.round(idx * scale)); while (k < starts.length - 1 && al.characters[k] === ' ') k++; return starts[k]; };
+    const word = (k) => { while (k < starts.length - 1 && al.characters[k] === ' ') k++; if (al.characters[k] === '[') { k = al.characters.indexOf(']', k) + 1; while (k < starts.length - 1 && /[\s„]/.test(al.characters[k])) k++; } return k; };   // a stage direction in brackets is not spoken
+    const at = (idx) => starts[word(Math.min(starts.length - 1, Math.round(idx * scale)))];
     // lengthen pauses: cut the take at a silent point and play the rest later
     const raw = spawnSync('ffmpeg', ['-v', 'error', '-i', mp3, '-f', 's16le', '-ac', '1', '-ar', '44100', '-'], { maxBuffer: 1 << 28 }).stdout;
     const pcm = new Int16Array(raw.buffer, raw.byteOffset, raw.length >> 1), cuts = [];
     for (const pz of p.pauses) {
-      let k1 = Math.min(ends.length - 1, Math.round(pz.at * scale) - 1); while (k1 > 0 && /[\s.,:;?!]/.test(al.characters[k1])) k1--;
-      let k2 = Math.min(starts.length - 1, Math.round(pz.at * scale)); while (k2 < starts.length - 1 && al.characters[k2] === ' ') k2++;
+      let k1 = Math.min(ends.length - 1, Math.round(pz.at * scale) - 1); while (k1 > 0 && /[\s.,:;?!“]/.test(al.characters[k1])) k1--;
+      const k2 = word(Math.min(starts.length - 1, Math.round(pz.at * scale)));
       const c = quietPoint(pcm, ends[k1], starts[k2]);
       if (c === null) console.warn(`  ! ${lang}/${take.id}: no silence to cut at "${p.spoken.slice(Math.max(0, pz.at - 18), pz.at + 12)}"`);
       else cuts.push({ c, add: pz.add + breath(p.spoken, pz.at) });

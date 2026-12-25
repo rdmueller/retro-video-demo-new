@@ -227,6 +227,8 @@ To change the narration, edit `talk/js/script.js` and run the tool with your own
 ELEVENLABS_API_KEY=... node beam/tools/narrate.mjs --film talk --verify
 ```
 
+A word between asterisks is stressed: `Best Practices *klingt* präzise.` The model does not hit it every time, so `seed` in the script picks the best of several takes.
+
 ## PLAYER ONE — a dot grows up
 
 The film follows a single protagonist through fifty years of technology:
