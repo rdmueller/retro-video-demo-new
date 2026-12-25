@@ -1,6 +1,6 @@
 // Act 1: names outlast tools.
 import { scene, show, at, lerp, ease, clamp, out, esc } from '../engine.js';
-import { line, curve, part } from '../thread.js';
+import { line, curve, part, mix, resample } from '../thread.js';
 import { FLOOR, GAP } from '../world.js';
 import { STRIPS, MODELS, PROMPTS } from '../data.js';
 
@@ -43,10 +43,10 @@ export const portal = (L) => { const p = PORTAL[L]; return `<div data-k="portal"
 export const box = (st, el) => { const a = el.getBoundingClientRect(), b = st.box.getBoundingClientRect(), k = b.width / 1600; return { x: (a.left - b.left) / k, y: (a.top - b.top) / k, w: a.width / k, h: a.height / k }; };
 const arm = (a, b) => Array.from({ length: 25 }, (_, i) => { const t = i / 24, u = 1 - t, q = (p0, p1, p2, p3) => u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3; return [q(950, 1020, 985, 1048), q(a, a, b, b)]; }); // one arm of the fork, from height a to height b
 scene('case', { theme: 'deep', over: true,
-  html: (L) => { const de = L === 'de', rule = (k, y, a, b) => `<div data-k="${k}" style="${at(1070, y, 450)}"><span class="dim" style="font-size:26px">${a}</span><br><b class="x" style="font-size:40px;line-height:1.12;letter-spacing:-.015em">${b}</b></div>`; return `${portal(L)}
+  html: (L) => { const de = L === 'de', name = `<div data-k="name" class="x" style="${at(90, 372, 1420)}font-size:128px;letter-spacing:-.035em;line-height:1">TDD, London School</div>`, rule = (k, y, a, b) => `<div data-k="${k}" style="${at(1070, y, 450)}"><span class="dim" style="font-size:26px">${a}</span><br><b class="x" style="font-size:40px;line-height:1.12;letter-spacing:-.015em">${b}</b></div>`; return `${name}${portal(L)}
     ${rule('f1', 300, de ? 'Vor der Frist' : 'Before the deadline', de ? 'sofort speichern' : 'save at once')}${rule('f2', 486, de ? 'Nach der Frist' : 'After the deadline', de ? 'Antrag stellen,<br>Komitee per Mail informieren' : 'store a request,<br>mail the committee')}`; },
   frame(s, r) {
-    show(r.portal, s.p('portal', 0.5)); show(r.talk, s.p('talk', 0.4) * 0.999 + 0.001); show(r.text, s.p('talk', 0.5, 0.4)); show(r.new, s.p('now', 0.35)); r.sent.style.color = s.on('sent') ? '' : 'inherit';
+    show(r.h2, s.p('portal', 0.5, 0.3)); show(r.name, s.p(0, 0.4, 0.2) * (1 - s.p('portal', 0.3))); show(r.portal, s.p('portal', 0.5, 0.2)); show(r.talk, s.p('talk', 0.4) * 0.999 + 0.001); show(r.text, s.p('talk', 0.5, 0.4)); show(r.new, s.p('now', 0.35)); r.sent.style.color = s.on('sent') ? '' : 'inherit';
     const g = s.p('grey', 0.25); r.btn.style.opacity = lerp(1, 0.32, g); r.btn.style.background = s.on('btn') && !g ? 'rgba(255,255,255,.12)' : 'none'; const e = s.e('grey'); r.btn.style.transform = `translateX(${e > 0 && e < 0.5 ? Math.sin(e * 38) * 7 * (1 - e * 2) : 0}px)`; show(r.f1, s.p('f1', 0.5)); show(r.f2, s.p('f2', 0.5));
   },
   thread(s, r, st) {                       // under the number, over to the two rules
@@ -87,17 +87,21 @@ scene('crit', { theme: 'deep',
 
 // ------------------------------------------------------------------ pearls on a string: the check that got lost
 const PX = (i) => 620 + i * 84;
+const EVERY = { de: ['Bau das und schreib Tests.', 'Räum den Code auf.', 'Schreib die Doku.', 'Koch Kaffee.'], en: ['Build this and write tests.', 'Clean up the code.', 'Write the docs.', 'Make coffee.'] };
 scene('limit', { theme: 'deep',
-  html: (L) => { const de = L === 'de'; return `
+  html: (L) => { const de = L === 'de'; return `${EVERY[L].map((t, i) => `<div data-l="every" class="mono nw" style="${at(130, 268 + i * 96)}font-size:40px"><b class="b red">TDD, London School:</b> ${t}</div>`).join('')}
     <div data-k="code" class="panel" style="${at(90, 176, 1420)}padding:18px 28px"><pre style="font-size:25px">if (!talk.<b class="red">speakerId</b>().equals(<b class="red">speakerId</b>)) {</pre></div>
     <div data-k="a" style="${at(90, 318, 470)}font-size:30px;line-height:1.25"><b class="b">${de ? 'ohne Anker' : 'without the anchor'}</b><br><span class="dim">9 ${de ? 'von' : 'of'} 9</span></div><div data-k="b" style="${at(90, 448, 470)}font-size:30px;line-height:1.25"><b class="b">TDD, London School</b><br><span class="dim">3 ${de ? 'von' : 'of'} 9</span></div>
     ${[...Array(9)].map((_, i) => dot(0, 0, 1, 'pa')).join('')}${[...Array(9)].map((_, i) => dot(0, 0, 1, 'pb')).join('')}
     <div data-k="open" class="dim" style="${at(860, 590, 660)}font-size:28px">${de ? 'offene Fragen am Ende der Antwort' : 'open points at the end of the answer'}</div>
     <div data-k="m1" class="x" style="${at(90, 664, 700)}font-size:50px;letter-spacing:-.02em;line-height:1.1">${de ? 'Der Anker sagt, wie.' : 'The anchor says how.'}</div><div data-k="m2" class="x red" style="${at(90, 724, 900)}font-size:50px;letter-spacing:-.02em;line-height:1.1">${de ? 'Was, sagst du.' : 'You say what.'}</div>`; },
   frame(s, r) {
-    show(r.code, s.p('own', 0.5)); show(r.a, s.p('own', 0.4)); show(r.b, s.p('lost', 0.4)); show(r.open, s.p('note', 0.5)); show(r.m1, s.p('m', 0.4)); show(r.m2, s.p('m2', 0.4));
+    show(r.h2, s.p('m', 0.5)); r.every.forEach((el, i) => show(el, s.p(0, 0.3, 0.5 + i * 0.8) * (1 - s.p('own', 0.3))));
+    show(r.code, s.p('own', 0.5, 0.2)); show(r.a, s.p('own', 0.4, 0.55)); show(r.b, s.p('lost', 0.4)); show(r.open, s.p('note', 0.5)); show(r.m1, s.p('m', 0.4)); show(r.m2, s.p('m2', 0.4));
     r.pa.forEach((d, i) => { d.style.transform = `translate(${PX(i)}px, 354px)`; show2(d, s.p('own', 0.25, 0.9 + i * 0.12)); });
     r.pb.forEach((d, i) => { const f = i < 3 ? 0 : clamp(s.l('lost', 0.75, 1.1 + (i - 3) * 0.13)); d.style.transform = `translate(${PX(i)}px, ${484 + 72 * f * f}px)`; d.style.background = i > 2 && f > 0.9 ? 'transparent' : 'var(--fg)'; d.style.color = i > 2 && f > 0.9 ? 'var(--fg)' : 'var(--bg)'; show2(d, s.p('lost', 0.25)); });
   },
-  thread(s) { const a = s.p('own', 1.3, 0.5), b = s.p('lost', 0.9), l = (y) => curve([[560, y], [860, y + 4], [1200, y - 3], [1420, y]]); return { pts: part(l(354), Math.max(0.02, a)), w: 7, a: s.p('own', 0.2), more: b > 0 ? [{ pts: part(l(484), Math.max(0.02, b)), w: 7 }] : [] }; }, settle: 0.6 });
+  thread(s) {                              // down the list of prompts, then over to the nine answers
+    const a = s.p('own', 1.3, 0.5), b = s.p('lost', 0.9), go = s.p('own', 0.8), l = (y) => curve([[560, y], [860, y + 4], [1200, y - 3], [1420, y]]); const every = resample(part(curve([[98, 262], [92, 400], [100, 520], [96, 610]]), Math.max(0.02, s.p(0, 3.2, 0.3)))), nine = resample(part(l(354), Math.max(0.02, a)));
+    return { pts: mix(every, nine, go), w: 7, more: b > 0 ? [{ pts: part(l(484), Math.max(0.02, b)), w: 7 }] : [] }; }, settle: 0.6 });
 function show2(el, f) { el.style.opacity = f; el.style.visibility = f < 0.004 ? 'hidden' : ''; }
