@@ -1,7 +1,7 @@
 // How is the speaker doing for time? Run: node --test talk/tests/*.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { endOf, pace } from '../js/pace.js';
+import { endOf, pace, tempo } from '../js/pace.js';
 
 const at = (h, m, s = 0) => new Date(2027, 2, 2, h, m, s).getTime(), min = 60;
 
@@ -17,3 +17,8 @@ test('time spent in the scene as planned costs no spare time', () => assert.equa
 test('a scene that runs over its plan costs spare time', () => assert.equal(pace({ now: at(14, 10), end: at(14, 45), inScene: 4 * min, ...plan }).spare, 5 * min));
 test('too little time left: spare time is negative, that much has to go', () => assert.equal(pace({ now: at(14, 20), end: at(14, 45), inScene: 0, ...plan }).spare, -7 * min));
 test('after the end the time left is negative', () => assert.equal(pace({ now: at(14, 46, 30), end: at(14, 45), inScene: 0, here: 0, after: 0 }).left, -90));
+
+test('enough time for the plan and the questions: keep going', () => { for (const spare of [0, 5 * min, 6 * min]) assert.deepEqual(tempo({ spare, reserve: 5 * min }), { dir: 0, by: 0 }); });
+test('half a minute too little is no reason to rush', () => assert.equal(tempo({ spare: -29, reserve: 5 * min }).dir, 0));
+test('the plan no longer fits: faster, by what is missing', () => assert.deepEqual(tempo({ spare: -3 * min, reserve: 5 * min }), { dir: 1, by: 3 * min }));
+test('more time than the plan and the questions need: slower, by what is left over', () => assert.deepEqual(tempo({ spare: 9 * min, reserve: 5 * min }), { dir: -1, by: 4 * min }));

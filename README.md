@@ -189,11 +189,14 @@ One page, two ways to use it:
 
 **Your time on stage.** Enter the end of your slot on the start page, or in the link as `&end=14:45`. The speaker's window then counts to that end and says how much time you have to spare or how much to cut: a late start does not move the next speaker. Without an end it counts from your first click.
 
+The slide has a small sign for you next to its number: a dot means keep going, fast forward with a 3 means that three minutes have to go, pause with a 3 means that you are three minutes ahead and can slow down. The time for questions is not counted as ahead. `U` hides the sign.
+
 | Key on stage | Action |
 |--------------|--------|
 | `→` / `←`, `Space`, page keys of a presenter | Next / previous step |
 | `N` / `P` | Speaker's guide in the page / in a window of its own, with the plan and your time |
 | `O` | Overview, click a scene to jump there |
+| `U` | Hide or show the sign for your pace |
 | `V` | The machine speaks this scene |
 | `B` / `T` / `F` / `L` | Black / sound of the clicks / fullscreen / language |
 
