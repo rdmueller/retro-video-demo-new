@@ -2,344 +2,344 @@
 export const TIMING = {
  "de": {
   "open": {
-   "dur": 34.171,
-   "lufs": -19.9,
+   "dur": 33.126,
+   "lufs": -20.1,
    "segs": [
     [
      0,
-     1.69,
+     1.72,
      0
     ],
     [
-     1.69,
-     5.21,
-     2.005
+     1.72,
+     4.725,
+     2.035
     ],
     [
-     5.21,
-     7.03,
-     6.275
+     4.725,
+     6.48,
+     5.79
     ],
     [
-     7.03,
-     10.81,
-     9.715
+     6.48,
+     10.04,
+     9.165
     ],
     [
-     10.81,
-     18.41,
-     13.94
+     10.04,
+     17.43,
+     13.17
     ],
     [
-     18.41,
-     24.32,
-     22.04
+     17.43,
+     23.295,
+     21.06
     ],
     [
-     24.32,
-     30.041,
-     28.45
+     23.295,
+     28.996,
+     27.425
     ]
    ],
    "marks": {
     "no": 2.235,
-    "thanks": 6.585,
-    "but": 9.965,
-    "jl": 14.17,
-    "jc": 19.21,
-    "dead1": 22.43,
-    "dead2": 28.69
+    "thanks": 6.105,
+    "but": 9.405,
+    "jl": 13.37,
+    "jc": 18.21,
+    "dead1": 21.39,
+    "dead2": 27.65
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.51,
+     "t1": 1.71,
      "text": "Spec-Driven Development."
     },
     {
      "t0": 2.235,
-     "t1": 6.295,
+     "t1": 4.785,
      "text": "Dafür braucht man eigentlich keine Frameworks mehr."
     },
     {
-     "t0": 6.585,
-     "t1": 9.715,
+     "t0": 6.105,
+     "t1": 7.375,
      "text": "Vielen Dank fürs Zuhören."
     },
     {
-     "t0": 9.965,
-     "t1": 13.475,
+     "t0": 9.405,
+     "t1": 12.715,
      "text": "Nur reicht man so einen Vortrag Monate vorher ein."
     },
     {
-     "t0": 14.17,
-     "t1": 21.36,
+     "t0": 13.37,
+     "t1": 20.4,
      "text": "Bei der JavaLand liegen 169 Tage zwischen Einreichschluss und Bühne, bei der JCON 181."
     },
     {
-     "t0": 22.43,
-     "t1": 27.94,
+     "t0": 21.39,
+     "t1": 26.74,
      "text": "Im Juni las man: Spec-Driven Development ist tot, es lebe der Plan Mode."
     },
     {
-     "t0": 28.69,
-     "t1": 34.12,
+     "t0": 27.65,
+     "t1": 33.08,
      "text": "Im September, zehn Tage nach dem Einreichschluss, war dann auch der Plan Mode tot."
     }
    ]
   },
   "adr": {
-   "dur": 39.016,
-   "lufs": -20.5,
+   "dur": 39.564,
+   "lufs": -22,
    "segs": [
     [
      0,
-     5.37,
+     5.535,
      0
     ],
     [
-     5.37,
-     11.53,
-     5.87
+     5.535,
+     11.805,
+     6.035
     ],
     [
-     11.53,
-     17.565,
-     12.53
+     11.805,
+     17.945,
+     12.805
     ],
     [
-     17.565,
-     19.47,
-     19.065
+     17.945,
+     19.99,
+     19.445
     ],
     [
-     19.47,
-     27.71,
-     21.28
+     19.99,
+     28.12,
+     21.8
     ],
     [
-     27.71,
-     32.56,
-     30.02
+     28.12,
+     33.17,
+     30.43
     ],
     [
-     32.56,
-     36.206,
-     35.37
+     33.17,
+     36.754,
+     35.98
     ]
    ],
    "marks": {
     "h": 0,
-    "adr": 6.3,
-    "pugh": 12.96,
-    "minus": 19.34,
-    "crash": 21.57,
-    "fix": 30.31,
-    "early": 35.61
+    "adr": 6.5,
+    "pugh": 13.24,
+    "minus": 19.82,
+    "crash": 22.29,
+    "fix": 30.95,
+    "early": 36.25
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 6.17,
+     "t1": 5.11,
      "text": "Eine Frage gehört in die Architektur: Erst speichern, oder erst die Mail?"
     },
     {
-     "t0": 6.3,
-     "t1": 12.83,
+     "t0": 6.5,
+     "t1": 12.29,
      "text": "Ein ADR nach Nygard hält fest, was entschieden wurde und warum."
     },
     {
-     "t0": 12.96,
-     "t1": 18.55,
+     "t0": 13.24,
+     "t1": 18.67,
      "text": "Eine Pugh-Matrix zeigt, was die Entscheidung kostet: besser, gleich, schlechter."
     },
     {
-     "t0": 19.34,
-     "t1": 21.28,
+     "t0": 19.82,
+     "t1": 21.09,
      "text": "Ein Minus blieb stehen."
     },
     {
-     "t0": 21.57,
-     "t1": 30.02,
+     "t0": 22.29,
+     "t1": 29.56,
      "text": "Und beim Schreiben fiel dem Modell auf: Stürzt der Server zwischen Speichern und Mail ab, erfährt das Komitee nie davon."
     },
     {
-     "t0": 30.31,
-     "t1": 34.7,
+     "t0": 30.95,
+     "t1": 35.34,
      "text": "Jetzt trägt jeder Antrag von Anfang an den Vermerk: noch nicht gemeldet."
     },
     {
-     "t0": 35.61,
-     "t1": 38.96,
+     "t0": 36.25,
+     "t1": 39.52,
      "text": "Gefunden, bevor es eine Zeile Code gab."
     }
    ]
   },
   "who": {
-   "dur": 22.079,
-   "lufs": -20.2,
+   "dur": 21.531,
+   "lufs": -20.6,
    "segs": [
     [
      0,
-     3.775,
+     3.785,
      0
     ],
     [
-     3.775,
-     7.24,
-     4.235
+     3.785,
+     7.1,
+     4.245
     ],
     [
-     7.24,
-     9.46,
-     8.13
+     7.1,
+     9.31,
+     7.99
     ],
     [
-     9.46,
-     14.225,
-     10.83
+     9.31,
+     13.835,
+     10.68
     ],
     [
-     14.225,
-     16.665,
-     16.095
+     13.835,
+     16.22,
+     15.705
     ],
     [
-     16.665,
-     19.879,
-     18.865
+     16.22,
+     19.331,
+     18.42
     ]
    ],
    "marks": {
     "wave": 0,
-    "real": 4.54,
-    "fun": 8.41,
-    "rule": 11.09,
-    "q": 19.16
+    "real": 4.3,
+    "fun": 8.09,
+    "rule": 10.783,
+    "q": 18.547
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.45,
+     "t1": 4.25,
      "text": "Ich bin Ralf ex Machina, die Stimme aus der Maschine."
     },
     {
-     "t0": 4.54,
-     "t1": 8.32,
+     "t0": 4.3,
+     "t1": 8.04,
      "text": "Der echte Ralf D. Müller steht auf der Bühne."
     },
     {
-     "t0": 8.41,
-     "t1": 11.04,
+     "t0": 8.09,
+     "t1": 10.747,
      "text": "Einer muss ja die Fragen beantworten."
     },
     {
-     "t0": 11.09,
-     "t1": 16.34,
+     "t0": 10.783,
+     "t1": 15.753,
      "text": "Von ihm stammt die Regel: Sag nie, ein Sprachmodell kann das nicht."
     },
     {
-     "t0": 16.43,
-     "t1": 19.07,
+     "t0": 15.817,
+     "t1": 18.483,
      "text": "In zwei Wochen kann es das."
     },
     {
-     "t0": 19.16,
-     "t1": 22.11,
+     "t0": 18.547,
+     "t1": 21.55,
      "text": "Umso wichtiger ist die Frage, was stehen bleibt."
     }
    ]
   },
   "sea": {
-   "dur": 48.211,
-   "lufs": -21.3,
+   "dur": 47.349,
+   "lufs": -21.9,
    "segs": [
     [
      0,
-     6.195,
+     6.275,
      0
     ],
     [
-     6.195,
-     7.64,
-     6.695
+     6.275,
+     7.685,
+     6.775
     ],
     [
-     7.64,
-     11.045,
-     8.41
+     7.685,
+     11.01,
+     8.455
     ],
     [
-     11.045,
-     14.41,
-     12.275
+     11.01,
+     14.05,
+     12.24
     ],
     [
-     14.41,
-     17.815,
-     16.325
+     14.05,
+     17.51,
+     15.965
     ],
     [
-     17.815,
-     20.99,
-     20.17
+     17.51,
+     20.705,
+     19.865
     ],
     [
-     20.99,
-     23.95,
-     23.715
+     20.705,
+     23.65,
+     23.43
     ],
     [
-     23.95,
-     28.1,
-     27.05
+     23.65,
+     27.695,
+     26.75
     ],
     [
-     28.1,
-     31.98,
-     31.7
+     27.695,
+     31.505,
+     31.295
     ],
     [
-     31.98,
-     34.58,
-     36.045
+     31.505,
+     33.97,
+     35.57
     ],
     [
-     34.58,
-     40.67,
-     38.98
+     33.97,
+     39.955,
+     38.37
     ],
     [
-     40.67,
-     43.311,
-     45.57
+     39.955,
+     42.449,
+     44.855
     ]
    ],
    "marks": {
     "boats": 0,
     "n1": 2.56,
-    "n2": 3.44,
-    "n3": 4.48,
-    "n4": 5.52,
-    "good": 6.98,
-    "dive": 12.59,
-    "a1": 16.715,
-    "a2": 20.435,
-    "a3": 24.005,
-    "a4": 27.38,
-    "a5": 32,
-    "book": 36.305,
-    "anchor": 45.86
+    "n2": 3.52,
+    "n3": 4.56,
+    "n4": 5.6,
+    "good": 7.06,
+    "dive": 12.51,
+    "a1": 16.315,
+    "a2": 20.115,
+    "a3": 23.685,
+    "a4": 27.02,
+    "a5": 31.52,
+    "book": 35.825,
+    "anchor": 45.14
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.99,
+     "t1": 6.07,
      "text": "Oben treibt, was gerade neu ist: Spec Kit, OpenSpec, BMAD, Kiro."
     },
     {
-     "t0": 6.98,
-     "t1": 7.93,
+     "t0": 7.06,
+     "t1": 8.01,
      "text": "Gute Werkzeuge."
     },
     {
@@ -348,898 +348,898 @@ export const TIMING = {
      "text": "Welches davon in zwei Jahren noch fährt, weiß keiner."
     },
     {
-     "t0": 12.59,
-     "t1": 15.38,
+     "t0": 12.51,
+     "t1": 14.98,
      "text": "Darunter liegt, was sich nicht bewegt."
     },
     {
-     "t0": 16.715,
-     "t1": 20.185,
+     "t0": 16.315,
+     "t1": 19.865,
      "text": "1976: Fagan Inspection."
     },
     {
-     "t0": 20.435,
-     "t1": 23.145,
+     "t0": 20.115,
+     "t1": 23.435,
      "text": "2000: Use Cases nach Cockburn."
     },
     {
-     "t0": 24.005,
-     "t1": 27.33,
+     "t0": 23.685,
+     "t1": 26.93,
      "text": "2005: arc42."
     },
     {
-     "t0": 27.38,
-     "t1": 31.71,
+     "t0": 27.02,
+     "t1": 30.61,
      "text": "2009: Test-Driven Development nach der London School."
     },
     {
-     "t0": 32,
-     "t1": 36.055,
+     "t0": 31.52,
+     "t1": 35.575,
      "text": "2011: Architekturentscheidungen nach Nygard."
     },
     {
-     "t0": 36.305,
-     "t1": 38.455,
+     "t0": 35.825,
+     "t1": 37.895,
      "text": "Das sind Namen für Methoden."
     },
     {
-     "t0": 39.2,
-     "t1": 44.87,
+     "t0": 38.56,
+     "t1": 44.15,
      "text": "Sie stehen in Büchern, Papers und zahllosen Diskussionen, und deshalb kennt sie auch das Sprachmodell."
     },
     {
-     "t0": 45.86,
-     "t1": 48.17,
+     "t0": 45.14,
+     "t1": 47.29,
      "text": "Ralf nennt sie semantische Anker."
     }
    ]
   },
   "case": {
-   "dur": 37.189,
-   "lufs": -21.2,
+   "dur": 36.876,
+   "lufs": -21.6,
    "segs": [
     [
      0,
-     3.84,
+     3.91,
      0
     ],
     [
-     3.84,
-     6.03,
-     4.335
+     3.91,
+     6.09,
+     4.405
     ],
     [
-     6.03,
-     8.27,
-     6.86
+     6.09,
+     8.255,
+     6.92
     ],
     [
-     8.27,
-     12.175,
-     9.455
+     8.255,
+     12.25,
+     9.44
     ],
     [
-     12.175,
-     14.89,
-     13.855
+     12.25,
+     14.725,
+     13.93
     ],
     [
-     14.89,
-     17.47,
-     16.955
+     14.725,
+     17.355,
+     16.79
     ],
     [
-     17.47,
-     19.79,
-     19.86
+     17.355,
+     19.695,
+     19.745
     ],
     [
-     19.79,
-     22.35,
-     22.54
+     19.695,
+     22.345,
+     22.445
     ],
     [
-     22.35,
-     26.03,
-     25.44
+     22.345,
+     25.775,
+     25.435
     ],
     [
-     26.03,
-     31.105,
-     29.57
+     25.775,
+     30.665,
+     29.315
     ],
     [
-     31.105,
-     33.149,
-     35.145
+     30.665,
+     32.836,
+     34.705
     ]
    ],
    "marks": {
     "portal": 0,
-    "talk": 4.442,
-    "sent": 6.91,
-    "now": 13.92,
-    "btn": 17.025,
-    "grey": 19.963,
-    "want": 22.75,
-    "f1": 25.65,
-    "f2": 29.78,
-    "feat": 35.24
+    "talk": 4.575,
+    "sent": 6.99,
+    "now": 14,
+    "btn": 16.865,
+    "grey": 19.803,
+    "want": 22.51,
+    "f1": 25.57,
+    "f2": 29.46,
+    "feat": 34.76
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.378,
+     "t1": 4.485,
      "text": "Nehmen wir ein Beispiel, das jeder kennt, der Vorträge hält."
     },
     {
-     "t0": 4.442,
-     "t1": 6.86,
+     "t0": 4.575,
+     "t1": 6.94,
      "text": "Dieser hier ist eingereicht."
     },
     {
-     "t0": 6.91,
-     "t1": 9.535,
+     "t0": 6.99,
+     "t1": 9.495,
      "text": "Dann stimmt ein Satz nicht mehr."
     },
     {
      "t0": 9.585,
-     "t1": 13.87,
+     "t1": 13.95,
      "text": "237 Anker hat der Katalog, steht da."
     },
     {
-     "t0": 13.92,
-     "t1": 16.975,
+     "t0": 14,
+     "t1": 16.815,
      "text": "Inzwischen sind es 280."
     },
     {
-     "t0": 17.025,
-     "t1": 19.927,
+     "t0": 16.865,
+     "t1": 19.767,
      "text": "Also: Abstract bearbeiten."
     },
     {
-     "t0": 19.963,
-     "t1": 22.66,
+     "t0": 19.803,
+     "t1": 22.46,
      "text": "Geht nicht, die Frist ist vorbei."
     },
     {
-     "t0": 22.75,
-     "t1": 25.48,
+     "t0": 22.51,
+     "t1": 25.08,
      "text": "Das wollen wir besser machen."
     },
     {
-     "t0": 25.65,
-     "t1": 29.65,
+     "t0": 25.57,
+     "t1": 28.86,
      "text": "Vor der Frist wird die Änderung sofort gespeichert."
     },
     {
-     "t0": 29.78,
-     "t1": 35.19,
+     "t0": 29.46,
+     "t1": 34.71,
      "text": "Nach der Frist wird sie zum Antrag, und das Programmkomitee bekommt eine Mail."
     },
     {
-     "t0": 35.24,
-     "t1": 37.23,
+     "t0": 34.76,
+     "t1": 36.91,
      "text": "Das ist unser Feature."
     }
    ]
   },
   "ab": {
-   "dur": 33.781,
-   "lufs": -20.5,
+   "dur": 32.762,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     4.975,
+     5.045,
      0
     ],
     [
-     4.975,
-     8.67,
-     5.475
+     5.045,
+     8.59,
+     5.545
     ],
     [
-     8.67,
-     14.215,
-     9.59
+     8.59,
+     13.605,
+     9.51
     ],
     [
-     14.215,
-     16.74,
-     15.635
+     13.605,
+     16.26,
+     15.025
     ],
     [
-     16.74,
-     20.83,
-     18.485
+     16.26,
+     20.525,
+     18.005
     ],
     [
-     20.83,
-     24.9,
-     22.98
+     20.525,
+     24.325,
+     22.675
     ],
     [
-     24.9,
-     28.295,
-     27.495
+     24.325,
+     27.31,
+     26.92
     ],
     [
-     28.295,
-     30.746,
-     31.33
+     27.31,
+     29.727,
+     30.345
     ]
    ],
    "marks": {
     "task": 0,
-    "a": 5.54,
-    "strA": 9.72,
-    "leg": 12.36,
-    "obsA": 15.133,
-    "b": 18.545,
-    "strB": 23.11,
-    "how": 27.555
+    "a": 5.62,
+    "strA": 9.613,
+    "leg": 12.12,
+    "obsA": 15.18,
+    "b": 18.065,
+    "strB": 22.79,
+    "how": 26.995
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.49,
+     "t1": 5.57,
      "text": "Für diesen Film ging der Auftrag an drei Modelle, an jedes dreimal."
     },
     {
-     "t0": 5.54,
-     "t1": 9.67,
+     "t0": 5.62,
+     "t1": 9.577,
      "text": "Erst mit dem Satz: Bau das und schreib Tests."
     },
     {
-     "t0": 9.72,
-     "t1": 15.017,
+     "t0": 9.613,
+     "t1": 15.09,
      "text": "Jeder Streifen ist eine echte Antwort: hell der Code, rot die Tests."
     },
     {
-     "t0": 15.133,
-     "t1": 18.495,
+     "t0": 15.18,
+     "t1": 18.015,
      "text": "Der Code kam immer zuerst."
     },
     {
-     "t0": 18.545,
-     "t1": 23.06,
+     "t0": 18.065,
+     "t1": 22.74,
      "text": "Dann mit drei Wörtern: TDD, London School."
     },
     {
-     "t0": 23.11,
-     "t1": 27.505,
+     "t0": 22.79,
+     "t1": 26.945,
      "text": "Neun Antworten, und jedes Mal kam zuerst der Test."
     },
     {
-     "t0": 27.555,
-     "t1": 31.425,
+     "t0": 26.995,
+     "t1": 30.405,
      "text": "Von außen nach innen, mit Mocks für die Nachbarn."
     },
     {
-     "t0": 31.585,
-     "t1": 33.825,
+     "t0": 30.555,
+     "t1": 32.785,
      "text": "Nichts davon stand im Auftrag."
     }
    ]
   },
   "bp": {
-   "dur": 17.698,
-   "lufs": -20.5,
+   "dur": 16.888,
+   "lufs": -21.4,
    "segs": [
     [
      0,
-     3.69,
+     3.53,
      0
     ],
     [
-     3.69,
-     5.84,
-     4.15
+     3.53,
+     5.6,
+     3.99
     ],
     [
-     5.84,
-     9.3,
-     6.645
+     5.6,
+     8.69,
+     6.405
     ],
     [
-     9.3,
-     12.43,
-     10.535
+     8.69,
+     11.72,
+     9.925
     ],
     [
-     12.43,
-     16.118,
-     14.01
+     11.72,
+     15.308,
+     13.3
     ]
    ],
    "marks": {
     "c": 0,
-    "strC": 4.22,
-    "none": 6.725,
-    "why": 10.595
+    "strC": 4.033,
+    "none": 6.485,
+    "why": 10.168
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.17,
+     "t1": 3.997,
      "text": "Und wenn man gute Tests nach Best Practices verlangt?"
     },
     {
-     "t0": 4.22,
-     "t1": 6.675,
+     "t0": 4.033,
+     "t1": 6.435,
      "text": "Dann kommen die meisten Tests."
     },
     {
-     "t0": 6.725,
-     "t1": 10.545,
+     "t0": 6.485,
+     "t1": 10.052,
      "text": "Aber in keinem einzigen Lauf kommen sie zuerst."
     },
     {
-     "t0": 10.595,
-     "t1": 14.09,
+     "t0": 10.168,
+     "t1": 13.37,
      "text": "Best Practices klingt präzise."
     },
     {
-     "t0": 14.14,
-     "t1": 17.73,
+     "t0": 13.42,
+     "t1": 16.93,
      "text": "Nur hat jeder ein anderes Buch dazu gelesen."
     }
    ]
   },
   "crit": {
-   "dur": 44.926,
-   "lufs": -21.8,
+   "dur": 45.239,
+   "lufs": -22.3,
    "segs": [
     [
      0,
-     3.365,
+     3.01,
      0
     ],
     [
-     3.365,
-     7.285,
-     3.785
+     3.01,
+     7.22,
+     3.43
     ],
     [
-     7.285,
-     11.155,
-     8.155
+     7.22,
+     11.125,
+     8.09
     ],
     [
-     11.155,
-     18.175,
-     12.46
+     11.125,
+     18.34,
+     12.43
     ],
     [
-     18.175,
-     20.965,
-     19.98
+     18.34,
+     21.09,
+     20.145
     ],
     [
-     20.965,
-     24.645,
-     23.095
+     21.09,
+     24.795,
+     23.22
     ],
     [
-     24.645,
-     27.045,
-     27.205
+     24.795,
+     27.295,
+     27.355
     ],
     [
-     27.045,
-     32.52,
-     29.965
+     27.295,
+     32.965,
+     30.215
     ],
     [
-     32.52,
-     35.405,
-     35.94
+     32.965,
+     35.7,
+     36.385
     ],
     [
-     35.405,
-     41.091,
-     39.24
+     35.7,
+     41.404,
+     39.535
     ]
    ],
    "marks": {
-    "p1": 3.887,
-    "p2": 8.257,
-    "wb": 12.585,
-    "wb0": 20.045,
-    "p3": 23.17,
-    "cerc": 27.28,
-    "india": 36.14,
-    "test": 39.382
+    "p1": 3.74,
+    "p2": 8.15,
+    "wb": 12.505,
+    "wb0": 20.285,
+    "p3": 23.33,
+    "cerc": 27.44,
+    "india": 36.54,
+    "test": 39.595
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.823,
+     "t1": 3.69,
      "text": "Drei Dinge machen aus einem Wort einen Anker."
     },
     {
-     "t0": 3.887,
-     "t1": 8.193,
+     "t0": 3.74,
+     "t1": 8.1,
      "text": "Er ist präzise: Dahinter steht ein bestimmtes Werk."
     },
     {
-     "t0": 8.257,
-     "t1": 12.535,
+     "t0": 8.15,
+     "t1": 12.455,
      "text": "Er ist reich: Am Namen hängt eine ganze Methode."
     },
     {
-     "t0": 12.585,
-     "t1": 19.995,
+     "t0": 12.505,
+     "t1": 20.195,
      "text": "Sag Working Backwards, und du bekommst eine Pressemitteilung samt Fragenkatalog, in sechs von sechs Läufen."
     },
     {
-     "t0": 20.045,
-     "t1": 23.12,
+     "t0": 20.285,
+     "t1": 23.28,
      "text": "Ohne den Namen: in keinem."
     },
     {
-     "t0": 23.17,
-     "t1": 27.23,
+     "t0": 23.33,
+     "t1": 27.39,
      "text": "Und er ist konsistent: Alle verstehen dasselbe."
     },
     {
-     "t0": 27.28,
-     "t1": 30.003,
+     "t0": 27.44,
+     "t1": 30.23,
      "text": "Abkürzungen fallen da gern durch."
     },
     {
-     "t0": 30.067,
-     "t1": 36.05,
+     "t0": 30.28,
+     "t1": 36.45,
      "text": "Gesucht war einmal CERC, ein Verfahren für die Krisenkommunikation."
     },
     {
-     "t0": 36.14,
-     "t1": 39.318,
+     "t0": 36.54,
+     "t1": 39.545,
      "text": "Gemeldet hat sich die indische Strombehörde."
     },
     {
-     "t0": 39.382,
-     "t1": 44.945,
+     "t0": 39.595,
+     "t1": 45.265,
      "text": "Den Test machst du mit einer einzigen Frage: Was verbindest du mit diesem Begriff?"
     }
    ]
   },
   "limit": {
-   "dur": 25.251,
-   "lufs": -21.3,
+   "dur": 25.068,
+   "lufs": -20.5,
    "segs": [
     [
      0,
-     2.18,
+     2.275,
      0
     ],
     [
-     2.18,
-     9.925,
-     2.51
+     2.275,
+     10.015,
+     2.605
     ],
     [
-     9.925,
-     12.715,
-     10.755
+     10.015,
+     12.645,
+     10.845
     ],
     [
-     12.715,
-     16.73,
-     13.92
+     12.645,
+     16.655,
+     13.85
     ],
     [
-     16.73,
-     19.88,
-     18.435
+     16.655,
+     19.685,
+     18.36
     ],
     [
-     19.88,
-     23.171,
-     21.96
+     19.685,
+     22.988,
+     21.765
     ]
    ],
    "marks": {
     "h": 0,
-    "own": 2.81,
-    "lost": 10.83,
-    "note": 14.032,
-    "m": 18.505,
-    "m2": 22.16
+    "own": 2.97,
+    "lost": 10.91,
+    "note": 13.898,
+    "m": 18.425,
+    "m2": 21.92
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.72,
+     "t1": 2.88,
      "text": "Aber ein Anker hat Grenzen."
     },
     {
-     "t0": 2.81,
-     "t1": 10.78,
+     "t0": 2.97,
+     "t1": 10.86,
      "text": "Ohne ihn bauten alle neun Läufe von sich aus eine Prüfung ein: Ändern darf nur, wer den Vortrag eingereicht hat."
     },
     {
-     "t0": 10.83,
-     "t1": 13.968,
+     "t0": 10.91,
+     "t1": 13.862,
      "text": "Mit ihm taten das nur drei von neun."
     },
     {
-     "t0": 14.032,
-     "t1": 18.455,
+     "t0": 13.898,
+     "t1": 18.375,
      "text": "Die übrigen sechs setzten den Punkt auf die Liste der offenen Fragen."
     },
     {
-     "t0": 18.505,
-     "t1": 22,
+     "t0": 18.425,
+     "t1": 21.77,
      "text": "Der Anker sagt, wie gearbeitet wird."
     },
     {
-     "t0": 22.16,
-     "t1": 25.27,
+     "t0": 21.92,
+     "t1": 25.11,
      "text": "Was gebaut werden soll, musst du schon selbst sagen."
     }
    ]
   },
   "instant": {
-   "dur": 30.911,
-   "lufs": -20.8,
+   "dur": 30.258,
+   "lufs": -21.1,
    "segs": [
     [
      0,
-     3.985,
+     3.84,
      0
     ],
     [
-     3.985,
-     6.51,
-     4.44
+     3.84,
+     6.295,
+     4.295
     ],
     [
-     6.51,
-     8.435,
-     7.32
+     6.295,
+     8.085,
+     7.105
     ],
     [
-     8.435,
-     11.89,
-     9.54
+     8.085,
+     11.55,
+     9.19
     ],
     [
-     11.89,
-     15.195,
-     13.4
+     11.55,
+     14.805,
+     13.06
     ],
     [
-     15.195,
-     17.5,
-     17.15
+     14.805,
+     17.095,
+     16.76
     ],
     [
-     17.5,
-     19.74,
-     19.79
+     17.095,
+     19.31,
+     19.385
     ],
     [
-     19.74,
-     23.06,
-     22.345
+     19.31,
+     22.545,
+     21.915
     ],
     [
-     23.06,
-     25.245,
-     26.125
+     22.545,
+     24.715,
+     25.61
     ],
     [
-     25.245,
-     27.481,
-     28.675
+     24.715,
+     26.828,
+     28.145
     ]
    ],
    "marks": {
     "axis": 0,
-    "txt": 4.695,
-    "hole": 9.825,
-    "split": 13.75,
-    "s11": 17.395,
-    "s16": 20.05,
-    "same": 22.605,
-    "m": 26.345,
-    "m2": 28.87
+    "txt": 4.535,
+    "hole": 9.425,
+    "split": 13.43,
+    "s11": 16.995,
+    "s16": 19.65,
+    "same": 22.205,
+    "m": 25.865,
+    "m2": 28.31
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.75,
+     "t1": 3.59,
      "text": "Was gilt, wenn jemand genau zum Fristende speichert?"
     },
     {
-     "t0": 4.695,
-     "t1": 6.845,
+     "t0": 4.535,
+     "t1": 6.685,
      "text": "Im Auftrag steht: vor der Frist."
     },
     {
-     "t0": 7.53,
-     "t1": 9.04,
+     "t0": 7.29,
+     "t1": 8.72,
      "text": "Und: nach der Frist."
     },
     {
-     "t0": 9.825,
-     "t1": 12.775,
+     "t0": 9.425,
+     "t1": 12.455,
      "text": "Für den Moment dazwischen steht da nichts."
     },
     {
-     "t0": 13.75,
-     "t1": 16.54,
+     "t0": 13.43,
+     "t1": 16.14,
      "text": "Siebenundzwanzig Läufe haben trotzdem geantwortet."
     },
     {
-     "t0": 17.395,
-     "t1": 19.305,
+     "t0": 16.995,
+     "t1": 19.56,
      "text": "Elf sagen: noch rechtzeitig."
     },
     {
-     "t0": 20.05,
-     "t1": 22.355,
+     "t0": 19.65,
+     "t1": 21.4,
      "text": "Sechzehn sagen: zu spät."
     },
     {
-     "t0": 22.605,
-     "t1": 25.475,
+     "t0": 22.205,
+     "t1": 24.995,
      "text": "Zum Teil war es dasselbe Modell mit demselben Prompt."
     },
     {
-     "t0": 26.345,
-     "t1": 28.175,
+     "t0": 25.865,
+     "t1": 27.775,
      "text": "Kein Lauf hat falsch programmiert."
     },
     {
-     "t0": 28.87,
-     "t1": 30.86,
+     "t0": 28.31,
+     "t1": 30.22,
      "text": "Es hatte nur niemand entschieden."
     }
    ]
   },
   "ask": {
-   "dur": 38.411,
-   "lufs": -21.4,
+   "dur": 39.456,
+   "lufs": -21.5,
    "segs": [
     [
      0,
-     3.36,
+     3.615,
      0
     ],
     [
-     3.36,
-     7.39,
-     3.785
+     3.615,
+     7.625,
+     4.04
     ],
     [
-     7.39,
-     11.47,
-     8.28
+     7.625,
+     11.475,
+     8.515
     ],
     [
-     11.47,
-     20.43,
-     12.785
+     11.475,
+     21.015,
+     12.79
     ],
     [
-     20.43,
-     23.77,
-     22.245
+     21.015,
+     24.245,
+     22.83
     ],
     [
-     23.77,
-     25.69,
-     25.965
+     24.245,
+     26.455,
+     26.44
     ],
     [
-     25.69,
-     31.605,
-     28.205
+     26.455,
+     32.655,
+     28.97
     ],
     [
-     31.605,
-     35.396,
-     34.62
+     32.655,
+     36.441,
+     35.67
     ]
    ],
    "marks": {
     "h": 0,
-    "soc": 4.065,
-    "mece": 8.41,
-    "q": 12.915,
-    "hit": 26.035,
-    "ans": 28.275,
-    "done": 34.695
+    "soc": 4.305,
+    "mece": 8.81,
+    "q": 13.115,
+    "hit": 26.515,
+    "ans": 29.102,
+    "done": 35.735
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.015,
+     "t1": 4.255,
      "text": "Also lassen wir uns fragen, bevor gebaut wird."
     },
     {
-     "t0": 4.065,
-     "t1": 8.36,
+     "t0": 4.305,
+     "t1": 8.72,
      "text": "Sokratische Methode, höchstens drei Fragen auf einmal."
     },
     {
-     "t0": 8.41,
-     "t1": 12.865,
+     "t0": 8.81,
+     "t1": 13.065,
      "text": "MECE, also lückenlos und ohne Überschneidung."
     },
     {
-     "t0": 12.915,
-     "t1": 22.325,
+     "t0": 13.115,
+     "t1": 22.885,
      "text": "Schon in der ersten Runde kommt diese Frage: Jemand öffnet das Formular um 23:58 und speichert um 00:01."
     },
     {
-     "t0": 22.375,
-     "t1": 25.985,
+     "t0": 22.935,
+     "t1": 26.465,
      "text": "Welcher Moment zählt, und wessen Uhr?"
     },
     {
-     "t0": 26.035,
-     "t1": 28.225,
+     "t0": 26.515,
+     "t1": 29.038,
      "text": "Da ist sie, unsere Lücke."
     },
     {
-     "t0": 28.275,
-     "t1": 34.645,
+     "t0": 29.102,
+     "t1": 35.685,
      "text": "Unsere Antwort: Es zählt die Uhr des Servers, und genau zur Frist ist noch rechtzeitig."
     },
     {
-     "t0": 34.695,
-     "t1": 38.445,
+     "t0": 35.735,
+     "t1": 39.485,
      "text": "Zwei Runden, sechs Fragen, dann war das Wichtige entschieden."
     }
    ]
   },
   "uc": {
-   "dur": 32.501,
-   "lufs": -20.2,
+   "dur": 31.221,
+   "lufs": -21.1,
    "segs": [
     [
      0,
-     2.295,
+     2.575,
      0
     ],
     [
-     2.295,
-     8.65,
-     2.655
+     2.575,
+     8.41,
+     2.935
     ],
     [
-     8.65,
-     14.01,
-     9.51
+     8.41,
+     13.365,
+     9.27
     ],
     [
-     14.01,
-     17.31,
-     15.37
+     13.365,
+     16.375,
+     14.725
     ],
     [
-     17.31,
-     21.55,
-     19.045
+     16.375,
+     20.56,
+     18.11
     ],
     [
-     21.55,
-     24.11,
-     23.785
+     20.56,
+     23.07,
+     22.795
     ],
     [
-     24.11,
-     27.48,
-     26.72
+     23.07,
+     26.235,
+     25.68
     ],
     [
-     27.48,
-     29.466,
-     30.515
+     26.235,
+     28.186,
+     29.27
     ]
    ],
    "marks": {
     "h": 0,
-    "uc": 3.04,
-    "main": 6.067,
-    "ext": 7.08,
-    "br": 9.58,
-    "br5": 15.44,
-    "gh": 19.295,
-    "size": 23.942,
-    "names": 26.85
+    "uc": 3,
+    "main": 5.96,
+    "ext": 7.12,
+    "br": 9.34,
+    "br5": 14.8,
+    "gh": 18.335,
+    "size": 22.902,
+    "names": 25.81
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.91,
+     "t1": 2.95,
      "text": "Aus den Antworten wird eine Spec."
     },
     {
-     "t0": 3.04,
-     "t1": 9.53,
+     "t0": 3,
+     "t1": 9.29,
      "text": "Ein Use Case nach Cockburn, fully dressed: der gerade Weg und jede Abzweigung."
     },
     {
-     "t0": 9.58,
-     "t1": 15.39,
+     "t0": 9.34,
+     "t1": 14.75,
      "text": "Die Regeln in EARS: ein Satz je Regel, und jede bekommt eine Nummer."
     },
     {
-     "t0": 15.44,
-     "t1": 19.185,
+     "t0": 14.8,
+     "t1": 18.225,
      "text": "Regel fünf ist die, die gefehlt hat."
     },
     {
-     "t0": 19.295,
-     "t1": 23.878,
+     "t0": 18.335,
+     "t1": 22.838,
      "text": "Dazu Beispiele in Gherkin, an denen sich jede Regel prüfen lässt."
     },
     {
-     "t0": 23.942,
-     "t1": 26.8,
+     "t0": 22.902,
+     "t1": 25.76,
      "text": "Das Ganze hat 93 Zeilen."
     },
     {
-     "t0": 26.85,
-     "t1": 30.598,
+     "t0": 25.81,
+     "t1": 29.318,
      "text": "Und keine davon musste ein Framework vorgeben."
     },
     {
-     "t0": 30.662,
-     "t1": 32.545,
+     "t0": 29.382,
+     "t1": 31.265,
      "text": "Es reichten drei Namen."
     }
    ]
   },
   "again": {
-   "dur": 19.819,
-   "lufs": -21.6,
+   "dur": 20.054,
+   "lufs": -20.7,
    "segs": [
     [
      0,
-     5.52,
+     5.44,
      0
     ],
     [
-     5.52,
-     8.99,
-     6.02
+     5.44,
+     9.02,
+     5.94
     ],
     [
-     8.99,
-     12.985,
-     9.895
+     9.02,
+     12.975,
+     9.925
     ],
     [
-     12.985,
-     15.365,
-     14.36
+     12.975,
+     15.305,
+     14.35
     ],
     [
-     15.365,
-     18.129,
-     17.055
+     15.305,
+     18.364,
+     16.995
     ]
    ],
    "marks": {
     "h": 0,
-    "d1": 6.18,
+    "d1": 6.1,
     "d2": 10.025,
     "m": 14.415,
-    "m2": 17.157
+    "m2": 17.05
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 6.09,
+     "t1": 6.01,
      "text": "Jetzt noch einmal dieselben drei Modelle, je dreimal, diesmal mit der Spec."
     },
     {
-     "t0": 6.18,
+     "t0": 6.1,
      "t1": 9.975,
      "text": "Genau zur Frist: neunmal dieselbe Antwort."
     },
@@ -1250,19 +1250,19 @@ export const TIMING = {
     },
     {
      "t0": 14.415,
-     "t1": 17.093,
+     "t1": 17,
      "text": "Der Anker lenkt das Wie."
     },
     {
-     "t0": 17.157,
-     "t1": 19.84,
+     "t0": 17.05,
+     "t1": 20.08,
      "text": "Die Spec legt das Was fest."
     }
    ]
   },
   "file": {
-   "dur": 40.859,
-   "lufs": -21.6,
+   "dur": 41.564,
+   "lufs": -22,
    "segs": [
     [
      0,
@@ -1271,278 +1271,278 @@ export const TIMING = {
     ],
     [
      2.725,
-     6.19,
+     6.17,
      3.09
     ],
     [
-     6.19,
-     8.765,
-     6.975
+     6.17,
+     8.91,
+     6.955
     ],
     [
-     8.765,
-     15.07,
-     9.9
+     8.91,
+     14.99,
+     10.045
     ],
     [
-     15.07,
-     18.02,
-     16.705
+     14.99,
+     17.855,
+     16.625
     ],
     [
-     18.02,
-     21.455,
-     20.085
+     17.855,
+     21.325,
+     19.92
     ],
     [
-     21.455,
-     22.9,
-     23.98
+     21.325,
+     22.965,
+     23.85
     ],
     [
-     22.9,
-     32.35,
-     25.695
+     22.965,
+     32.795,
+     25.76
     ],
     [
-     32.35,
-     37.564,
-     35.645
+     32.795,
+     38.269,
+     36.09
     ]
    ],
    "marks": {
     "h": 0,
-    "file": 3.138,
-    "names": 7.052,
-    "done": 10.255,
-    "share": 16.808,
-    "short": 24.045,
-    "own": 35.775
+    "file": 3.165,
+    "names": 6.998,
+    "done": 10.202,
+    "share": 16.782,
+    "short": 23.992,
+    "own": 36.175
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.102,
+     "t1": 3.115,
      "text": "Das alles tippt niemand jedes Mal."
     },
     {
-     "t0": 3.138,
-     "t1": 6.988,
+     "t0": 3.165,
+     "t1": 6.962,
      "text": "Es steht einmal in einer Datei im Repository."
     },
     {
-     "t0": 7.052,
-     "t1": 10.165,
+     "t0": 6.998,
+     "t1": 10.138,
      "text": "Sie besteht fast nur aus Namen."
     },
     {
-     "t0": 10.255,
-     "t1": 16.772,
+     "t0": 10.202,
+     "t1": 16.718,
      "text": "Und sie sagt, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell."
     },
     {
-     "t0": 16.808,
-     "t1": 20.095,
+     "t0": 16.782,
+     "t1": 19.935,
      "text": "Sie liegt unter Versionskontrolle wie der Code."
     },
     {
-     "t0": 20.145,
-     "t1": 23.995,
+     "t0": 19.985,
+     "t1": 23.928,
      "text": "Wer das Projekt klont, arbeitet mit denselben Regeln."
     },
     {
-     "t0": 24.045,
-     "t1": 25.705,
+     "t0": 23.992,
+     "t1": 25.785,
      "text": "Halte sie kurz."
     },
     {
-     "t0": 25.755,
-     "t1": 35.725,
+     "t0": 25.835,
+     "t1": 36.125,
      "text": "In einer Studie von 2026 lösten Agenten mit solchen Dateien im Schnitt nicht mehr Aufgaben, kosteten aber ein Fünftel mehr."
     },
     {
-     "t0": 35.775,
-     "t1": 40.885,
+     "t0": 36.175,
+     "t1": 41.605,
      "text": "Schreib also nur hinein, was das Modell nicht wissen kann: deine Entscheidungen."
     }
    ]
   },
   "run": {
-   "dur": 31.318,
-   "lufs": -20.1,
+   "dur": 29.881,
+   "lufs": -21.1,
    "segs": [
     [
      0,
-     5.515,
+     5.095,
      0
     ],
     [
-     5.515,
-     9.98,
-     5.975
+     5.095,
+     9.605,
+     5.555
     ],
     [
-     9.98,
-     11.475,
-     10.925
+     9.605,
+     11.05,
+     10.55
     ],
     [
-     11.475,
-     15.78,
-     12.695
+     11.05,
+     14.81,
+     12.27
     ],
     [
-     15.78,
-     18.43,
-     17.405
+     14.81,
+     17.32,
+     16.435
     ],
     [
-     18.43,
-     21.325,
-     20.43
+     17.32,
+     20.11,
+     19.32
     ],
     [
-     21.325,
-     28.918,
-     23.725
+     20.11,
+     27.481,
+     22.51
     ]
    ],
    "marks": {
     "go": 0,
-    "red": 6.46,
-    "why": 11.185,
-    "green": 17.705,
-    "id": 20.8,
-    "t1": 23.973,
-    "t2": 26.4,
-    "t3": 28.16
+    "red": 5.98,
+    "why": 10.705,
+    "green": 16.505,
+    "id": 19.44,
+    "t1": 22.613,
+    "t2": 24.987,
+    "t3": 26.827
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.51,
+     "t1": 5.89,
      "text": "Danach ist der Prompt sehr kurz: Implement UC-1."
     },
     {
-     "t0": 6.46,
-     "t1": 10.935,
+     "t0": 5.98,
+     "t1": 10.615,
      "text": "Nach einer Minute stehen da einundzwanzig Tests, alle rot."
     },
     {
-     "t0": 11.185,
-     "t1": 12.415,
+     "t0": 10.705,
+     "t1": 12.29,
      "text": "So soll es sein."
     },
     {
-     "t0": 12.9,
-     "t1": 16.73,
+     "t0": 12.34,
+     "t1": 16.455,
      "text": "Ein Test, der nie rot war, beweist nichts."
     },
     {
-     "t0": 17.705,
-     "t1": 20.47,
+     "t0": 16.505,
+     "t1": 19.39,
      "text": "Zehn Sekunden später sind alle grün."
     },
     {
-     "t0": 20.8,
-     "t1": 23.91,
+     "t0": 19.44,
+     "t1": 22.577,
      "text": "Jeder Test trägt die Nummer seiner Regel."
     },
     {
-     "t0": 23.973,
-     "t1": 31.35,
+     "t0": 22.613,
+     "t1": 29.91,
      "text": "Vom Test führt der Faden zur Regel, von der Regel zur Frage, und von der Frage zu dem, was wir wollten."
     }
    ]
   },
   "shannon": {
-   "dur": 49.403,
-   "lufs": -21.6,
+   "dur": 49.586,
+   "lufs": -21.9,
    "segs": [
     [
      0,
-     1.09,
+     1.185,
      0
     ],
     [
-     1.09,
-     2.035,
-     1.365
+     1.185,
+     2.27,
+     1.46
     ],
     [
-     2.035,
-     8.565,
-     2.53
+     2.27,
+     8.65,
+     2.765
     ],
     [
-     8.565,
-     12.885,
-     9.56
+     8.65,
+     13.375,
+     9.645
     ],
     [
-     12.885,
-     20.1,
-     14.38
+     13.375,
+     20.61,
+     14.87
     ],
     [
-     20.1,
-     28.745,
-     22.095
+     20.61,
+     28.775,
+     22.605
     ],
     [
-     28.745,
-     34.94,
-     31.24
+     28.775,
+     34.96,
+     31.27
     ],
     [
-     34.94,
-     37.33,
-     37.935
+     34.96,
+     37.525,
+     37.955
     ],
     [
-     37.33,
-     46.028,
-     40.705
+     37.525,
+     46.211,
+     40.9
     ]
    ],
    "marks": {
     "h": 0,
-    "no": 1.635,
-    "two": 2.735,
-    "fig": 14.735,
-    "proof": 22.355,
+    "no": 1.795,
+    "two": 2.975,
+    "fig": 15.175,
+    "proof": 22.875,
     "ingo": 31.615,
-    "llm": 38.235,
-    "princ": 41.015
+    "llm": 38.275,
+    "princ": 41.175
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.385,
+     "t1": 1.505,
      "text": "Sind wir fertig?"
     },
     {
-     "t0": 1.635,
-     "t1": 2.305,
+     "t0": 1.795,
+     "t1": 2.345,
      "text": "Nein."
     },
     {
-     "t0": 2.735,
-     "t1": 9.045,
+     "t0": 2.975,
+     "t1": 9.125,
      "text": "Wir haben es ja gesehen: dasselbe Modell, derselbe Prompt, zwei verschiedene Antworten."
     },
     {
-     "t0": 9.795,
-     "t1": 14.685,
+     "t0": 9.875,
+     "t1": 15.085,
      "text": "Dafür gibt es ein Bild, und es liegt noch tiefer als unsere Anker."
     },
     {
-     "t0": 14.735,
-     "t1": 22.305,
+     "t0": 15.175,
+     "t1": 22.785,
      "text": "1948 zeichnet es Claude Shannon: Eine Nachricht geht durch einen Kanal, und der Kanal rauscht."
     },
     {
-     "t0": 22.355,
+     "t0": 22.875,
      "t1": 31.525,
      "text": "Shannon beweist: Sie kann trotzdem fast fehlerfrei ankommen, wenn man den Kanal nicht überlastet und genug Redundanz mitschickt."
     },
@@ -1552,467 +1552,467 @@ export const TIMING = {
      "text": "Ingo Eichhorst hat dieses Bild auf der JavaLand 2026 auf Sprachmodelle übertragen."
     },
     {
-     "t0": 38.235,
-     "t1": 40.965,
+     "t0": 38.275,
+     "t1": 41.125,
      "text": "Das Modell ist der verrauschte Kanal."
     },
     {
-     "t0": 41.015,
-     "t1": 49.365,
+     "t0": 41.175,
+     "t1": 49.525,
      "text": "Ralf nennt das Eichhorst's Principle: Verlässlicher Code kommt nicht vom perfekten Prompt, sondern von der Fehlerkorrektur drumherum."
     }
    ]
   },
   "chan": {
-   "dur": 25.757,
-   "lufs": -20.3,
+   "dur": 25.026,
+   "lufs": -21.4,
    "segs": [
     [
      0,
-     3.855,
+     3.79,
      0
     ],
     [
-     3.855,
-     7.72,
-     4.31
+     3.79,
+     7.87,
+     4.245
     ],
     [
-     7.72,
-     12.33,
-     8.655
+     7.87,
+     12.115,
+     8.805
     ],
     [
-     12.33,
-     13.7,
-     13.765
+     12.115,
+     13.525,
+     13.55
     ],
     [
-     13.7,
-     17.855,
-     15.395
+     13.525,
+     17.62,
+     15.22
     ],
     [
-     17.855,
-     23.562,
-     20.05
+     17.62,
+     22.831,
+     19.815
     ]
    ],
    "marks": {
     "send": 0,
-    "n1": 4.375,
-    "code": 8.775,
-    "ok": 13.862,
-    "more": 15.455,
-    "small": 20.115
+    "n1": 4.575,
+    "code": 8.962,
+    "ok": 13.702,
+    "more": 15.268,
+    "small": 19.875
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.325,
+     "t1": 4.525,
      "text": "Hier geht Regel fünf durch einen Kanal, Bit für Bit."
     },
     {
-     "t0": 4.375,
-     "t1": 8.725,
+     "t0": 4.575,
+     "t1": 8.898,
      "text": "Kippen fünf von hundert Bits, ist sie kaum noch zu lesen."
     },
     {
-     "t0": 8.775,
-     "t1": 13.798,
+     "t0": 8.962,
+     "t1": 13.638,
      "text": "Jetzt schicken wir jedes Bit siebenmal und lassen die Mehrheit entscheiden."
     },
     {
-     "t0": 13.862,
-     "t1": 15.405,
+     "t0": 13.702,
+     "t1": 15.232,
      "text": "Sie kommt an."
     },
     {
-     "t0": 15.455,
-     "t1": 20.065,
+     "t0": 15.268,
+     "t1": 19.825,
      "text": "Drehst du das Rauschen weiter auf, hilft irgendwann auch das nicht mehr."
     },
     {
-     "t0": 20.115,
-     "t1": 25.705,
+     "t0": 19.875,
+     "t1": 25.065,
      "text": "Dann brauchst du keinen längeren Prompt, sondern eine kleinere Aufgabe."
     }
    ]
   },
   "layers": {
-   "dur": 33.059,
-   "lufs": -20.1,
+   "dur": 33.373,
+   "lufs": -21.2,
    "segs": [
     [
      0,
-     5.125,
+     5.055,
      0
     ],
     [
-     5.125,
-     8.09,
-     5.62
+     5.055,
+     7.925,
+     5.55
     ],
     [
-     8.09,
-     10.78,
-     8.975
+     7.925,
+     10.64,
+     8.81
     ],
     [
-     10.78,
-     14.41,
-     12.06
+     10.64,
+     13.925,
+     11.92
     ],
     [
-     14.41,
-     17.94,
-     16.105
+     13.925,
+     17.53,
+     15.62
     ],
     [
-     17.94,
-     21.36,
-     20.135
+     17.53,
+     20.89,
+     19.725
     ],
     [
-     21.36,
-     24.67,
-     23.96
+     20.89,
+     24.525,
+     23.49
     ],
     [
-     24.67,
-     30.119,
-     27.61
+     24.525,
+     30.433,
+     27.465
     ]
    ],
    "marks": {
     "h": 0,
-    "l1": 5.722,
-    "l2": 9.072,
-    "l3": 12.24,
-    "fresh": 16.202,
-    "p": 24.067,
-    "meth": 27.66
+    "l1": 5.615,
+    "l2": 8.965,
+    "l3": 12.08,
+    "fresh": 15.695,
+    "p": 23.56,
+    "meth": 27.607
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.658,
+     "t1": 5.565,
      "text": "In der Software heißt Redundanz: auf mehreren Ebenen prüfen."
     },
     {
-     "t0": 5.722,
-     "t1": 9.008,
+     "t0": 5.615,
+     "t1": 8.875,
      "text": "Der Compiler findet, was kein Java ist."
     },
     {
-     "t0": 9.072,
-     "t1": 12.15,
+     "t0": 8.965,
+     "t1": 11.99,
      "text": "Der Test findet, was die Regel verletzt."
     },
     {
-     "t0": 12.24,
-     "t1": 16.138,
+     "t0": 12.08,
+     "t1": 15.645,
      "text": "Das Review findet, woran keiner gedacht hat."
     },
     {
-     "t0": 16.202,
-     "t1": 20.145,
+     "t0": 15.695,
+     "t1": 19.745,
      "text": "Und zwar in einer frischen Session, mit einem anderen Modell."
     },
     {
-     "t0": 20.195,
-     "t1": 24.003,
+     "t0": 19.795,
+     "t1": 23.51,
      "text": "Die eigenen blinden Flecken sieht niemand."
     },
     {
-     "t0": 24.067,
-     "t1": 27.61,
+     "t0": 23.56,
+     "t1": 27.543,
      "text": "Der Prompt: Review UC-1."
     },
     {
-     "t0": 27.66,
-     "t1": 33.01,
+     "t0": 27.607,
+     "t1": 33.33,
      "text": "Wie das geht, steht in der Projektdatei: Fagan Inspection und OWASP Top 10."
     }
    ]
   },
   "found": {
-   "dur": 45.571,
-   "lufs": -20.6,
+   "dur": 43.246,
+   "lufs": -21,
    "segs": [
     [
      0,
-     2.415,
+     2.48,
      0
     ],
     [
-     2.415,
-     10.595,
-     2.785
+     2.48,
+     10.45,
+     2.85
     ],
     [
-     10.595,
-     18.07,
-     11.465
+     10.45,
+     17.53,
+     11.32
     ],
     [
-     18.07,
-     20.5,
-     19.44
+     17.53,
+     19.58,
+     18.9
     ],
     [
-     20.5,
-     24.13,
-     22.225
+     19.58,
+     23.065,
+     21.305
     ],
     [
-     24.13,
-     28.7,
-     26.255
+     23.065,
+     27.295,
+     25.19
     ],
     [
-     28.7,
-     34.265,
-     31.28
+     27.295,
+     32.335,
+     29.875
     ],
     [
-     34.265,
-     37.995,
-     37.345
+     32.335,
+     35.695,
+     35.415
     ],
     [
-     37.995,
-     42.031,
-     41.535
+     35.695,
+     39.706,
+     39.235
     ]
    ],
    "marks": {
     "h": 0,
-    "r1": 3.17,
-    "race": 11.83,
-    "r2": 19.93,
-    "r3": 26.685,
-    "deep": 31.54,
-    "rule": 37.8
+    "r1": 3.25,
+    "race": 11.67,
+    "r2": 18.97,
+    "r3": 25.285,
+    "deep": 29.94,
+    "rule": 35.48
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.08,
+     "t1": 3.16,
      "text": "So sah das bei unserem Feature aus."
     },
     {
-     "t0": 3.17,
-     "t1": 10.68,
+     "t0": 3.25,
+     "t1": 11.58,
      "text": "Erstes Review: einundzwanzig grüne Tests, jede Regel abgedeckt, und trotzdem neun Befunde."
     },
     {
-     "t0": 11.83,
-     "t1": 19.44,
+     "t0": 11.67,
+     "t1": 18.92,
      "text": "Einer davon: Ein Vortrag wird zurückgezogen, während jemand speichert, und die Änderung geht trotzdem durch."
     },
     {
-     "t0": 19.93,
-     "t1": 21.68,
+     "t0": 18.97,
+     "t1": 21.355,
      "text": "Dann kam die Schnittstelle dazu."
     },
     {
-     "t0": 22.525,
-     "t1": 25.835,
+     "t0": 21.405,
+     "t1": 25.235,
      "text": "Achtzig grüne Tests, wieder neun Befunde."
     },
     {
-     "t0": 26.685,
-     "t1": 30.595,
+     "t0": 25.285,
+     "t1": 29.89,
      "text": "Dritte Runde: hundertelf Tests, noch sieben Befunde."
     },
     {
-     "t0": 31.54,
-     "t1": 36.49,
+     "t0": 29.94,
+     "t1": 35.43,
      "text": "Und die beiden schweren stecken nicht mehr im Code, sondern in unseren Regeln."
     },
     {
-     "t0": 37.8,
-     "t1": 40.91,
+     "t0": 35.48,
+     "t1": 39.25,
      "text": "Deshalb verlangt die Projektdatei nicht: kein Befund."
     },
     {
-     "t0": 41.7,
-     "t1": 45.53,
+     "t0": 39.3,
+     "t1": 43.29,
      "text": "Sie verlangt: jeder Befund behoben oder beantwortet."
     }
    ]
   },
   "wrong": {
-   "dur": 35.416,
-   "lufs": -20.8,
+   "dur": 35.338,
+   "lufs": -21.3,
    "segs": [
     [
      0,
-     2.9,
+     3.01,
      0
     ],
     [
-     2.9,
-     6.595,
-     3.32
+     3.01,
+     7.37,
+     3.43
     ],
     [
-     6.595,
-     12.675,
-     7.49
+     7.37,
+     12.91,
+     8.265
     ],
     [
-     12.675,
-     17.305,
-     14.07
+     12.91,
+     17.255,
+     14.305
     ],
     [
-     17.305,
-     19.04,
-     19.2
+     17.255,
+     19.23,
+     19.15
     ],
     [
-     19.04,
-     22.88,
-     21.25
+     19.23,
+     22.885,
+     21.44
     ],
     [
-     22.88,
-     24.97,
-     25.63
+     22.885,
+     25.135,
+     25.635
     ],
     [
-     24.97,
-     28.095,
-     28.1
+     25.135,
+     28.17,
+     28.265
     ],
     [
-     28.095,
-     29.93,
-     31.625
+     28.17,
+     29.92,
+     31.7
     ],
     [
-     29.93,
-     31.556,
-     33.79
+     29.92,
+     31.478,
+     33.78
     ]
    ],
    "marks": {
     "h": 0,
-    "rule": 3.58,
-    "ada": 7.855,
-    "ask": 19.335,
+    "rule": 3.7,
+    "ada": 8.362,
+    "ask": 19.282,
     "one": 25.71,
-    "why": 28.17,
-    "purp": 31.69
+    "why": 28.33,
+    "purp": 31.77
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.53,
+     "t1": 3.61,
      "text": "Eine Sorte Fehler kann keine Prüfung beheben."
     },
     {
-     "t0": 3.58,
-     "t1": 7.765,
+     "t0": 3.7,
+     "t1": 8.298,
      "text": "Die Regel ist falsch, und der Code befolgt sie tadellos."
     },
     {
-     "t0": 7.855,
-     "t1": 14.345,
+     "t0": 8.362,
+     "t1": 14.372,
      "text": "Bei uns hieß es: Wer den alten Text noch einmal einreicht, ändert nichts."
     },
     {
-     "t0": 14.435,
-     "t1": 19.245,
+     "t0": 14.408,
+     "t1": 19.218,
      "text": "Wer es sich nach der Frist anders überlegte, kam deshalb nicht mehr zurück."
     },
     {
-     "t0": 19.335,
-     "t1": 21.48,
+     "t0": 19.282,
+     "t1": 21.507,
      "text": "Dem Review fiel das auf."
     },
     {
-     "t0": 21.774,
+     "t0": 21.703,
      "t1": 25.66,
      "text": "Entscheiden konnte es nicht, also hat es gefragt."
     },
     {
      "t0": 25.71,
-     "t1": 28.12,
+     "t1": 28.28,
      "text": "Einer muss ja die Fragen beantworten."
     },
     {
-     "t0": 28.17,
-     "t1": 31.64,
+     "t0": 28.33,
+     "t1": 31.72,
      "text": "Denn was wir wollen, steht nicht im Code."
     },
     {
-     "t0": 31.69,
+     "t0": 31.77,
      "t1": 33.823,
      "text": "Aufgaben kannst du abgeben."
     },
     {
      "t0": 33.887,
-     "t1": 35.45,
+     "t1": 35.37,
      "text": "Das Warum nicht."
     }
    ]
   },
   "mail": {
-   "dur": 28.423,
-   "lufs": -21.3,
+   "dur": 28.841,
+   "lufs": -22,
    "segs": [
     [
      0,
-     1.4,
+     1.39,
      0
     ],
     [
-     1.4,
-     3.745,
-     1.695
+     1.39,
+     3.865,
+     1.685
     ],
     [
-     3.745,
-     7.41,
-     4.38
+     3.865,
+     7.495,
+     4.5
     ],
     [
-     7.41,
-     10.87,
-     8.52
+     7.495,
+     11.11,
+     8.605
     ],
     [
-     10.87,
-     19.27,
-     12.425
+     11.11,
+     19.55,
+     12.665
     ],
     [
-     19.27,
-     22.255,
-     21.325
+     19.55,
+     22.615,
+     21.605
     ],
     [
-     22.255,
-     23.555,
-     24.85
+     22.615,
+     23.95,
+     25.21
     ],
     [
-     23.555,
-     25.548,
-     26.43
+     23.95,
+     25.966,
+     26.825
     ]
    ],
    "marks": {
     "h": 0,
     "btn": 1.895,
-    "chg": 4.635,
-    "save": 8.79,
-    "mail": 12.675,
-    "pc": 21.575,
-    "grow": 25.075
+    "chg": 4.715,
+    "save": 8.87,
+    "mail": 12.915,
+    "pc": 21.895,
+    "grow": 25.475
    },
    "subs": [
     {
@@ -2022,116 +2022,116 @@ export const TIMING = {
     },
     {
      "t0": 1.895,
-     "t1": 3.885,
+     "t1": 3.965,
      "text": "Der Knopf lässt sich drücken."
     },
     {
-     "t0": 4.635,
-     "t1": 7.985,
+     "t0": 4.715,
+     "t1": 8.105,
      "text": "Aus 237 wird 280."
     },
     {
-     "t0": 8.79,
-     "t1": 11.74,
+     "t0": 8.87,
+     "t1": 11.98,
      "text": "Die Frist ist vorbei, also wird daraus ein Antrag."
     },
     {
-     "t0": 12.675,
-     "t1": 20.585,
+     "t0": 12.915,
+     "t1": 20.905,
      "text": "Und diese Mail hat das fertige Programm wirklich geschrieben, am 25. Dezember, hundertzwei Tage nach dem Einreichschluss."
     },
     {
-     "t0": 21.575,
-     "t1": 24.285,
+     "t0": 21.895,
+     "t1": 24.445,
      "text": "Was daraus wird, entscheidet das Programmkomitee."
     },
     {
-     "t0": 25.075,
-     "t1": 26.145,
+     "t0": 25.475,
+     "t1": 26.825,
      "text": "Hoffentlich bald."
     },
     {
-     "t0": 26.715,
-     "t1": 28.385,
+     "t0": 27.115,
+     "t1": 28.785,
      "text": "Der Katalog wächst weiter."
     }
    ]
   },
   "close": {
-   "dur": 37.171,
-   "lufs": -20.2,
+   "dur": 36.126,
+   "lufs": -20,
    "segs": [
     [
      0,
-     1.815,
+     1.87,
      0
     ],
     [
-     1.815,
-     4.79,
-     2.135
+     1.87,
+     4.99,
+     2.19
     ],
     [
-     4.79,
-     6.975,
-     5.515
+     4.99,
+     7.15,
+     5.715
     ],
     [
-     6.975,
-     9.445,
-     8.62
+     7.15,
+     9.23,
+     8.795
     ],
     [
-     9.445,
-     12.975,
-     11.43
+     9.23,
+     13.125,
+     11.215
     ],
     [
-     12.975,
-     15.285,
-     15.405
+     13.125,
+     15.47,
+     15.555
     ],
     [
-     15.285,
-     17.21,
-     18.065
+     15.47,
+     17.195,
+     18.25
     ],
     [
-     17.21,
-     19.3,
-     20.29
+     17.195,
+     18.97,
+     20.275
     ],
     [
-     19.3,
-     22.81,
-     22.655
+     18.97,
+     22.485,
+     22.325
     ],
     [
-     22.81,
-     25.63,
-     26.665
+     22.485,
+     25.07,
+     26.34
     ],
     [
-     25.63,
-     27.79,
-     30.04
+     25.07,
+     27.045,
+     29.48
     ],
     [
-     27.79,
-     31.791,
-     33.17
+     27.045,
+     30.746,
+     32.425
     ]
    ],
    "marks": {
     "h": 0,
-    "k": 5.885,
-    "k1": 9.165,
-    "k2": 11.505,
-    "k3": 15.47,
-    "old": 18.18,
-    "take": 22.715,
-    "bye": 26.762,
-    "end": 33.3
+    "k": 5.765,
+    "k1": 8.925,
+    "k2": 11.345,
+    "k3": 15.657,
+    "old": 18.38,
+    "take": 22.395,
+    "bye": 26.442,
+    "end": 32.5
    },
    "subs": [
     {
@@ -2140,58 +2140,58 @@ export const TIMING = {
      "text": "Die Boote treiben weiter."
     },
     {
-     "t0": 2.453,
-     "t1": 5.755,
+     "t0": 2.48,
+     "t1": 5.715,
      "text": "Bis zum Vortrag sind es vermutlich andere."
     },
     {
-     "t0": 5.885,
-     "t1": 9.075,
+     "t0": 5.765,
+     "t1": 8.875,
      "text": "Darunter bleibt es ruhig."
     },
     {
-     "t0": 9.165,
-     "t1": 11.455,
+     "t0": 8.925,
+     "t1": 11.295,
      "text": "Nenne die Methode beim Namen."
     },
     {
-     "t0": 11.505,
-     "t1": 15.42,
+     "t0": 11.345,
+     "t1": 15.593,
      "text": "Schreib auf, was gebaut wird und was fertig heißt."
     },
     {
-     "t0": 15.47,
-     "t1": 18.13,
+     "t0": 15.657,
+     "t1": 18.33,
      "text": "Prüfe auf mehr als einer Ebene."
     },
     {
-     "t0": 18.18,
-     "t1": 19.979,
+     "t0": 18.38,
+     "t1": 20.279,
      "text": "Nichts davon ist neu."
     },
     {
-     "t0": 20.36,
-     "t1": 22.665,
+     "t0": 20.351,
+     "t1": 22.345,
      "text": "Deshalb hält es."
     },
     {
-     "t0": 22.715,
-     "t1": 26.698,
+     "t0": 22.395,
+     "t1": 26.378,
      "text": "Die Liste der Anker und die Projektdatei kannst du mitnehmen."
     },
     {
-     "t0": 26.762,
-     "t1": 30.107,
+     "t0": 26.442,
+     "t1": 29.547,
      "text": "Den Rest erzählt der echte Ralf."
     },
     {
-     "t0": 30.143,
-     "t1": 33.25,
+     "t0": 29.583,
+     "t1": 32.45,
      "text": "Falls sich bis dahin nichts ändert."
     },
     {
-     "t0": 33.3,
-     "t1": 37.21,
+     "t0": 32.5,
+     "t1": 36.17,
      "text": "Und diesmal wirklich: Vielen Dank fürs Zuhören."
     }
    ]
