@@ -86,8 +86,14 @@ export function score(tl) {
   const down = at('close', 'k'), arrive = talk[talk.length - 1][1] + 0.55, again = arrive - 5 * BAR; surf(S.close.start, down + 1.4); bed('few', S.close.start + 0.3, down + 0.5); plunge(down, 0.8); bed('deep', down + 1.6, again); tune(again);
 
   // every other cue plucks the thread, in the chord of the moment
-  chords.sort((a, b) => a[0] - b[0]); for (const s of tl.scenes) Object.entries(s.cues).forEach(([c, d], i) => { if (c === '0' || OWN[s.id]?.includes(c)) return; const t = s.start + d, now = chords.findLast((x) => x[0] <= t)?.[1] || DM[0], m = now[1 + (i % (now.length - 1))]; pluck(t, m + (m < 62 ? 12 : 0), 0.13, { bus: 'fx', pan: (i % 3) * 0.2 - 0.2 }); });
+  chords.sort((a, b) => a[0] - b[0]); for (const s of tl.scenes) Object.entries(s.cues).forEach(([c, d], i) => { if (c === '0' || OWN[s.id]?.includes(c)) return; const t = s.start + d, now = chords.findLast((x) => x[0] <= t)?.[1] || DM[0], m = now[1 + (i % (now.length - 1))]; pluck(t, m + (m < 62 ? 12 : 0), 0.13, { bus: 'fx', pan: (i % 3) * 0.2 - 0.2, thread: true }); });
   return out.filter((e) => e.t < tl.duration && (e.z === undefined || e.z > e.t)).sort((a, b) => a.t - b.t);
+}
+
+// The sounds that belong to one cue, for the stage: no music, no plucked thread, no noise that lasts. The times stay on the film's clock.
+export function soundsOf(tl, events, id, name) {
+  const s = tl.scenes.find((x) => x.id === id), d = s?.cues[name]; if (d === undefined) return []; const t0 = s.start + d - 0.02, t1 = Math.min(s.end, ...Object.values(s.cues).filter((x) => x > d + 0.001).map((x) => s.start + x - 0.02));
+  return events.filter((e) => e.t >= t0 && e.t < t1 && (e.bus === 'fx' || e.k === 'hiss') && !e.thread && !(e.z - e.t > 5));
 }
 
 const AHEAD = 2.5;                       // seconds written into the audio clock in advance: a tab in the background wakes up once a second
@@ -100,7 +106,7 @@ export class Band {
   pump(until = this.ctx.currentTime - this.base + AHEAD) { while (this.i < this.events.length && this.events[this.i].t <= until) { const e = this.events[this.i++]; if (this.base + e.t > this.ctx.currentTime - 0.15) this[e.k](e); } }
   when(t) { return Math.max(this.ctx.currentTime, this.base + Math.max(t, this.from)); }
   run(n, t, z, offset) { n.start(t, offset); if (z) n.stop(z); this.live.add(n); n.onended = () => this.live.delete(n); }
-  stop() { const c = this.ctx, g = this.out.gain, now = c.currentTime; this.i = this.events.length; g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + 0.08); for (const n of this.live) try { n.stop(now + 0.1); } catch (e) { /* has ended */ } setTimeout(() => this.out.disconnect(), 200); }
+  stop(fade = 0.08) { const c = this.ctx, g = this.out.gain, now = c.currentTime; this.i = this.events.length; g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + fade); for (const n of this.live) try { n.stop(now + fade + 0.02); } catch (e) { /* has ended */ } setTimeout(() => this.out.disconnect(), fade * 1000 + 120); }
   level(v) { this.out.gain.setTargetAtTime(v, this.ctx.currentTime, 0.08); }
   duck(e) { this.music.gain.setTargetAtTime(e.to, this.when(e.t), e.tau); }
   pluck({ t, m, g, bus, pan = 0, rate = 1, bend, stop, dark = 0.45 }) {
@@ -126,7 +132,7 @@ const cache = new WeakMap(), once = (ctx, key, make) => { let m = cache.get(ctx)
 const noise = (ctx) => once(ctx, 'noise', () => { const n = Math.floor(ctx.sampleRate * 4), b = ctx.createBuffer(1, n, ctx.sampleRate), x = b.getChannelData(0), r = rand(5); for (let i = 0; i < n; i++) x[i] = r() * 2 - 1; return b; });
 const hall = (ctx) => once(ctx, 'hall', () => { const sr = ctx.sampleRate, n = Math.floor(sr * 2.4), b = ctx.createBuffer(2, n, sr); for (const c of [0, 1]) { const x = b.getChannelData(c), r = rand(11 + c); let lp = 0; for (let i = 0; i < n; i++) { const e = Math.exp(-i / sr / 0.55); lp += (r() * 2 - 1 - lp) * (0.18 + 0.5 * e); x[i] = lp * e * Math.min(1, i / 300); } } return b; });
 // Karplus and Strong, 1983: noise in a delay line that forgets its treble
-export const string = (ctx, m, dark = 0.45) => once(ctx, `${m}/${dark}`, () => {
+const string = (ctx, m, dark = 0.45) => once(ctx, `${m}/${dark}`, () => {
   const sr = ctx.sampleRate, n = Math.floor(sr * 2.8), b = ctx.createBuffer(1, n, sr), x = b.getChannelData(0), r = rand(77 + m), N = Math.round(sr / hz(m)), q = new Float32Array(N); let lp = 0, e = 0;
   for (let i = 0; i < N; i++) { lp += (r() * 2 - 1 - lp) * dark; q[i] = lp; e += lp * lp; } e = Math.sqrt(e / N) * 5; for (let i = 0; i < N; i++) q[i] /= e;
   for (let i = 0, j = 0; i < n; i++) { const k = (j + 1) % N, v = q[j]; q[j] = (v + q[k]) * 0.4988; x[i] = v * Math.min(1, i / 30) * Math.min(1, (n - i) / 5000); j = k; } return b;

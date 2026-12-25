@@ -2389,6 +2389,530 @@ export const TIMING = {
      "text": "Jetzt kennt sie es."
     }
    ]
+  },
+  "open-1": {
+   "dur": 6.888,
+   "lufs": -20.1,
+   "segs": [
+    [
+     0,
+     0.685,
+     0
+    ],
+    [
+     0.685,
+     3.235,
+     0.905
+    ],
+    [
+     3.235,
+     6.348,
+     3.775
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.08,
+     "t1": 0.93,
+     "text": "Halt."
+    },
+    {
+     "t0": 1.18,
+     "t1": 3.41,
+     "text": "Das war erst eine Minute."
+    },
+    {
+     "t0": 3.98,
+     "t1": 6.93,
+     "text": "Und warum gibt es den Vortrag trotzdem im Programm?"
+    }
+   ]
+  },
+  "who-1": {
+   "dur": 4.421,
+   "lufs": -19.1,
+   "segs": [
+    [
+     0,
+     0.6,
+     0
+    ],
+    [
+     0.6,
+     4.206,
+     0.815
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.08,
+     "t1": 0.845,
+     "text": "Ich."
+    },
+    {
+     "t0": 1.095,
+     "t1": 4.445,
+     "text": "Ralf ex Machina, die Stimme aus der Maschine."
+    }
+   ]
+  },
+  "who-2": {
+   "dur": 2.847,
+   "lufs": -18.2,
+   "segs": [
+    [
+     0,
+     2.847,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.87,
+     "text": "Einer muss ja die Fragen beantworten."
+    }
+   ]
+  },
+  "who-3": {
+   "dur": 3.651,
+   "lufs": -19.8,
+   "segs": [
+    [
+     0,
+     1.34,
+     0
+    ],
+    [
+     1.34,
+     3.396,
+     1.595
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.16,
+     "t1": 1.31,
+     "text": "Zwei Wochen?"
+    },
+    {
+     "t0": 1.775,
+     "t1": 3.605,
+     "text": "Das kann ich seit gestern."
+    }
+   ]
+  },
+  "case-1": {
+   "dur": 3.234,
+   "lufs": -17.8,
+   "segs": [
+    [
+     0,
+     0.745,
+     0
+    ],
+    [
+     0.745,
+     3.004,
+     0.975
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.1,
+     "text": "Nichts."
+    },
+    {
+     "t0": 1.19,
+     "t1": 3.18,
+     "text": "Ich bin schon fertig."
+    }
+   ]
+  },
+  "limit-1": {
+   "dur": 4.276,
+   "lufs": -20,
+   "segs": [
+    [
+     0,
+     1.47,
+     0
+    ],
+    [
+     1.47,
+     3.971,
+     1.775
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.855,
+     "text": "Der Kaffee ist fertig."
+    },
+    {
+     "t0": 1.905,
+     "t1": 4.215,
+     "text": "Nur die Bohnen sind gemockt."
+    }
+   ]
+  },
+  "source-1": {
+   "dur": 2.194,
+   "lufs": -18.4,
+   "segs": [
+    [
+     0,
+     2.194,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.23,
+     "text": "Das stand nicht im Auftrag."
+    }
+   ]
+  },
+  "ask-1": {
+   "dur": 11.531,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     4.42,
+     0
+    ],
+    [
+     4.42,
+     11.076,
+     4.875
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.925,
+     "text": "Frage drei: Was zeigt die Uhr, wenn die Zeit um ist?"
+    },
+    {
+     "t0": 5.015,
+     "t1": 11.485,
+     "text": "a) sie zählt ins Minus, b) sie bleibt bei null, oder c) sie blinkt?"
+    }
+   ]
+  },
+  "ask-2": {
+   "dur": 5.396,
+   "lufs": -17.8,
+   "segs": [
+    [
+     0,
+     3.825,
+     0
+    ],
+    [
+     3.825,
+     4.911,
+     4.31
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.475,
+     "text": "Nach einem Absturz fange ich wieder bei fünfundvierzig an."
+    },
+    {
+     "t0": 4.605,
+     "t1": 5.435,
+     "text": "Bitte prüfen."
+    }
+   ]
+  },
+  "run-1": {
+   "dur": 6.699,
+   "lufs": -16.9,
+   "segs": [
+    [
+     0,
+     3.64,
+     0
+    ],
+    [
+     3.64,
+     6.269,
+     4.07
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.26,
+     "text": "Sechsunddreißig Tests, einunddreißig davon rot."
+    },
+    {
+     "t0": 4.35,
+     "t1": 6.66,
+     "text": "Alles läuft nach Plan."
+    }
+   ]
+  },
+  "shannon-1": {
+   "dur": 2.091,
+   "lufs": -14.9,
+   "segs": [
+    [
+     0,
+     0.585,
+     0
+    ],
+    [
+     0.585,
+     1.881,
+     0.795
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1,
+     "text": "Ja."
+    },
+    {
+     "t0": 1.17,
+     "t1": 2.12,
+     "text": "Längst."
+    }
+   ]
+  },
+  "found-1": {
+   "dur": 3.986,
+   "lufs": -17.3,
+   "segs": [
+    [
+     0,
+     2.505,
+     0
+    ],
+    [
+     2.505,
+     3.631,
+     2.86
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.065,
+     "text": "Neunundsechzig Tests, alle grün."
+    },
+    {
+     "t0": 3.155,
+     "t1": 4.025,
+     "text": "Fertig."
+    }
+   ]
+  },
+  "found-2": {
+   "dur": 6.027,
+   "lufs": -17.7,
+   "segs": [
+    [
+     0,
+     0.945,
+     0
+    ],
+    [
+     0.945,
+     3.485,
+     1.21
+    ],
+    [
+     3.485,
+     5.407,
+     4.105
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.375,
+     "text": "Alles behoben."
+    },
+    {
+     "t0": 1.425,
+     "t1": 4.29,
+     "text": "Vierundneunzig Tests, alle grün."
+    },
+    {
+     "t0": 4.46,
+     "t1": 6.05,
+     "text": "Jetzt aber fertig."
+    }
+   ]
+  },
+  "found-3": {
+   "dur": 3.599,
+   "lufs": -20.3,
+   "segs": [
+    [
+     0,
+     2.39,
+     0
+    ],
+    [
+     2.39,
+     3.239,
+     2.75
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.91,
+     "text": "Hundertneunzehn Tests, alle grün."
+    },
+    {
+     "t0": 2.96,
+     "t1": 3.63,
+     "text": "Fertig?"
+    }
+   ]
+  },
+  "wrong-1": {
+   "dur": 9.109,
+   "lufs": -20.6,
+   "segs": [
+    [
+     0,
+     1.325,
+     0
+    ],
+    [
+     1.325,
+     6.295,
+     1.59
+    ],
+    [
+     6.295,
+     8.359,
+     7.045
+    ]
+   ],
+   "marks": {
+    "no": 7.31
+   },
+   "subs": [
+    {
+     "t0": 0.16,
+     "t1": 1.31,
+     "text": "Habe ich doch."
+    },
+    {
+     "t0": 1.865,
+     "t1": 7.22,
+     "text": "Frage zwei, Antwort C: Die Uhr startet zur geplanten Zeit."
+    },
+    {
+     "t0": 7.31,
+     "t1": 9.14,
+     "text": "Du hast A gesagt."
+    }
+   ]
+  },
+  "wrong-2": {
+   "dur": 2.194,
+   "lufs": -20.8,
+   "segs": [
+    [
+     0,
+     2.194,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.23,
+     "text": "Du hast es auch nie gesagt."
+    }
+   ]
+  },
+  "purpose-1": {
+   "dur": 1.646,
+   "lufs": -16.6,
+   "segs": [
+    [
+     0,
+     1.646,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.352,
+     "t1": 1.59,
+     "text": "Welchen Satz?"
+    }
+   ]
+  },
+  "close-1": {
+   "dur": 7.437,
+   "lufs": -17.4,
+   "segs": [
+    [
+     0,
+     0.63,
+     0
+    ],
+    [
+     0.63,
+     2.085,
+     0.85
+    ],
+    [
+     2.085,
+     6.922,
+     2.6
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0.08,
+     "t1": 0.85,
+     "text": "Halt."
+    },
+    {
+     "t0": 1.02,
+     "t1": 2.825,
+     "text": "Es gibt noch Fragen."
+    },
+    {
+     "t0": 2.875,
+     "t1": 7.465,
+     "text": "Aber fasst euch kurz: Der nächste Vortrag soll pünktlich anfangen."
+    }
+   ]
   }
  },
  "en": {
@@ -4778,6 +5302,530 @@ export const TIMING = {
      "t0": 32.215,
      "t1": 33.325,
      "text": "Now it does."
+    }
+   ]
+  },
+  "open-1": {
+   "dur": 5.504,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     0.68,
+     0
+    ],
+    [
+     0.68,
+     2.075,
+     0.9
+    ],
+    [
+     2.075,
+     4.989,
+     2.59
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.01,
+     "text": "Stop."
+    },
+    {
+     "t0": 1.1,
+     "t1": 2.825,
+     "text": "That was one minute."
+    },
+    {
+     "t0": 2.915,
+     "t1": 5.545,
+     "text": "So why is this talk still on the programme?"
+    }
+   ]
+  },
+  "who-1": {
+   "dur": 4.956,
+   "lufs": -20.3,
+   "segs": [
+    [
+     0,
+     1.21,
+     0
+    ],
+    [
+     1.21,
+     4.676,
+     1.49
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.71,
+     "text": "That would be me."
+    },
+    {
+     "t0": 1.8,
+     "t1": 4.99,
+     "text": "Ralf ex Machina, the voice from the machine."
+    }
+   ]
+  },
+  "who-2": {
+   "dur": 2.194,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     2.194,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.23,
+     "text": "Somebody has to answer the questions."
+    }
+   ]
+  },
+  "who-3": {
+   "dur": 2.936,
+   "lufs": -19.8,
+   "segs": [
+    [
+     0,
+     1.01,
+     0
+    ],
+    [
+     1.01,
+     2.691,
+     1.255
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.355,
+     "text": "Two weeks?"
+    },
+    {
+     "t0": 1.445,
+     "t1": 2.955,
+     "text": "I learned it yesterday."
+    }
+   ]
+  },
+  "case-1": {
+   "dur": 2.429,
+   "lufs": -19.4,
+   "segs": [
+    [
+     0,
+     0.59,
+     0
+    ],
+    [
+     0.59,
+     2.194,
+     0.825
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 0.945,
+     "text": "Nothing."
+    },
+    {
+     "t0": 0.995,
+     "t1": 2.385,
+     "text": "I’m already done."
+    }
+   ]
+  },
+  "limit-1": {
+   "dur": 3.534,
+   "lufs": -22.8,
+   "segs": [
+    [
+     0,
+     1.285,
+     0
+    ],
+    [
+     1.285,
+     3.239,
+     1.58
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.605,
+     "text": "The coffee is ready."
+    },
+    {
+     "t0": 1.655,
+     "t1": 3.565,
+     "text": "I only mocked the beans."
+    }
+   ]
+  },
+  "source-1": {
+   "dur": 2.038,
+   "lufs": -22.8,
+   "segs": [
+    [
+     0,
+     2.038,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.99,
+     "text": "That wasn’t part of the job."
+    }
+   ]
+  },
+  "ask-1": {
+   "dur": 12.621,
+   "lufs": -23.5,
+   "segs": [
+    [
+     0,
+     4.505,
+     0
+    ],
+    [
+     4.505,
+     12.121,
+     5.005
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.45,
+     "text": "Question three: what does the clock show once the time is up?"
+    },
+    {
+     "t0": 5.54,
+     "t1": 12.65,
+     "text": "a) it goes negative, b) it stays at zero, or c) it flashes?"
+    }
+   ]
+  },
+  "ask-2": {
+   "dur": 4.537,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     3.14,
+     0
+    ],
+    [
+     3.14,
+     4.127,
+     3.55
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.68,
+     "text": "After a crash, I start again at forty-five."
+    },
+    {
+     "t0": 3.85,
+     "t1": 4.56,
+     "text": "Please check."
+    }
+   ]
+  },
+  "run-1": {
+   "dur": 5.729,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     3.135,
+     0
+    ],
+    [
+     3.135,
+     5.329,
+     3.535
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.75,
+     "text": "Thirty-six tests, thirty-one of them red."
+    },
+    {
+     "t0": 3.84,
+     "t1": 5.67,
+     "text": "Everything is going to plan."
+    }
+   ]
+  },
+  "shannon-1": {
+   "dur": 2.096,
+   "lufs": -19.7,
+   "segs": [
+    [
+     0,
+     0.685,
+     0
+    ],
+    [
+     0.685,
+     1.881,
+     0.9
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.085,
+     "text": "Yes."
+    },
+    {
+     "t0": 1.215,
+     "t1": 2.125,
+     "text": "Long ago."
+    }
+   ]
+  },
+  "found-1": {
+   "dur": 3.496,
+   "lufs": -19.3,
+   "segs": [
+    [
+     0,
+     2.385,
+     0
+    ],
+    [
+     2.385,
+     3.161,
+     2.72
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.885,
+     "text": "Sixty-nine tests, all green."
+    },
+    {
+     "t0": 3.095,
+     "t1": 3.525,
+     "text": "Done."
+    }
+   ]
+  },
+  "found-2": {
+   "dur": 5.183,
+   "lufs": -20.8,
+   "segs": [
+    [
+     0,
+     0.895,
+     0
+    ],
+    [
+     0.895,
+     3.355,
+     1.14
+    ],
+    [
+     3.355,
+     4.598,
+     3.94
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.355,
+     "text": "All fixed."
+    },
+    {
+     "t0": 1.405,
+     "t1": 4.175,
+     "text": "Ninety-four tests, all green."
+    },
+    {
+     "t0": 4.265,
+     "t1": 5.215,
+     "text": "Now it’s done."
+    }
+   ]
+  },
+  "found-3": {
+   "dur": 4.026,
+   "lufs": -20.3,
+   "segs": [
+    [
+     0,
+     2.91,
+     0
+    ],
+    [
+     2.91,
+     3.631,
+     3.305
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.345,
+     "text": "A hundred and nineteen tests, all green."
+    },
+    {
+     "t0": 3.675,
+     "t1": 4.065,
+     "text": "Done?"
+    }
+   ]
+  },
+  "wrong-1": {
+   "dur": 9.163,
+   "lufs": -22.3,
+   "segs": [
+    [
+     0,
+     0.92,
+     0
+    ],
+    [
+     0.92,
+     6.77,
+     1.145
+    ],
+    [
+     6.77,
+     8.438,
+     7.495
+    ]
+   ],
+   "marks": {
+    "no": 7.605
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.415,
+     "text": "I did."
+    },
+    {
+     "t0": 1.625,
+     "t1": 7.555,
+     "text": "Question two, answer C: the clock starts by itself at a scheduled time."
+    },
+    {
+     "t0": 7.605,
+     "t1": 9.195,
+     "text": "You said A."
+    }
+   ]
+  },
+  "wrong-2": {
+   "dur": 1.724,
+   "lufs": -22.2,
+   "segs": [
+    [
+     0,
+     1.724,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.75,
+     "text": "You never told me, either."
+    }
+   ]
+  },
+  "purpose-1": {
+   "dur": 1.228,
+   "lufs": -25.4,
+   "segs": [
+    [
+     0,
+     1.228,
+     0
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.27,
+     "text": "What sentence?"
+    }
+   ]
+  },
+  "close-1": {
+   "dur": 6.261,
+   "lufs": -21.4,
+   "segs": [
+    [
+     0,
+     0.7,
+     0
+    ],
+    [
+     0.7,
+     2.21,
+     0.92
+    ],
+    [
+     2.21,
+     5.721,
+     2.75
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.01,
+     "text": "Stop."
+    },
+    {
+     "t0": 1.1,
+     "t1": 2.93,
+     "text": "There are questions left."
+    },
+    {
+     "t0": 2.98,
+     "t1": 6.29,
+     "text": "But keep them short, so the next speaker can start on time."
     }
    ]
   }

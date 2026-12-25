@@ -120,8 +120,8 @@ export const SCRIPT = [
     en: '{h}So, the same job once more, with one more sentence. {sent}Purpose: the next speaker can start on time. {six}Now six out of nine clocks count to the end of the slot. Before, not one of them did. {ask}Two even ask whether the discussion is part of it. {small}Only the smallest model overlooks the sentence, three times in a row. {+0.4}{own}Don\'t laugh. The clock for this very talk did not know the end of its slot either, until the twenty-fifth of December. {clock}Now it does.' },
   { id: 'close', ch: 'end', gap: 2.0, seed: { de: 1 },
     title: { de: 'Was bleibt', en: 'What stays' },
-    de: '{h}Die Boote treiben weiter. Bis zum Vortrag sind es vermutlich andere. {k}Darunter bleibt es ruhig. {+0.8}{k1}Nenne die Methode beim Namen. {k2}Schreib auf, was gebaut wird und was fertig heißt. {k3}Prüfe auf mehr als einer Ebene. {old}Nichts davon ist neu. *Deshalb* hält es. {take}Die Liste der Anker und die Projektdatei kannst du mitnehmen. {bye}Den Rest erzählt der *echte* Ralf. {+0.4}Falls sich bis dahin nichts ändert. {+0.8}{end}Und diesmal *wirklich*: Danke für eure Aufmerksamkeit. {+0.4}Das war der Vortrag.',
-    en: '{h}The boats drift on. By the time of the talk, they will probably be different ones. {k}Below, all is calm. {+0.8}{k1}Call the method by its name. {k2}Write down what to build and what done means. {k3}Check on more than one level. {old}None of this is new. That is why it holds. {take}The list of anchors and the project file are yours to take. {bye}The real Ralf will tell you the rest. {+0.4}Unless something changes before then. {+0.8}{end}And this time for real: thank you for your attention. {+0.4}That was the talk.' },
+    de: '{h}Die Boote treiben weiter. Bis zum Vortrag sind es vermutlich andere. {k}Darunter bleibt es ruhig. {+0.8}{k1}Nenne die Methode beim Namen. {k2}Schreib auf, was gebaut wird und was fertig heißt. {k3}Prüfe auf mehr als einer Ebene. {old}Nichts davon ist neu. *Deshalb* hält es. {take}Die Liste der Anker und die Projektdatei kannst du mitnehmen. {~bye}Den Rest erzählt der *echte* Ralf. {+0.4}Falls sich bis dahin nichts ändert. {+0.8}{end}Und diesmal *wirklich*: Danke für eure Aufmerksamkeit. {+0.4}Das war der Vortrag.',
+    en: '{h}The boats drift on. By the time of the talk, they will probably be different ones. {k}Below, all is calm. {+0.8}{k1}Call the method by its name. {k2}Write down what to build and what done means. {k3}Check on more than one level. {old}None of this is new. That is why it holds. {take}The list of anchors and the project file are yours to take. {~bye}The real Ralf will tell you the rest. {+0.4}Unless something changes before then. {+0.8}{end}And this time for real: thank you for your attention. {+0.4}That was the talk.' },
 ];
 
 export const OUTRO = 8;
@@ -132,6 +132,8 @@ export const SENTENCE_PAUSE = 0.2;
 // How the model is told to stress a word. Measured with this voice: capitals do nothing, the tag puts the
 // accent on the word in 7 of 10 takes. With quotation marks around the word it hits no better, but shouts.
 const stress = (word) => `[emphatic] ${word}`;
+export { LINES } from './dialog.js';        // what the machine says on stage
+
 export const plain = (spoken) => spoken.replace(/\[emphatic\] /g, '');
 
 export function parseTake(src) {

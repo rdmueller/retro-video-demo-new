@@ -10,6 +10,7 @@
 //   node beam/tools/narrate.mjs --verify-all    the same for every take
 //   node beam/tools/narrate.mjs --preview x.mp3 mix all takes of one language (--only) into one file
 // A take that came out wrong gets `seed: { de: 2 }` in the script: another seed, another reading.
+// LINES in the script are single lines outside the film: `you` is what is said before them, `then` what follows.
 //
 // The API key is read from ELEVENLABS_API_KEY. (Without it the request goes out
 // unsigned, which works behind a proxy that adds the key.)
@@ -22,7 +23,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const args = process.argv.slice(2);
 const opt = (name) => { const i = args.indexOf(name); return i < 0 ? null : args[i + 1] ?? true; };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..', opt('--film') || 'beam');
-const { SCRIPT, VOICE, BREATH = 0, TIGHT = false, LIFT = null, plain = (s) => s, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
+const { SCRIPT, LINES = [], VOICE, BREATH = 0, TIGHT = false, LIFT = null, plain = (s) => s, parseTake } = await import(pathToFileURL(path.join(ROOT, 'js', 'script.js')));
 const CACHE = path.join(ROOT, 'tools', '.cache');
 const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
@@ -95,18 +96,18 @@ async function transcribe(file, lang) {
   return (await res.json()).text;
 }
 
-const timing = {};
+const timing = {}, TAKES = [...SCRIPT, ...LINES];
 let spent = 0;
 for (const lang of LANGS) {
   timing[lang] = {};
   const voice = VOICE.per ? { ...VOICE, per: undefined, settings: { ...VOICE.settings, ...VOICE.per[lang] } } : VOICE;      // a language may be read faster than another
   fs.mkdirSync(path.join(ROOT, 'audio', lang), { recursive: true });
   fs.mkdirSync(path.join(CACHE, lang), { recursive: true });
-  const parsed = SCRIPT.map((t) => parseTake(t[lang]));
-  for (let i = 0; i < SCRIPT.length; i++) {
-    const take = SCRIPT[i], p = parsed[i];
-    const prev = i > 0 && SCRIPT[i - 1].ch === take.ch ? plain(parsed[i - 1].spoken) : '';
-    const next = i + 1 < SCRIPT.length && SCRIPT[i + 1].ch === take.ch ? plain(parsed[i + 1].spoken) : '';
+  const parsed = TAKES.map((t) => parseTake(t[lang]));
+  for (let i = 0; i < TAKES.length; i++) {
+    const take = TAKES[i], p = parsed[i], line = i >= SCRIPT.length;
+    const prev = line ? take.you?.[lang] || '' : i > 0 && SCRIPT[i - 1].ch === take.ch ? plain(parsed[i - 1].spoken) : '';
+    const next = line ? take.then?.[lang] || '' : i + 1 < SCRIPT.length && SCRIPT[i + 1].ch === take.ch ? plain(parsed[i + 1].spoken) : '';
     const seed = take.seed?.[lang] || 0;
     const key = crypto.createHash('sha1').update(JSON.stringify(seed ? [voice, p.spoken, prev, next, seed] : [voice, p.spoken, prev, next])).digest('hex').slice(0, 16);
     const cacheFile = path.join(CACHE, lang, `${take.id}.${key}.json`), mp3 = path.join(ROOT, 'audio', lang, `${take.id}.mp3`);

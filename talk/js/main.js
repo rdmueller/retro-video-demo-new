@@ -1,8 +1,10 @@
 // Two ways to show the same scenes: as a film that the narration drives, and as a stage that waits for the speaker.
-import { SCRIPT, TITLE, plain } from './script.js';
+import { SCRIPT, TITLE, plain, parseTake } from './script.js';
 import { Stage, State, SCENES, PARSED, buildTimeline, translate, clamp } from './engine.js';
 import { SETS, SLOT, EXTRA, version } from './sets.js';
 import { NOTES, LABELS, cutOf } from './notes.js';
+import { LINES } from './dialog.js';
+import { TIMING } from './timing.js';
 import { endOf, pace, tempo, typedTime } from './pace.js';
 import { Sound } from './sound.js';
 import { World } from './world.js';
@@ -11,8 +13,8 @@ import './scenes.js';
 const $ = (id) => document.getElementById(id), params = new URLSearchParams(location.search), host = $('talk');
 const STILL = params.has('still') || params.has('t'); let lang = params.get('lang') || (params.get('stage') === 'jcon' ? 'en' : (navigator.language || 'de').startsWith('de') ? 'de' : 'en'); if (lang !== 'de') lang = 'en';
 const UI = {
-  de: { lead: 'Spec-Driven Agentic Coding mit semantischen Ankern, als Film und als Bühne. Der Film läuft mit der Stimme von Ralf ex Machina. Auf der Bühne wartet jede Szene auf deinen Klick.', film: (m) => `Film ansehen, ${m} Minuten`, long: (m) => `Bühne Langversion, ${m} Minuten`, short: (m) => `Bühne Kurzversion, ${m} Minuten`, load: 'Der Film lädt …', other: 'English', take: 'Zum Mitnehmen', src: 'Quellen', home: 'Weitere Filme', turn: 'Quer halten: Der Vortrag ist für die Leinwand gemacht.', next: 'Als Nächstes', keys: '→ weiter · ← zurück · N Notizen · P Fenster für dich · O Übersicht · U Tempo zeigen · E Ende deines Slots, dann 1445 · V die Maschine spricht die Szene · T Ton · B schwarz · F Vollbild · L Sprache · Esc Startseite', over: 'Ende. Zeit für Fragen.', late: 'hinter dem Plan', end: 'Ende', since: 'seit dem ersten Klick', left: (t, e) => `noch ${t} bis ${e}`, gone: (t, e) => `${t} über ${e}`, spare: (t) => `${t} Luft`, cut: (t) => `${t} kürzen`, slot: 'Bühne: Dein Slot endet um', slotWhy: 'Deine Ansicht (P) zeigt dann, wie viel Luft du hast.', guide: 'Leitfaden', extra: 'Vertiefung' },
-  en: { lead: 'Spec-driven agentic coding with semantic anchors, as a film and as a stage. The film runs with the voice of Ralf ex Machina. On stage, every scene waits for your click.', film: (m) => `Watch the film, ${m} minutes`, long: (m) => `Stage long version, ${m} minutes`, short: (m) => `Stage short version, ${m} minutes`, load: 'Loading the film …', other: 'Deutsch', take: 'To take home', src: 'Sources', home: 'More films', turn: 'Turn your phone: this talk is made for the big screen.', next: 'Next', keys: '→ next · ← back · N notes · P window for you · O overview · U show your pace · E end of your slot, then 1445 · V the machine speaks the scene · T sound · B black · F full screen · L language · Esc start page', over: 'The end. Time for questions.', late: 'behind the plan', end: 'End', since: 'since your first click', left: (t, e) => `${t} left until ${e}`, gone: (t, e) => `${t} past ${e}`, spare: (t) => `${t} to spare`, cut: (t) => `cut ${t}`, slot: 'Stage: your slot ends at', slotWhy: 'Your window (P) then shows how much time you have to spare.', guide: 'Speaker’s guide', extra: 'Deep dive' },
+  de: { lead: 'Spec-Driven Agentic Coding mit semantischen Ankern, als Film und als Bühne. Der Film läuft mit der Stimme von Ralf ex Machina. Auf der Bühne wartet jede Szene auf deinen Klick, und die Stimme redet dazwischen.', film: (m) => `Film ansehen, ${m} Minuten`, long: (m) => `Bühne Langversion, ${m} Minuten`, short: (m) => `Bühne Kurzversion, ${m} Minuten`, load: 'Der Film lädt …', other: 'English', take: 'Zum Mitnehmen', src: 'Quellen', home: 'Weitere Filme', turn: 'Quer halten: Der Vortrag ist für die Leinwand gemacht.', next: 'Als Nächstes', keys: '→ weiter · ← zurück · N Notizen · P Fenster für dich · O Übersicht · U Tempo zeigen · E Ende deines Slots, dann 1445 · V die Maschine spricht die Szene · T Dialog und Geräusche an und aus · C Untertitel der Maschine · B schwarz · F Vollbild · L Sprache · Esc Startseite', over: 'Ende. Zeit für Fragen.', late: 'hinter dem Plan', mute: 'ohne Dialog und Geräusche (T)', end: 'Ende', since: 'seit dem ersten Klick', left: (t, e) => `noch ${t} bis ${e}`, gone: (t, e) => `${t} über ${e}`, spare: (t) => `${t} Luft`, cut: (t) => `${t} kürzen`, slot: 'Bühne: Dein Slot endet um', slotWhy: 'Deine Ansicht (P) zeigt dann, wie viel Luft du hast.', guide: 'Leitfaden', extra: 'Vertiefung' },
+  en: { lead: 'Spec-driven agentic coding with semantic anchors, as a film and as a stage. The film runs with the voice of Ralf ex Machina. On stage, every scene waits for your click, and the voice talks back.', film: (m) => `Watch the film, ${m} minutes`, long: (m) => `Stage long version, ${m} minutes`, short: (m) => `Stage short version, ${m} minutes`, load: 'Loading the film …', other: 'Deutsch', take: 'To take home', src: 'Sources', home: 'More films', turn: 'Turn your phone: this talk is made for the big screen.', next: 'Next', keys: '→ next · ← back · N notes · P window for you · O overview · U show your pace · E end of your slot, then 1445 · V the machine speaks the scene · T dialogue and sounds on and off · C captions for the machine · B black · F full screen · L language · Esc start page', over: 'The end. Time for questions.', late: 'behind the plan', mute: 'without dialogue and sounds (T)', end: 'End', since: 'since your first click', left: (t, e) => `${t} left until ${e}`, gone: (t, e) => `${t} past ${e}`, spare: (t) => `${t} to spare`, cut: (t) => `cut ${t}`, slot: 'Stage: your slot ends at', slotWhy: 'Your window (P) then shows how much time you have to spare.', guide: 'Speaker’s guide', extra: 'Deep dive' },
 };
 const slot = { get time() { return params.get('end') || sessionStorage.getItem('talk-end') || ''; }, set time(v) { params.delete('end'); sessionStorage.setItem('talk-end', v); } };      // the end of the slot, for this tab only
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
@@ -43,35 +45,49 @@ function drawFilm(t) {
 
 // ------------------------------------------------------------------ the stage
 const live = {
-  set: [], i: 0, k: 0, cues: { 0: 0 }, t0: 0, started: 0, entered: 0, speak: null,
+  set: [], i: 0, done: new Set(), cues: { 0: 0 }, t0: 0, started: 0, entered: 0, speak: null, line: null,
   open(name) { this.name = version(name); this.set = SETS[this.name]; this.i = 0; this.enter(0); this.started = 0; },
   get id() { return this.set[this.i]; },
-  clicks() { const auto = new Set([...(PARSED[this.id]?.[lang].auto || []), ...(EXTRA[this.id]?.auto || [])]); return cuesOf(this.id).filter((c) => !auto.has(c)); },
+  auto(c) { return !!(PARSED[this.id]?.[lang].auto.includes(c) || EXTRA[this.id]?.auto?.includes(c)); },
+  lines(id = this.id) { return LINES.filter((l) => l.scene === id && sound.has(lang, l.id)); },           // what the machine says in a scene, as long as the room can hear it
+  said(id, name) { return this.lines(id).find((l) => l.id === name || l.with === name); },
+  clicks() {                               // the cues that wait for the speaker, and the lines of the machine that have a click of their own
+    const all = cuesOf(this.id), out = all.filter((c) => !this.auto(c)); for (const l of this.lines()) if (l.before) out.splice(out.indexOf(l.before), 0, l.id); else if (l.after) out.splice(out.indexOf(all.slice(0, all.indexOf(l.after) + 1).findLast((c) => !this.auto(c))) + 1, 0, l.id);
+    return out;
+  },
+  get k() { return this.clicks().findLastIndex((c) => this.done.has(c)) + 1; },                              // how many of them are done, even after the sound was switched on or off
   enter(i, end = false) {
-    sound.stop(); this.speak = null; stage.user = {}; this.i = clamp(i, 0, this.set.length - 1); this.t0 = this.entered = wall(); this.cues = { 0: 0 }; this.k = 0;
-    if (end) { this.t0 -= DONE; for (const c of cuesOf(this.id)) this.cues[c] = 1; this.k = this.clicks().length; }
+    if (this.speak) sound.stop(); else this.still(); this.speak = null; stage.user = {}; this.i = clamp(i, 0, this.set.length - 1); this.t0 = this.entered = wall(); this.cues = { 0: 0 }; this.done = new Set(end ? this.clicks() : []);
+    if (end) { this.t0 -= DONE; for (const c of cuesOf(this.id)) this.cues[c] = 1; }
     else { const c = this.clicks(); if (c.length && firstWord(this.id, c[0])) this.fire(); }          // the first cue often belongs to the first word
     tell();
   },
-  fire() {                                 // the next cue, and those that follow on their own
-    const c = this.clicks(), name = c[this.k]; if (!name) return false; const now = wall() - this.t0, all = cuesOf(this.id), marks = TL[lang].scenes.find((s) => s.id === this.id)?.cues || {}; this.cues[name] = now; this.k++;
-    let last = now; for (let j = all.indexOf(name) + 1; j < all.length && !c.includes(all[j]); j++) { last += clamp((marks[all[j]] ?? 0) - (marks[all[j - 1]] ?? 0), 0.7, 1.8); this.cues[all[j]] = last; }
-    sound.pluck(); return true;
+  fire() {                                 // the next line or cue, and the cues that follow on their own
+    const name = this.clicks()[this.k]; if (!name) return false; this.done.add(name); const line = this.said(this.id, name), said = line && TIMING[lang][line.id].marks;
+    if (line) { sound.say(lang, line.id); this.line = { id: line.id, t0: sound.time() }; } if (line?.id === name) return true;
+    const now = wall() - this.t0, all = cuesOf(this.id), marks = TL[lang].scenes.find((s) => s.id === this.id)?.cues || {}; let at = now;
+    for (let j = all.indexOf(name); j < all.length && (all[j] === name || this.auto(all[j])); j++) { if (all[j] !== name) at = said?.[all[j]] === undefined ? at + clamp((marks[all[j]] ?? 0) - (marks[all[j - 1]] ?? 0), 0.7, 1.8) : now + said[all[j]]; this.cues[all[j]] = at; sound.cue(TL[lang], this.id, all[j], at - now); }
+    return true;
   },
-  next() { this.started ||= wall(); if (this.speak) return this.quiet(); if (!this.fire() && this.i < this.set.length - 1) this.enter(this.i + 1); tell(); },
+  still() { if (this.line && TIMING[lang][this.line.id].dur - (sound.time() - this.line.t0) > 0.4) sound.hush(); this.line = null; sound.fade(); },          // a click cuts the machine short, but not off its last syllable
+  next() { this.started ||= wall(); if (!sound.running) sound.resume().then(tell); if (this.speak) return this.quiet(); this.still(); if (!this.fire() && this.i < this.set.length - 1) this.enter(this.i + 1); tell(); },
   back() {
-    if (this.speak) this.quiet(); const c = this.clicks(), low = c.length && firstWord(this.id, c[0]) ? 1 : 0;
-    if (this.k > low) { this.k--; const all = cuesOf(this.id), from = all.indexOf(c[this.k]); for (const x of all.slice(from)) delete this.cues[x]; const now = wall() - this.t0; for (const x of Object.keys(this.cues)) this.cues[x] = Math.min(this.cues[x], now - 60); } else if (this.i > 0) this.enter(this.i - 1, true); tell();
+    if (this.speak) this.quiet(); this.still(); const c = this.clicks(), low = c.length && firstWord(this.id, c[0]) ? 1 : 0, k = this.k;
+    if (k > low) { const x = c[k - 1], all = cuesOf(this.id); this.done.delete(x); if (all.includes(x)) for (const y of all.slice(all.indexOf(x))) delete this.cues[y]; const now = wall() - this.t0; for (const y of Object.keys(this.cues)) this.cues[y] = Math.min(this.cues[y], now - 60); } else if (this.i > 0) this.enter(this.i - 1, true); tell();
   },
-  voice() { const s = TL[lang].scenes.find((x) => x.id === this.id); if (!s || !sound.buf[lang][s.id]) return; if (this.speak) return this.quiet(); stage.user = {}; this.speak = { s, t0: sound.time() }; sound.play(TL[lang], s.start, s.end); },
+  voice() { const s = TL[lang].scenes.find((x) => x.id === this.id); if (!s || !sound.buf[lang][s.id]) return; if (this.speak) return this.quiet(); stage.user = {}; this.line = null; sound.play(TL[lang], s.start, s.end); this.speak = { s, t0: sound.time() }; },
   quiet() { sound.stop(); this.speak = null; this.enter(this.i, true); },
   state(T) {
     if (this.speak) { const { s, t0 } = this.speak, n = sound.time() - t0; if (n > s.end - s.start - 0.05) this.quiet(); else return new State(s.cues, n, T, lang, { user: stage.user, level: sound.level(s.id, n - (s.say - s.start), lang), mode: 'film', left: 99, ...remains(null) }); }
-    return new State(this.cues, wall() - this.t0, T, lang, { user: stage.user, level: 0, mode: 'stage', left: 99, ...remains(null) });
+    const n = this.line ? sound.time() - this.line.t0 : 0; if (this.line && n > TIMING[lang][this.line.id].dur) this.line = null;
+    return new State(this.cues, wall() - this.t0, T, lang, { user: stage.user, level: this.line ? sound.level(this.line.id, n, lang) : 0, speaks: !!this.line, mode: 'stage', left: 99, ...remains(null) });
   },
 };
 const firstWord = (id, c) => (PARSED[id] ? PARSED[id][lang].marks[c] === 0 : false);
-function drawLive() { const T = wall(), prev = live.set[live.i - 1]; stage.render(live.id, live.state(T), prev, prev && endState(prev, T)); }
+function drawLive() {
+  const T = wall(), prev = live.set[live.i - 1]; stage.render(live.id, live.state(T), prev, prev && endState(prev, T)); const n = live.line && subsOn ? sound.time() - live.line.t0 : -1;
+  const sub = n < 0 ? '' : TIMING[lang][live.line.id].subs.find((x) => n >= x.t0 - 0.05 && n <= x.t1 + 0.35)?.text || ''; if ($('subs').textContent !== sub) $('subs').textContent = sub;
+}
 
 // ------------------------------------------------------------------ interface
 const SITE = window.__base || '';                                                  // the one-file version links to the published pages
@@ -84,11 +100,11 @@ function boot() {
 async function go(what) {
   if (what === 'lang') return switchLang();
   $('boot').classList.add('hidden'); stage.cover = false; stage.resize(); if (what === 'film') { mode = 'film'; await sound.resume(); $('bar').classList.remove('hidden'); film.t = 0; film.play(); poke(); return; }
-  mode = 'stage'; sound.resume(); sound.quietStage = true; $('count').classList.remove('hidden'); live.open(what); document.documentElement.requestFullscreen?.().catch(() => {});
+  mode = 'stage'; sound.resume().then(tell); $('count').classList.remove('hidden'); live.open(what); document.documentElement.requestFullscreen?.().catch(() => {});
 }
-function home() { film.pause(); sound.stop(); live.speak = null; mode = 'boot'; for (const x of ['bar', 'count', 'notes', 'over', 'black']) $(x).classList.add('hidden'); $('subs').textContent = ''; $('boot').classList.remove('hidden'); stage.cover = true; stage.resize(); boot(); }
+function home() { film.pause(); sound.stop(); live.speak = live.line = null; mode = 'boot'; for (const x of ['bar', 'count', 'notes', 'over', 'black']) $(x).classList.add('hidden'); $('subs').textContent = ''; $('boot').classList.remove('hidden'); stage.cover = true; stage.resize(); boot(); }
 async function switchLang() {
-  const was = film.playing, t = film.now(); film.pause(); const from = TL[lang]; lang = lang === 'de' ? 'en' : 'de'; film.t = translate(t, from, TL[lang]); stage.setLang(lang); if (mode === 'boot') boot(); marks(); ui(); if (mode === 'stage') tell(); await sound.load(TL[lang], lang).catch(() => {}); if (mode === 'boot') boot(); if (was) film.play();
+  const was = film.playing, t = film.now(); film.pause(); live.still(); const from = TL[lang]; lang = lang === 'de' ? 'en' : 'de'; film.t = translate(t, from, TL[lang]); stage.setLang(lang); if (mode === 'boot') boot(); marks(); ui(); if (mode === 'stage') tell(); await sound.load(TL[lang], lang).catch(() => {}); if (mode === 'boot') boot(); else if (mode === 'stage') tell(); if (was) film.play();
 }
 function ui() { $('play').textContent = film.playing ? '❚❚' : '▶'; $('play').setAttribute('aria-label', film.playing ? 'Pause' : 'Play'); $('lang').textContent = lang === 'de' ? 'EN' : 'DE'; $('cc').classList.toggle('off', !subsOn); $('mute').classList.toggle('off', sound.muted); $('band').classList.toggle('off', !sound.withBand); for (const [id, de, en] of [['mute', 'Ton (M)', 'Sound (M)'], ['band', 'Musik und Geräusche (T)', 'Music and sounds (T)']]) { $(id).title = lang === 'de' ? de : en; $(id).setAttribute('aria-label', $(id).title); } }
 function marks() { const tl = TL[lang]; $('marks').innerHTML = tl.chapters.slice(1).map((c) => `<i style="left:${(c.t / tl.duration) * 100}%"></i>`).join(''); }
@@ -98,9 +114,10 @@ function tell() {                          // notes for the speaker, on the page
   const u = UI[lang], id = live.id, c = live.clicks(), n = NOTES[id]?.[lang] || { say: [] }, p = PARSED[id]?.[lang]; $('nr').textContent = `${live.i + 1}/${live.set.length}`;
   const seg = (name) => { if (!p || !name) return EXTRA[id]?.say?.[lang]?.[name] || name || ''; const a = p.marks[name], rest = Object.values(p.marks).filter((x) => x > a); return plain(p.spoken.slice(a, rest.length ? Math.min(...rest) : undefined)).trim(); };
   let min = 0; for (let i = 0; i < live.i; i++) min += NOTES[live.set[i]]?.min?.[live.name] ?? 1.5; const here = NOTES[id]?.min?.[live.name] ?? 1.5;
-  const after = live.set[live.i + 1], more = live.k < c.length, nextLine = more ? `${u.next}: ${seg(c[live.k])}` : after ? `${LABELS[lang].next}: ${n.next?.[after] || ''} → ${titleOf(after)}` : u.over;      // the bridge appears with the last click of the scene
+  const after = live.set[live.i + 1], k = live.k, name = c[k], B = LABELS[lang], q = (t) => (lang === 'de' ? `„${t}“` : `“${t}”`), first = after && live.said(after, cuesOf(after)[0]), duo = name ? live.said(id, name) : first, answer = k && live.said(id, c[k - 1])?.then[lang];
+  const nextLine = [answer && `${B.me}: ${q(answer)}`, duo && `${B.me}: ${q(duo.you[lang])} ▸ ${B.machine}: ${q(parseTake(duo[lang]).shown)}`, name ? (duo ? '' : `${u.next}: ${seg(name)}`) : after ? (first ? '' : `${B.next}: ${n.next?.[after] || ''} → ${titleOf(after)}`) : u.over].filter(Boolean).join('<br>');      // the bridge appears with the last click of the scene
   const rows = ['eg', 'ask', 'you', 'cut'].map((k) => [k, k === 'cut' ? cutOf(NOTES[id], lang, live.name) : n[k]]).filter(([, t]) => t).map(([k, t]) => `<dt class="${k}">${LABELS[lang][k]}</dt><dd class="${k}">${t}</dd>`).join('');
-  const html = (big) => `<div class="tm top"><i>${live.i + 1}/${live.set.length} · ${lang === 'de' ? 'Plan: Minute' : 'plan: minute'} ${min.toLocaleString(lang)}–${(min + here).toLocaleString(lang)}</i><span data-clock></span></div><b>${titleOf(id)}</b><p class="nx">${nextLine}</p><ul>${n.say.map((x) => `<li>${x}</li>`).join('')}</ul><dl>${rows}</dl>${big ? `<p class="tm">${u.keys}</p>` : ''}`;
+  const html = (big) => `<div class="tm top"><i>${live.i + 1}/${live.set.length} · ${lang === 'de' ? 'Plan: Minute' : 'plan: minute'} ${min.toLocaleString(lang)}–${(min + here).toLocaleString(lang)}${sound.onStage ? '' : ` · ${u.mute}`}</i><span data-clock></span></div><b>${titleOf(id)}</b><p class="nx">${nextLine}</p><ul>${n.say.map((x) => `<li>${x}</li>`).join('')}</ul><dl>${rows}</dl>${big ? `<p class="tm">${u.keys}</p>` : ''}`;
   $('notes').innerHTML = html(false); if (pop && !pop.closed) pop.document.body.innerHTML = html(true);
 }
 function clockNow() {                      // where the talk stands: against the end of the slot, or without one against the plan since the first click
@@ -140,7 +157,7 @@ function keys(e) {
   }
   if (entry.text !== null && !['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp'].includes(c)) return typeEnd(e);
   if (['ArrowRight', 'PageDown', 'Space', 'Enter', 'ArrowDown'].includes(c)) { if (!$('over').classList.contains('hidden') && (c === 'Enter' || c === 'Space')) return; e.preventDefault(); live.next(); } else if (['ArrowLeft', 'PageUp', 'Backspace', 'ArrowUp'].includes(c)) { e.preventDefault(); live.back(); }
-  else if (c === 'KeyN') $('notes').classList.toggle('hidden'); else if (c === 'KeyP') presenter(); else if (c === 'KeyO') overview(); else if (c === 'KeyU') $('tempo').classList.toggle('hidden'); else if (c === 'KeyE') { entry.text = ''; entry.bad = false; } else if (c === 'KeyB' || c === 'Period') $('black').classList.toggle('hidden'); else if (c === 'KeyV') live.voice(); else if (c === 'KeyT') sound.quietStage = !sound.quietStage; else if (c === 'Home') live.enter(0); else if (c === 'End') live.enter(live.set.length - 1); else if (c === 'Escape' && !document.fullscreenElement) home();
+  else if (c === 'KeyN') $('notes').classList.toggle('hidden'); else if (c === 'KeyP') presenter(); else if (c === 'KeyO') overview(); else if (c === 'KeyU') $('tempo').classList.toggle('hidden'); else if (c === 'KeyE') { entry.text = ''; entry.bad = false; } else if (c === 'KeyB' || c === 'Period') $('black').classList.toggle('hidden'); else if (c === 'KeyV') live.voice(); else if (c === 'KeyT') { live.still(); sound.onStage = !sound.onStage; tell(); } else if (c === 'KeyC') cc(); else if (c === 'Home') live.enter(0); else if (c === 'End') live.enter(live.set.length - 1); else if (c === 'Escape' && !document.fullscreenElement) home();
 }
 window.addEventListener('keydown', keys);
 const cc = () => { subsOn = !subsOn; ui(); }, mute = () => { sound.setMuted(!sound.muted); ui(); }, band = () => { sound.setBand(!sound.withBand); ui(); };
@@ -165,6 +182,6 @@ function tick() {
 await Promise.all(['400 20px Next', '600 20px Next', '800 20px Next', '400 20px Mono', '700 20px Mono'].map((f) => document.fonts.load(f)));
 marks(); ui(); if (mode === 'boot') { stage.cover = true; stage.resize(); } boot();
 window.__talk = { film, live, stage, sound, TL, drawFilm, get lang() { return lang; }, go, switchLang, scene: (id, cue, plus = 0) => { const s = TL[lang].scenes.find((x) => x.id === id); return cue === 'end' ? s.end - 0.05 : s.start + (s.cues[cue || 0] ?? 0) + plus; }, still(t) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); drawFilm(t); }, stillStage(id, k, plus = 6) { mode = 'still'; if (stage.cover) { stage.cover = false; stage.resize(); } $('boot').classList.add('hidden'); live.set = [id]; live.name = 'long'; live.i = 0; live.enter(0); for (let i = live.k; i < k; i++) live.fire(); live.t0 -= plus; for (const c of Object.keys(live.cues)) live.cues[c] = Math.min(live.cues[c], 0.001); drawLive(); } };
-if (params.has('stage')) { mode = 'stage'; stage.cover = false; stage.resize(); sound.quietStage = true; $('boot').classList.add('hidden'); $('count').classList.remove('hidden'); live.open(params.get('stage')); const i = live.set.indexOf(params.get('scene')); if (i > 0) live.enter(i); }
+if (params.has('stage')) { mode = 'stage'; stage.cover = false; stage.resize(); $('boot').classList.add('hidden'); $('count').classList.remove('hidden'); live.open(params.get('stage')); const i = live.set.indexOf(params.get('scene')); if (i > 0) live.enter(i); }
 if (!STILL) requestAnimationFrame(tick); if (params.has('t')) window.__talk.still(Number(params.get('t'))); window.__ready = true;
-if (!STILL) sound.load(TL[lang], lang).then(() => { if (mode === 'boot') boot(); }).catch((e) => { console.warn('no narration', e); sound.ready = true; if (mode === 'boot') boot(); });
+if (!STILL) sound.load(TL[lang], lang).then(() => { if (mode === 'boot') boot(); else if (mode === 'stage') tell(); }).catch((e) => { console.warn('no narration', e); sound.ready = true; if (mode === 'boot') boot(); });

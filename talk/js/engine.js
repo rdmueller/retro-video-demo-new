@@ -93,6 +93,7 @@ export class Stage {
     const A = this.thread(cur, st), g = this.g, k = this.k * this.dpr, { ex, ey } = this; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.cord.width, this.cord.height); g.setTransform(k, 0, 0, k, ex * k, ey * k);
     let P = A.P, w = A.w, a = A.a; const move = cur.def.settle ?? 1.15;
     if (prev && now < move) { const B = this.thread(prev, prevSt), q = ease(now / move); P = mix(B.P, P, q); w = lerp(B.w, w, q); a = lerp(B.a, a, q); }
+    if (st.speaks && !cur.def.voice) P = P.map(([x, y], i) => { return [x, y + 22 * st.level * Math.sin((Math.PI * i) / (P.length - 1)) * Math.sin(x * 0.044 + st.T * 9) * Math.cos(x * 0.0137 - st.T * 5.3)]; });      // the machine speaks: the thread is its voice
     const col = d > 0.5 ? THEMES.deep : THEMES.day; const halo = cur.def.halo && now > 0.4 ? `rgb(${water(d)})` : null; drawCord(g, runOn(P, ex, ey), { w, color: col.thread, shade: col.shade, alpha: a, halo, ex, ey }); this.last = P;
     for (const e of A.more || []) drawCord(g, runOn(resample(e.pts, 120), ex, ey), { ex, ey, w: e.w ?? 6, color: col.thread, shade: col.shade, alpha: (e.a ?? 1) * (prev ? ease(now / move) : 1), halo });
     this.cord.style.zIndex = cur.def.over ? 4 : 1;
