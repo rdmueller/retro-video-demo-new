@@ -39,9 +39,9 @@ scene('open', { theme: 'day',
 scene('who', { theme: 'day',
   html: (L) => { const de = L === 'de'; return `
     <div data-k="me" style="${at(90, 620, 700)}"><b class="x" style="font-size:58px;letter-spacing:-.02em">Ralf ex Machina</b><br><span class="dim" style="font-size:28px">${de ? 'eine geklonte Stimme' : 'a cloned voice'}</span></div>
-    <div data-k="him" style="${at(880, 620, 640)}"><b class="x" style="font-size:58px;letter-spacing:-.02em">Ralf D. Müller</b><br><span class="dim" style="font-size:28px">${de ? 'arc42, docToolchain, Semantic Anchors' : 'arc42, docToolchain, Semantic Anchors'}</span></div>
+    <div data-k="him" style="${at(880, 620, 640)}"><b class="x" style="font-size:58px;letter-spacing:-.02em">Ralf D. Müller</b><br><span class="dim" style="font-size:28px">arc42, docToolchain, Semantic Anchors</span><br><b data-k="fun" class="b red" style="font-size:28px">${de ? 'beantwortet die Fragen' : 'answers the questions'}</b></div>
     <div data-k="rule" style="${at(90, 210, 1250)}font-size:44px;line-height:1.25">${de ? '„Sag nie, ein Sprachmodell kann X nicht.<br>In zwei Wochen kann es das.“' : '“Don’t say an LLM can’t do X.<br>Chances are it will in two weeks.”'}</div>`; },
-  frame(s, r) { show(r.me, s.p('wave', 0.4)); show(r.him, s.p('real', 0.4)); show(r.rule, s.p('rule', 0.4)); },
+  frame(s, r) { show(r.me, s.p('wave', 0.4)); show(r.him, s.p('real', 0.4)); show(r.fun, s.p('fun', 0.4)); show(r.rule, s.p('rule', 0.4)); },
   thread(s) {                              // the loudness of the voice you are hearing
     const P = [], amp = s.mode === 'film' ? s.level : 0.25 + 0.2 * Math.sin(s.T * 1.7) * Math.sin(s.T * 0.61);
     for (let i = 0; i <= 190; i++) { const u = i / 190, x = -40 + u * 1680, w = Math.exp(-(((u - 0.5) / 0.3) ** 2)); P.push([x, 510 + w * amp * 96 * Math.sin(u * 74 + s.T * 9) * Math.cos(u * 23 - s.T * 5.3)]); }
