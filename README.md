@@ -185,7 +185,7 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 One page, two ways to use it:
 
 - **Film.** Fourteen minutes in German or English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
-- **Stage.** The same scenes, but each one waits for a click and the speaker talks. In nineteen places the machine talks back (eighteen in the short version). The long version (`?stage=long`, for JavaLand) has 29 scenes and a plan of 80 minutes for a slot of 100, the short one (`?stage=short`, for JCON) has 23 and a plan of 40 for a slot of 45. `&lang=en` starts in English. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed; a quarter of them is there to breathe. Where a title would give the answer away, it asks first.
+- **Stage.** The same scenes, but each one waits for a click and the speaker talks. In twenty places the machine talks back (nineteen in the short version). The long version (`?stage=long`, for JavaLand) has 30 scenes and a plan of 80 minutes for a slot of 100, the short one (`?stage=short`, for JCON) has 24 and a plan of 40 for a slot of 45. `&lang=en` starts in English. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed; a quarter of them is there to breathe. Where a title would give the answer away, it asks first.
 
 **A dialogue on stage.** Ralf ex Machina interrupts the false ending, reads out the questions of the real interview, claims three times to be done, and in the end knows what the clock is for. The speaker says a sentence and clicks, the machine answers; a click while it is talking cuts it short. Pictures that move have their sounds, there is no music. `T` switches all of it off, and the clicks for the machine disappear with it. The lines are in `talk/js/dialog.js`.
 
@@ -205,6 +205,8 @@ The slide has a small sign for you next to its number: a dot means keep going, f
 | `B` / `F` / `L` | Black / fullscreen / language |
 
 **The live demo** is one field in the long version. Type a term from the audience and press `Enter`: [claude.ai](https://claude.ai) opens with the question filled in. Send it, tap the sound wave symbol, and Claude tells the room. Without a network, `Enter` shows 18 recorded runs per term instead. `Esc` leaves the field, so that the keys above work again.
+
+**The crash demo** is a small Java program, `crash-demo.jar`, linked from the guide and from *To take home*. It runs two clocks that the same model wrote, one without a spec and one with it, each in a process of its own. The space bar starts both, kills them (`kill -9`) and launches them again: one is back at 45:00, the other goes on. The slide plays a recorded run, in case Java fails on stage. `sh talk/crash/build.sh` builds the file, the deployment does the same.
 
 **The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The plan has time for some of the questions and stories, the others are marked as spares. The stage shows the guide with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
 
@@ -238,6 +240,8 @@ talk/js/score.js            music and sounds of the film
 talk/js/sound.js            plays narration, score, and on stage the lines and sounds of a click
 talk/js/data.js             the measurement behind the strips and dots
 talk/js/stage-clock.js      the clock on the slides, checked against the examples in the specification
+talk/js/crash-log.js        a recorded run of the crash demo, played by the slide
+talk/crash/                 the crash demo: two answers of the measurement, unchanged, and the window around them
 talk/js/bundle.js           packs the talk into one file, in the browser and in Node
 ```
 

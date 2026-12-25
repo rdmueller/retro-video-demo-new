@@ -6,6 +6,7 @@ export const EXTRA = {
   large: { cues: ['big', 'plus', 'm'], say: { de: { big: 'Bausteinsicht: acht Use Cases, zwölf ADRs, 34.000 Zeilen Go', plus: 'Was im Großen dazukommt', m: 'Dieselben Schritte, nur mehr davon' }, en: { big: 'Bausteinsicht: eight use cases, twelve ADRs, 34,000 lines of Go', plus: 'What is added on a larger scale', m: 'The same steps, only more of them' } } },
   own: { cues: ['b', 'c', 'd'], say: { de: { b: 'Einmal fragen ist eine Anekdote: 18 Läufe je Begriff, zum Vergleich', c: 'Dieselbe Aufgabe mit und ohne den Namen', d: 'Auf den Unterschied kommt es an' }, en: { b: 'Asking once is an anecdote: 18 runs per term, to compare', c: 'The same task with and without the name', d: 'The difference is what counts' } } },
   replay: { cues: ['go'], say: { de: { go: 'Aufzeichnung abspielen, zehnfach' }, en: { go: 'play the recording, ten times as fast' } } },
+  crash: { cues: ['go', 'up'], say: { de: { go: 'Aufzeichnung: beide laufen, nach acht Sekunden kill -9', up: 'Beide starten neu: links 45:00, rechts zählt weiter' }, en: { go: 'Recording: both are running, kill -9 after eight seconds', up: 'Both are launched again: 45:00 on the left, the right one goes on' } } },
   legacy: { cues: ['five', 'yes', 'no', 'n'], say: { de: { five: 'Die fünf Wurzelfragen', yes: 'Was im Code steht, mit Beleg', no: 'Was nicht im Code steht, mit der Rolle, die es wissen kann', n: 'Ein Experiment mit Bausteinsicht, damals 13.000 Zeilen Go: elf Fragen reichten' }, en: { five: 'The five root questions', yes: 'What is in the code, with evidence', no: 'What is not in the code, with the role that may know', n: 'An experiment with Bausteinsicht, then 13,000 lines of Go: eleven questions were enough' } } },
   radius: { cues: ['in', 'ex', 'sm'], say: { de: { in: 'Innerhalb: Schleife laufen lassen', ex: 'Außerhalb: anhalten. Griff ziehen und zeigen', sm: 'Kleine Schritte, viel Freiheit' }, en: { in: 'Inside: let the loop run', ex: 'Outside: stop. Drag the handle to show it', sm: 'Small steps, a lot of freedom' } } },
   when: { cues: ['bug', 'feat', 'sys', 'ui'], say: { de: { bug: 'Bugfix', feat: 'Feature', sys: 'System', ui: 'Sonderfall Oberfläche' }, en: { bug: 'Bug fix', feat: 'Feature', sys: 'System', ui: 'User interfaces are special' } } },
@@ -28,7 +29,7 @@ export function wordsOf(p, id, lang, name) {
 }
 
 const film = SCRIPT.map((s) => s.id), after = (list, id, ...more) => { const i = list.indexOf(id); return [...list.slice(0, i + 1), ...more, ...list.slice(i + 1)]; };
-let j = after(film, 'crit', 'own'); j = after(j, 'again', 'legacy'); j = after(j, 'run', 'replay', 'when', 'map', 'large'); j = after(j, 'found', 'radius');   // each next to the scene that raises its question; nothing stands between the climax (wrong) and its answer (purpose)
-export const SETS = { film, long: j, short: after(film, 'run', 'replay') };
+let j = after(film, 'crit', 'own'); j = after(j, 'adr', 'crash'); j = after(j, 'again', 'legacy'); j = after(j, 'run', 'replay', 'when', 'map', 'large'); j = after(j, 'found', 'radius');   // each next to the scene that raises its question; nothing stands between the climax (wrong) and its answer (purpose)
+export const SETS = { film, long: j, short: after(after(film, 'adr', 'crash'), 'run', 'replay') };
 export const SLOT = { long: 100, short: 45 };           // minutes on stage; what the plan leaves is for questions
 export const version = (name) => ({ javaland: 'long', jcon: 'short' }[name] || (SETS[name] ? name : 'long'));   // the first links carried the names of the conferences

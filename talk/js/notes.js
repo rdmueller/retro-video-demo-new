@@ -52,7 +52,7 @@ export const NOTES = {
     next: { case: 'Old names, thick books. All very well.' },
     cut: 'Tell two of the years instead of five.',
   }),
-  case: n(3, 2.5, {
+  case: n(2.5, 2, {
     say: ['Den Auftrag laut vorlesen, Satz für Satz. Die Uhr spielt ihn vor.', 'So eine Uhr läuft gerade: das Zeichen unten rechts auf deinen Folien ist ihre kleine Schwester.', 'Bei „Was soll da schon schiefgehen?“ Pause. Im Saal sitzen Leute, denen dazu sofort etwas einfällt.'],
     eg: 'Eine Uhr, eine Dauer, drei Farben. Kleiner wird ein Feature kaum. Genau deshalb fällt auf, was alles fehlt.',
     ask: 'Was fehlt in diesem Auftrag? Antworten nur sammeln, nicht auflösen. Achte auf drei: Absturz, versehentlicher Tastendruck, verspäteter Start. Sie kommen wieder.',
@@ -127,7 +127,7 @@ export const NOTES = {
     next: { limit: 'Now you know what a good name is.' },
     cut: 'One term instead of two, no work in pairs. Saves three minutes.',
   }),
-  limit: n(1.5, 1.5, {
+  limit: n(1.5, 1, {
     say: ['Die Frage ernst stellen, bei „Koch Kaffee“ warten. Erst dann klicken.', 'Wichtigster Gegenbefund. Nicht verstecken.', 'Die Uhren sortieren sich: Sechs fangen von vorn an, in zweien laufen danach zwei Countdowns, eine hat gar keinen Start. Vier der neun Antworten sprachen den Punkt wenigstens an.'],
     eg: 'Die London School fragt: Wer redet mit wem? Nach dem versehentlichen Tastendruck fragt sie nicht.',
     ask: 'Wer hat auf der Bühne schon einmal die falsche Taste erwischt?',
@@ -187,20 +187,35 @@ export const NOTES = {
     next: { adr: 'That settles the what. One thing is open: stopwatch or wall clock?' },
     cut: 'Show only rule eleven.',
   }),
-  adr: n(2, 1.5, {
+  adr: n(2, 1, {
     say: ['Das Minus nicht wegdiskutieren. Eine Matrix ohne Minus ist geschönt.', 'Das Modell hat es selbst hineingeschrieben. Entschieden hat der Mensch.', 'Die dritte Möglichkeit steht links: beim Start auf die Uhr schauen, dann Sekunden zählen. Sie geht falsch, sobald der Rechner schläft.'],
     eg: 'Zeitumstellung und Zeitzonen stören unsere Uhr nicht: Sie rechnet mit Zeitpunkten, nicht mit der Anzeige an der Wand. Nur wenn der Rechner seine Uhr korrigiert, springt sie.',
     ask: 'Wer hat eine Entscheidung im Projekt, deren Nachteil nirgends steht?',
     you: 'Welches Minus hast du einmal wegdiskutiert und später bezahlt?',
-    next: { again: 'Genug Papier. Hat es etwas gebracht?' },
+    next: { crash: 'Genug Papier. Hat es etwas gebracht?' },
     cut: 'Die Matrix nicht erklären, gleich zum Minus.',
   }, {
     say: ['Do not argue the minus away. A matrix without a minus is dressed up.', 'The model wrote it down itself. The human decided.', 'The third option is on the left: look at the clock once, then count seconds. It goes wrong as soon as the computer sleeps.'],
     eg: 'Daylight saving and time zones do not bother our clock: it computes with instants, not with what the wall shows. It only jumps if the computer corrects its time.',
     ask: 'Who has a decision in the project whose downside is written down nowhere?',
     you: 'Which minus did you once argue away and pay for later?',
-    next: { again: 'Enough paper. Was it worth it?' },
+    next: { crash: 'Enough paper. Was it worth it?' },
     cut: 'Do not explain the matrix, go straight to the minus.',
+  }),
+  crash: n(2.5, 2, {
+    say: ['LIVE: Wechsle zur Absturz-Demo, die du vor dem Vortrag geöffnet hast. Leertaste: Uhren starten. Ein paar Sekunden zählen lassen.', 'Leertaste: abschießen. Beide Fenster werden schwarz. Jetzt die Frage an den Saal.', 'Leertaste: neu starten. Links 45:00, rechts zählt weiter, auch die Sekunden, in denen sie tot war.', 'Zurück zur Folie, zweimal klicken: Sie springt zum selben Ergebnis. Kein Java? Dann zeigt sie den ganzen Ablauf als Aufzeichnung.'],
+    eg: 'Auf der Platte liegt eine einzige Zeile: der Zeitpunkt, zu dem der Vortrag begann. Mehr braucht die rechte Uhr nicht.',
+    ask: 'Was zeigt die linke Uhr gleich, was die rechte?',
+    you: 'Was ist dir auf der Bühne schon abgestürzt?',
+    next: { again: 'Ein Paar ist noch kein Beweis. Also alle neun.' },
+    cut: 'Nicht live, nur die Folie: zwei Klicks. Spart eine Minute.',
+  }, {
+    say: ['LIVE: switch to the crash demo, which you opened before the talk. Space: start the clocks. Let them count for a few seconds.', 'Space: kill them. Both screens go black. Now ask the room.', 'Space: launch them again. 45:00 on the left, the right one goes on and has counted the seconds in which it was dead.', 'Back to the slide, click twice: it jumps to the same result. No Java? Then it plays the whole run as a recording.'],
+    eg: 'There is a single line on the disk: the moment the talk began. The clock on the right needs nothing more.',
+    ask: 'What will the clock on the left show, and the one on the right?',
+    you: 'What has crashed on you on stage?',
+    next: { again: 'One pair is no proof yet. So let us take all nine.' },
+    cut: 'Not live, only the slide: two clicks. Saves a minute.',
   }),
   again: n(1.5, 1, {
     say: ['Dieselbe Messung, nur mit der Spec im Prompt. Neun von neun, zweimal. Vorher half auch die Wanduhr nicht: Keine Uhr hatte sich den Start gemerkt.', 'Der letzte Satz ist die Definition, auf die der Saal seit der ersten Minute wartet. Stehen lassen.', 'Fragt jemand, ob zwei Sätze im Prompt nicht gereicht hätten: Doch, wenn man sie kennt. Das Interview findet sie.', 'Fragt jemand nach den Tests: Der erste kam mit der Spec in acht von neun Läufen vor dem Code.'],
@@ -230,7 +245,7 @@ export const NOTES = {
     next: { run: 'Questions answered, rules written down. Now we may build.' },
     cut: 'Leave out the study. Keep the rule of thumb.',
   }),
-  run: n(2.5, 1.5, {
+  run: n(2, 1.5, {
     say: ['Keine Live-Demo nötig: Die nächste Szene zeigt den echten Lauf.', 'Rot zeigen, bevor es grün wird.', 'Die Zahlen auf den Kacheln sind Regelnummern. 3+ heißt: Regel 3, 5, 6 und 7 in einem Test.', 'Den Faden von links nach rechts lesen: Test, Regel, Frage, Absicht.'],
     eg: 'Die fünf grünen prüfen zum Beispiel: Wer R nur kurz antippt, setzt nichts zurück. Solche Tests beweisen erst etwas, wenn der Rest da ist.',
     ask: 'Wer hat schon einmal einen Test gefunden, der nie rot war?',
@@ -269,7 +284,7 @@ export const NOTES = {
     you: 'Which of these steps pays off most for you?',
     next: { large: 'A nice map. Has anybody ever walked it?' },
   }, true),
-  large: n(2, 1, {
+  large: n(1.5, 1, {
     say: ['Bausteinsicht kennt der Saal vom alten Code. Hast du die Szene übersprungen: Architektur als Text, draw.io zeichnet sie.', 'Die Zahlen sind vom Dezember 2026, gezählt im öffentlichen Repository. Vor dem Vortrag auffrischen.', 'Wer es sehen will: PRD, Use Cases, ADRs und Reviews liegen alle offen unter src/docs.'],
     eg: 'Elf der zwölf ADRs haben eine Pugh-Matrix. Die Reviews sind auch dort eigene Dokumente, mit Datum.',
     ask: 'Wer von euch hat mehr Zeilen Tests als Zeilen Code?',
@@ -342,7 +357,7 @@ export const NOTES = {
     next: { radius: 'The machine fixed almost all of it by itself. How do you notice that it no longer can?', wrong: 'Fixed or answered. Does that catch everything?' },
     cut: 'Mention only the three numbers and the word “answered”.',
   }),
-  wrong: n(4, 2.5, {
+  wrong: n(4, 2, {
     say: ['Höhepunkt. Langsam. Nach „auch nie gesagt“ eine Pause aushalten.', 'Beim Grün der Uhr nichts erklären. Erst die Tür zeigen, dann warten.', 'Die Maschine hat recht: Das Modell hatte die Lösung angeboten, wir haben sie abgelehnt.', 'Satz: Aufgaben kannst du abgeben. Das Warum nicht. („Purpose vs. Task“ ist von Avraham Poupko.)'],
     eg: 'Ariane 5, 1996: Ein Stück Software kam von der Ariane 4, samt einer Anforderung, die es bei der neuen Rakete nicht mehr gab. Rund 40 Sekunden nach Beginn der Startsequenz brach sie auseinander.',
     ask: 'Wer hätte das bei euch bemerkt?',
@@ -357,7 +372,7 @@ export const NOTES = {
     next: { purpose: 'And if we simply tell it?' },
     cut: 'Leave out Ariane. Never the last line.',
   }),
-  radius: n(2, 1, {
+  radius: n(1.5, 1, {
     say: ['Griff ziehen: innen findet die Schleife heim, außen nicht.', 'Zeichen für außen: Der Agent repariert die Reparatur.'],
     eg: 'Beides steht in unseren Reviews. Den Finger auf der Reset-Taste konnte das Modell selbst abfangen. Bei einem Befund zum zweiten Bildschirm hielt es an und fragte: Welcher ist der externe, wenn der Laptop gar nicht der Hauptbildschirm ist?',
     ask: 'Woran merkt ihr, dass ihr eingreifen müsst?',
@@ -370,7 +385,7 @@ export const NOTES = {
     you: 'When did you watch an agent for too long?',
     next: { wrong: 'Loop, review, human. Does that catch everything?' },
   }, true),
-  legacy: n(2, 1, {
+  legacy: n(1.5, 1, {
     say: ['Socratic Code Theory Recovery, nach Peter Naur: Programmieren als Theoriebildung (1985).', 'Bausteinsicht in einem Satz: Architektur als Text, draw.io zeichnet sie, und beide bleiben synchron. Beim Experiment hatte es 13.000 Zeilen, heute sind es 34.000.', 'Offene Fragen gehen an Rollen, nicht an „das Team“.', 'Das Warum steht nicht im Code. Nur sagen, nicht ausführen: Beim Höhepunkt kommt es wieder.'],
     eg: 'Im Code unserer Uhr steht, dass sie bei fünf Minuten gelb wird. Warum bei fünf und nicht bei zehn, steht dort nicht.',
     ask: 'Wer von denen, die euren ältesten Code geschrieben haben, ist noch da?',
@@ -425,8 +440,8 @@ export const NOTES = {
 };
 // What the plan has time for. The rest of the questions and stories are spares.
 export const PLANNED = {
-  long: { eg: Object.keys(NOTES), ask: ['sea', 'case', 'ab', 'crit', 'own', 'source', 'ask', 'again', 'when', 'chan', 'layers', 'purpose'], you: ['open', 'who', 'crit', 'file', 'shannon', 'layers', 'wrong'] },
-  short: { eg: ['ab', 'close'], ask: ['case', 'ab', 'source', 'ask', 'again'], you: ['open'] },
+  long: { eg: Object.keys(NOTES), ask: ['sea', 'case', 'ab', 'crit', 'own', 'source', 'ask', 'crash', 'again', 'when', 'chan', 'layers', 'purpose'], you: ['open', 'who', 'crit', 'file', 'shannon', 'layers', 'wrong'] },
+  short: { eg: ['ab', 'close'], ask: ['case', 'ab', 'source', 'ask', 'crash'], you: ['open'] },
 };
 // what the speaker reads besides the points: label and text, in the order of the talk
 export const LABELS = { de: { me: 'Du', machine: 'Maschine', duo: 'Dialog', now: 'Zum Einstieg', eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', idea: 'Idee für ein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot', spare: 'Nur mit Luft' }, en: { me: 'You', machine: 'Machine', duo: 'Dialogue', now: 'To begin', eg: 'Example', ask: 'Ask the room', you: 'Your story', idea: 'Idea for a story', next: 'Bridge', cut: 'Short of time', spare: 'Only with time to spare' } };

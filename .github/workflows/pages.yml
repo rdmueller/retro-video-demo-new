@@ -23,6 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Build the crash demo of the talk
+        run: sh talk/crash/build.sh
       - name: Collect site files
         run: |
           mkdir -p _site
