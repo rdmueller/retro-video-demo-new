@@ -1,0 +1,20 @@
+= Call for Papers
+
+Try UC-1 with the demo data. The demo tokens are public: never use them for real.
+
+[source,sh]
+----
+cp -r sample-data data    # the server changes these files
+gradle run                # listens on 127.0.0.1:8080
+
+curl -i -X PUT http://127.0.0.1:8080/talks/t1/abstract \
+     -H 'Authorization: Bearer demo-ada-token' \
+     --data-binary 'How we really test.'
+----
+
+To see a late change, set `deadline` in `data/conference.properties` to a past time and restart.
+The mail appears in `outbox/`.
+
+Arguments: `gradle run --args="<data directory> <outbox directory> <port>"`.
+
+Do not edit files in `data/` while the server is running: it does not lock them against other programs.
