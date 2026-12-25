@@ -26,7 +26,7 @@ test('every line is recorded, short, and has a sentence that leads to it', () =>
   }
 });
 
-test('the long version has every line, the short one all but those of the deep dives', () => { for (const l of LINES) { assert.ok(SETS.long.includes(l.scene), l.id); assert.equal(SETS.short.includes(l.scene), !EXTRA[l.scene], l.id); } });
+test('the long version has every line, the short one all but the one on the map', () => { assert.ok(LINES.every((l) => SETS.long.includes(l.scene))); assert.deepEqual(LINES.filter((l) => !SETS.short.includes(l.scene)).map((l) => l.id), ['map-1']); });
 
 test('the sounds of a cue come at once and do not go on under the speaker', () => {
   for (const lang of LANGS) {

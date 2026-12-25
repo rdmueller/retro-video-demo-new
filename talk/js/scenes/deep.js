@@ -1,6 +1,8 @@
 // Deep dives for the stage. They have no narration: the speaker is the narration.
 import { scene, show, at, lerp, ease, clamp, out, esc, handle } from '../engine.js';
 import { line, curve, part } from '../thread.js';
+import { clockHtml } from '../stage-clock.js';
+import { RUN, clockAt } from '../crash-log.js';
 const show2 = (el, f) => { el.style.opacity = f; el.style.visibility = f < 0.004 ? 'hidden' : ''; };
 
 // ------------------------------------------------------------------ the whole workflow
@@ -54,6 +56,23 @@ scene('replay', { theme: 'day', title: { de: 'Der ganze Lauf in dreieinhalb Minu
   html: (L) => `<div style="${at(90, 156, 1420, 608)}background:#0e2a2f;color:#e6f1ef;border-radius:6px;padding:22px 32px" class="mono"><div style="font-size:34px"><span style="color:#ff6a4d">&gt;</span> Implement UC-1.</div><div style="margin-top:8px;font-size:30px;line-height:1.3">${LOG.map(([t, a, b, c]) => `<div data-l="ln" style="display:flex;gap:24px;margin-top:11px"><span style="color:#9abab9;width:94px;text-align:right;flex:none" class="nw">${t.toFixed(0)} s</span><span style="${c === 'bad' ? 'color:#ff8f78;font-weight:700' : c === 'good' ? 'color:#7fdcb8;font-weight:700' : ''}">${a ? `<b style="margin-right:18px">${a}</b>` : ''}${esc(b)}</span></div>`).join('')}</div></div>`,
   frame(s, r) { const t = s.e('go') * PACE; r.ln.forEach((el, i) => show2(el, t > LOG[i][0] ? 1 : 0)); },
   thread(s) { return { pts: [[90, 776], [lerp(91, 1510, clamp((s.e('go') * PACE) / 216)), 776]], w: 10 }; } });
+
+// ------------------------------------------------------------------ two clocks, one crash: the recording of the demo in talk/crash
+const PAIR = [['WithoutSpec', 90], ['WithSpec', 820]], moment = (s) => (s.on('up') ? Math.min(RUN.end, RUN.launched + s.e('up')) : s.on('go') ? Math.min(RUN.launched - 0.01, RUN.start + s.e('go')) : RUN.start);
+scene('crash', { theme: 'day', title: { de: 'Nur eine Uhr weiß noch, wann es losging', en: 'Only one clock still knows when the talk began' }, first: { at: 'up', de: 'Was zeigen die Uhren nach einem Absturz?', en: 'What do the clocks show after a crash?' },
+  html: (L) => { const de = L === 'de', name = de ? ['ohne Spec', 'mit Spec'] : ['without a spec', 'with the spec']; return `${PAIR.map(([, x], i) => `
+    <div class="b" style="${at(x, 176, 690)}font-size:42px">${name[i]}</div>${clockHtml(`c${i}`, at(x, 240, 690, 300), 210)}
+    <div data-k="p${i}" class="mono" style="${at(x, 584, 690)}font-size:31px;line-height:1.35"></div>`).join('')}
+    <div style="${at(90, 734, 1000)}font-size:34px">${de ? 'Dasselbe Modell, derselbe Auftrag. Nur die Spec kam dazu.' : 'The same model, the same job. Only the spec was added.'}</div><div data-k="rec" class="dim" style="${at(1110, 738, 400)}font-size:28px;text-align:right">${de ? 'Aufzeichnung' : 'recording'}</div>`; },
+  frame(s, r) {
+    const de = s.lang === 'de', t = moment(s); show(r.rec, s.p('go', 0.3));
+    PAIR.forEach(([clock], i) => { const c = clockAt(clock, t), dead = c.exit !== null, text = c.digits || '', el = r[`c${i}`], p = r[`p${i}`], say = dead ? `<b class="red">kill -9 ${c.pid}</b><br><span class="red">${de ? 'tot, Exit-Code' : 'dead, exit code'} ${c.exit}</span>` : `<span class="dim">${de ? 'Prozess' : 'process'} ${c.pid}</span>`;
+      if (el.textContent !== text) el.textContent = text; el.dataset.color = c.digits ? 'green' : 'off'; if (p.dataset.is !== say) { p.innerHTML = say; p.dataset.is = say; } });
+  },
+  thread(s) {                                      // how long the talk has been running, as far as each clock knows: on the right it outlives the process
+    const t = moment(s), [a, b] = PAIR.map(([clock, x]) => { const c = clockAt(clock, t), k = clock === 'WithoutSpec' && !c.digits ? 0 : clamp(c.known / 45); return { pts: line(x, 562, x + 690 * Math.max(0.012, k), 562), w: 9, a: k ? 1 : 0 }; });
+    return { ...b, more: a.a ? [a] : [] };
+  } });
 
 // ------------------------------------------------------------------ legacy code: ask the code, then the people
 scene('legacy', { theme: 'day', title: { de: 'Alter Code beantwortet Fragen, aber nicht alle', en: 'Old code answers questions, but not all of them' },

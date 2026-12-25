@@ -2986,6 +2986,35 @@ export const TIMING = {
      "text": "Und ihr?"
     }
    ]
+  },
+  "crash-1": {
+   "dur": 3.224,
+   "lufs": -14.8,
+   "segs": [
+    [
+     0,
+     0.69,
+     0
+    ],
+    [
+     0.69,
+     3.004,
+     0.91
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.09,
+     "text": "Klar."
+    },
+    {
+     "t0": 1.18,
+     "t1": 3.17,
+     "text": "Ganz am Anfang."
+    }
+   ]
   }
  },
  "en": {
@@ -5972,6 +6001,35 @@ export const TIMING = {
      "t0": 1.53,
      "t1": 2.24,
      "text": "Do you?"
+    }
+   ]
+  },
+  "crash-1": {
+   "dur": 2.674,
+   "lufs": -21.2,
+   "segs": [
+    [
+     0,
+     0.87,
+     0
+    ],
+    [
+     0.87,
+     2.429,
+     1.115
+    ]
+   ],
+   "marks": {},
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.275,
+     "text": "Of course."
+    },
+    {
+     "t0": 1.405,
+     "t1": 2.635,
+     "text": "Right at the beginning."
     }
    ]
   }
