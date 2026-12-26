@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // How good is a single Semantic Contract? The same small task without (A) and with the contract (C), and for some contracts with the names of its anchors only (N).
+// W is a new wording of seven contracts, written after the first results (REWORDED in contracts-tasks.mjs) and compared with C.
 //   node talk/evals/contracts.mjs run   [--only a,b] [--models haiku,sonnet,mistral] [--runs 5] [--side 5]      ask and store; answers that exist are kept
 //   node talk/evals/contracts.mjs judge                    Sonnet 5.6 decides the few criteria no rule can decide, three answers per call, without knowing the condition
 //   node talk/evals/contracts.mjs score [--detail]         effect and consistency per contract, stored in data/contracts/scores.json
@@ -7,28 +8,28 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODELS, ask, pool } from './models.mjs';
-import { TASKS, NAMES, structure, unwrap, cutOff } from './contracts-tasks.mjs';
+import { TASKS, NAMES, REWORDED, AIMS, reword, structure, unwrap, cutOff } from './contracts-tasks.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2), opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i < 0 ? d : rest[i + 1]; };
 const OUT = path.join(import.meta.dirname, '..', 'data', 'contracts'), RUNS = Number(opt('runs', 5)), models = opt('models', 'haiku,sonnet,mistral').split(','), only = opt('only', Object.keys(TASKS).join()).split(',');
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), write = (f, x) => fs.writeFileSync(f, `${JSON.stringify(x, null, 1)}\n`), log = (x) => fs.appendFileSync(path.join(OUT, 'calls.jsonl'), `${JSON.stringify(x)}\n`);
 // the CLI asks Claude to add its own signature to commits and pull requests: take the link to the session out again
 const clean = (t) => t.replace(/^.*https:\/\/claude\.ai\/code\/session_\w+.*\n?/gm, '').trim();
-const conditions = (c) => (NAMES[c] ? ['A', 'C', 'N'] : ['A', 'C']);
+const conditions = (c) => ['A', 'C', ...(NAMES[c] ? ['N'] : []), ...(REWORDED[c] ? ['W'] : [])];
 // a small random generator with a fixed seed, so that a repeated scoring gives the same numbers
 function dice(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; }; }
 const shuffle = (l, r) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 function prompts() {
-  const kept = path.join(OUT, 'prompts.json'); if (!process.env.CONTRACTS) return read(kept);
+  const kept = path.join(OUT, 'prompts.json'); if (!process.env.CONTRACTS) return Object.fromEntries(Object.entries(read(kept)).map(([c, p]) => [c, REWORDED[c] ? { ...p, W: reword(c, p.C) } : p]));
   const texts = Object.fromEntries(read(process.env.CONTRACTS).map((c) => [c.id, c])), head = 'Conventions of our team (from AGENTS.md):\n\n';
   return Object.fromEntries(Object.entries(TASKS).map(([id, { task }]) => [id, { A: `Task: ${task}`, C: `${head}## ${texts[id].title}\n\n${texts[id].template}\n\n---\n\nTask: ${task}`, ...(NAMES[id] && { N: `${head}We work with: ${NAMES[id]}.\n\n---\n\nTask: ${task}` }) }]));
 }
 // an answer that was cut off at the token limit says nothing about the contract: it is kept as a file but not counted
-const answers = () => Object.keys(TASKS).flatMap((c) => (fs.existsSync(path.join(OUT, c)) ? fs.readdirSync(path.join(OUT, c)) : []).filter((f) => /^\w+-[ACN]\d+\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([ACN])(\d+)/.exec(f); return { id: `${c}/${f}`, c, m, p, r: Number(r), text: fs.readFileSync(path.join(OUT, c, f), 'utf8') }; })).filter((x) => !cutOff(x.text));
+const answers = () => Object.keys(TASKS).flatMap((c) => (fs.existsSync(path.join(OUT, c)) ? fs.readdirSync(path.join(OUT, c)) : []).filter((f) => /^\w+-[ACNW]\d+\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([ACNW])(\d+)/.exec(f); return { id: `${c}/${f}`, c, m, p, r: Number(r), text: fs.readFileSync(path.join(OUT, c, f), 'utf8') }; })).filter((x) => !cutOff(x.text));
 
 if (cmd === 'run') {
-  const P = prompts(); fs.mkdirSync(OUT, { recursive: true }); if (!fs.existsSync(path.join(OUT, 'prompts.json'))) write(path.join(OUT, 'prompts.json'), P);
+  const P = prompts(); fs.mkdirSync(OUT, { recursive: true }); write(path.join(OUT, 'prompts.json'), P);
   const jobs = shuffle(only.flatMap((c) => conditions(c).flatMap((p) => models.flatMap((m) => Array.from({ length: RUNS }, (_, i) => ({ c, p, m, file: path.join(OUT, c, `${m}-${p}${i + 1}.txt`) }))))).filter((j) => !fs.existsSync(j.file)), dice(7));
   console.log(`${jobs.length} answers to get`); let cost = 0, failed = 0, done = 0;
   await pool(jobs, Number(opt('side', 5)), async (j) => { const t0 = Date.now(); try { let r = await ask(j.m, P[j.c][j.p]); if (cutOff(r.text)) { log({ what: `${j.c}/${path.basename(j.file)}`, cost: r.cost, cut: true }); r = await ask(j.m, P[j.c][j.p]); } fs.mkdirSync(path.dirname(j.file), { recursive: true }); fs.writeFileSync(j.file, `${clean(r.text)}\n`); cost += r.cost; log({ what: `${j.c}/${path.basename(j.file)}`, s: Math.round((Date.now() - t0) / 1000), cost: r.cost }); if (++done % 25 === 0) console.log(done, `$${cost.toFixed(2)}`); } catch (e) { failed++; console.error(`${j.c}/${path.basename(j.file)}: ${e.message.slice(0, 200)}`); } });
@@ -66,14 +67,15 @@ if (cmd === 'score') {
       S[c].conditions[p] = { ...Object.fromEntries(['met', 'stableYes', 'stableNo', 'structure', 'text', 'words'].map((k) => [k, all(k)])), acrossModels: TASKS[c].kind === 'talk' ? null : avg(other.map(([a, b]) => jaccard(a.parts, b.parts)).filter((v) => !Number.isNaN(v))), perModel: per };
       for (const k of ks) (S[c].perCriterion[k] ||= {})[p] = Object.fromEntries(models.map((m) => [m, cell(m).filter((x) => x.met[k]).length]));
     }
-    if (S[c].conditions.C) S[c].chance = chance(c, 'A', 'C'); if (S[c].conditions.N) S[c].chanceNames = chance(c, 'C', 'N');
+    if (S[c].conditions.C) S[c].chance = chance(c, 'A', 'C'); if (S[c].conditions.N) S[c].chanceNames = chance(c, 'C', 'N'); if (S[c].conditions.W) S[c].chanceNew = chance(c, 'C', 'W');
+    if (AIMS[c]) S[c].aims = Object.fromEntries(Object.entries(AIMS[c]).map(([k, [, d]]) => [k, Object.fromEntries(Object.keys(S[c].conditions).map((p) => [p, X.filter((x) => x.c === c && x.p === p && d(unwrap(x.text), x.met)).length]))]));
   }
   const cols = [['met', 'met'], ['stableYes', 'yes5'], ['mixed', 'mix'], ['structure', 'struc'], ['acrossModels', 'cross'], ['text', 'text'], ['words', 'words']], show = (o, k) => (k === 'words' ? String(Math.round(o.words)).padStart(6) : pc(k === 'mixed' ? 1 - o.stableYes - o.stableNo : o[k] ?? NaN).padStart(6));
   console.log(`all numbers in percent; met: criteria met, yes5: all runs of a model say yes, mix: the runs disagree, struc: overlap of the structure within a model, cross: between the models, text: overlap of the wording\n${'contract'.padEnd(29)}cond${cols.map(([, h]) => h.padStart(6)).join('')}   met per model (${models.join(', ')})`);
-  for (const [c, s] of Object.entries(S).sort((a, b) => ((b[1].conditions.C?.met - b[1].conditions.A?.met) || 0) - ((a[1].conditions.C?.met - a[1].conditions.A?.met) || 0))) for (const [p, o] of Object.entries(s.conditions)) console.log(`${(p === 'A' ? `${c} (${s.words}w)` : p === 'C' ? `  chance ${s.chance.toFixed(4)}` : `  chance C/N ${s.chanceNames.toFixed(4)}`).padEnd(31)}${p}${cols.map(([k]) => show(o, k)).join('')}   ${models.map((m) => pc(o.perModel[m].met)).join('')}`);
+  for (const [c, s] of Object.entries(S).sort((a, b) => ((b[1].conditions.C?.met - b[1].conditions.A?.met) || 0) - ((a[1].conditions.C?.met - a[1].conditions.A?.met) || 0))) for (const [p, o] of Object.entries(s.conditions)) console.log(`${(p === 'A' ? `${c} (${s.words}w)` : p === 'C' ? `  chance ${s.chance.toFixed(4)}` : p === 'N' ? `  chance C/N ${s.chanceNames.toFixed(4)}` : `  chance C/W ${s.chanceNew.toFixed(4)}`).padEnd(31)}${p}${cols.map(([k]) => show(o, k)).join('')}   ${models.map((m) => pc(o.perModel[m].met)).join('')}`);
   // the form can be stable while the advice is not
   for (const [c, { decision }] of Object.entries(TASKS)) if (decision) { console.log(`\n${c}: what is recommended`); S[c].decision = {}; for (const p of conditions(c)) { S[c].decision[p] = Object.fromEntries(models.map((m) => [m, X.filter((x) => x.c === c && x.p === p && x.m === m).map((x) => decision(unwrap(x.text)))])); console.log(`  ${p}  ${models.map((m) => `${m}: ${S[c].decision[p][m].join(' ')}`).join('   ')}`); } }
   write(path.join(OUT, 'scores.json'), S);
-  if (rest.includes('--detail')) for (const [c, s] of Object.entries(S)) { console.log(`\n${c}`); for (const [k, o] of Object.entries(s.perCriterion)) console.log(`  ${k.padEnd(18)}${Object.entries(o).map(([p, v]) => `${p} ${models.map((m) => v[m]).join('/')}`.padEnd(12)).join('')}  ${TASKS[c].criteria[k][0]}`); }
+  if (rest.includes('--detail')) for (const [c, s] of Object.entries(S)) { console.log(`\n${c}`); for (const [k, o] of Object.entries(s.perCriterion)) console.log(`  ${k.padEnd(18)}${Object.entries(o).map(([p, v]) => `${p} ${models.map((m) => v[m]).join('/')}`.padEnd(12)).join('')}  ${TASKS[c].criteria[k][0]}`); for (const [k, o] of Object.entries(s.aims || {})) console.log(`  ${k.padEnd(18)}${Object.entries(o).map(([p, v]) => `${p} ${v}`.padEnd(12)).join('')}  aim of the new wording: ${AIMS[c][k][0]}`); }
 }
 if (!['run', 'judge', 'score'].includes(cmd)) console.error('usage: contracts.mjs run|judge|score');

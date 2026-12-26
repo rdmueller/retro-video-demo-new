@@ -14,9 +14,9 @@ export function chance(rows, p, q, k) {
   return round((hit + 1) / 4001, 4);
 }
 function table(name, rows, keys) {
-  const S = {}; for (const p of ['A', 'N', 'C']) { const l = rows.filter((x) => x.p === p); if (!l.length) continue; S[p] = { runs: l.length, ...Object.fromEntries(keys.map((k) => [k, round(avg(l.map((x) => x[k])), 2)])), perModel: Object.fromEntries([...new Set(rows.map((x) => x.m))].sort().map((m) => [m, Object.fromEntries(keys.map((k) => [k, round(avg(l.filter((x) => x.m === m).map((x) => x[k])), 2)]))])) }; }
-  S.chance = Object.fromEntries(keys.map((k) => [k, { AC: chance(rows, 'A', 'C', k), AN: chance(rows, 'A', 'N', k) }]));
-  console.log(`\n${name}`); for (const p of ['A', 'N', 'C']) if (S[p]) console.log(` ${p} (${S[p].runs})  ${keys.map((k) => `${k} ${S[p][k]}`).join('  ')}   | ${Object.entries(S[p].perModel).map(([m, v]) => `${m} ${v[keys[0]]}`).join(', ')}`); console.log(` chance A/C: ${keys.map((k) => `${k} ${S.chance[k].AC}`).join('  ')}   A/N: ${S.chance[keys[0]].AN}`); return S;
+  const S = {}; for (const p of ['A', 'N', 'C', 'W']) { const l = rows.filter((x) => x.p === p); if (!l.length) continue; S[p] = { runs: l.length, ...Object.fromEntries(keys.map((k) => [k, round(avg(l.map((x) => x[k])), 2)])), perModel: Object.fromEntries([...new Set(rows.map((x) => x.m))].sort().map((m) => [m, Object.fromEntries(keys.map((k) => [k, round(avg(l.filter((x) => x.m === m).map((x) => x[k])), 2)]))])) }; }
+  S.chance = Object.fromEntries(keys.map((k) => [k, { AC: chance(rows, 'A', 'C', k), AN: chance(rows, 'A', 'N', k), ...(S.W && { CW: chance(rows, 'C', 'W', k) }) }]));
+  console.log(`\n${name}`); for (const p of ['A', 'N', 'C', 'W']) if (S[p]) console.log(` ${p} (${S[p].runs})  ${keys.map((k) => `${k} ${S[p][k]}`).join('  ')}   | ${Object.entries(S[p].perModel).map(([m, v]) => `${m} ${v[keys[0]]}`).join(', ')}`); console.log(` chance A/C: ${keys.map((k) => `${k} ${S.chance[k].AC}`).join('  ')}   A/N: ${S.chance[keys[0]].AN}${S.W ? `   C/W: ${S.chance[keys[0]].CW}` : ''}`); return S;
 }
 const S = {}, ID = /^(\w+)-([ANC])(\d)\.txt$/;
 
@@ -31,7 +31,7 @@ const X = Object.values(P).filter((x) => Object.keys(x.by).length === 3 && !Obje
 if (X.length) { S.spec = table('spec: probes in which all three programs behave alike, per cent', X, ['same', 'right']); S.spec.perProbe = Object.fromEntries(Object.keys(PROBES).map((k) => [k, Object.fromEntries(['A', 'N', 'C'].map((p) => { const l = X.filter((x) => x.p === p); return [p, round(100 * avg(l.map((x) => Number(!x.open.includes(k)))), 0)]; }))])); const broken = Object.values(P).filter((x) => Object.values(x.by).some((b) => b.broken)); console.log(` left out, because a program did not run: ${broken.length}`); S.spec.leftOut = broken.length; }
 
 const OLD = path.join(OUT, '..', 'contracts'), old = (...f) => fs.readFileSync(path.join(OLD, ...f), 'utf8'); S.content = {};
-for (const c of Object.keys(CONTENT)) for (const how of ['limit', 'free']) { const rows = files(`content/${c}`, new RegExp(`^(\\w+)-([AC])(\\d)-${how}\\.json$`)).map(([f, m, p, r]) => { const v = json('content', c, f), t = how === 'limit' ? old(c, `${m}-${p}${r}.txt`) : text('content', c, `${m}-${p}${r}.txt`), hit = Object.keys(CONTENT[c]).filter((k) => yes(v[k], t)); return { m, p, settled: hit.length, words: words(t), hit, lost: Object.keys(CONTENT[c]).filter((k) => v[k].yes && !hit.includes(k)).length }; }); if (!rows.length) continue; S.content[`${c}-${how}`] = table(`content: ${c}, ${how === 'limit' ? 'with the limit of lines' : 'without a limit'}: points settled of ${Object.keys(CONTENT[c]).length}`, rows, ['settled', 'words']); S.content[`${c}-${how}`].perPoint = Object.fromEntries(Object.keys(CONTENT[c]).map((k) => [k, Object.fromEntries(['A', 'C'].map((p) => [p, rows.filter((x) => x.p === p && x.hit.includes(k)).length]))])); console.log(` quotes not in the text: ${rows.reduce((a, x) => a + x.lost, 0)}`); }
+for (const c of Object.keys(CONTENT)) for (const how of ['limit', 'free']) { const rows = files(`content/${c}`, new RegExp(`^(\\w+)-([ACW])(\\d)-${how}\\.json$`)).map(([f, m, p, r]) => { const v = json('content', c, f), t = how === 'limit' ? old(c, `${m}-${p}${r}.txt`) : text('content', c, `${m}-${p}${r}.txt`), hit = Object.keys(CONTENT[c]).filter((k) => yes(v[k], t)); return { m, p, settled: hit.length, words: words(t), hit, lost: Object.keys(CONTENT[c]).filter((k) => v[k].yes && !hit.includes(k)).length }; }); if (!rows.length) continue; S.content[`${c}-${how}`] = table(`content: ${c}, ${how === 'limit' ? 'with the limit of lines' : 'without a limit'}: points settled of ${Object.keys(CONTENT[c]).length}`, rows, ['settled', 'words']); S.content[`${c}-${how}`].perPoint = Object.fromEntries(Object.keys(CONTENT[c]).map((k) => [k, Object.fromEntries(['A', 'C', 'W'].filter((p) => rows.some((x) => x.p === p)).map((p) => [p, rows.filter((x) => x.p === p && x.hit.includes(k)).length]))])); console.log(` quotes not in the text: ${rows.reduce((a, x) => a + x.lost, 0)}`); }
 
 for (const [dir, name] of [['pairs', 'pairs: which answer is better to work with (both orders have to agree)'], ['pairs-free', 'pairs without a limit of lines']]) {
   if (!fs.existsSync(path.join(OUT, dir))) continue; const T = {}; console.log(`\n${name}`);
@@ -42,6 +42,12 @@ for (const [dir, name] of [['pairs', 'pairs: which answer is better to work with
   }
   S[dir] = Object.fromEntries(Object.entries(T).sort((a, b) => b[1].contract - b[1].without - a[1].contract + a[1].without));
   for (const [c, v] of Object.entries(S[dir])) console.log(` ${c.padEnd(28)} contract ${String(v.contract).padStart(2)}  without ${String(v.without).padStart(2)}  undecided ${String(v.open).padStart(2)}   | ${Object.entries(v.perJudge).map(([j, w]) => `${j} ${w.contract}:${w.without}`).join('  ')}`);
+}
+if (fs.existsSync(path.join(OUT, 'pairs-new'))) {
+  S['pairs-new'] = {}; console.log('\npairs: old wording of the contract against the new one'); for (const c of fs.readdirSync(path.join(OUT, 'pairs-new'))) {
+    const V = {}; for (const [f, id, first] of files(`pairs-new/${c}`, /^(\w+?\d)-\w+-([CW])\.json$/)) (V[id] ||= {})[first] = json('pairs-new', c, f).better;
+    const w = Object.values(V).filter((x) => x.C && x.W).map((x) => (x.C === x.W && x.C !== 'same' ? x.C : 'open')), n = (k) => w.filter((x) => x === k).length; S['pairs-new'][c] = { old: n('C'), new: n('W'), open: n('open') }; console.log(` ${c.padEnd(28)} old ${n('C')}  new ${n('W')}  undecided ${n('open')}`);
+  }
 }
 // Could the judges have gone by length or by place instead of content? And do they agree with each other?
 S.judges = {}; for (const [dir, from] of [['pairs', (c, f) => old(c, f)], ['pairs-free', (c, f) => text('content', c, f)]]) {

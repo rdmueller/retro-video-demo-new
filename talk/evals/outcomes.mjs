@@ -4,14 +4,14 @@
 //   node talk/evals/outcomes.mjs discovery  [--runs 5]               a talk with a client who knows twenty facts, then: which of them reached the requirements
 //   node talk/evals/outcomes.mjs spec                                three models of three vendors build each stored specification of contracts.mjs, then: do the programs behave alike
 //   node talk/evals/outcomes.mjs content                             which points that matter in running the club do the answers of contracts.mjs settle, with and without the limit of lines
-//   node talk/evals/outcomes.mjs pairs      [--judges sonnet,gpt]    stored answers of contracts.mjs side by side, both orders, without saying which one had a contract; --free takes the answers without a limit
+//   node talk/evals/outcomes.mjs pairs      [--judges sonnet,gpt]    stored answers of contracts.mjs side by side, both orders, without saying which one had a contract; --free takes the answers without a limit; --new compares the old wording of a contract (C) with the new one (W)
 //   node talk/evals/outcomes.mjs score                               count everything, stored in data/outcomes/scores.json
 // Conditions as in contracts.mjs: A without anything, N with the names of the anchors only, C with the contract. Answers that exist are kept.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { ask, pool } from './models.mjs';
-import { TASKS, NAMES } from './contracts-tasks.mjs';
+import { TASKS, NAMES, REWORDED } from './contracts-tasks.mjs';
 import { REVIEW, DEFECTS, OPENING, ROUNDS, FACTS, client, consult, handover, BUILD, CONTENT, free, COMPARE } from './outcomes-tasks.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2), opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i < 0 ? d : rest[i + 1]; };
@@ -61,7 +61,7 @@ if (cmd === 'spec') {
 }
 
 if (cmd === 'content') {
-  const P = json(path.join(OLD, 'prompts.json')), cut = ['architecture-documentation/mistral-C2'], jobs = Object.keys(CONTENT).flatMap((c) => [...fs.readdirSync(path.join(OLD, c)).filter((f) => /-[AC]\d\.txt$/.test(f) && !cut.includes(`${c}/${f.slice(0, -4)}`)).map((f) => ({ c, how: 'limit', id: f.slice(0, -4) })), ...cells(['A', 'C']).filter(({ r }) => r <= 3).map(({ m, p, id }) => ({ c, how: 'free', id, m, p }))]);
+  const P = json(path.join(OLD, 'prompts.json')), cut = ['architecture-documentation/mistral-C2'], jobs = Object.keys(CONTENT).flatMap((c) => [...fs.readdirSync(path.join(OLD, c)).filter((f) => /-[ACW]\d\.txt$/.test(f) && !cut.includes(`${c}/${f.slice(0, -4)}`)).map((f) => ({ c, how: 'limit', id: f.slice(0, -4) })), ...cells(['A', 'C']).filter(({ r }) => r <= 3).map(({ m, p, id }) => ({ c, how: 'free', id, m, p }))]);
   await work(jobs, async ({ c, how, id, m, p }) => {
     const f = how === 'limit' ? path.join(OLD, c, `${id}.txt`) : at('content', c, `${id}.txt`), g = at('content', c, `${id}-${how}.json`); if (!has(f)) put(f, await get(`content/${c}/${id}`, m, free(P[c][p]), 40000));
     if (!has(g)) put(g, await list(`judge content/${c}/${id}-${how}`, 'sonnet', `Here is a list of points and a text. Which of the points does the text really settle? A point counts when a developer could act on what the text says. Naming a keyword is not enough.\n\n<points>\n${checklist(CONTENT[c])}\n</points>\n\n<text>\n${text(f)}\n</text>\n\nReply with JSON only, one entry for each point: {"${Object.keys(CONTENT[c])[0]}": {"yes": true or false, "quote": "the words of the text that settle it, copied exactly from one line, at most 12 words, or empty"}, ...}`, each(CONTENT[c])));
@@ -70,15 +70,15 @@ if (cmd === 'content') {
 
 if (cmd === 'pairs') {
   // with --free the answers without a limit of lines, written by the command content
-  const FREE = rest.includes('--free'), from = (c) => (FREE ? at('content', c) : path.join(OLD, c)), to = FREE ? 'pairs-free' : 'pairs', J = opt('judges', 'sonnet,gpt').split(','), many = Number(opt('pairs', 2)), P = json(path.join(OLD, 'prompts.json')), cut = ['architecture-documentation/mistral-C2.txt', 'specification/mistral-C4.txt'], jobs = [];
-  for (const c of Object.keys(FREE ? CONTENT : TASKS)) for (const m of models) {
+  const FREE = rest.includes('--free'), NEW = rest.includes('--new'), [P1, P2] = NEW ? ['C', 'W'] : ['A', 'C'], from = (c) => (FREE ? at('content', c) : path.join(OLD, c)), to = NEW ? 'pairs-new' : FREE ? 'pairs-free' : 'pairs', J = opt('judges', 'sonnet,gpt').split(','), many = Number(opt('pairs', 2)), P = json(path.join(OLD, 'prompts.json')), cut = ['architecture-documentation/mistral-C2.txt', 'specification/mistral-C4.txt'], jobs = [];
+  for (const c of Object.keys(NEW ? REWORDED : FREE ? CONTENT : TASKS)) for (const m of models) {
     const have = (p) => fs.readdirSync(from(c)).filter((f) => f.startsWith(`${m}-${p}`) && f.endsWith('.txt') && (FREE || !cut.includes(`${c}/${f}`)));
-    have('A').slice(0, many).forEach((a, i) => { const b = have('C')[i]; if (b) for (const j of J) for (const first of ['A', 'C']) jobs.push({ c, m, i: i + 1, a, b, j, first }); });
+    have(P1).slice(0, many).forEach((a, i) => { const b = have(P2)[i]; if (b) for (const j of J) for (const first of [P1, P2]) jobs.push({ c, m, i: i + 1, a, b, j, first }); });
   }
   await work(jobs, async ({ c, m, i, a, b, j, first }) => {
     const f = at(to, c, `${m}${i}-${j}-${first}.json`); if (has(f)) return;
-    const [x, y] = [a, b].map((n) => text(path.join(from(c), n)).trim()), task = (FREE ? free : String)(P[c].A).replace(/^Task: /, ''), v = await list(`${to}/${c}/${m}${i}-${j}-${first}`, j, COMPARE(task, ...(first === 'A' ? [x, y] : [y, x])), (w) => [0, 1, 2].includes(w.better));
-    put(f, { better: v.better === 0 ? 'same' : (v.better === 1) === (first === 'A') ? 'A' : 'C', why: v.why, without: a, with: b });
+    const [x, y] = [a, b].map((n) => text(path.join(from(c), n)).trim()), task = (FREE ? free : String)(P[c].A).replace(/^Task: /, ''), v = await list(`${to}/${c}/${m}${i}-${j}-${first}`, j, COMPARE(task, ...(first === P1 ? [x, y] : [y, x])), (w) => [0, 1, 2].includes(w.better));
+    put(f, { better: v.better === 0 ? 'same' : (v.better === 1) === (first === P1) ? P1 : P2, why: v.why, ...(NEW ? { old: a, new: b } : { without: a, with: b }) });
   });
 }
 

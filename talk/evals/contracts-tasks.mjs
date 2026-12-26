@@ -1,6 +1,6 @@
 // The tasks and the yes/no criteria for contracts.mjs. The criteria were written from the contract texts before any answer existed.
 // The rules that decide them were widened afterwards where they missed another way of writing the same thing, for all conditions alike.
-// Two criteria turned out to be weak: openQuestions (an answer that never asks about goals passes) and almostNothing (it forbids the e-mail that "every layer" asks for).
+// Two criteria turned out to be weak: openQuestions (an answer that never asks about goals passes; use AIMS.openly) and almostNothing (it forbids the e-mail that "every layer" asks for).
 // A task never names a method. A criterion is a function (decided by rules) or { ask, want } (a question for the judge; want is the reply that meets the contract).
 
 // ---- helpers that read an answer
@@ -209,6 +209,33 @@ export const NAMES = {
   'implement-next': 'TDD, London School; TDD, Chicago School; Property-Based Testing; Definition of Done; Conventional Commits; One-Way Door / Two-Way Door Decisions; Blast Radius',
   'concise-response': 'BLUF (Bottom Line Up Front), Plain English according to Strunk & White',
   'explaining-teaching': "4MAT, Programming as Theory Building (Naur), Socratic Method, Feynman Technique, Bloom's Taxonomy, Definition of Done",
+};
+
+// Seven contracts reworded after the first measurement (condition W): [old text, new text]. Written down and committed before the first answer to them existed.
+export const REWORDED = {
+  'crosscutting-concepts': [
+    ['We require five baseline crosscutting concepts, in this order:\n\n- 8.1 Threat Model', 'We require six baseline crosscutting concepts, in this order:\n\n- 8.1 Domain Model — the terms of the domain, the states of its main objects, and the rules that connect them.\n- 8.2 Threat Model'],
+    ['- 8.2 Security', '- 8.3 Security'], ['- 8.3 Test', '- 8.4 Test'], ['- 8.4 Observability', '- 8.5 Observability'], ['- 8.5 Error Handling', '- 8.6 Error Handling'],
+  ],
+  'architecture-documentation': [
+    ['Architecture documentation follows arc42.', 'Content comes before form: first settle what happens on failure, how data is restored and who may do what. Then apply the forms below.\n\nArchitecture documentation follows arc42.'],
+    ['lives in the arc42-documentation skill, loaded on demand.', 'lives in the arc42-documentation skill. Load it if it is available; if not, go on without a note.'],
+  ],
+  'requirements-discovery': [
+    ['- Ask at most 3 questions at a time, challenge assumptions', '- Ask at most 3 questions at a time, each with one question mark; challenge assumptions'],
+    ['- Give a recommended answer for solution and design questions only. Ask about problem, goals, personas and success criteria openly, without a suggestion: there the user is the only source, and a suggestion anchors the answer', '- Ask about problem, goals, personas and success criteria openly, without a suggestion, an example or a list of options: there the user is the only source, and an example already anchors the answer\n- Give a recommended answer for solution and design questions only'],
+  ],
+  'backlog-management': [["- Prioritize with MoSCoW (Must/Should/Could/Won't)", "- Prioritize with MoSCoW (Must/Should/Could/Won't). Name at least one Won't and say why"]],
+  'implement-next': [['- Implement using TDD (London or Chicago School as appropriate)', '- Implement using TDD (London or Chicago School as appropriate). Show the failing test before the code that makes it pass']],
+  'code-quality': [["- SOLID principles\n- DRY, KISS\n- Ubiquitous Language from Domain-Driven Design (same terms in code as in the specification)", "- Ubiquitous Language from Domain-Driven Design: every name in the code comes from the specification, no synonyms\n- No method is longer than 12 lines\n- No more types than the task needs; an interface only for an external system or a second implementation"]],
+  'simple-explanation': [['(Feynman Technique).', '(Feynman Technique). No code. Explain every technical term or avoid it.']],
+};
+export const reword = (c, text) => REWORDED[c].reduce((t, [a, b]) => { if (t.split(a).length !== 2) throw new Error(`${c}: not found once: ${a.slice(0, 60)}`); return t.replace(a, () => b); }, text);
+// what the new wording is meant to change, where no criterion above says it: (text, which criteria are met)
+export const AIMS = {
+  'crosscutting-concepts': { domainModel: ['a section on the domain, its states, terms or data', (t) => headings(t).some((h) => /domain|states?\b|lifecycle|data model|terms|glossary|entit/i.test(h))] },
+  'architecture-documentation': { noExcuse: ['no note that the skill could not be loaded', (t) => !/skill/i.test(t)] },
+  'requirements-discovery': { openly: ['asks only about problem, goal, users and success, and suggests nothing', (t, met) => met.problemFirst && met.openQuestions], oneMark: ['at most 3 question marks', (t) => n(t, /\?/g) >= 1 && n(t, /\?/g) <= 3] },
 };
 
 // not measured, and why
