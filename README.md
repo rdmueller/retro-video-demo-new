@@ -180,7 +180,7 @@ Only changed takes are synthesised again. `--verify` transcribes each new take a
 
 ## FROM SPEC TO FEATURE — a talk as a film and as a stage
 
-Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) and JCON Europe (29 April 2027). A talk about AI is submitted half a year before it is given, and tools do not wait that long. So this one asks what you can still rely on when everything drifts. Three things hold for every model: it knows the methods, so a name is enough (**semantic anchors**). It does not know you, so write down what your words mean (**semantic contracts**). It makes mistakes, fewer and fewer, so check them (**correction loops**). The example is a library that lends chainsaws.
+Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) and JCON Europe (29 April 2027). A talk about AI is submitted half a year before it is given, and tools do not wait that long. So this one asks what you can still rely on when everything drifts. Three things hold for every model: it knows the methods, so a name is enough (**semantic anchors**). It does not know you, so write down what your words mean in every project (**semantic contracts**). It makes mistakes, fewer and fewer, so check them (**correction loops**). The example is a library that lends chainsaws.
 
 One page, two ways to use it:
 
@@ -191,8 +191,8 @@ One page, two ways to use it:
 |---|---|---|---|---|
 | Long, for JavaLand | `?stage=long` | 31 | 95 min | 100 min |
 | Long, with the clock | `?stage=long-clock` | 31 | 95 min | 100 min |
-| Short, for JCON | `?stage=short` | 24 | 39 min | 45 min |
-| Short, with the clock | `?stage=short-clock` | 24 | 40 min | 45 min |
+| Short, for JCON | `?stage=short` | 24 | 39.5 min | 45 min |
+| Short, with the clock | `?stage=short-clock` | 23 | 39.5 min | 45 min |
 
 `&lang=en` starts in English. The versions with the clock play one small program through, from the first question to the green test, including the crash demo. The start page has a switch for it. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed. Where a title would give the answer away, it asks first.
 
