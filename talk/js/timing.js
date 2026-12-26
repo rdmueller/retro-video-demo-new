@@ -416,149 +416,149 @@ export const TIMING = {
    ]
   },
   "three": {
-   "dur": 41.763,
-   "lufs": -21.9,
+   "dur": 48.136,
+   "lufs": -22.4,
    "segs": [
     [
      0,
-     3.075,
+     3.185,
      0
     ],
     [
-     3.075,
-     5.68,
-     3.515
+     3.185,
+     9.015,
+     3.625
     ],
     [
-     5.68,
-     10.085,
-     6.49
+     9.015,
+     13.86,
+     9.955
     ],
     [
-     10.085,
-     12.93,
-     11.395
+     13.86,
+     16.82,
+     15.3
     ],
     [
-     12.93,
-     18.43,
-     14.64
+     16.82,
+     22.74,
+     18.66
     ],
     [
-     18.43,
-     21.355,
-     20.64
+     22.74,
+     26.185,
+     25.08
     ],
     [
-     21.355,
-     23.15,
-     23.95
+     26.185,
+     28.065,
+     28.91
     ],
     [
-     23.15,
-     26.02,
-     26.05
+     28.065,
+     31.31,
+     31.095
     ],
     [
-     26.02,
-     27.55,
-     29.295
+     31.31,
+     32.885,
+     34.715
     ],
     [
-     27.55,
-     29.605,
-     31.12
+     32.885,
+     35.265,
+     36.585
     ],
     [
-     29.605,
-     32.29,
-     33.5
+     35.265,
+     38.115,
+     39.29
     ],
     [
-     32.29,
-     34.75,
-     36.56
+     38.115,
+     40.915,
+     42.515
     ],
     [
-     34.75,
-     37.068,
-     39.445
+     40.915,
+     43.311,
+     45.74
     ]
    ],
    "marks": {
     "h": 0,
-    "storm": 3.8,
-    "look": 14.75,
-    "k1": 20.77,
-    "k2": 26.18,
-    "k3": 31.223,
-    "m": 36.75,
-    "m2": 39.548
+    "storm": 3.96,
+    "look": 19.04,
+    "k1": 25.62,
+    "k2": 31.59,
+    "k3": 37.06,
+    "m": 42.96,
+    "m2": 45.945
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.71,
+     "t1": 2.87,
      "text": "Wenn alle ankommen, worauf kommt es dann noch an?"
     },
     {
-     "t0": 3.8,
-     "t1": 6.52,
-     "text": "Auf das Framework jedenfalls nicht."
+     "t0": 3.96,
+     "t1": 9.97,
+     "text": "Auf das Framework nicht, solange die Karte vollständig ist und das Modell stark genug."
     },
     {
-     "t0": 6.57,
-     "t1": 11.46,
+     "t0": 10.46,
+     "t1": 14.53,
      "text": "Jede Woche gibt es ein neues Modell, ein neues Tool, einen neuen Trick."
     },
     {
-     "t0": 11.55,
-     "t1": 14.7,
+     "t0": 15.6,
+     "t1": 17.99,
      "text": "Was gestern half, ist morgen überflüssig."
     },
     {
-     "t0": 14.75,
-     "t1": 20.72,
+     "t0": 19.04,
+     "t1": 24.07,
      "text": "Also suchen wir, was für jedes Modell gilt, auch für das, das es noch gar nicht gibt."
     },
     {
-     "t0": 20.77,
-     "t1": 24.025,
+     "t0": 25.62,
+     "t1": 28.41,
      "text": "Erstens: Es hat unsere Bücher gelesen."
     },
     {
-     "t0": 24.115,
-     "t1": 26.09,
+     "t0": 29.045,
+     "t1": 30.395,
      "text": "Es kennt die Methoden."
     },
     {
-     "t0": 26.18,
-     "t1": 29.305,
+     "t0": 31.59,
+     "t1": 34.22,
      "text": "Zweitens: Dich hat es nicht gelesen."
     },
     {
-     "t0": 29.355,
-     "t1": 31.187,
+     "t0": 34.845,
+     "t1": 35.875,
      "text": "Es kennt dich nicht."
     },
     {
-     "t0": 31.223,
-     "t1": 33.525,
+     "t0": 37.06,
+     "t1": 38.81,
      "text": "Drittens: Es macht Fehler."
     },
     {
-     "t0": 33.575,
-     "t1": 36.66,
+     "t0": 39.545,
+     "t1": 41.775,
      "text": "Immer weniger, aber es macht welche."
     },
     {
-     "t0": 36.75,
-     "t1": 39.512,
+     "t0": 42.96,
+     "t1": 45.19,
      "text": "Auf diese drei Dinge kannst du dich verlassen."
     },
     {
-     "t0": 39.548,
-     "t1": 41.805,
+     "t0": 45.945,
+     "t1": 48.175,
      "text": "Und auf jedes davon kannst du bauen."
     }
    ]
@@ -1756,102 +1756,59 @@ export const TIMING = {
    ]
   },
   "file": {
-   "dur": 39.896,
-   "lufs": -21.8,
+   "dur": 21.693,
+   "lufs": -21.9,
    "segs": [
     [
      0,
-     3.655,
+     3.855,
      0
     ],
     [
-     3.655,
-     7.985,
-     4.155
+     3.855,
+     8.09,
+     4.355
     ],
     [
-     7.985,
-     13.275,
-     8.985
+     8.09,
+     13.365,
+     9.09
     ],
     [
-     13.275,
-     19.765,
-     14.775
-    ],
-    [
-     19.765,
-     21.47,
-     21.765
-    ],
-    [
-     21.47,
-     30.67,
-     23.74
-    ],
-    [
-     30.67,
-     34.575,
-     33.44
-    ],
-    [
-     34.575,
-     36.441,
-     38.03
+     13.365,
+     20.193,
+     14.865
     ]
    ],
    "marks": {
     "h": 0,
-    "spec": 4.42,
-    "share": 9.107,
-    "done": 14.833,
-    "d1": 17.687,
-    "d2": 18.567,
-    "d3": 19.767,
-    "short": 21.84,
-    "keep": 33.543,
-    "q": 38.095
+    "spec": 4.447,
+    "share": 9.187,
+    "done": 14.913,
+    "d1": 17.58,
+    "d2": 18.7,
+    "d3": 19.98
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.33,
+     "t1": 4.383,
      "text": "Die Contracts kommen in die eine Datei, die vorhin übrig blieb."
     },
     {
-     "t0": 4.42,
-     "t1": 9.043,
+     "t0": 4.447,
+     "t1": 9.123,
      "text": "Die Spec liegt daneben, denn sie gilt nur für dieses Projekt."
     },
     {
-     "t0": 9.107,
-     "t1": 14.797,
+     "t0": 9.187,
+     "t1": 14.877,
      "text": "Beides liegt im Repository, und wer es klont, arbeitet mit denselben Regeln."
     },
     {
-     "t0": 14.833,
-     "t1": 21.79,
+     "t0": 14.913,
+     "t1": 21.65,
      "text": "Die Datei sagt auch, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell."
-    },
-    {
-     "t0": 21.84,
-     "t1": 23.82,
-     "text": "Halte sie kurz."
-    },
-    {
-     "t0": 23.87,
-     "t1": 33.507,
-     "text": "Eine Studie von 2026 hat solche Dateien getestet: Im Schnitt wurden die Ergebnisse nicht besser, nur ein Fünftel teurer."
-    },
-    {
-     "t0": 33.543,
-     "t1": 38.045,
-     "text": "Schreib also nur hinein, was das Modell nicht wissen kann."
-    },
-    {
-     "t0": 38.095,
-     "t1": 39.925,
-     "text": "Und hält es sich daran?"
     }
    ]
   },
@@ -1985,88 +1942,130 @@ export const TIMING = {
    ]
   },
   "layers": {
-   "dur": 32.752,
-   "lufs": -22.2,
+   "dur": 50.383,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     4.82,
+     3.86,
      0
     ],
     [
-     4.82,
-     7.655,
-     5.315
+     3.86,
+     7.525,
+     4.3
     ],
     [
-     7.655,
-     12.55,
-     8.54
+     7.525,
+     12.48,
+     8.405
     ],
     [
-     12.55,
-     15.76,
-     13.935
+     12.48,
+     15.62,
+     13.86
     ],
     [
-     15.76,
-     22.43,
-     17.55
+     15.62,
+     20.74,
+     17.415
     ],
     [
-     22.43,
-     28.075,
-     24.72
+     20.74,
+     23.685,
+     23.035
     ],
     [
-     28.075,
-     29.962,
-     30.865
+     23.685,
+     28.49,
+     26.37
+    ],
+    [
+     28.49,
+     31.62,
+     31.675
+    ],
+    [
+     31.62,
+     38.245,
+     35.21
+    ],
+    [
+     38.245,
+     43.925,
+     42.335
+    ],
+    [
+     43.925,
+     45.793,
+     48.515
     ]
    ],
    "marks": {
     "h": 0,
-    "l1": 5.375,
-    "l2": 8.672,
-    "l3": 14.105,
-    "fresh": 17.657,
-    "meth": 24.85,
-    "two": 30.95
+    "same": 8.48,
+    "lev": 17.475,
+    "l1": 23.095,
+    "l2": 26.472,
+    "l3": 31.825,
+    "fresh": 35.27,
+    "meth": 42.49,
+    "two": 48.59
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 5.325,
-     "text": "In der Software heißt Redundanz: auf mehreren Ebenen prüfen."
+     "t1": 4.31,
+     "text": "Shannons Kanal ist für uns ein Bild, kein Beweis."
     },
     {
-     "t0": 5.375,
-     "t1": 8.608,
+     "t0": 4.36,
+     "t1": 8.43,
+     "text": "Echtes Rauschen ist Zufall, da hilft Wiederholen."
+    },
+    {
+     "t0": 8.48,
+     "t1": 13.877,
+     "text": "Aber eines der zehn Modelle machte den Fehler in jedem einzelnen Lauf."
+    },
+    {
+     "t0": 13.913,
+     "t1": 17.425,
+     "text": "Dreimal dasselbe zu fragen hilft dann nicht."
+    },
+    {
+     "t0": 17.475,
+     "t1": 23.045,
+     "text": "In der Software heißt Redundanz deshalb: auf mehreren Ebenen prüfen."
+    },
+    {
+     "t0": 23.095,
+     "t1": 26.408,
      "text": "Der Compiler findet, was kein Java ist."
     },
     {
-     "t0": 8.672,
-     "t1": 14.015,
+     "t0": 26.472,
+     "t1": 31.735,
      "text": "Der Test findet, was eine Regel verletzt, auch unsere fünfzehn Sägen."
     },
     {
-     "t0": 14.105,
-     "t1": 17.593,
+     "t0": 31.825,
+     "t1": 35.22,
      "text": "Das Review findet, was in den Tests fehlt."
     },
     {
-     "t0": 17.657,
-     "t1": 24.8,
+     "t0": 35.27,
+     "t1": 42.4,
      "text": "Und zwar in einer frischen Session, mit einem anderen Modell, denn die eigenen Fehler übersieht man leicht."
     },
     {
-     "t0": 24.85,
-     "t1": 30.9,
+     "t0": 42.49,
+     "t1": 48.54,
      "text": "Wie ein Review geht, musst du nicht erklären: Fagan Inspection und OWASP Top 10."
     },
     {
-     "t0": 30.95,
-     "t1": 32.78,
+     "t0": 48.59,
+     "t1": 50.42,
      "text": "Zwei Namen genügen."
     }
    ]
@@ -3590,6 +3589,148 @@ export const TIMING = {
      "text": "Aber fasst euch kurz: Der nächste Vortrag soll pünktlich anfangen."
     }
    ]
+  },
+  "fit": {
+   "dur": 60.694,
+   "lufs": -22.2,
+   "segs": [
+    [
+     0,
+     1.785,
+     0
+    ],
+    [
+     1.785,
+     9.935,
+     2.105
+    ],
+    [
+     9.935,
+     15.275,
+     10.855
+    ],
+    [
+     15.275,
+     21.62,
+     16.695
+    ],
+    [
+     21.62,
+     24.675,
+     23.54
+    ],
+    [
+     24.675,
+     30.92,
+     26.965
+    ],
+    [
+     30.92,
+     37.715,
+     33.71
+    ],
+    [
+     37.715,
+     41.09,
+     40.915
+    ],
+    [
+     41.09,
+     43.7,
+     44.905
+    ],
+    [
+     43.7,
+     45.745,
+     47.92
+    ],
+    [
+     45.745,
+     53.415,
+     50.255
+    ],
+    [
+     53.415,
+     55.484,
+     58.625
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "study": 2.48,
+    "we": 11.32,
+    "a": 17.18,
+    "n": 23.92,
+    "got": 27.41,
+    "miss": 33.99,
+    "c": 41.28,
+    "yours": 45.215,
+    "keep": 50.75,
+    "rest": 54.15,
+    "q": 58.97
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.75,
+     "text": "Lohnt sich so eine Datei?"
+    },
+    {
+     "t0": 2.48,
+     "t1": 9.83,
+     "text": "Eine Studie von 2026 sagt: Im Schnitt werden die Ergebnisse nicht besser, nur ein Fünftel teurer."
+    },
+    {
+     "t0": 11.32,
+     "t1": 16.19,
+     "text": "Wir haben etwas anderes gefragt: Kommt heraus, was ihr verlangt?"
+    },
+    {
+     "t0": 17.18,
+     "t1": 22.85,
+     "text": "Bitte das Modell um eine Architektur, und sie erfüllt vier Prozent vom Architektur-Contract."
+    },
+    {
+     "t0": 23.92,
+     "t1": 26.31,
+     "text": "Nenn die Anker dazu: 61."
+    },
+    {
+     "t0": 27.41,
+     "t1": 33,
+     "text": "Die Kapitel von arc42 und die ADRs kommen jetzt jedes Mal."
+    },
+    {
+     "t0": 33.99,
+     "t1": 40.22,
+     "text": "Diagramme gibt es auch, nur nie in PlantUML. Dass ihr es so wollt, steht in keinem Buch."
+    },
+    {
+     "t0": 41.28,
+     "t1": 45.165,
+     "text": "Gib ihm den ganzen Contract: 99."
+    },
+    {
+     "t0": 45.215,
+     "t1": 47.325,
+     "text": "Besser wird die Architektur dadurch nicht."
+    },
+    {
+     "t0": 48.22,
+     "t1": 49.57,
+     "text": "Aber sie wird eure."
+    },
+    {
+     "t0": 50.75,
+     "t1": 57.7,
+     "text": "In die Datei gehören also Namen, wo es Namen gibt, und ganze Sätze nur für das, was kein Modell wissen kann."
+    },
+    {
+     "t0": 58.97,
+     "t1": 60.72,
+     "text": "Und hält es sich daran?"
+    }
+   ]
   }
  },
  "en": {
@@ -4008,149 +4149,149 @@ export const TIMING = {
    ]
   },
   "three": {
-   "dur": 39.356,
-   "lufs": -21.9,
+   "dur": 41.491,
+   "lufs": -22.1,
    "segs": [
     [
      0,
-     2.97,
+     2.815,
      0
     ],
     [
-     2.97,
-     5.04,
-     3.365
+     2.815,
+     7.85,
+     3.21
     ],
     [
-     5.04,
-     9.295,
-     5.785
+     7.85,
+     11.93,
+     8.745
     ],
     [
-     9.295,
-     12.06,
-     10.51
+     11.93,
+     14.725,
+     13.295
     ],
     [
-     12.06,
-     17.55,
-     13.68
+     14.725,
+     20.03,
+     16.495
     ],
     [
-     17.55,
-     20.01,
-     19.67
+     20.03,
+     22.28,
+     22.3
     ],
     [
-     20.01,
-     21.695,
-     22.46
+     22.28,
+     24.01,
+     24.88
     ],
     [
-     21.695,
-     24.165,
-     24.445
+     24.01,
+     26.325,
+     26.91
     ],
     [
-     24.165,
-     25.71,
-     27.235
+     26.325,
+     27.87,
+     29.545
     ],
     [
-     25.71,
-     27.95,
-     29.08
+     27.87,
+     30.11,
+     31.39
     ],
     [
-     27.95,
-     30.535,
-     31.64
+     30.11,
+     32.67,
+     33.95
     ],
     [
-     30.535,
-     32.84,
-     34.595
+     32.67,
+     34.965,
+     36.88
     ],
     [
-     32.84,
-     34.926,
-     37.27
+     34.965,
+     36.911,
+     39.545
     ]
    ],
    "marks": {
     "h": 0,
-    "storm": 3.675,
-    "look": 13.78,
-    "k1": 19.8,
-    "k2": 24.59,
-    "k3": 29.57,
-    "m": 34.7,
-    "m2": 37.39
+    "storm": 3.515,
+    "look": 16.57,
+    "k1": 22.51,
+    "k2": 26.98,
+    "k3": 31.52,
+    "m": 37.01,
+    "m2": 39.62
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.585,
+     "t1": 3.425,
      "text": "If everyone arrives, what still matters?"
     },
     {
-     "t0": 3.675,
-     "t1": 6.095,
-     "text": "Not the framework, at any rate."
+     "t0": 3.515,
+     "t1": 8.765,
+     "text": "Not the framework, as long as the chart is complete and the model is strong enough."
     },
     {
-     "t0": 6.185,
-     "t1": 10.525,
+     "t0": 8.815,
+     "t1": 13.328,
      "text": "Every week brings a new model, a new tool, a new trick."
     },
     {
-     "t0": 10.575,
-     "t1": 13.73,
+     "t0": 13.392,
+     "t1": 16.52,
      "text": "What helped yesterday is useless tomorrow."
     },
     {
-     "t0": 13.78,
-     "t1": 19.75,
+     "t0": 16.57,
+     "t1": 22.42,
      "text": "So let us look for what holds for every model, even for the one that does not exist yet."
     },
     {
-     "t0": 19.8,
-     "t1": 22.48,
+     "t0": 22.51,
+     "t1": 24.963,
      "text": "One: it has read our books."
     },
     {
-     "t0": 22.53,
-     "t1": 24.5,
+     "t0": 25.027,
+     "t1": 26.93,
      "text": "It knows the methods."
     },
     {
-     "t0": 24.59,
-     "t1": 27.26,
+     "t0": 26.98,
+     "t1": 29.57,
      "text": "Two: it has not read you."
     },
     {
-     "t0": 27.31,
-     "t1": 29.2,
+     "t0": 29.62,
+     "t1": 31.43,
      "text": "It does not know you."
     },
     {
-     "t0": 29.57,
-     "t1": 31.72,
+     "t0": 31.52,
+     "t1": 34.03,
      "text": "Three: it makes mistakes."
     },
     {
-     "t0": 31.77,
-     "t1": 34.65,
+     "t0": 34.08,
+     "t1": 36.96,
      "text": "Fewer and fewer, but it makes them."
     },
     {
-     "t0": 34.7,
-     "t1": 37.34,
+     "t0": 37.01,
+     "t1": 39.57,
      "text": "You can rely on these three things."
     },
     {
-     "t0": 37.39,
-     "t1": 39.38,
+     "t0": 39.62,
+     "t1": 41.53,
      "text": "And you can build on each of them."
     }
    ]
@@ -5353,102 +5494,59 @@ export const TIMING = {
    ]
   },
   "file": {
-   "dur": 37.549,
-   "lufs": -22.3,
+   "dur": 21.109,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     3.535,
+     3.375,
      0
     ],
     [
-     3.535,
-     7.82,
-     4
+     3.375,
+     7.775,
+     3.84
     ],
     [
-     7.82,
-     12.815,
-     8.785
+     7.775,
+     12.885,
+     8.74
     ],
     [
-     12.815,
-     19.605,
-     14.28
-    ],
-    [
-     19.605,
-     21.125,
-     21.57
-    ],
-    [
-     21.125,
-     29.26,
-     23.355
-    ],
-    [
-     29.26,
-     32.625,
-     31.99
-    ],
-    [
-     32.625,
-     34.194,
-     35.98
+     12.885,
+     19.644,
+     14.35
     ]
    ],
    "marks": {
     "h": 0,
-    "spec": 4.092,
-    "share": 8.965,
-    "done": 14.372,
-    "d1": 17.465,
-    "d2": 18.425,
-    "d3": 19.945,
-    "short": 21.645,
-    "keep": 32.09,
-    "q": 36.075
+    "spec": 3.932,
+    "share": 8.805,
+    "done": 14.452,
+    "d1": 17.385,
+    "d2": 18.345,
+    "d3": 19.865
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.028,
+     "t1": 3.868,
      "text": "The contracts go into the one file that was left over."
     },
     {
-     "t0": 4.092,
-     "t1": 8.875,
+     "t0": 3.932,
+     "t1": 8.755,
      "text": "The spec sits next to it, because it holds for this project only."
     },
     {
-     "t0": 8.965,
-     "t1": 14.308,
+     "t0": 8.805,
+     "t1": 14.388,
      "text": "Both live in the repository, and whoever clones it works by the same rules."
     },
     {
-     "t0": 14.372,
-     "t1": 21.595,
+     "t0": 14.452,
+     "t1": 21.135,
      "text": "The file also says what done means: tests green, findings fixed, docs current."
-    },
-    {
-     "t0": 21.645,
-     "t1": 23.393,
-     "text": "Keep it short."
-    },
-    {
-     "t0": 23.457,
-     "t1": 32.04,
-     "text": "A study from 2026 tested such files: on average, the results got no better, only a fifth more expensive."
-    },
-    {
-     "t0": 32.09,
-     "t1": 36.025,
-     "text": "So write down only what the model cannot know."
-    },
-    {
-     "t0": 36.075,
-     "t1": 37.585,
-     "text": "And does it stick to that?"
     }
    ]
   },
@@ -5582,88 +5680,130 @@ export const TIMING = {
    ]
   },
   "layers": {
-   "dur": 29.907,
-   "lufs": -22.1,
+   "dur": 46.846,
+   "lufs": -22.3,
    "segs": [
     [
      0,
-     4.195,
+     3.515,
      0
     ],
     [
-     4.195,
-     7.225,
-     4.665
+     3.515,
+     6.98,
+     3.965
     ],
     [
-     7.225,
-     11.61,
-     8.07
+     6.98,
+     11.275,
+     7.83
     ],
     [
-     11.61,
-     14.485,
-     12.935
+     11.275,
+     14.855,
+     12.625
     ],
     [
-     14.485,
-     20.09,
-     16.225
+     14.855,
+     19.54,
+     16.68
     ],
     [
-     20.09,
-     25.525,
-     22.33
+     19.54,
+     22.42,
+     21.85
     ],
     [
-     25.525,
-     27.167,
-     28.265
+     22.42,
+     26.735,
+     25.105
+    ],
+    [
+     26.735,
+     29.485,
+     29.9
+    ],
+    [
+     29.485,
+     35.16,
+     33.065
+    ],
+    [
+     35.16,
+     40.48,
+     39.24
+    ],
+    [
+     40.48,
+     42.266,
+     45.06
     ]
    ],
    "marks": {
     "h": 0,
-    "l1": 4.95,
-    "l2": 8.152,
-    "l3": 13.005,
-    "fresh": 16.3,
-    "meth": 22.4,
-    "two": 28.34
+    "same": 7.89,
+    "lev": 16.785,
+    "l1": 21.91,
+    "l2": 25.165,
+    "l3": 29.965,
+    "fresh": 33.153,
+    "meth": 39.333,
+    "two": 45.14
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.86,
-     "text": "In software, redundancy means: check on several levels."
+     "t1": 4,
+     "text": "Shannon's channel is a picture for us, not a proof."
     },
     {
-     "t0": 4.95,
-     "t1": 8.088,
+     "t0": 4.05,
+     "t1": 7.84,
+     "text": "Real noise is random, so repeating helps."
+    },
+    {
+     "t0": 7.89,
+     "t1": 12.647,
+     "text": "But one of the ten models made the mistake in every single run."
+    },
+    {
+     "t0": 12.683,
+     "t1": 16.735,
+     "text": "Then it does not help to ask the same thing three times."
+    },
+    {
+     "t0": 16.785,
+     "t1": 21.86,
+     "text": "So in software, redundancy means: check on several levels."
+    },
+    {
+     "t0": 21.91,
+     "t1": 25.115,
      "text": "The compiler finds what is not Java."
     },
     {
-     "t0": 8.152,
-     "t1": 12.955,
+     "t0": 25.165,
+     "t1": 29.915,
      "text": "The test finds what breaks a rule, even our fifteen saws."
     },
     {
-     "t0": 13.005,
-     "t1": 16.25,
+     "t0": 29.965,
+     "t1": 33.117,
      "text": "The review finds what the tests are missing."
     },
     {
-     "t0": 16.3,
-     "t1": 22.35,
+     "t0": 33.153,
+     "t1": 39.297,
      "text": "In a fresh session, with a different model, because it is easy to overlook your own mistakes."
     },
     {
-     "t0": 22.4,
-     "t1": 28.29,
+     "t0": 39.333,
+     "t1": 45.09,
      "text": "You don't have to explain how to review: Fagan Inspection and OWASP Top 10."
     },
     {
-     "t0": 28.34,
-     "t1": 29.93,
+     "t0": 45.14,
+     "t1": 46.89,
      "text": "Two names are enough."
     }
    ]
@@ -7175,6 +7315,148 @@ export const TIMING = {
      "t0": 3.14,
      "t1": 6.61,
      "text": "But keep them short, so the next speaker can start on time."
+    }
+   ]
+  },
+  "fit": {
+   "dur": 52.896,
+   "lufs": -22.7,
+   "segs": [
+    [
+     0,
+     1.725,
+     0
+    ],
+    [
+     1.725,
+     9.285,
+     2.04
+    ],
+    [
+     9.285,
+     12.745,
+     10.2
+    ],
+    [
+     12.745,
+     18.18,
+     14.13
+    ],
+    [
+     18.18,
+     21.36,
+     20.065
+    ],
+    [
+     21.36,
+     26.66,
+     23.64
+    ],
+    [
+     26.66,
+     32.805,
+     29.44
+    ],
+    [
+     32.805,
+     35.8,
+     35.985
+    ],
+    [
+     35.8,
+     38.17,
+     39.575
+    ],
+    [
+     38.17,
+     39.805,
+     42.355
+    ],
+    [
+     39.805,
+     46.09,
+     44.275
+    ],
+    [
+     46.09,
+     47.726,
+     51.26
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "study": 2.355,
+    "we": 10.275,
+    "a": 14.505,
+    "n": 20.125,
+    "got": 23.747,
+    "miss": 29.5,
+    "c": 36.06,
+    "yours": 39.695,
+    "keep": 44.39,
+    "rest": 47.11,
+    "q": 51.33
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.305,
+     "text": "Is such a file worth it?"
+    },
+    {
+     "t0": 2.355,
+     "t1": 10.225,
+     "text": "A study from 2026 says: on average, the results get no better, only a fifth more expensive."
+    },
+    {
+     "t0": 10.275,
+     "t1": 14.415,
+     "text": "We asked something else: do you get what you asked for?"
+    },
+    {
+     "t0": 14.505,
+     "t1": 20.075,
+     "text": "Ask the model for an architecture, and it meets four per cent of the architecture contract."
+    },
+    {
+     "t0": 20.125,
+     "t1": 23.683,
+     "text": "Add the names of the anchors: sixty-one."
+    },
+    {
+     "t0": 23.747,
+     "t1": 29.45,
+     "text": "The chapters of arc42 and the ADRs now come every time."
+    },
+    {
+     "t0": 29.5,
+     "t1": 36.01,
+     "text": "There are diagrams, too, but never in PlantUML. No book says that you want them that way."
+    },
+    {
+     "t0": 36.06,
+     "t1": 39.645,
+     "text": "Give it the whole contract: ninety-nine."
+    },
+    {
+     "t0": 39.695,
+     "t1": 42.375,
+     "text": "That does not make the architecture better."
+    },
+    {
+     "t0": 42.425,
+     "t1": 44.34,
+     "text": "It makes it yours."
+    },
+    {
+     "t0": 44.39,
+     "t1": 51.28,
+     "text": "So the file takes names where there are names, and full sentences only for what no model can know."
+    },
+    {
+     "t0": 51.33,
+     "t1": 52.84,
+     "text": "And does it stick to that?"
     }
    ]
   }

@@ -20,6 +20,12 @@ export const TEN = [
   { id: 'gemini', name: 'Gemini 4 Hydrogen', maker: 'Google', service: 0, purpose: 2, both: 0 }, { id: 'deepseek', name: 'DeepSeek V4.1 Flash', maker: 'DeepSeek', service: 6, purpose: 0, both: 0 }, { id: 'qwen', name: 'Qwen 4 Max', maker: 'Alibaba', service: 3, purpose: 3, both: 3 },
 ].map((m, i) => ({ ...m, first: [...FIRST.B].slice(i * 3, i * 3 + 3).filter((x) => x === '1').length }));
 
+// thirty programs that knew the four rules, and how many of them ask for training before they hand out the saw
+export const UNASKED = { yes: 0, of: 30 };
+
+// the architecture contract with the names of its anchors only: answers with the arc42 chapters, with an ADR as Nygard has it, and with a diagram in PlantUML
+export const NAMED = { arc42: 15, nygard: 15, c4: 0, of: 15 };
+
 // single contracts measured: id, words, criteria met in per cent without / with the names of the anchors only / with the contract, and met in all five runs of a model without / with it
 export const CONTRACTS = [
   ['crosscutting-concepts', 86, 3, null, 100, 0, 100],
