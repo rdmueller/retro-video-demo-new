@@ -1,0 +1,57 @@
+# 8. Crosscutting Concepts
+
+Scope note: the system is small (900 items, 400 members, one server), so performance, i18n and accessibility are not separate concepts — standard measures (DB indexes, responsive web UI) suffice. Persistence and configuration are real concerns and get their own sections.
+
+## 8.1 Threat Model
+
+STRIDE analysis across the trust boundaries: member web app ↔ server, counter tablet ↔ server, server ↔ PostgreSQL, server ↔ external e-mail provider.
+
+| ID | STRIDE | Threat |
+|---|---|---|
+| T-001 | Spoofing | Stolen/forged credentials let an attacker reserve items or alter loans as another member |
+| T-002 | Tampering | Reservation/loan data modified in transit (web/tablet → server) or in the tablet's offline sync queue |
+| T-003 | Repudiation | Member denies a reservation or loan; volunteer denies a check-out — no proof |
+| T-004 | Information disclosure | Member PII (name, e-mail, loan history) exposed to other members, logs, or backups |
+| T-005 | Denial of service | Internet/server/DB outage blocks the counter; e-mail provider outage blocks notifications |
+| T-006 | Elevation of privilege | Member calls counter/admin endpoints directly and gains volunteer rights |
+| T-007 | Spoofing (external) | Phishing e-mails forged as "tool library" via the external e-mail provider |
+
+## 8.2 Security
+
+- M-1 TLS (HTTPS) on all external connections + HSTS → closes T-002.
+- M-2 Argon2id password hashing, HttpOnly/Secure/SameSite session cookies, login rate limiting → closes T-001.
+- M-3 Roles member / volunteer / admin, enforced server-side on every endpoint → closes T-006.
+- M-4 Least-privilege DB user, parameterized queries only, PII reachable only via server, e-mail masked in logs → closes T-002, T-004.
+- M-5 Append-only audit table (see 8.4) + encrypted backups → closes T-003.
+- M-6 E-mails only via provider with DKIM/SPF/DMARC, fixed templates, no user-controlled links → closes T-007.
+
+## 8.3 Test
+
+Testing pyramid; every test traces to a use case (UC-1 reserve, UC-2 check out, UC-3 check in) or a business rule (BR).
+
+- Unit — business rules: BR-1 at most one active loan per item; BR-2 a reserved item blocks other reservations; BR-3 an overdue item blocks new reservations for that member; reservation expiry. → UC-1, UC-2.
+- Integration — server ↔ PostgreSQL (UC-2/UC-3 atomicity), e-mail provider via contract test against a mock, tablet sync (offline queue, idempotent replay, conflict cases).
+- End-to-end — UC-1/UC-2/UC-3 happy paths on web and tablet, plus UC-2/UC-3 with internet down and reconnect.
+- Security tests — negative auth tests (T-001, T-006), audit completeness (T-003).
+
+## 8.4 Observability
+
+- Logs: structured JSON with correlation ID per request; e-mail addresses masked (T-004).
+- Metrics: reservations/check-outs/check-ins per day, offline-queue length, e-mail send failures, DB latency, sync duration.
+- Traces: web/tablet → server → PostgreSQL; each sync batch is its own span.
+- Audit trail: append-only `audit_log` table — who (member/volunteer ID), what (item + UC), when (UTC), before/after state — written in the same DB transaction as UC-2/UC-3; never updated or deleted; closes T-003.
+
+## 8.5 Error Handling
+
+- Counter offline (T-005): the tablet queues UC-2/UC-3 events locally with idempotency keys and syncs on reconnect; conflicts resolved server-side and recorded in the audit log. Fallback for members: web app shows cached availability with a "data as of …" timestamp.
+- E-mail provider: retry with exponential backoff + jitter; circuit breaker opens after 5 consecutive failures; fallback = e-mails persisted in a DB outbox and sent when the provider recovers; after max attempts → dead-letter + alert.
+- Database: UC-2/UC-3 (availability + loan + audit entry) run in one ACID transaction — full rollback on error, never a partial check-out.
+- Recovery: after any outage, a reconciliation job compares the tablet queue with server state and logs discrepancies; DB restored via backup + WAL point-in-time recovery.
+
+## 8.6 Persistence
+
+Single PostgreSQL is the only system of record: `item`, `member`, `reservation`, `loan`, `audit_log`, `outbox`, `sync_event`. Indexes on item status and member e-mail; at 900 items / 400 members no partitioning or sharding. Daily backups + WAL archiving.
+
+## 8.7 Configuration
+
+All configuration externalized (environment variables / config file on the server; no secrets in the repo): e-mail provider API key and sender address, loan period, reservation hold time, sync retry/backoff parameters, offline queue limits. One config per environment, reloaded on restart.

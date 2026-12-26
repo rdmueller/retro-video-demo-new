@@ -1,0 +1,49 @@
+# How a loan works
+
+This page describes the life of a loan from checkout to return, and the states an item moves through along the way.
+
+## Overview
+
+1. A member borrows an item at the counter. The item's state changes to **Borrowed** and a due date is set.
+2. Two days before the due date, the system sends the member a reminder.
+3. The member returns the item at the counter. The item goes to **Returned** and then to **In inspection**.
+4. If the item passes inspection, it goes back on the shelf and becomes **Available** again.
+5. If the item fails inspection, it goes to the **Workshop**.
+
+## Item states
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available
+    Available --> Borrowed: checkout at counter
+    Borrowed --> Returned: return at counter
+    Returned --> InInspection: received
+    InInspection --> Available: passed
+    InInspection --> Workshop: failed
+```
+
+| State | Meaning |
+|---|---|
+| Available | On the shelf and can be borrowed. |
+| Borrowed | Out on loan to a member. Has a due date. |
+| Returned | Back at the counter, not yet checked. |
+| In inspection | Being checked for condition and completeness. |
+| Workshop | Failed inspection. Needs repair before it can be lent again. |
+
+## Rules for developers
+
+- Only the counter can move an item from **Available** to **Borrowed** or from **Borrowed** to **Returned**. Do not change these states from other code paths.
+- An item in **Borrowed** cannot be checked out again.
+- Every move from **InInspection** must record a result, either passed or failed. Do not leave an item in inspection without an outcome.
+- The reminder is not a state. It is a scheduled event that fires two days before the due date for any item in **Borrowed**. Sending it does not change the item's state.
+- Items in **Workshop** are not available for loans. The workshop process that returns them to service is covered separately.
+
+## Timeline example
+
+| Day | Event | Item state |
+|---|---|---|
+| 1 | Member borrows a drill, due day 15 | Borrowed |
+| 13 | Reminder sent (two days before due date) | Borrowed |
+| 14 | Member returns the drill | Returned |
+| 14 | Inspection starts | In inspection |
+| 14 | Inspection passes | Available |

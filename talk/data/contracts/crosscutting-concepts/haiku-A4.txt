@@ -1,0 +1,101 @@
+# 8. Cross-cutting Concepts
+
+This chapter describes concepts that apply across the whole system. Building blocks and runtime behavior are described in their own chapters.
+
+## 8.1 Domain Model
+
+The system tracks three core entities:
+
+- **Item**: one of the 900 lendable objects. Its status is one of `AVAILABLE`, `RESERVED`, `ON_LOAN`, or `WITHDRAWN`.
+- **Member**: one of the 400 borrowers. Members may hold a limit on simultaneous loans (a business rule, not yet fixed).
+- **Loan and Reservation**: records linking a member to an item, with timestamps for creation, pickup, and return.
+
+An item has at most one active reservation or loan at any time. This invariant is enforced by the database, not only by application code (see 8.4).
+
+## 8.2 Identity and Access
+
+- **Members** log in to the web app with e-mail and password. Passwords are stored only as salted hashes (bcrypt or argon2).
+- **Volunteers** log in on the tablet with individual accounts. Shared counter accounts are not allowed, so every check-in and check-out can be attributed to a person.
+- Roles are `MEMBER` and `VOLUNTEER`. Only volunteers may check items in or out. Members may only see and change their own reservations.
+- Sessions use secure, HTTP-only cookies with an idle timeout of 30 minutes for the web app and 8 hours for the tablet.
+- All traffic uses TLS. The tablet verifies the server certificate and does not accept plain HTTP.
+
+## 8.3 Persistence
+
+- A single PostgreSQL database is the system of record.
+- All timestamps are stored in UTC as `timestamptz`. The UI displays them in the library's local time zone.
+- Every business table has a primary key of type UUID, generated on the client where offline work needs it (see 8.5).
+- Schema changes are made only through versioned migration scripts, applied at deployment.
+- Nightly backups are taken with point-in-time recovery enabled. A restore is tested quarterly.
+
+## 8.4 Consistency and Concurrency
+
+Two members may try to reserve the same item at the same moment, and two volunteers may act on the same item at the counter.
+
+- Reservation and check-out run inside a transaction that locks the item row (`SELECT ... FOR UPDATE`). The second request sees the new status and fails with a clear message such as "Item is already reserved."
+- A partial unique index allows at most one row per item with status `ACTIVE` in the reservations and loans tables. This is the final guard even if application code has a bug.
+- Status changes check the expected previous state (optimistic check). A check-in of an item that is not `ON_LOAN` is rejected, not silently accepted.
+
+This applies to UC-1 (reserve), UC-2 (check out), and UC-3 (check in).
+
+## 8.5 Offline Operation at the Counter
+
+Requirement: the counter must keep working when the internet is down. The tablet talks to the server over the local network or the internet. When the server is unreachable, the tablet continues to work.
+
+- **Local cache.** The tablet stores a snapshot of all 900 items and 400 members, refreshed on each sync. This data is small (well under 10 MB) and is kept in an encrypted local database on the tablet.
+- **Operation log.** Each check-out and check-in is written to the local database first, as an operation with a client-generated UUID, the volunteer ID, the device timestamp, and the target item and member.
+- **Sync queue.** When connectivity returns, the tablet sends queued operations in order to the server. The server stores each operation's UUID and ignores duplicates, so a retry after a dropped connection never applies an action twice (idempotency).
+- **Conflicts.** If the server rejects an operation because the state has changed (for example, the item was checked out on another device while the tablet was offline), the operation is marked `CONFLICT`. It is shown to a volunteer for manual resolution. The system never silently overrides a physical state.
+- **Visible status.** The tablet shows a permanent indicator: `ONLINE`, `OFFLINE (n changes pending)`, or `CONFLICTS (n)`.
+- **Clock skew.** Device timestamps may be wrong while offline. The server records both the device time and its own receipt time. The order of operations is determined by the local operation sequence number, not by the clock.
+- **Cache expiry.** The cache is discarded after 14 days without a successful sync, so stale data does not stay on the device indefinitely.
+
+Offline checkout is limited to the cached state. If the cache shows an item as `AVAILABLE` but it is in fact reserved for another member, the conflict is detected at sync time.
+
+## 8.6 E-mail Notifications
+
+E-mails are sent through an external provider. The provider may be slow or unavailable, and it must not affect the core transactions.
+
+- E-mails are not sent inside the request. Instead, a row is written to an `outbox` table in the same transaction as the business change (for example, the reservation confirmation in UC-1).
+- A background worker reads the outbox, sends each message through the provider's API, and marks it sent. Failed sends are retried with exponential backoff, up to a maximum of 10 attempts, then flagged for an administrator.
+- Each outbox row has an idempotency key that is passed to the provider, so retries do not produce duplicate e-mails where the provider supports this.
+- E-mail content is generated from templates. It contains no more personal data than needed (item name, pickup date).
+- The provider's API key is stored in the server's environment configuration, never in source code or the tablet app.
+
+If the provider is down, reservations still succeed. E-mails accumulate in the outbox and are sent when the provider recovers.
+
+## 8.7 Error Handling and Logging
+
+- User-facing errors use plain language and a short error code. Internal details are never shown in the UI.
+- The server logs each request with a correlation ID. The tablet sends the same ID with each synced operation, so a sync problem can be traced end to end.
+- Log entries include who (user ID), what (action and entity ID), and when. They never include passwords, session tokens, or the full contents of e-mails.
+- Logs are kept for 90 days.
+- Unexpected server errors return HTTP 500 with a generic message. The full stack trace is written only to the server log.
+
+## 8.8 Audit Trail
+
+Every change to an item's status is recorded as an immutable row in an `item_events` table: event type, item ID, member ID (if any), volunteer ID, device ID (for tablet actions), server time, and device time. Events are never updated or deleted. This table is the source for history displays and for resolving disputes about who had an item.
+
+## 8.9 Personal Data
+
+The system stores only the data needed to run a lending library: name, e-mail address, membership status, and loan history. The following rules apply:
+
+- Member data on the tablet is encrypted at rest and removed on logout and after the cache expiry in 8.5.
+- Members can request an export of their data. Members who leave can request deletion; loan history is anonymized rather than deleted, to keep the item audit trail intact.
+- Access to member data is limited to members themselves and to volunteers while on duty.
+
+## 8.10 Configuration and Deployment
+
+- Configuration (database connection, provider keys, session lifetime) comes from environment variables. Each environment (development, test, production) has its own values.
+- The server runs as a single container with one PostgreSQL instance. There is no clustering, so the design relies on database transactions (8.4) rather than distributed locks.
+- The tablet app is installed on a fixed device and updated through the app store's managed update channel.
+
+## 8.11 Summary of Use Case Coverage
+
+| Concept | UC-1 Reserve | UC-2 Check out | UC-3 Check in |
+|---|---|---|---|
+| Transaction and row lock (8.4) | Yes | Yes | Yes |
+| Offline operation log (8.5) | No | Yes | Yes |
+| Outbox e-mail (8.6) | Yes | Optional | Optional |
+| Audit event (8.8) | Yes | Yes | Yes |
+| Authentication (8.2) | Member | Volunteer | Volunteer |

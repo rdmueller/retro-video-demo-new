@@ -1,0 +1,55 @@
+Here are the files. The page itself is 31 lines, well under the 60-line limit.
+
+**`src/docs/asciidoc/how-a-loan-works.adoc`** — the page (AsciiDoc + inline PlantUML, plain English):
+
+```adoc
+= How a Loan Works
+
+A member borrows an item at the counter.
+When the item comes back, it goes into inspection.
+If it passes, it is on the shelf again.
+If not, it goes to the workshop.
+A reminder goes out two days before the due date.
+
+== States of an item
+
+An item is always in exactly one state.
+
+[plantuml,item-states,format=svg]
+----
+@startuml
+hide empty description
+[*] --> OnShelf : item is registered
+OnShelf --> Loaned : member borrows it at the counter
+Loaned --> Loaned : reminder goes out (due date minus 2 days)
+Loaned --> Inspection : item is returned
+Inspection --> OnShelf : inspection passes
+Inspection --> Workshop : inspection fails
+Workshop --> OnShelf : repair is done
+@enduml
+----
+
+== Rules for the code
+
+* Model each state as a value of one enum. Model each arrow as an explicit transition. Update this diagram whenever you add a state.
+* The reminder is a scheduled job at `dueDate - 2 days`. It sends a message; it does not change the state.
+* Only inspection moves an item out of `Inspection`: to `OnShelf` on pass, to `Workshop` on fail.
+```
+
+**`docToolchainConfig.groovy`** — so docToolchain picks up the sources and renders AsciiDoc/PlantUML:
+
+```groovy
+// docToolchainConfig.groovy
+inputPath = 'src/docs/asciidoc'  // AsciiDoc sources with inline PlantUML
+outputPath = 'build/docs'        // generated site
+```
+
+**`dtcw`** (executable) — the wrapper required by the team contract:
+
+```bash
+#!/usr/bin/env bash
+# dtcw — wrapper around docToolchain. Usage: ./dtcw generateHTML
+exec docToolchain "$@"
+```
+
+Notes on the choices: the reminder is drawn as a self-loop on `Loaned` because it is an event, not a state; inspection is the only transition out of `Inspection`, branching to `OnShelf` (pass) or `Workshop` (fail), with repair returning the item to the shelf.

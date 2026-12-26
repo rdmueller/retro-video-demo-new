@@ -1,0 +1,32 @@
+# How a loan works
+
+A loan moves an item through a strict lifecycle. This page describes the states, transitions, and side effects (like reminders) that the system must implement.
+
+## Lifecycle
+
+1. **Borrow** — A member takes an item **at the counter**. The item leaves the shelf and enters **On loan**; the system records the member and sets a due date.
+2. **Reminder** — **Two days before the due date**, the system automatically sends a reminder (email/SMS) to the member.
+3. **Return** — The member brings the item back **at the counter**. The item enters **Inspection**; it is not yet borrowable.
+4. **Inspection** — Staff checks the item:
+   - **Pass** → the item returns to the shelf (**On shelf**) and can be borrowed again.
+   - **Fail** → the item is sent to the **Workshop** for repair.
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> OnShelf
+    OnShelf --> OnLoan : borrow at counter
+    OnLoan --> OnLoan : reminder sent (due_date - 2 days)
+    OnLoan --> Inspection : return at counter
+    Inspection --> OnShelf : pass
+    Inspection --> Workshop : fail
+    Workshop --> OnShelf : repaired
+```
+
+## Rules for developers
+
+- Loans can only be created **at the counter** — there is no self-service checkout.
+- An item can never go directly from **On loan** to **On shelf**; it must pass through **Inspection** first.
+- The daily reminder job selects loans where `due_date = today + 2` and `reminder_sent = false`, then marks them as sent.
+- While an item is in **Inspection** or **Workshop**, its `available` flag must be `false`.

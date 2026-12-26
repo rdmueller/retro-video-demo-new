@@ -1,0 +1,12 @@
+A database index is a separate data structure—usually a balanced tree (B-tree)—that maintains a sorted copy of one or more table columns along with pointers to the physical rows. It works like the index at the back of a book: instead of reading every page to find a topic, you look up the keyword alphabetically and jump directly to the relevant page numbers.
+
+**Why it speeds up reads:** Without an index, finding a specific value requires a full table scan, checking every row (O(n) complexity). With an index, the database traverses the sorted tree in O(log n) time, turning a search over millions of rows into just a handful of disk reads.
+
+**Why it can slow things down:**
+
+- **Write overhead:** Every INSERT, UPDATE, or DELETE must also update the index. Changing an indexed column means locating and modifying the corresponding index entry, adding latency to each write—especially when multiple indexes exist.
+- **Storage and memory costs:** Indexes duplicate data, consuming disk space and RAM (buffer pool) that could otherwise cache actual table rows, potentially increasing I/O for other queries.
+- **Lock contention:** Keeping indexes consistent during concurrent writes can cause locking or latching, reducing throughput in high-write workloads.
+- **Optimizer confusion:** Too many indexes can lead the query planner to choose suboptimal access paths or waste CPU time analyzing options.
+
+In short: an index trades write speed and storage for read speed. Use it on columns frequently used in WHERE, JOIN, or ORDER BY clauses, but avoid indexing rarely queried columns or write-heavy tables.

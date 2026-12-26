@@ -1,0 +1,88 @@
+# Feature Spec: Holds on Lent-Out Items
+
+## Context
+Members can place a hold on an item that is currently lent out. When the item is returned, it is set aside for the first member in the hold queue for three days; if not picked up, the hold passes to the next member. Members interact via a web page backed by a REST API.
+
+## EARS Requirements
+
+- **REQ-01:** The system SHALL allow a member to place a hold on an item that is currently lent out.
+- **REQ-02:** IF a member places a hold on a lent-out item, THEN the system SHALL append the member to the end of that item's hold queue.
+- **REQ-03:** IF a member already holds a position in an item's hold queue, THEN the system SHALL reject a duplicate hold with `409 Conflict`.
+- **REQ-04:** WHEN an item with a non-empty hold queue is returned, THEN the system SHALL set the item aside and reserve it for the first member in the queue.
+- **REQ-05:** WHILE an item is set aside for a member, THEN the system SHALL NOT lend that item to any other member.
+- **REQ-06:** IF a set-aside item is not picked up within 3 days, THEN the system SHALL release that hold and, if the queue is non-empty, set the item aside for the next member for another 3 days; otherwise the item becomes available.
+- **REQ-07:** WHEN an item is set aside or a hold expires, THEN the system SHALL notify the affected member(s).
+- **REQ-08:** The system SHALL expose REST endpoints used by the member web page:
+  - `POST /items/{itemId}/holds` (body: `memberId`) — place a hold
+  - `GET /items/{itemId}/holds` — view queue and set-aside status
+  - `DELETE /items/{itemId}/holds/{memberId}` — cancel own hold
+
+## Gherkin (BDD)
+
+```gherkin
+Feature: Holds on lent-out items
+
+  Scenario: Place a hold on a lent-out item
+    Given item "Power Drill" is lent to member "Alice"
+    And member "Bob" has no hold on "Power Drill"
+    When Bob calls POST /items/power-drill/holds via the web page
+    Then the response is 201
+    And Bob is appended to the hold queue for "Power Drill"
+
+  Scenario: Duplicate hold is rejected
+    Given "Bob" is already in the hold queue for "Power Drill"
+    When Bob calls POST /items/power-drill/holds again
+    Then the response is 409 Conflict
+
+  Scenario: Returned item is set aside for first in queue
+    Given "Power Drill" has hold queue [Bob, Carol]
+    When the item is recorded as returned
+    Then the item status becomes "Set Aside"
+    And it is reserved for "Bob" for 3 days
+    And Bob is notified
+
+  Scenario: Set-aside item cannot be lent to others
+    Given "Power Drill" is set aside for "Bob"
+    When member "Dave" attempts to borrow "Power Drill"
+    Then the borrow is rejected
+
+  Scenario: Hold passes to next member after three days
+    Given "Power Drill" is set aside for "Bob"
+    And 3 days have elapsed without pickup
+    When the expiry is processed
+    Then Bob's hold is released and Bob is notified
+    And the item is set aside for "Carol" for 3 days
+
+  Scenario: Last hold expires and item becomes available
+    Given "Power Drill" is set aside for "Carol" as the last in the queue
+    And 3 days have elapsed without pickup
+    When the expiry is processed
+    Then the item status becomes "Available"
+```
+
+## Cockburn Use Case
+
+**Use Case UC-1: Place Hold on Lent-Out Item**
+- **Actor:** Member | **Scope:** Tool Library System | **Level:** User goal
+
+**Main Success Scenario**
+1. Member opens the item's page in the web UI and requests a hold.
+2. Web page calls `POST /items/{itemId}/holds` with the member's ID.
+3. System verifies the item is lent out and the member has no existing hold.
+4. System appends the member to the item's hold queue.
+5. System returns `201` with the queue position; the web page shows confirmation.
+
+**Extensions**
+- 3a. Item is not lent out → reject with `409`; web page offers direct borrow instead.
+- 3b. Member already in queue → reject with `409 Conflict`.
+- 2a. REST endpoint unreachable → web page shows an error and allows retry.
+
+**Use Case UC-2: Fulfill Hold on Item Return**
+1. Librarian (or system) records the item as returned.
+2. System checks the item's hold queue.
+3. If the queue is non-empty, the system sets the item aside for the first member, starts a 3-day timer, and notifies the member.
+4. System marks the item unavailable to all other members.
+
+**Extensions**
+- 2a. Queue is empty → item becomes "Available".
+- 3a. 3-day timer expires without pickup → release hold, notify member, return to step 2 (loop for next member; if queue empty, item becomes "Available").

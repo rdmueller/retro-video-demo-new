@@ -1,0 +1,22 @@
+A database index slows down writes because **every modification to the table must also be applied to every index**—and maintaining those indexes involves extra work that doesn't exist for the table alone.
+
+Here is the breakdown of why this happens:
+
+## 1. Multiple physical writes per logical write
+When you insert a row, the database doesn't just write that row to the table's data pages. For **each index** on that table, it must also insert a key entry into that index's own B-tree structure. A table with 5 indexes turns one `INSERT` into 6 physical write operations (1 table + 5 indexes). The more indexes you have, the more disk I/O and memory buffer pool churn each write generates.
+
+## 2. B-tree maintenance (page splits and rebalancing)
+Indexes are typically implemented as B-trees (balanced trees) to keep data sorted for fast lookups. Keeping a tree balanced is expensive:
+- When a leaf page fills up, the database must **split** it into two pages and update the parent node—and potentially cascade that split up to the root.
+- If an index is on a non-sequential key (like a random UUID or a timestamp from multiple servers), inserts land in random spots across the tree. This causes **random I/O** instead of efficient sequential appends, which is much slower on HDDs and still costly on SSDs.
+
+## 3. Locking and latch contention
+To keep the index consistent with the table, the database takes locks (or latches) on both the table page and the index pages during the transaction. With many indexes or high concurrency, writers can block each other waiting for these locks, reducing throughput.
+
+## 4. Write amplification and WAL/journal overhead
+Every index change is also written to the transaction log (redo log/WAL) before it is considered committed. More indexes means more log records, larger transactions, and more flush activity to durable storage.
+
+## The trade-off
+Indexes exist to make **reads** fast (O(log n) lookups instead of full table scans). But that speed is paid for at write time. This is why write-heavy workloads (OLTP systems with millions of transactions per second) use fewer indexes, and why bulk loading is often faster with indexes dropped and rebuilt afterward rather than maintained row-by-row.
+
+**Analogy:** Think of a book's index at the back. Reading a term and finding the page number is fast. But every time you add a new chapter (a write), you have to update the index to point to it. If the book has five separate indexes (by topic, by name, by date, etc.), adding one chapter requires five separate edits—making the "writing" process much slower.

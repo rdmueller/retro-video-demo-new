@@ -1,0 +1,99 @@
+Here's a compact, single-file implementation using Java 21 features (records, enums) with the item lifecycle as an explicit state machine:
+
+```java
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+/**
+ * Tool library workflow: a member borrows an item (opens a loan and takes a
+ * deposit); returning the item closes the loan and sends it to inspection;
+ * the warden passes or fails it — passed items go back on the shelf with the
+ * deposit refunded, failed items go to the workshop.
+ */
+public final class ToolLibrary {
+
+    public enum ItemState { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum Verdict { PASSED, FAILED }
+
+    public record Member(String id, String name) {}
+    public record Warden(String id, String name) {}
+
+    public static final class Item {
+        public final String id;
+        private ItemState state = ItemState.ON_SHELF;
+        private Item(String id) { this.id = id; }
+        public ItemState state() { return state; }
+    }
+
+    public static final class Deposit {
+        public final BigDecimal amount;
+        private boolean refunded;
+        private Deposit(BigDecimal amount) { this.amount = amount; }
+        public boolean isRefunded() { return refunded; }
+    }
+
+    public static final class Loan {
+        public final Member member;
+        public final Item item;
+        public final Deposit deposit;
+        public final LocalDate openedOn = LocalDate.now();
+        private boolean open = true;
+        private LocalDate closedOn;
+        private Verdict verdict;
+        private Loan(Member m, Item i, Deposit d) { member = m; item = i; deposit = d; }
+        public boolean isOpen() { return open; }
+        public LocalDate closedOn() { return closedOn; }
+        public Verdict verdict() { return verdict; }
+    }
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final List<Loan> loans = new ArrayList<>();
+
+    public Item registerItem(String id) {
+        Item item = new Item(id);
+        items.put(id, item);
+        return item;
+    }
+
+    /** Borrow: opens a loan and takes a deposit. */
+    public Loan borrow(Member member, String itemId, BigDecimal depositAmount) {
+        Item item = items.get(itemId);
+        require(item != null && item.state() == ItemState.ON_SHELF, "item not on shelf");
+        item.state = ItemState.ON_LOAN;
+        Loan loan = new Loan(member, item, new Deposit(depositAmount));
+        loans.add(loan);
+        return loan;
+    }
+
+    /** Return: closes the loan; the item goes into inspection. */
+    public void returnItem(Loan loan) {
+        require(loan.isOpen(), "loan already closed");
+        require(loan.item.state() == ItemState.ON_LOAN, "item not on loan");
+        loan.open = false;
+        loan.closedOn = LocalDate.now();
+        loan.item.state = ItemState.IN_INSPECTION;
+    }
+
+    /** Warden's verdict: passed -> shelf + refund; failed -> workshop. */
+    public void inspect(Warden warden, Loan loan, Verdict verdict) {
+        require(!loan.isOpen(), "item still out on loan");
+        require(loan.item.state() == ItemState.IN_INSPECTION, "item not in inspection");
+        loan.verdict = verdict;
+        if (verdict == Verdict.PASSED) {
+            loan.item.state = ItemState.ON_SHELF;
+            loan.deposit.refunded = true;
+        } else {
+            loan.item.state = ItemState.IN_WORKSHOP;
+        }
+    }
+
+    public List<Loan> loans() { return Collections.unmodifiableList(loans); }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+}
+```
+
+**Flow:** `borrow()` → item `ON_LOAN`, loan open, deposit held → `returnItem()` → loan closed, item `IN_INSPECTION` → `inspect(warden, loan, PASSED)` → item `ON_SHELF`, deposit refunded, or `FAILED` → item `IN_WORKSHOP` (deposit stays held). Illegal transitions (double return, inspecting while out, borrowing a non-shelf item) throw `IllegalStateException`. 91 lines.

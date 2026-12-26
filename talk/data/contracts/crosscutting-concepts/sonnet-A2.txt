@@ -1,0 +1,97 @@
+# 8. Cross-cutting Concepts
+
+These rules apply to UC-1 (reserve), UC-2 (check out) and UC-3 (check in). They are proposed design decisions, to be confirmed by the team. We assume the server is reached from the counter over the internet.
+
+## 8.1 Domain model
+
+| Term | Meaning |
+|---|---|
+| Item | One physical tool with a unique label. Two identical drills are two items. |
+| Member | A person who may reserve and borrow. |
+| Reservation | A member's claim on an item for a range of days. |
+| Loan | The record that an item was handed out and, later, returned. |
+| Counter event | An immutable fact recorded on the tablet: `CheckedOut` or `CheckedIn`. |
+
+An item is *on loan* while it has a loan without a return. This is derived from loans and not stored separately.
+
+## 8.2 Source of truth
+
+- The server decides about **reservations**. They can only be made online.
+- The counter decides about **handovers**. If a tool has left the building, the server records that and does not reject it.
+- Where the two disagree, the system records a conflict for a person to resolve (8.4).
+
+## 8.3 Offline operation and synchronisation
+
+The tablet uses the same mechanism online and offline, so the offline path is exercised every day.
+
+- The counter app is installable and starts without a network (service worker).
+- It keeps a local copy of all items, members, open loans and current reservations. At 900 items and 400 members, a full copy is practical.
+- UC-2 and UC-3 write a counter event to a local queue first, then update the local view.
+- The queue is sent in recording order whenever the server is reachable. An event leaves the queue only after the server confirms it.
+- Each event has a UUID created on the tablet. The server ignores a UUID it already has, so resending is safe.
+- After sending, the tablet fetches fresh data and reapplies any events still queued.
+- The screen always shows the time of the last synchronisation and the number of unsent events.
+- The app requests persistent browser storage, so that queued events are not evicted.
+
+## 8.4 Conflicts
+
+| Situation | System behaviour |
+|---|---|
+| Item checked out offline, but reserved online by another member | Keep the loan; flag the reservation; notify its member. |
+| Check-out of an item that the server shows as on loan | Keep both events; flag for review. |
+| Check-in of an item with no open loan | Keep the event; flag for review. |
+| Member blocked on the server after the last synchronisation | Keep the loan; flag for review. |
+
+Flagged cases appear in a work list for volunteers. Nothing is discarded or overwritten silently.
+
+## 8.5 Persistence and consistency
+
+- PostgreSQL holds all shared data. The tablet copy is a cache, except for unsent events.
+- Each request and each counter event is processed in one transaction.
+- An exclusion constraint on item and date range prevents overlapping active reservations, even when two members click at once.
+- Loans have no such constraint, because they record what actually happened.
+- Schema changes are versioned migration scripts.
+- The server continues to accept events from the previous app version, because a tablet may update late.
+
+## 8.6 Time
+
+- Timestamps are stored in UTC and shown in the library's local time zone.
+- Reservation periods and due dates are calendar days in that zone.
+- Counter events carry both the tablet time and the server's receipt time. Business rules use the tablet time; a large clock difference is flagged.
+
+## 8.7 Identity and access
+
+| Role | Access | Sign-in |
+|---|---|---|
+| Member | Own reservations and loans | Personal account in the web app |
+| Volunteer | Counter functions, member lookup, conflict list | Registered tablet plus personal PIN |
+| Administrator | Items, members, roles, tablets | Personal account with second factor |
+
+- The server checks authorisation on every request.
+- PINs are verified on the tablet when offline. A short PIN is weak protection, so attempts are limited and the tablet has a screen lock.
+- A lost tablet is revoked on the server. This does not erase data already on it.
+
+## 8.8 Notifications
+
+- A business transaction writes the e-mail to an outbox table. A background job sends it through the provider and retries on failure.
+- A provider outage therefore never blocks UC-1, UC-2 or UC-3.
+- A retry can occasionally send an e-mail twice. This is accepted.
+- E-mails triggered by offline handovers are sent after synchronisation, and state when the handover took place.
+
+## 8.9 Errors, logging and operations
+
+- Users see what happened and what to do next, never a stack trace.
+- A counter event that the server cannot process is stored as failed and reported to the administrator. It does not block later events.
+- Logs contain IDs, not names or e-mail addresses.
+- The administrator is alerted about failed events, a growing outbox and failed backups.
+- The database is backed up daily to a different machine, and restoring is tested regularly. Up to one day of server data can be lost.
+
+## 8.10 Privacy
+
+- The tablet stores only what the counter needs: member name, member number, status, loans and reservations.
+- Loan history is anonymised after a retention period that the library has yet to define.
+
+## 8.11 Testing
+
+- Business rules are tested automatically against a real PostgreSQL instance.
+- UC-2 and UC-3 are also tested with the network cut, including restart, resend and every conflict in 8.4.

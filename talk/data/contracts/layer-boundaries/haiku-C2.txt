@@ -1,0 +1,104 @@
+```java
+// domain/model/Money.java
+public record Money(long minorUnits, String currency) {}
+// domain/model/Member.java
+public record Member(UUID id, String paymentCustomerRef) {}
+// domain/model/Item.java
+public record Item(UUID id, Money deposit) {}
+// domain/model/Loan.java
+public record Loan(UUID id, UUID memberId, UUID itemId, String depositAuthCode) {}
+// domain/model/DepositHold.java
+public record DepositHold(String authCode) {}
+// domain/model/DepositDeclinedException.java
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException(String status) { super("Deposit declined: " + status); }
+}
+// domain/port/MemberRepository.java
+public interface MemberRepository { Optional<Member> findById(UUID id); }
+// domain/port/ItemRepository.java
+public interface ItemRepository { Optional<Item> findById(UUID id); }
+// domain/port/LoanRepository.java
+public interface LoanRepository { Loan save(Loan loan); }
+// domain/port/DepositReservations.java
+public interface DepositReservations { DepositHold reserve(Money amount, String customerRef); }
+// application/LendItemUseCase.java (inbound port)
+public interface LendItemUseCase { LoanSummary lend(LendItemCommand command); }
+// application/LendItemCommand.java
+public record LendItemCommand(UUID memberId, UUID itemId) {}
+// application/LoanSummary.java
+public record LoanSummary(UUID loanId, UUID memberId, UUID itemId, String depositAuthCode) {}
+// application/LoanService.java
+@Service
+@RequiredArgsConstructor
+public class LoanService implements LendItemUseCase {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositReservations deposits;
+
+    @Override
+    @Transactional
+    public LoanSummary lend(LendItemCommand command) {
+        Member member = members.findById(command.memberId()).orElseThrow(() -> new NoSuchElementException("member"));
+        Item item = items.findById(command.itemId()).orElseThrow(() -> new NoSuchElementException("item"));
+        DepositHold hold = deposits.reserve(item.deposit(), member.paymentCustomerRef());
+        Loan loan = loans.save(new Loan(UUID.randomUUID(), member.id(), item.id(), hold.authCode()));
+        return new LoanSummary(loan.id(), loan.memberId(), loan.itemId(), loan.depositAuthCode());
+    }
+}
+// web/CreateLoanRequest.java
+public record CreateLoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {
+    LendItemCommand toCommand() { return new LendItemCommand(memberId, itemId); }
+}
+// web/LoanResponse.java
+public record LoanResponse(UUID loanId, UUID memberId, UUID itemId, String depositAuthCode) {
+    static LoanResponse from(LoanSummary s) {
+        return new LoanResponse(s.loanId(), s.memberId(), s.itemId(), s.depositAuthCode());
+    }
+}
+// web/LoanController.java
+@RestController
+@RequestMapping("/loans")
+@RequiredArgsConstructor
+public class LoanController {
+    private final LendItemUseCase lendItem;
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoanResponse create(@Valid @RequestBody CreateLoanRequest request) {
+        return LoanResponse.from(lendItem.lend(request.toCommand()));
+    }
+}
+// infrastructure/payment/PaymentProviderClient.java (anti-corruption layer)
+@Component
+@RequiredArgsConstructor
+public class PaymentProviderClient implements DepositReservations {
+    private final RestClient paymentProviderRestClient;
+
+    @Override
+    public DepositHold reserve(Money amount, String customerRef) {
+        ProviderResponse response = paymentProviderRestClient.post()
+                .uri("/reservations")
+                .body(new ProviderRequest(amount.minorUnits(), amount.currency(), customerRef))
+                .retrieve()
+                .body(ProviderResponse.class);
+        return toDomain(response);
+    }
+
+    private DepositHold toDomain(ProviderResponse response) {
+        if (!"OK".equals(response.st())) {
+            throw new DepositDeclinedException(response.st());
+        }
+        return new DepositHold(response.authCd());
+    }
+
+    // Provider wire format, never leaves this class
+    private record ProviderRequest(long amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+    private record ProviderResponse(String st, @JsonProperty("auth_cd") String authCd) {}
+}
+```
+
+Notes:
+- Imports, package declarations, and the `RestClient` bean are omitted. Lombok's `@RequiredArgsConstructor` is assumed to be on the classpath.
+- The provider path `/reservations` is a placeholder. Replace it with the real endpoint.
+- The deposit is reserved before the loan is saved. If the save fails, the transaction rolls back the loan but not the provider hold, so you may want a compensating release call.

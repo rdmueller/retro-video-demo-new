@@ -1,0 +1,52 @@
+# Let an AI agent read your error logs first
+
+## You read logs with tired eyes
+
+A log file punishes the way humans read. You scroll, spot a familiar stack trace, and your brain files it as "the usual noise", much as you stop hearing a ticking clock. An AI agent can get things wrong too, but its attention doesn't fade on line 4,000 the way yours does. Give it the first pass and keep the judgment for yourself.
+
+## The agent can connect lines that sit far apart
+
+The line that hurts is often the last link in a chain. Here's a made-up but typical excerpt:
+
+```
+09:14:02 WARN  ConfigLoader  DB_POOL_SIZE not set, using default 5
+   ... 3,800 lines ...
+11:47:31 ERROR OrderService  Timeout waiting for connection from pool
+```
+
+If you search for `ERROR`, you find the timeout and may start debugging the database. The warning from two and a half hours earlier points to another suspect: a pool that's too small for the load. An agent that reads the whole file can propose that link. It's still a hypothesis, so check it before you change anything.
+
+## A good prompt asks for evidence
+
+"What's wrong?" invites a confident guess. Ask for something you can verify:
+
+```
+Read logs/app.log and the source code in src/.
+1. Group the errors by probable root cause.
+2. For each group, quote the log lines that support it,
+   with line numbers.
+3. Name the code that produced them.
+4. Say what you couldn't determine and what log output
+   would settle it.
+Don't change any files.
+```
+
+The second point lets you catch invented explanations: open the file and compare. The fourth gives the agent permission to say "I don't know" and shows you where your logging has gaps.
+
+Access to the source code matters. A colleague who only sees the log can tell you *what* failed. One who also has the repository can look up *why* the code took that path.
+
+## Your logs need a bouncer
+
+Logs collect things you never meant to share: session tokens, email addresses, the occasional password in a URL. Before an agent sees them, find out where the data goes and what your company permits. Mask secrets on the way out:
+
+```bash
+sed -E 's/(token|password)=[^& ]+/\1=***/g' app.log > app.clean.log
+```
+
+This catches only those two patterns, so extend it to match what your application writes, and give the agent the cleaned file.
+
+Logs also contain text that strangers typed, such as user names or request headers. An attacker can hide instructions there, hoping the agent follows them. This is called prompt injection. Limit the agent to reading, and don't let it run commands or call external services while it analyzes.
+
+## Start with yesterday's log
+
+Don't wait for the next outage. Take yesterday's log, clean it, run the prompt above, and verify the top finding yourself. You'll learn what the agent sees in *your* system while nothing is on fire. Make the agent your first reader, and stay the one who decides what's true.

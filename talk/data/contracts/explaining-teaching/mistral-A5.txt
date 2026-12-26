@@ -1,0 +1,31 @@
+A database index slows down writes because **every write to the table must also be written to every index**. The index is a separate, sorted data structure (usually a B-tree) stored on disk, and it must stay perfectly in sync with the table.
+
+Here is what actually happens during a write operation, step by step:
+
+### 1. Multiple physical writes instead of one
+When you `INSERT`, `UPDATE`, or `DELETE` a row, the database doesn't just modify the table. For **each index** on that table, it must perform a separate write to update the index entry (e.g., "key X now points to page 42"). If you have 10 indexes, one logical write becomes 11 physical writes.
+
+### 2. B-tree maintenance (page splits and rebalancing)
+Most indexes are B-trees, which must remain balanced. Inserting a key might cause a leaf page to fill up, triggering a **page split**—the database writes two new pages and updates the parent node. This cascades up the tree and can cause multiple disk writes and reads just to place one row.
+
+### 3. Random I/O vs. sequential I/O
+Appending a row to a table without indexes can be a fast, sequential write to the end of a file. But indexes are sorted by key value, so writing to an index often means **jumping to a random location on disk** (or in memory) to find the right spot in the tree. Random I/O is much slower than sequential I/O on both HDDs and SSDs.
+
+### 4. Memory and CPU pressure
+The database keeps index pages in memory (the buffer pool) to speed up reads. During writes, these pages must be loaded if they aren't already cached, potentially evicting hot data pages. The CPU also spends cycles traversing the B-tree and managing locks/latches on index pages, which can cause contention when many transactions write concurrently.
+
+### 5. Write amplification
+Because of page splits, copying, and logging (for durability), a single row insert can cause **multiple physical disk writes** (write amplification). The more indexes you have, the higher the amplification factor.
+
+---
+
+### A simple analogy
+Think of a table as a **book** and an index as the **index in the back of the book**.
+- Writing a new chapter requires only writing the chapter (one task).
+- But if the book has an index by character name, an index by place, and an index by topic, you must also update **all three** index pages after adding the chapter.
+- Worse, if an index page is full, you have to rewrite the whole page and update the table of contents that points to it.
+
+The more indexes the book has, the longer it takes to add a single chapter—but the faster it is to find a specific piece of information later.
+
+### The trade-off
+This is why indexes are a **read-versus-write trade-off**: they dramatically speed up `SELECT` queries by avoiding full table scans, but they tax `INSERT`, `UPDATE`, and `DELETE` operations. In write-heavy workloads (like high-volume logging or queuing systems), you often want very few indexes, or you batch writes and rebuild indexes offline.

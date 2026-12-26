@@ -1,0 +1,81 @@
+# Backlog
+
+Order is build order. Size is relative (S, M, L). **Assumption** marks my additions that the specification does not state. **Q** points to the open questions at the end.
+
+## 0. Foundation (not a use case, but everything needs it)
+
+**B-01 Member and item records** (M)
+- Each member has an identity and an e-mail address; each item has an identity and a status.
+- **Assumption:** statuses are *available, on hold, lent, in inspection, unavailable*.
+- **Assumption:** existing records can be imported or entered by hand.
+
+**B-02 Roles and sign-in** (M, Q8)
+- Member, counter and board can each do only their own actions.
+
+## 1. Lending and return
+
+**B-03 Hand out an item** (M, needs B-01, B-02; UC-2)
+- Given an available item and a member with no overdue item, the counter can lend it.
+- The loan stores member, item, hand-out date and due date (Q1). The item becomes *lent*.
+- An item that is not available or on hold for this member is refused.
+
+**B-04 Refuse hand-out on overdue** (S, needs B-03; UC-2)
+- If the member has any overdue item, no loan is created.
+- The counter sees the reason and which items are overdue.
+- **Assumption:** overdue starts the day after the due date.
+
+**B-05 Take an item back** (S, needs B-03; UC-3)
+- The counter records the return date. The loan is closed and the item goes *in inspection*.
+- A returned item no longer counts as overdue for its borrower.
+
+**B-06 Record the inspection** (S, needs B-05; UC-3, Q4)
+- Passed: the item becomes *available*, or *on hold* if a hold is waiting.
+- Failed: the item becomes *unavailable* and cannot be held or lent.
+- An item in inspection cannot be lent.
+
+## 2. Holds
+
+**B-07 Find an item** (M, needs B-01; UC-1)
+- A member can search items and see whether each is available (Q2).
+
+**B-08 Place a hold** (M, needs B-07; UC-1, Q3)
+- A member can place a hold on a found item and sees a confirmation.
+- **Assumption:** holds are allowed on available and lent items, one active hold per item.
+
+**B-09 Honour holds at the counter** (S, needs B-03, B-08; UC-1, UC-2)
+- A held item can be handed only to the member holding it; the hand-out closes the hold.
+- The overdue rule (B-04) also applies to held items.
+
+**B-10 Cancel or expire a hold** (S, needs B-08, Q3)
+- **Assumption:** without this, an uncollected item stays blocked for good.
+- A cancelled or expired hold frees the item.
+
+## 3. Reminder
+
+**B-11 Due-date e-mail** (M, needs B-03, B-05; UC-4)
+- Two calendar days before the due date, the member gets one e-mail naming item and due date.
+- No e-mail for returned items. A repeated run sends no duplicate.
+- **Assumption:** a loan shorter than two days gets no reminder.
+- Failed sends are logged and can be retried.
+
+## 4. Board report
+
+**B-12 Never-lent report** (S, needs B-03; UC-5, Q5, Q6)
+- The board gets a list of all items with no loan on record.
+- Each row shows the date the item was added, so new items can be told apart.
+- **Assumption:** the board opens it on demand; "once a year" describes use, not a scheduled job.
+
+## Suggested releases
+1. **Counter works:** B-01 to B-06.
+2. **Members join in:** B-07 to B-11.
+3. **Board report:** B-12. It is only as complete as the loan history, so see Q6.
+
+## Open questions
+- **Q1** How long is a loan? Does it differ by item type? This blocks B-03.
+- **Q2** How do members search: by name, category, or something else?
+- **Q3** Can lent items be held? Is there a queue? How long does a hold last?
+- **Q4** Who inspects, and what happens to a failed item: repair, then back, or removed?
+- **Q5** Does "never lent" mean ever, or not during the past year?
+- **Q6** Is there older loan history to import? If not, the first report will list items lent before go-live.
+- **Q7** Can loans be renewed? The specification does not say, so it is not in this backlog.
+- **Q8** How do members, counter and board sign in?

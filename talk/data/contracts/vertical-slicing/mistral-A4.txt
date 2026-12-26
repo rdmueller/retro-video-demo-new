@@ -1,0 +1,24 @@
+**Increment 1: Foundation & Data Model**
+- Provision the single server and PostgreSQL schema: `members`, `items`, `reservations`, `loans`, `sync_outbox`
+- Seed 900 items and 400 members
+- Expose a REST API and a minimal admin UI for inventory CRUD
+
+**Increment 2: Member Web App (Online)**
+- Web portal for members to browse, reserve items, and view loan status
+- Member authentication and reservation hold logic (e.g., 7-day pickup window)
+- Assumes internet connectivity (members use it from home)
+
+**Increment 3: Offline-First Counter Tablet**
+- Tablet web app with a local database (IndexedDB/SQLite) mirroring server state
+- Full check-in/check-out working **fully offline**; transactions written to a local outbox queue
+- Validate that the tablet browser can persist data offline (the critical unknown)
+
+**Increment 4: Synchronization & Conflict Resolution**
+- Bi-directional sync when connectivity returns: tablet pushes its outbox, pulls server changes (new reservations, member updates)
+- Conflict rules (e.g., offline checkout overrides online reservation, or vice-versa with notification)
+- Idempotent operations so sync retries are safe
+
+**Increment 5: Communications & Operations**
+- Integrate external email provider for reservation confirmations and overdue reminders
+- Volunteer dashboard: current loans, overdue items, inventory gaps
+- Automated PostgreSQL backups to external storage (single-server risk mitigation)

@@ -1,0 +1,111 @@
+# Spec: Holds in the Tool Library
+
+Sources: **REQ** = feature request; **A** = my assumption, to be confirmed.
+
+## 1. Use Cases (User Goal)
+**UC-1 Place a hold.** Primary Actor: Member. Trigger: Member selects "Place hold" on the web page.
+- Main Success Scenario: (1) Member requests a hold. (2) System checks the request. (3) System adds the member to the end of the queue. (4) Page shows the queue position.
+- Extensions: 2a not signed in; 2b unknown item; 2c item available; 2d member is the borrower; 2e member already has a hold. In each case the system rejects the request.
+- Postconditions: Success: one new waiting hold. Failure: queue unchanged.
+
+**UC-2 Get a held item.** Primary Actor: first Member in the queue. Trigger: the item is returned.
+- Main Success Scenario: (1) System sets the item aside for the member. (2) System notifies the member. (3) Member collects it in time. (4) System lends it and closes the hold.
+- Extensions: 1a queue empty: item becomes available. 3a not collected in time: hold expires, continue at 1 with the next member. 3b another member tries to borrow it: system refuses. 1b return reported for an item that is not lent: system ignores it.
+- Postconditions: Success: item lent to the member. Otherwise: item available, or set aside for another member.
+
+## 2. Rules
+| ID | Rule (EARS) | Source |
+|---|---|---|
+| BR-1 | Where a member is signed in, the system shall offer to place a hold. | A |
+| BR-2 | If a request is unauthenticated, then the system shall reject it. | A |
+| BR-3 | If the item does not exist, then the system shall reject the hold. | A |
+| BR-4 | While an item is lent or set aside, the system shall accept holds on it. | REQ (lent), A (set aside) |
+| BR-5 | If the item is available, then the system shall reject the hold. | REQ |
+| BR-6 | If the member is borrowing the item or already has an open hold on it, then the system shall reject the hold. | A |
+| BR-7 | The system shall order each queue by the time it accepted the holds. | A |
+| BR-8 | When an item with waiting holds is returned, the system shall set it aside for the first member. | REQ |
+| BR-9 | When an item with no waiting holds is returned, the system shall make it available. | A |
+| BR-10 | When an item is set aside, the system shall notify that member of the pickup deadline. | A |
+| BR-11 | The system shall set the pickup deadline to the end of the third calendar day after the set-aside day, in library local time. | REQ (three days), A (counting) |
+| BR-12 | When the deadline passes without pickup, the system shall expire the hold and apply BR-8 or BR-9 to the remaining queue. | REQ |
+| BR-13 | While an item is set aside, the system shall lend it only to the member it is set aside for. | REQ |
+| BR-14 | When that member borrows the item, the system shall mark the hold fulfilled. | A |
+| BR-15 | If a return is reported for an item that is not lent, then the system shall change nothing. | A |
+
+## 3. System Use Cases
+| Interface | Input / validation | Processing | Output | Errors |
+|---|---|---|---|---|
+| SUC-1 `POST /items/{itemId}/holds` | Session gives member; `itemId` exists; no body | Check BR-2 to BR-6 in that order; append atomically | `201 {holdId, position}` (1 = first waiting) | `401 UNAUTHENTICATED`, `404 ITEM_NOT_FOUND`, `409 ITEM_AVAILABLE`, `409 ALREADY_BORROWED`, `409 DUPLICATE_HOLD` |
+| SUC-2 event `ItemReturned` | `itemId` | BR-8, BR-9, BR-10, BR-11 | New item state, notification | Not lent: ignored (BR-15) |
+| SUC-3 scheduled expiry | Ready holds past deadline | BR-12; safe to rerun | Hold expired, item reassigned | Failed items are retried on the next run |
+| SUC-4 lending request | `itemId`, `memberId` | BR-13, BR-14 | Accepted | Refused: `SET_ASIDE_FOR_OTHER` |
+
+## 4. Activity Diagrams
+```mermaid
+flowchart TD
+  A[POST hold] --> B{Signed in?}
+  B -- no --> E1[401]
+  B -- yes --> C{Item exists?}
+  C -- no --> E2[404]
+  C -- yes --> D{Available, own loan or duplicate?}
+  D -- yes --> E3[409]
+  D -- no --> F[Append to queue, 201]
+```
+```mermaid
+flowchart TD
+  R[ItemReturned] --> L{Item lent?}
+  L -- no --> I[Ignore]
+  L -- yes --> Q{Waiting hold?}
+  Q -- no --> AV[Available]
+  Q -- yes --> S[Set aside for first, notify]
+  S --> P{Lending request or deadline?}
+  P -- other member --> X[Refuse] --> P
+  P -- holder --> OK[Lend, hold fulfilled]
+  P -- deadline passed --> EX[Expire hold] --> Q
+```
+
+## 5. Entity and State Model
+- **Item** (id, state: Available, Lent, SetAside) 1 to many **Hold** (id, memberId, createdAt, state, deadline).
+- Item: Available → Lent → SetAside or Available; SetAside → Lent, SetAside (next member) or Available.
+- Hold: Waiting → Ready → Fulfilled or Expired.
+
+## 6. Acceptance Criteria
+```gherkin
+Feature: Holds
+  Background:
+    Given a drill lent to Cleo
+  Scenario: Queue in order (BR-1, BR-4, BR-7; UC-1 main)
+    When signed-in Ana and then Ben place a hold
+    Then their positions are 1 and 2
+  Scenario Outline: Rejected hold (<rule>; UC-1 <ext>)
+    When <attempt>
+    Then the response is <status> and the queue is unchanged
+    Examples:
+      | ext | rule | attempt                             | status |
+      | 2a  | BR-2 | an anonymous user places a hold     | 401    |
+      | 2b  | BR-3 | Ana places a hold on an unknown id  | 404    |
+      | 2c  | BR-5 | Ana places a hold on an available saw | 409  |
+      | 2d  | BR-6 | Cleo places a hold on the drill     | 409    |
+      | 2e  | BR-6 | Ana places a second hold            | 409    |
+  Scenario: Set aside and collect (BR-8, BR-10, BR-11, BR-14; UC-2 main)
+    Given Ana is first in the queue
+    When the drill is returned on 1 March
+    Then it is set aside for Ana and she is told the deadline is the end of 4 March
+    And when Ana borrows it on 4 March, her hold is fulfilled
+  Scenario: Nobody waiting (BR-9; UC-2 1a)
+    When the drill is returned
+    Then it is available
+  Scenario: Repeated return (BR-15; UC-2 1b)
+    Given the drill was returned and set aside for Ana
+    When the return is reported again
+    Then Ana's hold and deadline are unchanged
+  Scenario: Deadline passes (BR-12; UC-2 3a)
+    Given the drill is set aside for Ana and Ben is waiting
+    When Ana's deadline passes
+    Then her hold is expired and the drill is set aside for Ben
+  Scenario: Someone else tries to borrow (BR-13; UC-2 3b)
+    Given the drill is set aside for Ana
+    When Ben tries to borrow it
+    Then the request is refused
+```
+**Open questions:** Should closed days extend the deadline? Can members cancel a hold (not specified here)? Is there a limit on holds per member?

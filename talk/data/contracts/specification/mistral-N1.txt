@@ -1,0 +1,98 @@
+**Feature: Hold Queue for Lent Items**
+
+== EARS Requirements ==
+WHEN a member requests a hold on an item that is currently lent out, THE SYSTEM SHALL append the member to the end of the item’s hold queue and return the queue position.
+WHEN a member requests a hold on an item that is AVAILABLE, THE SYSTEM SHALL reject the request with a conflict error.
+WHEN a member already in an item’s hold queue requests another hold on that item, THE SYSTEM SHALL reject the request with a conflict error.
+WHEN a lent item is returned and its hold queue is not empty, THE SYSTEM SHALL set the item status to RESERVED for the first member in the queue and start a 3-day reservation timer.
+WHILE an item is RESERVED, THE SYSTEM SHALL prevent checkout by any member other than the reserving member.
+WHEN the 3-day reservation expires and the queue contains another member, THE SYSTEM SHALL reserve the item for the next member for 3 days and notify both members.
+WHEN the 3-day reservation expires and the queue is empty, THE SYSTEM SHALL set the item status to AVAILABLE.
+
+== Cockburn Use Case ==
+**UC-01: Place Hold on Lent Item**
+- **Primary Actor:** Library Member
+- **Preconditions:** Member authenticated via web page; item exists and is LENT
+- **Main Success Scenario:**
+  1. Member opens item page and selects “Place Hold”
+  2. Web page calls `POST /api/items/{itemId}/holds`
+  3. System validates item is LENT and member is not already queued
+  4. System appends member to hold queue
+  5. System returns `201` with queue position; web page displays confirmation
+- **Extensions:**
+  - 3a. Item AVAILABLE → return `409` “Item available for immediate checkout”
+  - 3b. Member already queued → return `409` with existing position
+  - 2a. Unauthorized → return `401`
+
+**UC-02: Process Item Return**
+- **Primary Actor:** Librarian
+- **Main Success Scenario:**
+  1. Librarian scans returned item via web page (`POST /api/internal/returns`)
+  2. System checks hold queue
+  3. System executes: queue non-empty → RESERVED for first member + 3-day timer + notification; queue empty → AVAILABLE
+
+== Gherkin (BDD) ==
+Feature: Hold queue for lent items
+
+Scenario: Member places hold on lent item
+  Given item "Drill-01" is lent to member "Carol"
+  And I am authenticated as member "Dave"
+  When I POST to "/api/items/Drill-01/holds"
+  Then the response status should be 201
+  And the response should contain queuePosition 1
+  And "Dave" should be in the hold queue for "Drill-01"
+
+Scenario: Duplicate hold is rejected
+  Given item "Drill-01" is lent out
+  And I am already in the hold queue at position 1
+  When I POST to "/api/items/Drill-01/holds"
+  Then the response status should be 409
+
+Scenario: Hold on available item is rejected
+  Given item "Drill-01" status is AVAILABLE
+  When I POST to "/api/items/Drill-01/holds"
+  Then the response status should be 409
+
+Scenario: Returned item is reserved for first in queue
+  Given item "Drill-01" is lent to "Carol"
+  And "Alice" is first in the hold queue
+  When "Carol" returns "Drill-01"
+  Then item "Drill-01" status should be RESERVED
+  And "Alice" should be notified the item is set aside for 3 days
+  And reservation expiresAt should be exactly 3 days from now
+
+Scenario: Expired reservation passes to next member
+  Given item "Drill-01" is RESERVED for "Alice"
+  And the 3-day reservation has expired
+  And "Bob" is next in the hold queue
+  When the expiration job runs
+  Then item "Drill-01" should be RESERVED for "Bob" for 3 days
+  And "Bob" should be notified
+  And "Alice" should be notified of expiration
+
+Scenario: Expired reservation with empty queue
+  Given item "Drill-01" is RESERVED for "Alice"
+  And the reservation has expired
+  And the hold queue is empty
+  When the expiration job runs
+  Then item "Drill-01" status should be AVAILABLE
+
+== REST API ==
+**POST** `/api/items/{itemId}/holds`
+Auth: Bearer token (member)
+- `201 Created`: `{ "itemId": "uuid", "queuePosition": 1, "status": "QUEUED" }`
+- `409 Conflict`: `{ "error": "ITEM_AVAILABLE" }` or `{ "error": "ALREADY_QUEUED", "queuePosition": 1 }`
+- `401 Unauthorized` / `404 Not Found`
+
+**GET** `/api/items/{itemId}/hold-queue`
+Auth: Bearer token
+- `200 OK`: `[ { "position": 1, "memberId": "uuid", "queuedAt": "ISO-8601" } ]`
+
+**POST** `/api/internal/returns` (librarian)
+Body: `{ "itemId": "uuid" }` — triggers UC-02 logic
+
+== State Model ==
+Item: AVAILABLE → LENT → RESERVED → (next RESERVED | AVAILABLE)
+Hold: QUEUED → RESERVED → FULFILLED | EXPIRED
+Reservation: `{ itemId, memberId, reservedAt, expiresAt = reservedAt + 3 days }`
+Background job: hourly scan for expired reservations

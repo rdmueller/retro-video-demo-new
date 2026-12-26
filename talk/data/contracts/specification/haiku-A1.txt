@@ -1,0 +1,117 @@
+# Specification: Item Holds with Timed Set-Aside
+
+## 1. Purpose
+
+Members of the tool library can place a hold on a lent-out item. When the item is returned, it is set aside for the first member in the queue for three days. If that member does not collect it within the three days, the next member in the queue gets it.
+
+## 2. Terms
+
+- **Hold**: a member's place in the queue for one item.
+- **Queue**: the waiting holds for an item, ordered by `placed_at` ascending, then by hold ID.
+- **Set-aside**: the item is reserved for the member at the head of the queue, who is in `ready` status.
+- **Set-aside window**: 72 hours from `ready_at`, measured in UTC.
+
+## 3. Hold States
+
+| Status | Meaning |
+|---|---|
+| `waiting` | In the queue, item not yet returned |
+| `ready` | Item is set aside for this member; window running |
+| `fulfilled` | Member checked out the item while `ready` |
+| `expired` | Window ended without checkout |
+| `cancelled` | Member cancelled |
+
+Transitions:
+- `waiting → ready`: item is checked in and this hold is at the head of the queue.
+- `ready → fulfilled`: member checks out the item before `expires_at`.
+- `ready → expired`: `now ≥ expires_at` and the item has not been checked out.
+- `waiting | ready → cancelled`: member cancels.
+
+No other transitions are allowed.
+
+## 4. Item Availability
+
+An item's shelf status is one of `on_shelf`, `lent_out`, or `set_aside`.
+
+- Placing a hold is allowed only when the item is `lent_out` or `set_aside`.
+- On check-in with a non-empty queue, the item becomes `set_aside` and the head hold becomes `ready`.
+- On check-in with an empty queue, the item becomes `on_shelf`.
+- Checkout to a member with a `ready` hold sets the item to `lent_out` and the hold to `fulfilled`.
+- Checkout to any other member of a `set_aside` item is refused with `ITEM_SET_ASIDE`.
+
+## 5. Set-Aside Rules
+
+1. When an item is set aside for a member, `ready_at = now` and `expires_at = ready_at + 72 hours`.
+2. When a `ready` hold ends (expired or cancelled), the next `waiting` hold in the queue becomes `ready` with a fresh 72-hour window.
+3. If the queue is empty when a `ready` hold ends, the item becomes `on_shelf`.
+4. A member whose hold expired is removed from the queue. They may place a new hold, which goes to the back of the queue.
+
+## 6. Expiry Processing
+
+- A background job runs at least every 5 minutes and transitions overdue `ready` holds to `expired`, applying Section 5.
+- Any request that reads or changes an item's holds first checks for overdue `ready` holds on that item and applies expiry. The result must not depend on whether the job has run yet.
+
+## 7. Concurrency
+
+- Check-in, checkout, hold placement, cancellation, and expiry for the same item are serialized, for example with a row lock on the item.
+- A member has at most one active hold (`waiting` or `ready`) per item. A second attempt returns `409 DUPLICATE_HOLD`.
+
+## 8. REST API
+
+All endpoints require member authentication. Members see only their own holds.
+
+| Method | Path | Purpose | Success | Errors |
+|---|---|---|---|---|
+| POST | `/api/items/{itemId}/holds` | Place a hold | `201` with hold | `404 ITEM_NOT_FOUND`, `409 ITEM_ON_SHELF`, `409 DUPLICATE_HOLD` |
+| GET | `/api/items/{itemId}` | Item status, queue length, caller's hold if any | `200` | `404 ITEM_NOT_FOUND` |
+| GET | `/api/members/me/holds` | List caller's active and recent holds | `200` | none |
+| DELETE | `/api/holds/{holdId}` | Cancel caller's hold | `200` with hold | `404 HOLD_NOT_FOUND`, `409 HOLD_NOT_ACTIVE` |
+
+Hold representation:
+
+```json
+{
+  "id": "string",
+  "itemId": "string",
+  "status": "waiting | ready | fulfilled | expired | cancelled",
+  "queuePosition": 2,
+  "placedAt": "2026-12-20T10:00:00Z",
+  "readyAt": null,
+  "expiresAt": null
+}
+```
+
+`queuePosition` is present only for `waiting` holds. `readyAt` and `expiresAt` are present only for `ready` holds and for holds that have ended.
+
+Errors use the body `{ "error": "CODE", "message": "human-readable text" }`.
+
+Staff check-in and checkout use the existing circulation endpoints. They must apply Sections 4 and 5, and they are not exposed to members.
+
+## 9. Member Web Page
+
+The page calls only the endpoints in Section 8.
+
+- **Item view**: shows the item's shelf status and queue length. If the item is `lent_out` or `set_aside` and the member has no active hold, it shows "Place hold". If the member has a `waiting` hold, it shows their queue position and "Cancel hold". If the member has a `ready` hold, it shows "Ready to collect" and a countdown to `expiresAt` in the member's local time zone.
+- **My holds page**: lists active holds with status and countdown or queue position, and recent ended holds.
+- After any action, the page reloads the affected data from the API. It does not assume the result locally.
+- On `409 DUPLICATE_HOLD` or `409 ITEM_ON_SHELF`, the page shows the message and refreshes the item view.
+- If the API is unavailable, the page shows a retry message and does not display stale status as current.
+
+## 10. Acceptance Criteria
+
+1. Placing a hold on a `lent_out` item adds the member to the end of the queue with `waiting` status.
+2. Placing a hold on an `on_shelf` item returns `409 ITEM_ON_SHELF`.
+3. Checking in an item with a queue sets the head hold to `ready` with `expiresAt = readyAt + 72h`.
+4. A `ready` hold not collected within 72 hours becomes `expired`, and the next waiting member becomes `ready` with a new 72-hour window.
+5. If the window ends with an empty queue, the item becomes `on_shelf`.
+6. A `ready` member who checks out before `expiresAt` gets `fulfilled`, and the item becomes `lent_out`.
+7. Cancelling a `ready` hold passes the item to the next waiting member immediately.
+8. Expiry takes effect on a read request even if the background job has not yet run.
+9. A member cannot read or cancel another member's hold.
+
+## 11. Out of Scope
+
+- Notifying members when they become `ready` (open question: email or in-app).
+- Fees or penalties for expired holds.
+- Holds on items that are on shelf (the member should check them out).
+- Staff UI for overriding the queue.

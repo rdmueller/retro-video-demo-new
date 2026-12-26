@@ -1,0 +1,33 @@
+# Stop reading stack traces one line at a time
+
+Most production bugs leave a trail in the log long before the crash. The problem is volume: a failure dumps thousands of lines at you, so you end up reading the last fifty. An AI agent — a model that can read files and run tools, not just answer in a chat window — reads all of them, and that changes what you get back.
+
+## An agent sees the whole incident, not the final scene
+
+Humans anchor on the last line because that's where the exception sits. But the interesting signal usually appears earlier: a retry loop that starts at 02:14, a memory curve that climbs for an hour, a config reload that lands just before the first HTTP 500. Point an agent at the full file and ask for a timeline:
+
+```
+Read app.log (~3,000 lines) and answer:
+1. List each distinct error, with its first and last timestamp.
+2. What happened in the ten minutes before the first error?
+3. State one root-cause hypothesis and one check that would disprove it.
+```
+
+The agent holds the whole log in context the way you'd hold a long conversation in your head — it doesn't get tired at line 2,800 or skim the middle.
+
+## It turns noise into a hypothesis you can test
+
+A raw log is a stream of events; the agent turns it into a story with a claim. That claim deserves the same scrutiny you'd give a colleague's theory: run the check it proposes, re-read the log lines it highlights, write the regression test it describes. Don't ship a fix just because the model sounded confident.
+
+## Keep secrets out before anything leaves your machine
+
+Production logs often carry tokens, email addresses, or stack frames with user data. Redact first, or run a local model so nothing leaves your machine — piping a log into a hosted API sends your users' data to a third party, and that should be a conscious decision, not a default. A quick pass works:
+
+```
+tail -n 2000 app.log | sed 's/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/EMAIL/g' \
+  | agent "summarize the incident and propose one falsifiable check"
+```
+
+## You still own the fix
+
+The agent's job is to compress ten thousand lines into a plausible cause. Yours is to confirm it and ship the change. Read your logs with an agent, and you get a second pair of eyes on the whole file — but the decision, and the fix, stay yours.

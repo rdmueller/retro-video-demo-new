@@ -1,0 +1,136 @@
+Here is the architecture documentation following the team conventions (arc42 structure, C4 diagrams via PlantUML's `!include <C4/...>` stdlib, Nygard ADRs with 3-point Pugh matrices, six-part Quality Attribute Scenarios with literal Response Measures, ADR→risk-ID wiring, and §1.2/§10 quality-goal cross-marking). The document is 130 lines.
+
+```markdown
+# Tool Library — Architecture Documentation (arc42)
+
+## 1. Introduction and Goals
+### 1.1 Requirements Overview
+- 400 members reserve from 900 lendable items via a web app; volunteers check items in/out at the counter on a tablet.
+- One server with one PostgreSQL database; e-mails via an external provider; the counter must keep working when the internet is down.
+### 1.2 Quality Goals
+| ID | Goal |
+|----|------|
+| QG-1 | Counter fully functional without internet; queued operations sync on reconnect |
+| QG-2 | Reservation UI responsive at peak (20 concurrent members) |
+| QG-3 | No lost or duplicated loans despite offline sync |
+### 1.3 Stakeholders
+- Members (self-service reservations), counter volunteers (check-in/out), library board (cost: one server, minimal ops).
+
+## 2. Architecture Constraints
+- Single server, single PostgreSQL instance — no cluster, no Kubernetes.
+- Counter tablet must work with zero internet connectivity; the connection may drop at any moment.
+- E-mails only through the external provider (SMTP/API); no own mail server; HTTPS everywhere.
+
+## 3. System Scope and Context
+Members' browsers and counter tablets are the only users; the e-mail provider is the only external system.
+```plantuml
+@startuml
+!include <C4/C4_Context>
+title Tool Library — System Context
+Person(member, "Member", "Reserves items via browser")
+Person(vol, "Volunteer", "Checks items in/out on tablet")
+System(lib, "Tool Library System", "Reservations, loans, catalogue")
+System_Ext(mail, "E-mail Provider", "E-mail notifications")
+Rel(member, lib, "HTTPS")
+Rel(vol, lib, "HTTPS (may be offline)")
+Rel(lib, mail, "SMTP/API")
+@enduml
+```
+
+## 4. Solution Strategy
+- PostgreSQL on the single server is the single source of truth; web app and tablet are thin clients.
+- Counter resilience: offline-first tablet with a local operation queue and idempotent, conflict-aware sync (ADR-1).
+- E-mail: transactional outbox in the DB, sent via the external provider with retries (ADR-2).
+- Deliberately simple operations: one host, systemd-managed services, nightly DB backup.
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+title Tool Library — Containers
+Person(member, "Member")
+Person(vol, "Volunteer")
+System_Boundary(sys, "Tool Library System") {
+  Container(spa, "Web App", "Static SPA", "Catalogue + reservations")
+  Container(api, "API Server", "HTTPS API", "Reservation/loan logic, sync endpoint, mail outbox")
+  ContainerDb(db, "PostgreSQL", "Database", "Members, items, reservations, loans, outbox")
+  Container(tab, "Counter Tablet App", "Offline-first, local SQLite", "Check-in/out + op queue")
+}
+System_Ext(mail, "E-mail Provider")
+Rel(member, spa, "HTTPS")
+Rel(spa, api, "JSON/HTTPS")
+Rel(vol, tab, "Touch")
+Rel(tab, api, "Sync (only when online)", "HTTPS")
+Rel(api, db, "SQL")
+Rel(api, mail, "SMTP/API")
+@enduml
+```
+- API server components: `ReservationService`, `LoanService` (check-in/out), `SyncEndpoint` (idempotent apply), `MailWorker` (outbox).
+- Tablet components: `LocalDB` (SQLite), `OpQueue`, `SyncClient`; the local DB is a disposable cache of server state.
+
+## 6. Runtime View
+1. **Reserve (online):** browser → web app → API validates availability → reservation row + outbox mail in one transaction → provider sends e-mail.
+2. **Check-out online:** tablet → API → loan row + outbox mail → member notified.
+3. **Check-out offline:** tablet appends op (client-generated ID) to local queue and confirms immediately → on reconnect `SyncClient` pushes queued ops → `SyncEndpoint` applies them idempotently (dedupe by op ID; DB unique constraints as backstop) → conflicts (e.g., item meanwhile reserved online) are flagged to the volunteer, item set to "review".
+
+## 7. Deployment View
+One Linux server hosts everything; tablets and the e-mail provider are the only other nodes.
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+title Tool Library — Deployment (one server)
+Deployment_Node(srv, "Library Server", "Linux host") {
+  Container(api, "API Server", "systemd service")
+  ContainerDb(db, "PostgreSQL", "one instance")
+  Container(spa, "Web App", "static files")
+}
+Deployment_Node(tab, "Counter Tablet", "Android, offline-first") {
+  Container(tabapp, "Tablet App + SQLite", "local op queue")
+}
+System_Ext(mail, "E-mail Provider", "external SaaS")
+Rel(spa, api, "JSON/HTTPS")
+Rel(tabapp, api, "Sync when online", "HTTPS")
+Rel(api, db, "SQL")
+Rel(api, mail, "SMTP/API")
+@enduml
+```
+- Nightly PostgreSQL dump + documented restore (R-02); tablets enrolled per device with a volunteer PIN.
+
+## 8. Cross-cutting Concepts
+- **Idempotency keys** on every mutation; DB unique constraints as backstop (QG-3).
+- **Outbox pattern**: every state change that triggers e-mail writes the mail row in the same transaction.
+- **AuthN/AuthZ**: member login (web), volunteer PIN + device enrollment (tablet); HTTPS only.
+- **Offline rule**: the tablet never blocks on the network; local writes always succeed (QG-1).
+- Observability: structured server logs plus a sync-conflict log reviewed weekly.
+
+## 9. Architecture Decisions
+### ADR-1: Offline-first counter tablet with idempotent sync — Status: accepted
+Context: the internet can drop at the counter at any time; check-in/out must not stop (QG-1). Pugh matrix, 3-point scale (+ / 0 / −), criteria equally weighted:
+| Criterion | A: Offline-first local queue (chosen) | B: Server-only online client |
+|---|---|---|
+| Works without internet | + | − |
+| Effort for consistency/conflict handling | 0 | + |
+| Operational simplicity | 0 | + |
+Consequences: sync conflicts (item lent offline but reserved online) are detected server-side and flagged to the volunteer (risk R-01); op IDs make replay safe (QG-3).
+
+### ADR-2: E-mail via external provider with transactional outbox — Status: accepted
+Context: e-mails must not be lost when the provider is unreachable, and we run no mail server (constraint §2). Pugh matrix, 3-point scale:
+| Criterion | A: Outbox in DB + provider (chosen) | B: Direct send from app code |
+|---|---|---|
+| No lost/duplicate e-mails | + | − |
+| Operational simplicity | + | 0 |
+| Cost | 0 | + |
+Consequences: provider outages only delay mail; `MailWorker` retries from the outbox until sent.
+
+## 10. Quality Requirements
+Six-part scenarios for the goals marked in §1.2:
+- **QG-1** — Source: counter volunteer. Stimulus: scans an item for check-out while the internet is down. Artifact: tablet app + local op queue. Environment: offline, counter open, normal load. Response: loan recorded locally, confirmed to the volunteer, synced on reconnect. **Response Measure:** confirmation ≤ 1 s; 100 % of queued operations synced ≤ 5 min after reconnect; 0 lost loans.
+- **QG-2** — Source: member. Stimulus: opens the reservation page and submits a reservation during opening hours. Artifact: web app + API server + PostgreSQL. Environment: normal operation, peak of 20 concurrent members. Response: page served and reservation committed. **Response Measure:** p95 response time ≤ 2 s; 0 failed requests at 20 concurrent users.
+- **QG-3** — Source: tablet sync client. Stimulus: replays or duplicates a queued check-out operation (flaky reconnect). Artifact: `SyncEndpoint` + PostgreSQL. Environment: online after an offline period. Response: duplicate rejected via op ID / unique constraint; loan applied exactly once. **Response Measure:** 0 duplicate or lost loan rows across 1 000 replayed operations in test; 0 constraint violations logged in production.
+
+## 11. Risks and Technical Debt
+- **R-01** (from ADR-1): sync conflict — item checked out offline was reserved online in the meantime. Likelihood medium, impact medium. Mitigation: server-side conflict check on sync, item set to "review", volunteer resolves at the counter. Residual: accepted.
+- **R-02**: single server is a single point of failure. Likelihood low, impact high. Mitigation: nightly PostgreSQL backup + documented restore (RTO 4 h). Residual: accepted per board constraint (one server).
+- **TD-01**: tablet local schema can drift from server schema. Mitigation: versioned migrations, forced app update on launch.
+- **TD-02**: no automated tests for the sync path yet. Planned: contract tests for `SyncEndpoint` next iteration.
+```

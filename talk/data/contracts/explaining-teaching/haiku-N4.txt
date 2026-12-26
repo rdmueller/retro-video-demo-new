@@ -1,0 +1,42 @@
+**The short version:** an index is a second copy of part of your data, kept in a sorted structure so reads can find rows quickly. Every write has to update that copy too, so each index you add is extra work on every insert, update, and delete.
+
+## A simple analogy
+
+Imagine a filing cabinet of customer cards in no particular order. Finding "all customers named Smith" means checking every card. So you add a second cabinet: a sorted alphabetical index card for each customer that says where the real card is.
+
+- **Reads get faster.** You look up "Smith" in the index and go straight to the cards.
+- **Writes get slower.** Each time you add, change, or remove a customer card, you also have to find the right spot in the alphabetical index and insert, move, or remove an entry there. If you have five indexes, you maintain five alphabetical lists for every change.
+
+## What actually happens in the database
+
+Most indexes are B-trees. For a single `INSERT` into a table with three indexes, the database must:
+
+1. **Write the row** to the table's heap or clustered storage.
+2. **Insert an entry into each index.** Each insert descends the tree to the correct leaf page, which can mean reading and modifying several pages.
+3. **Split pages when they're full.** A leaf split allocates a new page, moves half the entries, and updates the parent. This is more expensive than a simple append, and it happens more often when keys arrive in random order, since they land all over the tree.
+4. **Log every change.** Each modified page goes into the write-ahead log so the change survives a crash. More indexes means more log volume.
+5. **Take locks or latches** on the pages it touches, which can create contention under concurrent writes.
+6. **Pay I/O costs.** Random keys mean random page writes, which are slower than sequential writes, especially on disks.
+
+An `UPDATE` can be worse. If the updated column is indexed, the old index entry must be deleted and a new one inserted. Some systems can avoid this when the indexed column doesn't change (PostgreSQL's HOT updates, for example), but changing an indexed column loses that optimization.
+
+Maintenance adds more cost over time. Deleted and updated rows leave dead index entries that must be cleaned up (vacuum in PostgreSQL), and indexes can bloat and need rebuilding.
+
+## Why the tradeoff exists
+
+Reads and writes compete for the same work. An index moves cost from query time to write time. That's usually a good trade for read-heavy workloads, and a bad one for write-heavy ones, such as logging, event ingestion, or bulk loads.
+
+## Practical consequences
+
+- **Index only what queries need.** Unused indexes cost writes and deliver nothing.
+- **Bulk loads:** it's often faster to drop non-essential indexes, load the data, then rebuild them, since building an index once over sorted data beats updating it row by row.
+- **Watch write amplification.** A table with ten indexes may write far more bytes than the data it stores.
+- **Check the numbers.** Use `EXPLAIN ANALYZE` for reads and measure write latency before and after adding an index.
+
+## Check your understanding
+
+A few questions to test whether this model holds:
+
+1. Why might inserting keys in sorted order be cheaper for a B-tree index than inserting random keys?
+2. If a table has an index on `status` where 95% of rows have `status = 'done'`, is that index likely to help reads? What does it still cost on writes?
+3. Why does updating a column that isn't indexed sometimes cost less than updating one that is?

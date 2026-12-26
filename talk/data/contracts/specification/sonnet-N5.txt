@@ -1,0 +1,104 @@
+# Specification: Holds on lent-out tools
+
+## 1. Scope and assumptions
+Please confirm these, since the request did not settle them:
+- **A1** "Three days" means until 23:59:59 (library time) on the third calendar day after the day the item is set aside.
+- **A2** Members can also join the queue while an item is set aside.
+- **A3** A member who misses the pickup window loses the hold.
+- **A4** Members can cancel holds, and are emailed when an item is set aside for them.
+- **A5** Staff record returns and loans in the existing lending system.
+
+## 2. Use case: Place a hold and collect the item
+- **Scope:** Tool library system. **Level:** User goal.
+- **Primary actor:** Member. **Supporting actors:** Staff, email service.
+- **Stakeholders:** Members want a fair order. Staff want to know which items to set aside, and for whom.
+- **Preconditions:** The member is signed in.
+- **Success guarantee:** The item is lent to the member.
+- **Minimal guarantee:** The order of the other holds is unchanged.
+
+**Main success scenario**
+1. Member chooses a lent-out item on the web page and asks to place a hold.
+2. System adds the member to the end of the queue and shows their position.
+3. Staff record the return of the item.
+4. When the member is first in the queue, System sets the item aside and emails them the pickup deadline.
+5. Member collects the item, and Staff record the loan.
+6. System removes the hold.
+
+**Extensions**
+- 2a. Item is neither lent out nor set aside: System refuses the hold and shows that the item is available.
+- 2b. Member already has a hold on the item, or is borrowing it: System refuses the hold.
+- *a. Member cancels the hold (any time after step 2): System removes it. If the item was set aside for them, System passes it on.
+- 5a. Deadline passes: System removes the hold and passes the item on.
+
+"Passes the item on" means setting it aside for the next member (step 4), or marking it available if the queue is empty.
+
+## 3. Requirements (EARS)
+- **R1** When a member places a hold on an item that is lent out or set aside, the system shall add the hold to the end of that item's queue.
+- **R2** The system shall keep at most one hold per member per item.
+- **R3** If a member places a hold on an available item or on an item they are borrowing, then the system shall reject the request.
+- **R4** When an item with a non-empty queue is returned, the system shall set it aside for the first member in the queue.
+- **R5** When an item is set aside, the system shall email that member the pickup deadline defined in A1.
+- **R6** While an item is set aside, the system shall refuse to lend it to anyone except the member it is set aside for.
+- **R7** When the pickup deadline passes without a loan, the system shall remove the hold and pass the item on within 5 minutes.
+- **R8** When a member cancels a hold, the system shall remove it and, if the item was set aside for them, pass the item on.
+- **R9** When the item is lent to the member it is set aside for, the system shall remove that member's hold.
+- **R10** When an item with an empty queue is returned or passed on, the system shall mark it available.
+- **R11** The system shall order simultaneous hold requests one after another, giving each a unique position.
+- **R12** If an email cannot be delivered to the email service, then the system shall retry it without changing the pickup deadline.
+
+## 4. REST API
+The member is identified by the signed-in session, never by a request parameter.
+
+| Method and path | Purpose | Success |
+|---|---|---|
+| `POST /items/{itemId}/holds` | Place a hold | `201` with the hold |
+| `GET /items/{itemId}/holds/mine` | Show own hold | `200` with the hold |
+| `DELETE /items/{itemId}/holds/mine` | Cancel own hold | `204` |
+
+Hold: `{"itemId":"drill-7","status":"waiting","position":2,"pickupDeadline":null}`
+
+`status` is `waiting` or `ready`. A `ready` hold has position 1 and an ISO 8601 `pickupDeadline`.
+
+Errors use `application/problem+json`: `401` not signed in, `404` unknown item or no own hold, `409` with type `item-available`, `already-held` or `already-borrowing`.
+
+The web page shows the hold button or the member's status, position, deadline and cancel button. It never shows other members' identities.
+
+## 5. Acceptance scenarios (Gherkin)
+```gherkin
+Feature: Holds on lent-out tools
+
+  Background:
+    Given "drill-7" is lent to Carol
+    And Alice and then Bob have placed holds on "drill-7"
+
+  Scenario: Returned item is set aside for the first member
+    When "drill-7" is returned on 2026-03-02
+    Then Alice's hold is "ready" with a deadline of 2026-03-05 23:59:59
+    And Bob's hold is "waiting" at position 2
+
+  Scenario: Missed pickup passes the item on
+    Given "drill-7" was returned on 2026-03-02
+    When the time is 2026-03-06 00:05
+    Then Alice has no hold on "drill-7"
+    And Bob's hold is "ready" with a deadline of 2026-03-09 23:59:59
+
+  Scenario: Only the first member may borrow a set-aside item
+    Given "drill-7" has been returned
+    When staff try to lend "drill-7" to Bob
+    Then the loan is refused
+
+  Scenario: Last hold is cancelled
+    Given "drill-7" has been returned
+    When Bob cancels his hold
+    And Alice cancels her hold
+    Then "drill-7" is available
+
+  Scenario: Duplicate hold is rejected
+    When Alice places another hold on "drill-7"
+    Then the response is 409 "already-held"
+```
+
+## 6. Open questions
+- Should days when the library is closed count toward the three days?
+- Is there a limit on the number of holds per member?
+- What happens to holds if an item is returned damaged or reported lost?

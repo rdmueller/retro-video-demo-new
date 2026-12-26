@@ -1,0 +1,39 @@
+## Why should you care?
+
+You add an index to speed up a slow search, and later your imports or order processing get slower. The index caused both effects, because it is extra data that has to be kept correct.
+
+## What is going on?
+
+Think of a book with an index at the back. The index helps you find "transaction" without reading every page. But if you add a paragraph that mentions "transaction", you have to update the index too. With five indexes (by topic, author, place and so on), one new paragraph means up to five extra updates.
+
+A database index is a separate, sorted structure, usually a B-tree, that maps column values to rows. The table is the data, and each index is a redundant copy of part of it, arranged for lookup.
+
+## How does a write get slower?
+
+For an `INSERT`, the database has to:
+
+1. Write the row to the table.
+2. For **each** index, walk down the tree to the right place.
+3. Add the entry there. The place is dictated by the sort order, so it can be anywhere in the index.
+4. If that page is full, **split** it into two and update the parent.
+5. Record these changes in the transaction log, so they survive a crash.
+
+The costs behind these steps:
+
+- **More pages to read and write.** A needed index page that isn't in memory must first be read from disk. Random keys such as UUIDv4 tend to make this worse than increasing keys, because inserts scatter across the whole index.
+- **More contention.** Concurrent writers may have to wait for each other on the same index pages.
+- **More upkeep.** Indexes collect empty space and dead entries that need cleaning up.
+
+`UPDATE` and `DELETE` are more nuanced. An index can *speed up* finding the rows to change. Changing an indexed column then means maintaining that index. What happens to the other indexes depends on the database. PostgreSQL, for example, may have to add entries to all of them unless its HOT optimization applies. It also cleans up entries for deleted rows later, during vacuum.
+
+## What if you apply this?
+
+- **Mostly reads:** additional indexes are often worth it.
+- **Heavy writes:** every index has to justify itself. Look for unused or overlapping ones, such as an index on `(a)` next to one on `(a, b)`, where the first is often redundant.
+- **Bulk loads:** it can be faster to drop secondary indexes, load the data and rebuild them. On a live system, queries suffer in the meantime.
+
+Measure with your own data before and after, since the size of the effect varies widely.
+
+## Check your understanding
+
+A table has indexes on `email` and `last_login`. `last_login` changes on every sign-in, while `email` almost never changes. Which index would you question first, and what would you need to know before dropping it?

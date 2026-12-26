@@ -1,0 +1,56 @@
+# Tool library member app: first round
+
+**Check first:** software for lending libraries already exists, such as myTurn and Lend Engine. If one covers most of your "Must" items, configuring it will probably beat building your own. These requirements work as a checklist either way.
+
+## Draft requirements (my assumptions, please correct)
+
+**Must**
+1. Members sign in and see their loans, due dates and any fees.
+2. Members search the 900 items and see whether each is available, on loan or in repair.
+3. Members reserve an item for a pickup date.
+4. Members get reminders before and after the due date.
+5. Volunteers check items out and in, and record damage or missing parts.
+6. Staff manage members, items and loan rules.
+
+**Should**
+
+7. Members renew a loan if nobody else has reserved the item.
+8. Members join a waitlist.
+9. Scanning a QR code on an item opens its record.
+
+**Could**
+
+10. Online payment of membership and fees.
+11. Manuals and safety notes for each item.
+
+**Qualities**
+- Works on members' phones. I suggest a web app, which needs no app store.
+- Stores only the personal data needed, and allows export and deletion.
+- Usable by a new volunteer with little training.
+
+## Questions that shape the design
+
+**The problem**
+
+1. What goes wrong or takes too long today? Name the top three.
+2. How do you track loans now (paper, spreadsheet, software)?
+
+**Lending**
+
+3. How long is a loan, and how many items can a member have at once?
+4. Do you charge membership, deposits or late fees? How are they paid?
+5. Do some tools need training or an age check before borrowing?
+6. Is pickup only during opening hours, and at one location?
+
+**Constraints**
+
+7. What can you spend, once and per year?
+8. Who will maintain the app in two years?
+9. Which languages do members need, and do any lack a smartphone?
+10. Where are you based? This affects privacy and payment rules.
+
+## Next step
+
+Answer what you can, in short notes. "Don't know" is fine. Questions 1, 2, 7 and 8 matter most, because they decide whether to buy or build.
+
+I'll then revise the list, cut what you don't need, and add acceptance criteria to each "Must" item.

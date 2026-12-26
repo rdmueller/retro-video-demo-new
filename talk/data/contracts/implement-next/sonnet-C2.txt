@@ -1,0 +1,142 @@
+I had no access to your repository or any tools, so **nothing below has been compiled or run**. I also couldn't do a real red-green TDD cycle, create the branch or post to the issue.
+
+**Analysis (comment for #17)**
+```markdown
+UC-3 late fee: 50 cents per calendar day begun after the due date, capped at 2000 cents.
+Assumptions, please confirm:
+1. The whole due date is in time. The first late day starts at 00:00 the next day.
+2. "Day" means calendar day, not a 24-hour period.
+3. The return timestamp is already in the library's local time.
+4. The 20 euro cap applies per item, not per loan or borrower.
+5. Closed days and holidays count like any other day.
+```
+
+**`src/main/java/library/loan/LateFee.java`**
+```java
+package library.loan;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee for one returned item. */
+public final class LateFee {
+    private static final long CENTS_PER_DAY = 50;
+    private static final long MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    /** @param returnedAt return time in the library's local time */
+    public static long inCents(LocalDate dueDate, LocalDateTime returnedAt) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnedAt.toLocalDate());
+        return Math.clamp(daysLate * CENTS_PER_DAY, 0L, MAX_CENTS);
+    }
+}
+```
+
+**`src/test/java/library/loan/LateFeeTest.java`** (needs `junit-jupiter-params`)
+```java
+package library.loan;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@Tag("UC-3")
+class LateFeeTest {
+    private static final LocalDate DUE = LocalDate.of(2026, 3, 10);
+
+    private static long fee(LocalDate due, long daysAfter, LocalTime time) {
+        return LateFee.inCents(due, due.plusDays(daysAfter).atTime(time));
+    }
+
+    @ParameterizedTest(name = "UC-3: {0} days after due date costs {1} cents")
+    @CsvSource({"-5,0", "0,0", "1,50", "2,100", "39,1950", "40,2000", "41,2000", "3650,2000"})
+    void examples(long days, long cents) {
+        assertEquals(cents, fee(DUE, days, LocalTime.NOON));
+    }
+
+    @Test
+    @DisplayName("UC-3: the time of day never changes the fee")
+    void timeOfDayIsIrrelevant() {
+        for (long days = -2; days <= 42; days++) {
+            long atMidnight = fee(DUE, days, LocalTime.MIDNIGHT);
+            for (int minute = 0; minute < 24 * 60; minute++) {
+                LocalTime time = LocalTime.MIDNIGHT.plusMinutes(minute);
+                assertEquals(atMidnight, fee(DUE, days, time), days + " days, " + time);
+            }
+            assertEquals(atMidnight, fee(DUE, days, LocalTime.MAX));
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3: each further day adds 50 cents until the cap, otherwise nothing")
+    void feeGrowsByOneStepPerDay() {
+        for (long days = -30; days <= 400; days++) {
+            long step = fee(DUE, days + 1, LocalTime.NOON) - fee(DUE, days, LocalTime.NOON);
+            assertEquals(days >= 0 && days < 40 ? 50 : 0, step, "after day " + days);
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3: only the distance to the due date matters, not the calendar position")
+    void independentOfCalendarPosition() {
+        for (LocalDate due = LocalDate.of(2027, 1, 1); due.getYear() <= 2028; due = due.plusDays(1)) {
+            for (long days : new long[] {-1, 0, 1, 39, 40, 41}) {
+                assertEquals(fee(DUE, days, LocalTime.NOON), fee(due, days, LocalTime.NOON), due + " +" + days);
+            }
+        }
+    }
+}
+```
+
+**Commit message** (one commit, since I have no real test-first history to split)
+```
+feat(loan): calculate late fee on item return (UC-3)
+
+50 cents per calendar day after the due date, capped at 20 euros per item.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request** (your convention opens it once the EPIC is complete; I don't know whether #17 completes it)
+```markdown
+feat(loan): late fee for returned items (UC-3, #17)
+
+Adds `LateFee.inCents(dueDate, returnedAt)`: 50 cents per calendar day begun
+after the due date, at most 2000 cents per item.
+
+**Assumptions:** due date is free all day; calendar days, including closed days;
+`returnedAt` is library local time; cap is per item.
+
+**Test coverage by kind of input change**
+- Units (cents to euros): the example and step tests are designed to fail.
+- Granularity (time of day affecting the fee): the time-of-day test covers it.
+- Cardinality (several items per return): not covered. The method takes one item.
+
+**Merge risk**
+- Code: two-way door. A revert removes the new class and test, plus any callers added later.
+- Charged fees: this change stores and charges nothing. If later code does, a revert
+  would not undo fees already charged.
+- Blast radius: one new class; this change adds no caller.
+
+**Not checked**
+- Compilation and tests (never run); `Math.clamp` requires Java 21.
+- Existing code, build setup, package naming, money type, any existing fee logic.
+- Spec and architecture docs against the code.
+- The time zone of the timestamps that callers will pass in.
+- The five assumptions in the issue analysis.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```

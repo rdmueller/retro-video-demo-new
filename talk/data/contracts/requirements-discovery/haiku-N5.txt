@@ -1,0 +1,53 @@
+**Working draft: Member app for the tool library (400 members, 900 items)**
+*Assumptions are marked (A). Open questions are at the end.*
+
+**1. Impact Map**
+- **Goal:** Members borrow and return tools without needing staff for routine tasks.
+- **Actors:** Members (primary), volunteers/staff (secondary), library board (sponsor)
+- **Impacts:**
+  - Members: find and reserve items on their own
+  - Staff: fewer "is it available?" requests
+  - Board: usage data for funding decisions
+- **Deliverables (candidates):** Catalog search, reservations, loan status, account, notifications
+
+**2. PRD (lean)**
+- **Problem:** Members can't see what's available or when items return, so they travel for nothing or ask staff.
+- **Non-goals (A):** Payments, third-party marketplaces, staff-side inventory system replacement
+- **Success metrics (A):**
+  - 70% of members active within 3 months of launch
+  - 50% fewer availability inquiries to staff
+  - Average time from search to reservation under 1 minute
+- **Constraints (A):** Small volunteer team, low budget, must work on mobile
+
+**3. User Story Map**
+
+| Backbone (activities) | Discover | Reserve | Pick up & return | Account |
+|---|---|---|---|---|
+| **Walking skeleton (MVP)** | Search by name/category | Reserve an available item | See due dates | Log in |
+| **Release 2** | Filter by location/condition | Join a waitlist | Get reminders before due date | Edit profile |
+| **Later** | Photos, usage tips | Recurring reservations | Report damage | Membership renewal |
+
+**Example stories (MVP):**
+- As a member, I can search items by name or category, so I find the tool I need.
+- As a member, I can reserve an available item for a pickup slot, so I don't travel for nothing.
+- As a member, I see my due date and the item's return status, so I return things on time.
+
+**4. Requirements (MECE by concern)**
+- **Functional:** Catalog, search, reservation, loans, notifications, account
+- **Data:** Item master (900), member records (400), loan history
+- **Non-functional:** Mobile-first, available during opening hours, data privacy (member data is personal)
+- **Operational:** Staff check-out/check-in flow, membership onboarding, data import from current system (A)
+
+Each item falls in exactly one group. Anything that doesn't fit is a sign of a missing category.
+
+**5. Socratic questions to resolve next**
+1. What does a member do today when they want a tool? Where does the process break down?
+2. Who checks items out and in? Does the app replace that step or just inform it?
+3. How do you track items now (spreadsheet, another system)? Is there data to migrate?
+4. What happens when a reserved item isn't returned on time? Who decides?
+5. Do members pay fees or deposits? If so, does that belong in v1?
+6. How will members log in: email, magic link, or staff-issued credentials?
+7. What is the single most important outcome if you could only ship one thing?
+8. Which opening hours and pickup locations should the app reflect?
+
+Answer these and I'll turn the walking skeleton into a prioritized backlog with acceptance criteria.

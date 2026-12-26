@@ -1,0 +1,55 @@
+```asciidoc
+= How a loan works
+:toc:
+
+This page shows developers what happens to an item when a member borrows it.
+
+== The loan
+
+. A member borrows an item at the counter. The item is now on loan.
+. Two days before the due date, a reminder goes out.
+. The item comes back and goes into inspection.
+. If it passes, it returns to the shelf. If it fails, it goes to the workshop.
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On shelf" as Shelf
+state "On loan" as Loan
+state "In inspection" as Inspection
+state "In workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : member borrows at counter
+Loan --> Inspection : item comes back
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+
+note right of Loan
+  Reminder goes out two days
+  before the due date.
+  The state does not change.
+end note
+@enduml
+----
+
+[cols="1,3",options="header"]
+|===
+|State |Meaning
+|On shelf |The item is in the library and can be borrowed.
+|On loan |A member has the item.
+|In inspection |The item is back but not yet cleared for the next loan.
+|In workshop |The item failed inspection.
+|===
+
+== Open questions
+
+* What happens to an item after the workshop? The diagram shows no way out yet.
+* Does an item returned early still trigger a reminder?
+```
+
+I assumed that a new item starts on the shelf and that only items on the shelf can be borrowed. Please check both, and answer the two open questions if you can, so the page and diagram can be completed. I haven't rendered the page with docToolchain.

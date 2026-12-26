@@ -1,0 +1,31 @@
+**Impact Map** — Why before What
+- **Goal**: [TBD] — e.g., “80% of 900 items circulating monthly vs. today’s 30%?”
+- **Actors**: Members (browse/borrow), Staff (fulfill), Admins (govern)
+- **Impacts**: Members find + book in <60s; Staff see real‑time availability; Overdue rate ↓ 50%
+- **Deliverables**: Web/mobile app with catalog, booking calendar, check‑out flow, reminders
+
+**PRD** (MECE domains — mutually exclusive, collectively exhaustive)
+1. **Functional** (by journey stage, no overlap):
+   - *Discovery*: search/filter 900 items, photos, availability, pickup location
+   - *Transaction*: reserve, check‑out/in, extend, waitlist, deposit hold
+   - *Account*: profile, history, notifications (email/SMS/push), item reviews
+   - *Admin*: inventory CRUD, member roles, analytics, barcode/RFID sync
+2. **Non‑functional**: performance <2 s, GDPR/PII security, WCAG 2.1 accessibility, 99.5 % uptime
+3. **Constraints**: budget, existing hardware (scanners?), offline mode needed?
+4. **Out of scope**: [e.g., delivery logistics, repair workshop booking]
+
+**User Story Map** (backbone = horizontal journey)
+- **Activities**: Browse → Reserve → Collect → Use → Return → Rate
+- **Release 1 (MVP)**: Browse + Reserve + Staff‑assisted checkout (manual entry ok?)
+- **Release 2**: Self‑service check‑in/out, automated reminders, waitlist
+- **Release 3**: Analytics, recommendations, community board
+
+**Socratic Questions** — Validate before we write stories
+1. Is the real bottleneck *discovery* (can’t find tools), *access* (can’t get them), or *trust* (condition unknown)?
+2. Do members need advance booking, or is “see what’s available right now” enough?
+3. Who are the 400 members (families? makers? contractors)? — this drives UX language and features.
+4. What happens today when an item is overdue — manual calls? Automate that first?
+5. Must we integrate with the current spreadsheet/payment system, or is this greenfield?
+6. What’s the #1 reason a member fails to return a tool today?
+
+**Next step**: Answer the top 3 questions above → lock the Goal in the Impact Map → slice Release 1 into concrete user stories.

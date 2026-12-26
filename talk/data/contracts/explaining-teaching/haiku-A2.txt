@@ -1,0 +1,34 @@
+A database index speeds up reads by keeping a separate, sorted structure (usually a B-tree) that points to table rows. Every write has to update that structure too, so each index you add is extra work on every insert, update, and delete.
+
+**What a single insert costs**
+
+Without indexes, an insert mostly appends a row to the table. With indexes, the database must also:
+
+1. **Find the right leaf page in each index's B-tree.** That means reading several pages from the root down, and those reads can miss the cache.
+2. **Insert the new key in sorted position.** If the page is full, it must **split**, creating a new page and updating the parent, which can cascade up the tree.
+3. **Write the modified pages back.** Each index can dirty several pages, not just one.
+4. **Log the change.** Index modifications go into the write-ahead log for crash recovery, so the total log volume grows with each index.
+5. **Take latches and locks** on the index pages it touches, which can contend with other writers.
+
+If you have five indexes, one logical insert can turn into roughly six or more physical page modifications, plus the logging for each.
+
+**Why the cost is often worse than the count suggests**
+
+- **Random I/O:** If keys arrive in random order (UUIDs, hashed values, or user-supplied strings), each insert lands at a different spot in the index, so writes scatter across the disk and churn the buffer cache. Monotonically increasing keys (auto-increment IDs, timestamps) are cheaper because they append to the rightmost leaf, though that leaf can become a contention hotspot.
+- **Page splits and fragmentation:** Splits leave pages partly empty and out of physical order, which causes bloat and slower scans over time.
+- **Updates can touch every index:** Changing an indexed column means deleting the old entry and inserting a new one. In MVCC databases like PostgreSQL, an update can also write a new row version that needs index entries, even if no indexed column changed (PostgreSQL's HOT updates exist to avoid this in some cases).
+- **Deletes are not free:** Each index entry must be removed or marked dead and later cleaned up by vacuum-type maintenance.
+- **Uniqueness checks:** A unique index requires reading the index to confirm the value doesn't already exist, which adds a read to every insert.
+- **Memory pressure:** Indexes compete with table data for buffer pool space, so the working set may no longer fit in memory.
+
+**Practical implications**
+
+- Index for the queries you actually run, not for every column. Each index is a permanent tax on writes.
+- Prefer composite indexes that serve several queries over several single-column indexes.
+- Use partial indexes when you only query a subset of rows.
+- For bulk loads, drop non-essential indexes, load the data, then rebuild them. This is usually much faster than maintaining indexes row by row.
+- Batch inserts into multi-row statements or transactions to amortize page writes and log flushes.
+- Monitor for unused indexes (most databases expose usage statistics) and remove them.
+- Some systems defer index maintenance (LSM-tree engines like RocksDB and Cassandra, or search engines with refresh intervals), trading read freshness or read cost for write throughput.
+
+In short, an index moves cost from read time to write time: each query gets faster, but every write must keep all the index structures consistent.

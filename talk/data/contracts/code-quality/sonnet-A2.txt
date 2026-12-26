@@ -1,0 +1,116 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+/** In-memory tool library: borrow, return, inspect. */
+public class ToolLibrary {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public enum DepositStatus { HELD, REFUNDED }
+
+    public record Loan(UUID id, String itemId, String memberId,
+                       BigDecimal deposit, boolean open, DepositStatus depositStatus) {}
+
+    private record Item(BigDecimal deposit, ItemStatus status, UUID lastLoanId) {}
+
+    private final String wardenId;
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<UUID, Loan> loans = new HashMap<>();
+
+    public ToolLibrary(String wardenId) {
+        this.wardenId = Objects.requireNonNull(wardenId);
+    }
+
+    public synchronized void addItem(String itemId, BigDecimal deposit) {
+        Objects.requireNonNull(itemId);
+        if (deposit.signum() < 0) {
+            throw new IllegalArgumentException("Deposit must not be negative");
+        }
+        if (items.putIfAbsent(itemId, new Item(deposit, ItemStatus.ON_SHELF, null)) != null) {
+            throw new IllegalArgumentException("Item already exists: " + itemId);
+        }
+    }
+
+    /** Opens a loan and takes the deposit. */
+    public synchronized Loan borrow(String memberId, String itemId) {
+        Objects.requireNonNull(memberId);
+        Item item = require(itemId, ItemStatus.ON_SHELF);
+        Loan loan = new Loan(UUID.randomUUID(), itemId, memberId,
+                item.deposit(), true, DepositStatus.HELD);
+        loans.put(loan.id(), loan);
+        items.put(itemId, new Item(item.deposit(), ItemStatus.ON_LOAN, loan.id()));
+        return loan;
+    }
+
+    /** Closes the loan and sends the item to inspection. The deposit stays held. */
+    public synchronized Loan returnItem(String itemId) {
+        Item item = require(itemId, ItemStatus.ON_LOAN);
+        Loan loan = loans.get(item.lastLoanId());
+        Loan closed = new Loan(loan.id(), itemId, loan.memberId(),
+                loan.deposit(), false, loan.depositStatus());
+        loans.put(closed.id(), closed);
+        move(itemId, ItemStatus.IN_INSPECTION);
+        return closed;
+    }
+
+    /** Puts the item back on the shelf and refunds the deposit. */
+    public synchronized Loan passInspection(String actorId, String itemId) {
+        requireWarden(actorId);
+        Item item = require(itemId, ItemStatus.IN_INSPECTION);
+        Loan loan = loans.get(item.lastLoanId());
+        Loan refunded = new Loan(loan.id(), itemId, loan.memberId(),
+                loan.deposit(), false, DepositStatus.REFUNDED);
+        loans.put(refunded.id(), refunded);
+        move(itemId, ItemStatus.ON_SHELF);
+        return refunded;
+    }
+
+    /** Sends the item to the workshop. The deposit stays held. */
+    public synchronized void failInspection(String actorId, String itemId) {
+        requireWarden(actorId);
+        require(itemId, ItemStatus.IN_INSPECTION);
+        move(itemId, ItemStatus.IN_WORKSHOP);
+    }
+
+    public synchronized ItemStatus status(String itemId) {
+        return find(itemId).status();
+    }
+
+    public synchronized Loan loan(UUID loanId) {
+        return loans.get(loanId);
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + itemId);
+        return item;
+    }
+
+    private Item require(String itemId, ItemStatus expected) {
+        Item item = find(itemId);
+        if (item.status() != expected) {
+            throw new IllegalStateException(itemId + " is " + item.status() + ", not " + expected);
+        }
+        return item;
+    }
+
+    private void requireWarden(String actorId) {
+        if (!wardenId.equals(actorId)) throw new SecurityException("Only the warden may inspect");
+    }
+
+    private void move(String itemId, ItemStatus next) {
+        Item item = items.get(itemId);
+        items.put(itemId, new Item(item.deposit(), next, item.lastLoanId()));
+    }
+}
+```
+
+I haven't compiled or run this.
+
+**Open question: what happens to the deposit when an item fails inspection?** The specification only says that the item goes to the workshop, so the deposit stays `HELD`. You need to decide whether it is refunded, kept, or partly kept, and until then the code has no way to release it.
+
+The specification also doesn't cover how an item leaves the workshop, so `IN_WORKSHOP` is currently a final state.

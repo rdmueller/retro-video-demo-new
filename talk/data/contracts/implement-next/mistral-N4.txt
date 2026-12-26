@@ -1,0 +1,110 @@
+**Code**
+
+```java
+// Money.java
+public record Money(long cents) {
+    public static Money ofCents(long cents) { return new Money(cents); }
+    public static Money euros(int euros) { return new Money(euros * 100L); }
+}
+```
+
+```java
+// LateFeeCalculator.java  (UC-3)
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public final class LateFeeCalculator {
+    private static final long CENTS_PER_LATE_DAY = 50;   // two-way door: rate/cap as constants
+    private static final long MAX_CENTS = 2000;           // 20 EUR cap
+
+    public Money lateFee(LocalDate dueDate, LocalDate returnDate) {
+        if (!returnDate.isAfter(dueDate)) return Money.ofCents(0); // on time = free
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate); // each begun day counts
+        long cents = Math.min(daysLate * CENTS_PER_LATE_DAY, MAX_CENTS);
+        return Money.ofCents(cents);
+    }
+}
+```
+
+**Tests** (JUnit 5 examples + jqwik properties; pure function, so London/Chicago coincide—no mocks)
+
+```java
+// LateFeeCalculatorTest.java
+import net.jqwik.api.ForAll;
+import net.jqwik.api.IntRange;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.DateRange;
+import org.junit.jupiter.api.Test;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LateFeeCalculatorTest {
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    @Test void onTimeOrEarlyIsFree() {
+        assertEquals(0, calc.lateFee(LocalDate.of(2025,1,10), LocalDate.of(2025,1,10)).cents());
+        assertEquals(0, calc.lateFee(LocalDate.of(2025,1,10), LocalDate.of(2025,1,9)).cents());
+    }
+    @Test void firstLateDayCosts50Cents() {
+        assertEquals(50, calc.lateFee(LocalDate.of(2025,1,10), LocalDate.of(2025,1,11)).cents());
+    }
+    @Test void twoLateDaysCostOneEuro() {
+        assertEquals(100, calc.lateFee(LocalDate.of(2025,1,10), LocalDate.of(2025,1,12)).cents());
+    }
+    @Test void fortyLateDaysHitCapExactly() {
+        assertEquals(2000, calc.lateFee(LocalDate.of(2025,1,1), LocalDate.of(2025,2,10)).cents());
+    }
+    @Test void neverAbove20Euros() {
+        assertEquals(2000, calc.lateFee(LocalDate.of(2025,1,1), LocalDate.of(2026,1,1)).cents());
+    }
+
+    @Property void feeMatchesSpecAndIsBounded(
+            @ForAll @DateRange(min="2025-01-01", max="2025-12-31") LocalDate due,
+            @ForAll @DateRange(min="2025-01-01", max="2026-12-31") LocalDate back) {
+        long c = calc.lateFee(due, back).cents();
+        long expected = !back.isAfter(due) ? 0
+                : Math.min(ChronoUnit.DAYS.between(due, back) * 50, 2000);
+        assertEquals(expected, c);
+        assertTrue(c >= 0 && c <= 2000);
+    }
+
+    @Property void feeIsMonotonicInReturnDate(
+            @ForAll @DateRange(min="2025-01-01", max="2025-06-30") LocalDate due,
+            @ForAll @IntRange(min=0, max=100) int extra) {
+        long a = calc.lateFee(due, due.plusDays(extra)).cents();
+        long b = calc.lateFee(due, due.plusDays(extra + 1)).cents();
+        assertTrue(b >= a);
+    }
+}
+```
+
+**Commit messages** (Conventional Commits, TDD order)
+
+```
+test(uc-3): add failing examples and properties for late fee on return
+
+feat(uc-3): calculate late fee, 50c per begun late day, capped at 20 EUR
+
+refactor(uc-3): extract rate/cap constants for late fee policy
+```
+
+**Pull request text**
+
+```
+feat(uc-3): late fee on item return — 50c per begun late day, max 20 EUR
+
+Implements UC-3 "take an item back": LateFeeCalculator.lateFee(due, return).
+On-time/early returns cost 0; each day begun after the due date adds 50c;
+fee is capped at 20 EUR (40+ days). Money is stored in cents (record) to avoid
+floating point.
+
+Tests: JUnit 5 examples for boundaries (0/1/2 days, exactly 40 days = cap,
+cap enforcement) + jqwik properties (spec equality, 0..20 EUR bound,
+monotonicity in return date). Pure function, so no mocks (London/Chicago agree).
+
+Decisions: rate and cap are constants (two-way door—easy to change later).
+Blast radius: only UC-3 return flow; no changes to persistence or UI.
+
+DoD: tests green, conventional commits, PR reviewed, docs updated.
+```

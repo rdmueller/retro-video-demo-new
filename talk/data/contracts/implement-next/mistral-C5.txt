@@ -1,0 +1,137 @@
+## 1. Implementation — `src/main/java/library/TakeItemBack.java`
+
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * UC-3 "take an item back": late fee when an item comes back.
+ * 50 cents for every day that has begun after the due date, at most 20 euros.
+ * Items back in time cost nothing. Money is kept in integer cents.
+ */
+public final class TakeItemBack {
+
+    static final long CENTS_PER_BEGUN_DAY = 50;
+    static final long CAP_CENTS = 20 * 100; // 20 euros
+
+    /** Fee in cents for returning on {@code returnDate}; 0 when on time. */
+    public long lateFeeCents(LocalDate dueDate, LocalDate returnDate) {
+        long begunDaysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (begunDaysLate <= 0) {
+            return 0;
+        }
+        return Math.min(begunDaysLate * CENTS_PER_BEGUN_DAY, CAP_CENTS);
+    }
+}
+```
+
+## 2. Tests — `src/test/java/library/TakeItemBackTest.java`
+
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class TakeItemBackTest {
+
+    private final TakeItemBack uc3 = new TakeItemBack();
+    private static final LocalDate DUE = LocalDate.of(2024, 3, 10);
+
+    @Test
+    void uc3_returnOnDueDate_costsNothing() {
+        assertEquals(0, uc3.lateFeeCents(DUE, DUE));
+    }
+
+    @Test
+    void uc3_returnBeforeDueDate_costsNothing() {
+        assertEquals(0, uc3.lateFeeCents(DUE, DUE.minusDays(3)));
+    }
+
+    @ParameterizedTest(name = "return {0} day(s) late -> {1} cents")
+    @CsvSource({ "1, 50", "2, 100", "3, 150", "39, 1950", "40, 2000" })
+    void uc3_feeIs50CentsPerBegunDay(int daysLate, long expectedCents) {
+        assertEquals(expectedCents, uc3.lateFeeCents(DUE, DUE.plusDays(daysLate)));
+    }
+
+    @Test
+    void uc3_feeIsCappedAtTwentyEuros() {
+        assertEquals(2_000, uc3.lateFeeCents(DUE, DUE.plusDays(365)));
+    }
+
+    // Invariant: fee(due, ret) = min(50 * max(0, days(due, ret)), 2000) for any due date
+    // and any offset. This fails if units change (cents -> euros), granularity changes
+    // (days -> hours), or cardinality changes (inclusive vs exclusive day counting).
+    @Test
+    void uc3_invariant_feeMatchesClosedFormOverRange() {
+        IntStream.rangeClosed(0, 60).forEach(offset -> {
+            LocalDate due = LocalDate.of(2024, 1, 1).plusDays(7L * offset);
+            long expected = Math.min(Math.max(0L, offset) * 50, 2_000);
+            assertEquals(expected, uc3.lateFeeCents(due, due.plusDays(offset)),
+                    "due=" + due + " offset=" + offset);
+        });
+    }
+
+    // Invariant: the fee is non-decreasing in the return date and always within [0, 2000].
+    @Test
+    void uc3_invariant_monotonicAndBounded() {
+        long previous = -1;
+        for (int d = -10; d <= 60; d++) {
+            long fee = uc3.lateFeeCents(DUE, DUE.plusDays(d));
+            assertTrue(fee >= 0 && fee <= 2_000, "out of bounds: " + fee);
+            assertTrue(fee >= previous, "decreased at d=" + d);
+            previous = fee;
+        }
+    }
+}
+```
+
+## 3. Commit messages (Conventional Commits, TDD order)
+
+```
+test(lending): add UC-3 late-fee tests (#17)
+
+Example tests plus invariant tests over a range of due dates and
+offsets; every test name references UC-3 for traceability.
+```
+
+```
+feat(lending): implement UC-3 late fee on item return (#17)
+
+50 cents per begun day after the due date, capped at 20 euros;
+on-time returns cost nothing. Pure function over LocalDate, money
+kept in integer cents.
+```
+
+## 4. Pull request text
+
+```
+## UC-3 "take an item back": late fee calculation (#17)
+
+Adds `TakeItemBack.lateFeeCents(dueDate, returnDate)`: 50¢ per begun day
+after the due date, capped at €20.00; on-time returns cost 0.
+
+Tests (JUnit 5) name UC-3 in every test. Beyond example-based tests, two
+invariant tests check the property fee = min(50·max(0, daysLate), 2000)
+over a range of due dates/offsets, plus monotonicity and the [0, 2000]
+bound — these fail if units (cents→euros), granularity (days→hours), or
+input cardinality (inclusive/exclusive day counting) change.
+
+Merge risk, per effect:
+- Effect: new pure class, no existing callers → two-way door. A revert
+  deletes the class and its test and leaves nothing behind.
+- Blast radius: none observed; no other code depends on it.
+- Not checked by anyone: wiring into the check-in/return flow, fee
+  persistence, currency formatting/display, behaviour across DST or
+  time zones, concurrency.
+- Spec/arch docs: none exist in this snapshot; no structural claims to
+  verify.
+```

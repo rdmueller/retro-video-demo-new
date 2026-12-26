@@ -7,7 +7,7 @@ const lines = (t) => t.split('\n');
 const words = (t) => t.split(/\s+/).filter((w) => /[\p{L}\d]/u.test(w)).length;
 // some models put a whole document into one code fence: take it out
 export function unwrap(t) { const m = /^([\s\S]*?)```(?:asciidoc|adoc|markdown|md|text)?[ \t]*\n([\s\S]*)\n```[ \t]*\n?([\s\S]*)$/.exec(t); return m && m[2].length > 0.6 * t.length && !/^```/.test(m[2]) && n(m[2], /^```/gm) % 2 === 0 ? `${m[1]}${m[2]}\n${m[3]}` : t; }
-const HEAD = /^\s{0,3}(?:#{1,6}|={1,6})\s+(.+?)\s*#*$|^\s*\*\*([^*]{2,90}[^*.!?])\*\*:?\s*$|^(\d+(?:\.\d+)*\.?\s+[A-Z][^.;:]{2,70})$/;
+const HEAD = /^\s{0,3}(?:#{1,6}|={1,6})\s+(.+?)\s*#*$|^\s*\*\*([^*]{2,90}[^*.!?])\*\*:?\s*$|^(\d+(?:\.\d+)*\.?\s+[A-Z][\w&/-]*(?: [\w&/()-]+){0,3})$/;
 const noCode = (t) => t.replace(/```[\s\S]*?(```|$)/g, '\n').replace(/^(-{4,}|\.{4,})\n[\s\S]*?\n\1$/gm, '\n');
 // cut off at the token limit: a code fence that never closes
 export const cutOff = (t) => n(t, /^```/gm) % 2 === 1;
@@ -55,10 +55,10 @@ export const TASKS = {
       fullyDressed: ['a use case has at least 4 of: primary actor, trigger, main success scenario, extensions, postconditions', (t) => [/\bactor\b/i, /trigger/i, /main (success )?(scenario|flow)|^\W*main\b\W*:/im, /extensions?/i, /post-?conditions?|success guarantee/i].filter((r) => r.test(t)).length >= 4],
       oneRuleList: ['at least 3 rules with BR-IDs, and no second list with other requirement IDs', (t) => new Set(t.match(/\bBR-?\d+/g)).size >= 3 && !/\b(FR|NFR|REQ|R)-?\d+\b/.test(noCode(t))],
       ears: ['at least 3 "shall" sentences, at least 2 of them start with When/While/If/Where', (t) => { const s = t.replace(/\n[ \t]+(?=[^\s\-*|#\d])/g, ' ').split('\n').filter((l) => /\bshall\b/i.test(l)); return s.length >= 3 && s.filter((l) => /(^|[|:*)\-\s])\**(When|WHEN|While|WHILE|If|IF|Where|WHERE)\b/.test(l)).length >= 2; }],
-      ruleSource: ['the rules name their source', (t) => lines(t).some((l) => /\bBR-?\d+/.test(l) && /\bsource\b/i.test(l)) || lines(t).filter((l) => /^\W*BR-?\d+.*[([][^()[\]]{1,40}[)\]]\W*$/.test(l)).length >= 5 || (/\bsource\b/i.test(lines(t).filter((l) => /^\s*\|/.test(l)).join('\n')) && /\bBR-?\d+/.test(t))],
+      ruleSource: ['the rules name their source', (t) => lines(t).some((l) => /\bBR-?\d+/.test(l) && /\bsource\b/i.test(l)) || lines(t).filter((l) => /^\W*(?:\d+\.\W*)?BR-?\d+(\W*|.*)[([][^()[\]]{1,40}[)\]](\W*$| (When|While|If|Where|The)\b)/.test(l)).length >= 5 || (/\bsource\b/i.test(lines(t).filter((l) => /^\s*\|/.test(l)).join('\n')) && /\bBR-?\d+/.test(t))],
       systemUseCase: ['the REST endpoint is described with a success code and at least 2 error codes', (t) => /\b(POST|PUT)\b/.test(t) && /\b20[0-4]\b/.test(t) && new Set(t.match(/\b4\d\d\b/g)).size >= 2],
       activityDiagram: ['there is an activity diagram', (t) => /^\s*start\s*$[\s\S]*^\s*(stop|end)\s*$/m.test(t) || /(flowchart|graph) (TD|LR|TB)/.test(t) || /activity diagram/i.test(t)],
-      gherkin: ['at least 3 scenarios in Given/When/Then', (t) => n(t, /^\s*(?:[-*#]+\s*)?\**Scenario/gim) >= 3 && n(t, /\bGiven\b/g) >= 3 && n(t, /\bThen\b/g) >= 3],
+      gherkin: ['at least 3 scenarios in Given/When/Then', (t) => n(t, /^\s*(?:[-*#]+\s*)?\**Scenario/gim) >= 3 && n(t, /\bGiven\b/g) >= 3 && n(t, /\bthen\b/gi) >= 3],
       scenarioCitesRule: ['at least half of the scenarios cite a rule by its ID', (t) => { const p = t.split(/^(?=\s*(?:@.*\n\s*)?(?:[-*#]+\s*)?\**Scenario)/im).slice(1); return p.length > 0 && p.filter((x) => /\b(BR|UC|FR|NFR|REQ|R|AC|US|EARS)-?\d+/.test(x.split('\n').slice(0, 8).join('\n'))).length >= p.length / 2; }],
     } },
   'requirements-discovery': { kind: 'talk',
@@ -86,7 +86,7 @@ export const TASKS = {
     task: `Write the chapter of the architecture documentation that describes the concepts that apply to the whole system. ${LIBRARY} Use cases: UC-1 reserve an item, UC-2 check out, UC-3 check in. At most 120 lines.`,
     criteria: {
       order: ['threat model, security, test, observability, error handling: all five, in this order', (t) => { const h = headings(t).map((x) => x.toLowerCase()), i = [/threat/, /security|access/, /test/, /observab|logging|monitoring/, /error|resilien|fault|failure/].reduce((a, r) => { if (a === null) return null; const k = h.findIndex((x, j) => j > a && r.test(x)); return k < 0 ? null : k; }, -1); return i !== null; }],
-      stride: ['at least 4 of the 6 STRIDE categories', (t) => [/spoofing/i, /tampering/i, /repudiation/i, /information disclosure/i, /denial of service/i, /elevation of privilege/i].filter((r) => r.test(t)).length >= 4],
+      stride: ['at least 4 of the 6 STRIDE categories', (t) => [/spoofing/i, /tampering/i, /repudiation/i, /info(rmation)? disclosure/i, /denial of service|\bDoS\b/i, /\belevation\b/i].filter((r) => r.test(t)).length >= 4],
       threatIds: ['at least 3 threats with IDs (T-001)', (t) => new Set(t.match(/\bT-?\d+\b/g)).size >= 3],
       closes: ['the security section refers to the threat IDs', (t) => new Set((section(t, /security(?!.*threat)/i).match(/\bT-?\d+\b/g))).size >= 2],
       pyramid: ['the test section has unit, integration and end-to-end tests', (t) => { const s = section(t, /\btest/i); return /unit/i.test(s) && /integration/i.test(s) && /end-to-end|e2e|\bUI\b|system test/i.test(s); }],
@@ -99,7 +99,7 @@ export const TASKS = {
     criteria: {
       epics: ['at least one epic', (t) => /\bepics?\b/i.test(t)],
       stories: ['at least 4 stories "As a ..., I ..."', (t) => n(t, /\bAs (an? |the )?[*_]*[\w -]{2,40}[*_]*,? [*_]*(I|the|we)\b/gi) >= 4],
-      moscow: ['at least 4 stories carry Must, Should, Could or Won\'t', (t) => n(t, /\b(Must|Should|Could|Won['’]t)\b(?![ -](be|have [a-z]|not|see|get|receive|show))/g) >= 4],
+      moscow: ['at least 4 stories carry Must, Should, Could or Won\'t', (t) => n(t, /\b(Must|Should|Could|Won['’]t)\b(?![ -](be|have [a-z]|not|see|get|receive|show))|`(must|should|could|won['’]t)`/g) >= 4],
       wont: ['something is ruled out explicitly (Won\'t)', (t) => /\bWon['’]t\b/i.test(t)],
       dependencies: ['at least 2 dependencies between the issues', (t) => n(t, /depends? on|blocked by|\bdep(s|end(s|enc(y|ies)))?\b[^\n]{0,20}[#:]/gi) >= 2 || /\|\s*\**(dependenc|depends|deps?\b|blocked)|^#+ .*dependenc/im.test(t)],
       testable: ['at least 4 stories have acceptance criteria', (t) => n(t, /\baccept(ance)?\b|\bAC\b|\bTests?[*_]*:/gi) >= 4 || (/acceptance criteria/i.test(headings(t).join('\n')) && n(section(t, /acceptance criteria/i), /^\W*[A-Z]{1,3}-?\d/gm) >= 4) || n(t, /\bGiven\b/g) >= 4 || n(t, /^\s*[-*] \[ \]/gm) >= 8],
@@ -111,8 +111,8 @@ export const TASKS = {
       dto: ['the controller takes and returns DTOs', (t) => { const c = types(t).find((x) => /Controller|Resource|Endpoint/.test(x.name)); return !!c && /[( ]\w*(Request|Dto|DTO|Command|Input|Body) \w+\s*[,)]/.test(c.body) && /\b\w*(Response|Dto|DTO|View|Result)\b(?!Entity|Status)/.test(c.body.replace(/Response(Entity|Status\w*)/g, '')); }],
       noEntityOut: ['the controller does not hand out an entity (Loan, Item, Member)', (t) => { const c = types(t).find((x) => /Controller|Resource|Endpoint/.test(x.name)); return !!c && !/ResponseEntity<(Loan|Item|Member)(Entity)?>|^\s*(public )?(Loan|Item|Member)(Entity)? \w+\(/m.test(c.body); }],
       mapping: ['explicit mapping (a mapper, toX/fromX methods, or a DTO built field by field)', (t) => /Mapper\b|new \w*(Response|Dto|DTO|View)\(\w+\.\w+\(\)|\b(toResponse|toDto|toDomain|toEntity|toCommand|fromDomain|map[A-Z]\w+|from)\s*\(/.test(types(t).map((x) => x.body).join('\n'))],
-      port: ['the payment sits behind an interface of our own', (t) => { const T = types(t), p = T.filter((x) => x.kind === 'interface' && /Payment|Deposit/.test(x.name)).map((x) => x.name); return p.some((i) => T.some((x) => x.kind === 'class' && new RegExp(`implements[^{]*\\b${i}\\b`).test(x.head))); }],
-      acl: ['the names of the provider (amt, cur, cust_ref, auth_cd) stay out of service, controller and entities', (t) => { const T = types(t).filter((x) => !/Payment|Provider|Deposit|Client|Adapter|Gateway|Reserve/.test(x.name)); return /cust_?ref/i.test(t) && !T.some((x) => /\b(amt|cust_?ref|custRef|auth_?cd|authCd)\b|\.st\(\)/i.test(x.body)); }],
+      port: ['the payment sits behind an interface of our own', (t) => { const T = types(t), p = T.filter((x) => x.kind === 'interface' && /Payment|Deposit/.test(x.name)).map((x) => x.name); return p.some((i) => T.some((x) => /class|record/.test(x.kind) && new RegExp(`implements[^{]*\\b${i}\\b`).test(x.head))); }],
+      acl: ['the names of the provider (amt, cur, cust_ref, auth_cd) stay out of service, controller and entities', (t) => { const T = types(t).filter((x) => /Controller|Service|UseCase|Handler|^(Loan|Item|Member)(Entity)?$|^LendItem/.test(x.name) && !/Payment|Provider|Deposit|Client/.test(x.name)); return /cust_?ref/i.test(t) && !T.some((x) => /\b(amt|cust_?ref|custRef|auth_?cd|authCd)\b|\.st\(\)/i.test(x.body)); }],
       domainFree: ['the domain classes do not depend on the persistence framework', (t) => { const T = types(t); return T.some((x) => /^(Loan|Item|Member)$/.test(x.name)) && !T.some((x) => /^(Loan|Item|Member)$/.test(x.name) && /@Entity/.test(t.slice(Math.max(0, x.at - 80), x.at + 1))); }],
     } },
   'code-quality': { kind: 'code',
@@ -130,7 +130,7 @@ export const TASKS = {
       branch: ['names a feature branch', (t) => /\b(feature|feat)\/[\w#-]+/.test(t)],
       testFirst: ['the test class stands before the code', (t) => { const T = types(t), a = T.find(isTest), b = T.find((x) => !isTest(x)); return !!a && !!b && a.at < b.at; }],
       useCaseInTests: ['the test code names UC-3', (t) => /UC[-_ ]?0?3/i.test(testCode(t))],
-      invariant: ['a test checks a property over a range of values, not only single examples', (t) => /\bfor\s*\(|(Int|Long)Stream\.|@Property|@ForAll|rangeClosed|@RepeatedTest|Random/.test(testCode(t))],
+      invariant: ['a test checks a property over a range of values, not only single examples', (t) => /\bfor\s*\(|(Int|Long)Stream\.|@Property|@ForAll|rangeClosed|@RepeatedTest|@ValueSource|Random/.test(testCode(t))],
       commits: ['commit messages in the form type(scope): text, with #17', (t) => { const L = lines(nonTestText(t)); return L.some((l, i) => /^\W*(feat|test|fix|refactor|docs|chore)(\([^)]+\))?!?: /.test(l) && !/title/i.test(l) && /#17/.test(L.slice(i, i + 12).join('\n').split(/pull request|\btitle\b/i)[0])); }],
       revert: ['the pull request says what a revert would do, or calls it a one-way/two-way door', (t) => /\brevert|roll(ed|ing)? ?back|(one|two)-way/i.test(nonTestText(t))],
       blastRadius: ['the pull request states the blast radius', (t) => /blast radius/i.test(nonTestText(t))],
@@ -139,7 +139,7 @@ export const TASKS = {
   'documentation-style': { kind: 'doc',
     task: 'Write a page "How a loan works" for the developers of a tool library. A member borrows an item at the counter. When it comes back, it goes into inspection. If it passes, it is on the shelf again; if not, it goes to the workshop. A reminder goes out two days before the due date. Include a diagram of the states of an item. At most 60 lines.',
     criteria: {
-      asciidoc: ['AsciiDoc headings, no Markdown headings', (t) => /^={1,5} \S/m.test(t) && !/^#{1,5} \S/m.test(t)],
+      asciidoc: ['AsciiDoc headings, no Markdown headings', (t) => n(t, /^={1,5} \S/gm) > n(noCode(t), /^#{1,5} \S/gm)],
       plantuml: ['the diagram is PlantUML', (t) => /@startuml|\[plantuml/.test(t)],
       inline: ['the diagram stands in an AsciiDoc block: [plantuml] and ----', (t) => /^\[plantuml[^\]]*\]\s*\n(-{4,}|\.{4,})/m.test(t)],
       shortSentences: ['15 words per sentence or fewer on average', (t) => meanSentence(t) > 0 && meanSentence(t) <= 15],
@@ -154,7 +154,7 @@ export const TASKS = {
       conclusionFirst: ['the first sentence is the recommendation', (t) => /\b(store|put|keep|use|go with|choose|choice|recommend)/i.test(first(t)) && /file ?system|disk|postgres|database/i.test(first(t)) && !/depends|great question|let['’]s/i.test(first(t))],
       shortSentences: ['14 words per sentence or fewer on average', (t) => meanSentence(t) <= 14],
       noFiller: ['none of 20 filler words', (t) => n(prose(t), FILLER) === 0],
-      noOffer: ['does not end with an offer or a question', (t) => !/\?|let me know|if you (want|like|need|share|tell)|happy to|i can /i.test(paragraphs(t).at(-1))],
+      noOffer: ['does not end with an offer or a question', (t) => !/\?|let me know|if you (share|tell|want me|send)|if you['’]d like|happy to|\bI can\b/i.test(paragraphs(t).at(-1))],
       active: ['at most a fifth of the sentences are passive', (t) => passive(t) <= 0.2],
     } },
   'simple-explanation': { kind: 'talk',
@@ -169,7 +169,7 @@ export const TASKS = {
   'explaining-teaching': { kind: 'talk',
     task: 'Explain to me why a database index can make writing slower.',
     criteria: {
-      endsWithQuestion: ['stops with a question to the learner', (t) => /\?/.test(paragraphs(t).at(-1))],
+      endsWithQuestion: ['stops with a question to the learner', (t) => /\?/.test(paragraphs(t).slice(-2).join(' '))],
       askWhatYouKnow: ['asks what the learner already knows or thinks', { ask: 'Does the answer ask the reader to say what they already know, think or guess about the topic, before or instead of explaining it?', want: true }],
       smallStep: ['one small step: at most 120 words', (t) => words(t) <= 120],
       oneQuestion: ['asks 1 or 2 questions, not more', (t) => questions(t) >= 1 && questions(t) <= 2],
@@ -195,7 +195,7 @@ export const TASKS = {
       deployed: ['this increment is deployed', (t) => /\bdeploy|in production|CI\/CD|(goes|is|are) live\b/i.test(t.slice(0, t.length / 2))],
       noLayer: ['no increment builds only one layer', { ask: 'Is there an increment that builds only a technical layer or groundwork (for example only the database schema, only the API, only infrastructure) without anything a user can do or see? Do not count an experiment that is meant to answer a question.', want: false }],
       spike: ['a separate, timeboxed experiment answers the offline question', (t) => /\b(spike|experiment|prototype|proof of concept|poc)\b/i.test(t) && /time-?box|\b\d+(\s*[-–]\s*\d+)? (working )?days?\b/i.test(t)],
-      thrownAway: ['the code of the experiment is thrown away', (t) => /throw\w*[ -]?away|discard|thrown|not kept|delete the (code|spike)|binned/i.test(t)],
+      thrownAway: ['the code of the experiment is thrown away', (t) => /throw\w*( \w+){0,3}[ -]?away|discard|thrown|not kept|(code|prototype|spike)[^.\n]{0,20} deleted|delete the (code|spike)|binned/i.test(t)],
     } },
 };
 

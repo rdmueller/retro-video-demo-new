@@ -1,0 +1,108 @@
+The loan is stored as `PENDING` before the provider is called, so no database transaction stays open during the HTTP request. Imports and package declarations are omitted, and the comments mark the layers.
+
+```java
+// ===== domain (depends on nothing) =====
+record Money(long cents, String currency) {}
+record Member(long id, boolean active) {}
+record Item(long id, Money deposit) {}
+record Loan(UUID id, long memberId, long itemId, Money deposit) {
+    static Loan open(Member member, Item item) {
+        if (!member.active()) throw new LoanRefused(Reason.MEMBER_INACTIVE);
+        return new Loan(UUID.randomUUID(), member.id(), item.id(), item.deposit());
+    }
+}
+enum Reason { NOT_FOUND, MEMBER_INACTIVE, ITEM_UNAVAILABLE, DEPOSIT_DECLINED }
+class LoanRefused extends RuntimeException {
+    final Reason reason;
+    LoanRefused(Reason reason) { super(reason.name()); this.reason = reason; }
+}
+
+// ===== application: use case and ports =====
+interface LendItem { LoanResult lend(LendCommand command); }
+record LendCommand(long memberId, long itemId) {}
+record LoanResult(UUID loanId, long itemId) {}
+record MemberData(long id, boolean active) {}
+record ItemData(long id, long depositCents, String currency) {}
+record NewLoan(UUID id, long memberId, long itemId) {}
+interface Members { Optional<MemberData> find(long id); }
+interface Items { Optional<ItemData> find(long id); }
+interface Loans {
+    boolean openIfAvailable(NewLoan loan);
+    void activate(UUID loanId, String authCode);
+    void reject(UUID loanId);
+}
+record DepositRequest(long memberId, long cents, String currency) {}
+record DepositResult(boolean reserved, String authCode) {}
+interface Deposits { DepositResult reserve(DepositRequest request); }
+
+@Service
+record LendItemService(Members members, Items items, Loans loans, Deposits deposits) implements LendItem {
+    public LoanResult lend(LendCommand command) {
+        var member = members.find(command.memberId())
+            .map(m -> new Member(m.id(), m.active()))
+            .orElseThrow(() -> new LoanRefused(Reason.NOT_FOUND));
+        var item = items.find(command.itemId())
+            .map(i -> new Item(i.id(), new Money(i.depositCents(), i.currency())))
+            .orElseThrow(() -> new LoanRefused(Reason.NOT_FOUND));
+        var loan = Loan.open(member, item);
+        if (!loans.openIfAvailable(new NewLoan(loan.id(), loan.memberId(), loan.itemId())))
+            throw new LoanRefused(Reason.ITEM_UNAVAILABLE);
+        // If this call throws, the outcome is unknown: the loan deliberately stays PENDING.
+        var result = deposits.reserve(new DepositRequest(
+            loan.memberId(), loan.deposit().cents(), loan.deposit().currency()));
+        if (!result.reserved()) {
+            loans.reject(loan.id());
+            throw new LoanRefused(Reason.DEPOSIT_DECLINED);
+        }
+        loans.activate(loan.id(), result.authCode());
+        return new LoanResult(loan.id(), loan.itemId());
+    }
+}
+
+// ===== adapter: web =====
+record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+record LoanResponse(UUID loanId, long itemId) {}
+@RestController
+record LoanController(LendItem lendItem) {
+    @PostMapping("/loans") @ResponseStatus(HttpStatus.CREATED)
+    LoanResponse create(@Valid @RequestBody LoanRequest request) {
+        var result = lendItem.lend(new LendCommand(request.memberId(), request.itemId()));
+        return new LoanResponse(result.loanId(), result.itemId());
+    }
+    @ExceptionHandler(LoanRefused.class)
+    ProblemDetail refused(LoanRefused e) {
+        int status = switch (e.reason) {
+            case NOT_FOUND -> 404; case ITEM_UNAVAILABLE -> 409;
+            case MEMBER_INACTIVE -> 422; case DEPOSIT_DECLINED -> 402;
+        };
+        return ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status), e.getMessage());
+    }
+}
+
+// ===== adapter: payment provider (anti-corruption layer) =====
+@Component
+record PaymentProviderAdapter(RestClient paymentClient) implements Deposits {
+    private record Req(long amt, String cur, String cust_ref) {}
+    private record Res(String st, String auth_cd) {}
+    public DepositResult reserve(DepositRequest r) {
+        var res = paymentClient.post().uri("/reservations")
+            .body(new Req(r.cents(), r.currency(), "m-" + r.memberId()))
+            .retrieve().body(Res.class);
+        if (res == null || res.st() == null) throw new IllegalStateException("Invalid provider reply");
+        return new DepositResult("OK".equals(res.st()), res.auth_cd());
+    }
+}
+```
+
+**Not shown (line limit):** the JDBC implementations of `Members`, `Items` and `Loans`. They should map rows explicitly to the port records. `Loans` needs these transactions:
+
+- `openIfAvailable`: run `UPDATE item SET available = false WHERE id = ? AND available` and insert the `PENDING` loan in one transaction. This stops two members from borrowing the same item.
+- `reject`: mark the loan `REJECTED` and release the item in one transaction.
+
+**Assumptions to check against the provider's documentation:**
+
+- The path is `/reservations`.
+- `amt` is in cents.
+- Any status other than `OK` means declined. If there are "pending" or "retry" statuses, they must not release the item.
+
+**Before production:** `PENDING` loans left by timeouts or crashes need a reconciliation job. An idempotency key, if the provider supports one, would make retries safe. The `paymentClient` bean also needs connect and read timeouts.
