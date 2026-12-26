@@ -1,5 +1,5 @@
 // Two ways to show the same scenes: as a film that the narration drives, and as a stage that waits for the speaker.
-import { SCRIPT, TITLE, parseTake } from './script.js';
+import { TITLE, parseTake } from './script.js';
 import { Stage, State, SCENES, ROWS, PARSED, buildTimeline, translate, clamp } from './engine.js';
 import { SETS, SLOT, EXTRA, wordsOf, version, withClock } from './sets.js';
 import { NOTES, LABELS, cutOf, extras } from './notes.js';
@@ -148,7 +148,7 @@ function presenter() {
   if (pop && !pop.closed) { pop.focus(); return; } pop = window.open('', 'talk-notes', 'width=980,height=860'); if (!pop) return; pop.document.title = TITLE[lang]; const s = pop.document.createElement('style'); s.textContent = 'body{background:#06181d;color:#e6f1ef;font:400 clamp(15px,min(2.75vh,2.5vw),30px)/1.36 system-ui,sans-serif;margin:0;padding:.8em 1.2em}b{font-size:1.3em;line-height:1.2;display:block;margin:.35em 0}.tm{font:400 .76em ui-monospace,monospace;color:#9abab9}.tm i{font-style:normal}.top{display:flex;justify-content:space-between;align-items:baseline;gap:1em;min-height:2.3em}.top span{font:700 2em/1.1 system-ui,sans-serif;color:#e6f1ef;font-variant-numeric:tabular-nums;text-align:right}.top .late{color:#ff9c86}.nx{color:#ff9c86;margin:.3em 0 .6em}ul{padding-left:1.1em;margin:.3em 0}li{margin:.25em 0}dl{display:grid;grid-template-columns:max-content 1fr;gap:.35em 1em;margin:.7em 0}dt{color:#9abab9}dd{margin:0}dd.you{color:#ffd9a0}a{color:inherit}dd.cut{color:#9abab9}.spare{border-top:1px solid #35525a;padding-top:.5em;font-size:.86em;color:#9abab9}.spare i{font-style:normal;font-weight:700}.spare dl{margin:.3em 0}.spare dd.you{color:inherit}'; pop.document.head.appendChild(s); pop.addEventListener('keydown', keys); tell();
 }
 function overview() {
-  const o = $('over'); if (!o.classList.toggle('hidden')) { const u = UI[lang]; o.innerHTML = live.set.map((id, i) => { const ch = SCRIPT.find((s) => s.id === id)?.ch; return `<button type="button" data-i="${i}" class="${i === live.i ? 'on' : ''}"><span>${String(i + 1).padStart(2, '0')}</span>${titleOf(id)}${ch ? '' : ` <span>· ${u.extra}</span>`}</button>`; }).join('') + `<p>${u.keys}</p>`; o.querySelector('.on')?.focus(); }
+  const o = $('over'); if (!o.classList.toggle('hidden')) { const u = UI[lang]; o.innerHTML = live.set.map((id, i) => { const ch = ROWS[id]?.ch; return `<button type="button" data-i="${i}" class="${i === live.i ? 'on' : ''}"><span>${String(i + 1).padStart(2, '0')}</span>${titleOf(id)}${ch ? '' : ` <span>· ${u.extra}</span>`}</button>`; }).join('') + `<p>${u.keys}</p>`; o.querySelector('.on')?.focus(); }
 }
 $('over').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { $('over').classList.add('hidden'); live.enter(Number(b.dataset.i)); } });
 
