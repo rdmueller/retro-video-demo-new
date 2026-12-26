@@ -2,6 +2,9 @@
 
 <Language, build tool, test framework in one line>. Run `<test command>`.
 
+## Our own words, the same in every project
+- "<Operations manual>" means: <who is on call, who decides on a restore, whom the customer calls>
+
 ## Requirements
 Clarify with the Socratic Method: at most three questions at a time, MECE.
 Ask me for decisions. Look up facts yourself.

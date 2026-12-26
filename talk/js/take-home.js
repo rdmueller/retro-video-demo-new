@@ -10,7 +10,7 @@ const A = [
 page((de) => `<h1>${de ? 'Zum Mitnehmen' : 'To take home'}</h1>
 <p>${de ? 'Eine Liste von Ankern, eine Projektdatei und drei kurze Prompts. Mehr braucht der Einstieg nicht.' : 'A list of anchors, a project file and three short prompts. You need no more to get started.'}</p>
 <h2>${de ? 'Die Projektdatei sagt, wie ihr arbeitet' : 'The project file says how you work'}</h2>
-<p>${de ? 'Leg sie als <code>AGENTS.md</code> oder <code>CLAUDE.md</code> ins Repository. Streich, was ihr nicht braucht, und ergänze, was das Modell nicht wissen kann: eure Entscheidungen.' : 'Put it into your repository as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Delete what you don’t need, and add what the model cannot know: your decisions.'}</p>
+<p>${de ? 'Leg sie als <code>AGENTS.md</code> oder <code>CLAUDE.md</code> ins Repository. Streich, was ihr nicht braucht, und ergänze, was das Modell nicht wissen kann: eure Begriffe und Entscheidungen. Was nur für ein Projekt gilt, steht in dessen Spec.' : 'Put it into your repository as <code>AGENTS.md</code> or <code>CLAUDE.md</code>. Delete what you don’t need, and add what the model cannot know: your terms and decisions. What holds for one project only belongs in its spec.'}</p>
 <pre id="file">${esc(FILE)}</pre><p><button type="button" class="copy" data-for="file">${de ? 'kopieren' : 'copy'}</button> · <a href="take-home/AGENTS.md" download>${de ? 'herunterladen' : 'download'}</a></p>
 <h2>${de ? 'Danach reichen drei kurze Prompts' : 'After that, three short prompts are enough'}</h2>
 <pre>${esc(de ? `<Feature in zwei Sätzen>

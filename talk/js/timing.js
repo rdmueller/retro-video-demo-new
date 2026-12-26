@@ -1368,453 +1368,489 @@ export const TIMING = {
    ]
   },
   "rules": {
-   "dur": 38.016,
-   "lufs": -22.8,
+   "dur": 34.019,
+   "lufs": -22.6,
    "segs": [
     [
      0,
-     1.38,
+     1.525,
      0
     ],
     [
-     1.38,
-     3.435,
-     1.68
+     1.525,
+     3.77,
+     1.825
     ],
     [
-     3.435,
-     10.54,
-     4.08
+     3.77,
+     10.555,
+     4.415
     ],
     [
-     10.54,
-     12.175,
-     11.685
+     10.555,
+     12.3,
+     11.7
     ],
     [
-     12.175,
-     16.115,
-     13.64
+     12.3,
+     16.275,
+     13.765
     ],
     [
-     16.115,
-     18.93,
-     18.055
+     16.275,
+     19.135,
+     18.215
     ],
     [
-     18.93,
-     22.67,
-     21.24
+     19.135,
+     22.75,
+     21.445
     ],
     [
-     22.67,
-     24.965,
-     25.435
+     22.75,
+     24.81,
+     25.515
     ],
     [
-     24.965,
-     34.926,
-     28.055
+     24.81,
+     30.929,
+     27.9
     ]
    ],
    "marks": {
     "h": 0,
-    "r1": 4.405,
+    "r1": 4.512,
     "nobook": 11.812,
-    "write": 13.705,
-    "again": 18.207,
-    "insp": 21.377,
-    "four": 25.565,
-    "con": 28.13,
-    "def": 33.33
+    "write": 13.865,
+    "again": 18.34,
+    "insp": 21.51,
+    "four": 25.618,
+    "spec": 27.97,
+    "def": 31.037
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.81,
+     "t1": 1.863,
      "text": "Falsch ist das nicht."
     },
     {
-     "t0": 1.9,
-     "t1": 4.315,
+     "t0": 1.927,
+     "t1": 4.448,
      "text": "Es ist nur nicht unser Verein."
     },
     {
-     "t0": 4.405,
+     "t0": 4.512,
      "t1": 11.748,
      "text": "Bei uns heißt zurück noch nicht fertig: Erst prüft der Werkstattwart, dann kommt die Säge ins Regal."
     },
     {
      "t0": 11.812,
-     "t1": 13.655,
+     "t1": 13.815,
      "text": "Das steht in keinem Buch."
     },
     {
-     "t0": 13.705,
-     "t1": 18.143,
+     "t0": 13.865,
+     "t1": 18.29,
      "text": "Also schreiben wir es auf, und dazu drei weitere Regeln."
     },
     {
-     "t0": 18.207,
-     "t1": 21.313,
+     "t0": 18.34,
+     "t1": 21.46,
      "text": "Neue Runde, dreißig neue Programme."
     },
     {
-     "t0": 21.377,
-     "t1": 25.515,
+     "t0": 21.51,
+     "t1": 25.582,
      "text": "Und jetzt geht die Säge jedes Mal zuerst zum Prüfen."
     },
     {
-     "t0": 25.565,
-     "t1": 28.08,
+     "t0": 25.618,
+     "t1": 27.92,
      "text": "Vier Sätze haben gereicht."
     },
     {
-     "t0": 28.13,
-     "t1": 38.04,
-     "text": "Ralf nennt das einen semantischen Contract, eine Vereinbarung über Bedeutung: Du schreibst auf, was ein Wort bei euch heißt, und das Modell arbeitet damit."
+     "t0": 27.97,
+     "t1": 34.04,
+     "text": "Das ist eine Spezifikation, im Kleinen: Sie sagt, was für diesen einen Verein gilt."
     }
    ]
   },
   "manual": {
-   "dur": 45.359,
-   "lufs": -22.1,
+   "dur": 66.127,
+   "lufs": -22.7,
    "segs": [
     [
      0,
-     2.05,
+     2.1,
      0
     ],
     [
-     2.05,
-     5.365,
-     2.42
+     2.1,
+     10.565,
+     2.445
     ],
     [
-     5.365,
-     6.77,
-     6.185
+     10.565,
+     14.41,
+     11.41
     ],
     [
-     6.77,
-     10.225,
-     7.865
+     14.41,
+     16.825,
+     15.755
     ],
     [
-     10.225,
-     12.19,
-     11.755
+     16.825,
+     17.78,
+     18.56
     ],
     [
-     12.19,
-     14.45,
-     14.05
+     17.78,
+     21.85,
+     19.76
     ],
     [
-     14.45,
-     17.87,
-     16.645
+     21.85,
+     27.55,
+     24.315
     ],
     [
-     17.87,
-     22.13,
-     20.47
+     27.55,
+     33.11,
+     30.515
     ],
     [
-     22.13,
-     25.145,
-     25.19
+     33.11,
+     36.075,
+     36.575
     ],
     [
-     25.145,
-     33.1,
-     28.615
+     36.075,
+     50.645,
+     39.96
     ],
     [
-     33.1,
-     35.45,
-     36.865
+     50.645,
+     52.345,
+     55.03
     ],
     [
-     35.45,
-     38.045,
-     39.57
+     52.345,
+     54.81,
+     57.025
     ],
     [
-     38.045,
-     40.829,
-     42.575
+     54.81,
+     57.41,
+     59.845
+    ],
+    [
+     57.41,
+     60.682,
+     62.855
     ]
    ],
    "marks": {
     "h": 0,
-    "ops": 2.69,
-    "not": 6.26,
-    "ask": 7.975,
-    "four": 11.823,
-    "spec": 14.18,
-    "c1": 18.035,
-    "c2": 20.6,
-    "c3": 25.327,
-    "arch": 28.75,
-    "c4": 30.19,
-    "see": 35.07,
-    "anc": 36.992,
-    "rule": 39.72,
-    "rule2": 42.717
+    "arc": 2.985,
+    "quest": 11.512,
+    "can": 18.615,
+    "not": 19.82,
+    "say": 24.385,
+    "mean": 26.225,
+    "con": 30.645,
+    "once": 36.665,
+    "arch": 40.525,
+    "c1": 42.365,
+    "c2": 43.805,
+    "spec": 46.845,
+    "c3": 47.965,
+    "c4": 49.805,
+    "c5": 51.405,
+    "see": 55.105,
+    "anc": 57.08,
+    "rule": 59.915,
+    "rule2": 62.992
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.6,
-     "text": "Das gilt nicht nur für Kettensägen."
+     "t1": 2.895,
+     "text": "Und was gilt in jedem Projekt?"
     },
     {
-     "t0": 2.69,
-     "t1": 6.21,
-     "text": "Verlang ein Betriebshandbuch, und du bekommst eins."
+     "t0": 2.985,
+     "t1": 11.448,
+     "text": "Als Ralf die Anker einmal vorstellte, sagte er: Nenn arc42, und das Modell kennt die zwölf Kapitel."
     },
     {
-     "t0": 6.26,
-     "t1": 7.925,
-     "text": "Nur nicht eures."
+     "t0": 11.512,
+     "t1": 15.775,
+     "text": "Da fragte ein Zuhörer: Wir haben intern ein Betriebshandbuch."
     },
     {
-     "t0": 7.975,
-     "t1": 11.787,
-     "text": "Oder frag drei Leute im Team, was eine Spec ist."
+     "t0": 15.825,
+     "t1": 18.565,
+     "text": "Kann ich das auch einfach so verlangen?"
     },
     {
-     "t0": 11.823,
-     "t1": 14.13,
-     "text": "Du bekommst vier Antworten."
+     "t0": 18.615,
+     "t1": 19.77,
+     "text": "Kannst du."
     },
     {
-     "t0": 14.18,
-     "t1": 16.21,
-     "text": "Auch das klärt ein Contract."
+     "t0": 19.82,
+     "t1": 24.335,
+     "text": "Nur bekommst du nicht eures, denn es stand in keinem Buch."
     },
     {
-     "t0": 16.26,
-     "t1": 20.55,
-     "text": "Spec heißt bei uns: Use Cases nach Cockburn."
+     "t0": 24.385,
+     "t1": 30.595,
+     "text": "Also sagst du dem Modell: Wenn ich Betriebshandbuch sage, dann meine ich das hier."
     },
     {
-     "t0": 20.6,
-     "t1": 25.263,
-     "text": "Regeln in EARS, einer Schablone für eindeutige Sätze."
+     "t0": 30.645,
+     "t1": 36.615,
+     "text": "Ralf nennt das einen semantischen Contract, eine Vereinbarung über Bedeutung."
     },
     {
-     "t0": 25.327,
-     "t1": 28.66,
-     "text": "Und zu jeder Regel ein Beispiel in Gherkin."
+     "t0": 36.665,
+     "t1": 40.435,
+     "text": "Einmal geschrieben, gilt er in jedem Projekt."
     },
     {
-     "t0": 28.75,
-     "t1": 36.928,
-     "text": "Architektur heißt: arc42, und jede Entscheidung als ADR. Fällt dir etwas auf?"
+     "t0": 40.525,
+     "t1": 55.055,
+     "text": "Architektur heißt bei uns: arc42, und jede Entscheidung als ADR. Spec heißt: Use Cases nach Cockburn, Regeln in EARS, und zu jeder Regel ein Beispiel in Gherkin."
     },
     {
-     "t0": 36.992,
-     "t1": 39.63,
+     "t0": 55.105,
+     "t1": 57.03,
+     "text": "Fällt dir etwas auf?"
+    },
+    {
+     "t0": 57.08,
+     "t1": 59.865,
      "text": "Der Contract besteht aus Ankern."
     },
     {
-     "t0": 39.72,
-     "t1": 42.653,
+     "t0": 59.915,
+     "t1": 62.928,
      "text": "Was das Modell kennt, nennst du beim Namen."
     },
     {
-     "t0": 42.717,
-     "t1": 45.4,
+     "t0": 62.992,
+     "t1": 66.075,
      "text": "Was es nicht kennen kann, schreibst du aus."
     }
    ]
   },
   "gherkin": {
-   "dur": 28.762,
-   "lufs": -22.6,
+   "dur": 30.689,
+   "lufs": -22.2,
    "segs": [
     [
      0,
-     3.46,
+     1.28,
      0
     ],
     [
-     3.46,
-     5.675,
-     3.925
+     1.28,
+     4.725,
+     1.555
     ],
     [
-     5.675,
-     8.05,
-     6.475
+     4.725,
+     6.88,
+     5.445
     ],
     [
-     8.05,
-     12.54,
-     9.23
+     6.88,
+     9.25,
+     7.935
     ],
     [
-     12.54,
-     14.09,
-     14.22
+     9.25,
+     13.81,
+     10.685
     ],
     [
-     14.09,
-     17.685,
-     16.08
+     13.81,
+     15.65,
+     15.745
     ],
     [
-     17.685,
-     20.67,
-     20.13
+     15.65,
+     19.31,
+     17.895
     ],
     [
-     20.67,
-     25.887,
-     23.545
+     19.31,
+     22.475,
+     22.01
+    ],
+    [
+     22.475,
+     27.559,
+     25.605
     ]
    ],
    "marks": {
     "h": 0,
-    "given": 3.985,
-    "when": 9.367,
-    "then": 10.433,
-    "and": 11.9,
-    "test": 14.32,
-    "before": 16.15,
-    "bend": 20.205,
-    "beh": 23.675
+    "given": 5.52,
+    "when": 10.822,
+    "then": 11.955,
+    "and": 13.355,
+    "test": 15.855,
+    "before": 18.032,
+    "bend": 22.18,
+    "beh": 25.69
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.935,
-     "text": "Und woher weißt du, dass die Regel auch eingebaut ist?"
+     "t1": 1.785,
+     "text": "Zurück zur Säge."
     },
     {
-     "t0": 3.985,
-     "t1": 6.51,
+     "t0": 1.875,
+     "t1": 5.47,
+     "text": "Woher weißt du, dass die Regel auch eingebaut ist?"
+    },
+    {
+     "t0": 5.52,
+     "t1": 7.965,
      "text": "Dafür sind die Beispiele da."
     },
     {
-     "t0": 6.56,
-     "t1": 9.303,
+     "t0": 8.015,
+     "t1": 10.758,
      "text": "Angenommen, die Säge ist ausgeliehen."
     },
     {
-     "t0": 9.367,
-     "t1": 14.27,
+     "t0": 10.822,
+     "t1": 15.805,
      "text": "Wenn sie zurückkommt, dann ist sie in Prüfung, und niemand kann sie ausleihen."
     },
     {
-     "t0": 14.32,
-     "t1": 16.1,
+     "t0": 15.855,
+     "t1": 17.968,
      "text": "Das ist schon der Test."
     },
     {
-     "t0": 16.15,
-     "t1": 20.155,
+     "t0": 18.032,
+     "t1": 22.11,
      "text": "Er steht in der Spec, bevor es eine Zeile Code gibt."
     },
     {
-     "t0": 20.205,
-     "t1": 23.625,
+     "t0": 22.18,
+     "t1": 25.64,
      "text": "Vom Code abgeschrieben sein kann er also nicht."
     },
     {
-     "t0": 23.675,
-     "t1": 28.785,
+     "t0": 25.69,
+     "t1": 30.72,
      "text": "Und er prüft, was der Verein erlebt, nicht, wie das Programm innen aussieht."
     }
    ]
   },
   "file": {
-   "dur": 34.339,
-   "lufs": -22.7,
+   "dur": 39.896,
+   "lufs": -21.8,
    "segs": [
     [
      0,
-     3.69,
+     3.655,
      0
     ],
     [
-     3.69,
-     8.605,
-     4.175
+     3.655,
+     7.985,
+     4.155
     ],
     [
-     8.605,
-     15.15,
-     9.59
+     7.985,
+     13.275,
+     8.985
     ],
     [
-     15.15,
-     16.66,
-     16.635
+     13.275,
+     19.765,
+     14.775
     ],
     [
-     16.66,
-     25.79,
-     18.415
+     19.765,
+     21.47,
+     21.765
     ],
     [
-     25.79,
-     29.45,
-     28.045
+     21.47,
+     30.67,
+     23.74
     ],
     [
-     29.45,
-     31.399,
-     32.39
+     30.67,
+     34.575,
+     33.44
+    ],
+    [
+     34.575,
+     36.441,
+     38.03
     ]
    ],
    "marks": {
     "h": 0,
-    "share": 4.272,
-    "done": 9.732,
-    "d1": 11.945,
-    "d2": 13.065,
-    "d3": 14.425,
-    "short": 16.792,
-    "keep": 28.148,
-    "q": 32.46
+    "spec": 4.42,
+    "share": 9.107,
+    "done": 14.833,
+    "d1": 17.687,
+    "d2": 18.567,
+    "d3": 19.767,
+    "short": 21.84,
+    "keep": 33.543,
+    "q": 38.095
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.208,
-     "text": "Das alles kommt in die eine Datei, die vorhin übrig blieb."
+     "t1": 4.33,
+     "text": "Die Contracts kommen in die eine Datei, die vorhin übrig blieb."
     },
     {
-     "t0": 4.272,
-     "t1": 9.668,
-     "text": "Sie liegt im Repository, und wer es klont, arbeitet mit denselben Regeln."
+     "t0": 4.42,
+     "t1": 9.043,
+     "text": "Die Spec liegt daneben, denn sie gilt nur für dieses Projekt."
     },
     {
-     "t0": 9.732,
-     "t1": 16.728,
-     "text": "Sie sagt auch, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell."
+     "t0": 9.107,
+     "t1": 14.797,
+     "text": "Beides liegt im Repository, und wer es klont, arbeitet mit denselben Regeln."
     },
     {
-     "t0": 16.792,
-     "t1": 18.425,
+     "t0": 14.833,
+     "t1": 21.79,
+     "text": "Die Datei sagt auch, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell."
+    },
+    {
+     "t0": 21.84,
+     "t1": 23.82,
      "text": "Halte sie kurz."
     },
     {
-     "t0": 18.475,
-     "t1": 28.112,
+     "t0": 23.87,
+     "t1": 33.507,
      "text": "Eine Studie von 2026 hat solche Dateien getestet: Im Schnitt wurden die Ergebnisse nicht besser, nur ein Fünftel teurer."
     },
     {
-     "t0": 28.148,
-     "t1": 32.41,
+     "t0": 33.543,
+     "t1": 38.045,
      "text": "Schreib also nur hinein, was das Modell nicht wissen kann."
     },
     {
-     "t0": 32.46,
-     "t1": 34.37,
+     "t0": 38.095,
+     "t1": 39.925,
      "text": "Und hält es sich daran?"
     }
    ]
@@ -4929,453 +4965,489 @@ export const TIMING = {
    ]
   },
   "rules": {
-   "dur": 37.736,
-   "lufs": -21.9,
+   "dur": 33.164,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     1.445,
+     1.38,
      0
     ],
     [
-     1.445,
-     3.935,
-     1.73
+     1.38,
+     3.61,
+     1.665
     ],
     [
-     3.935,
-     10.595,
-     4.535
+     3.61,
+     9.975,
+     4.21
     ],
     [
-     10.595,
-     13.155,
-     11.695
+     9.975,
+     12.405,
+     11.075
     ],
     [
-     13.155,
-     16.715,
-     14.61
+     12.405,
+     15.935,
+     13.86
     ],
     [
-     16.715,
-     19.31,
-     18.61
+     15.935,
+     18.51,
+     17.83
     ],
     [
-     19.31,
-     23.49,
-     21.565
+     18.51,
+     22.495,
+     20.765
     ],
     [
-     23.49,
-     25.85,
-     26.205
+     22.495,
+     24.355,
+     25.21
     ],
     [
-     25.85,
-     34.691,
-     28.895
+     24.355,
+     30.119,
+     27.4
     ]
    ],
    "marks": {
     "h": 0,
-    "r1": 4.6,
-    "nobook": 11.82,
-    "write": 14.895,
-    "again": 18.722,
-    "insp": 21.722,
-    "four": 26.395,
-    "con": 29.005,
-    "def": 33.552
+    "r1": 4.28,
+    "nobook": 11.18,
+    "write": 13.935,
+    "again": 17.895,
+    "insp": 20.922,
+    "four": 25.355,
+    "spec": 27.525,
+    "def": 30.592
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.742,
+     "t1": 1.675,
      "text": "That is not wrong."
     },
     {
-     "t0": 1.778,
-     "t1": 4.55,
+     "t0": 1.725,
+     "t1": 4.23,
      "text": "It is just not our club."
     },
     {
-     "t0": 4.6,
-     "t1": 11.77,
+     "t0": 4.28,
+     "t1": 11.13,
      "text": "Here, back does not mean done: first the warden inspects the saw, then it goes on the shelf."
     },
     {
-     "t0": 11.82,
-     "t1": 14.725,
+     "t0": 11.18,
+     "t1": 13.885,
      "text": "You won't find that in any book."
     },
     {
-     "t0": 14.895,
-     "t1": 18.658,
+     "t0": 13.935,
+     "t1": 17.845,
      "text": "So we write it down, along with three more rules."
     },
     {
-     "t0": 18.722,
-     "t1": 21.658,
+     "t0": 17.895,
+     "t1": 20.858,
      "text": "A new round, thirty new programs."
     },
     {
-     "t0": 21.722,
-     "t1": 26.305,
+     "t0": 20.922,
+     "t1": 25.265,
      "text": "And now the saw goes to inspection first, every time."
     },
     {
-     "t0": 26.395,
-     "t1": 28.955,
+     "t0": 25.355,
+     "t1": 27.475,
      "text": "Four sentences were enough."
     },
     {
-     "t0": 29.005,
-     "t1": 37.755,
-     "text": "Ralf calls this a semantic contract, an agreement on meaning: you write down what a word means to you, and the model works with it."
+     "t0": 27.525,
+     "t1": 33.195,
+     "text": "That is a specification, on a small scale: it says what holds for this one club."
     }
    ]
   },
   "manual": {
-   "dur": 44.482,
-   "lufs": -22,
+   "dur": 59.824,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     2.41,
+     2.405,
      0
     ],
     [
-     2.41,
-     5.025,
-     2.77
+     2.405,
+     9.07,
+     2.76
     ],
     [
-     5.025,
-     6.49,
-     5.81
+     9.07,
+     12.65,
+     9.925
     ],
     [
-     6.49,
-     9.77,
-     7.545
+     12.65,
+     14.83,
+     13.99
     ],
     [
-     9.77,
-     11.45,
-     11.26
+     14.83,
+     15.78,
+     16.52
     ],
     [
-     11.45,
-     13.735,
-     13.24
+     15.78,
+     19.525,
+     17.705
     ],
     [
-     13.735,
-     18.14,
-     15.865
+     19.525,
+     24.83,
+     21.935
     ],
     [
-     18.14,
-     22.165,
-     20.72
+     24.83,
+     29.21,
+     27.74
     ],
     [
-     22.165,
-     25.15,
-     25.2
+     29.21,
+     32.19,
+     32.62
     ],
     [
-     25.15,
-     32.345,
-     28.585
+     32.19,
+     45.295,
+     35.995
     ],
     [
-     32.345,
-     34.725,
-     36.095
+     45.295,
+     46.895,
+     49.6
     ],
     [
-     34.725,
-     37.445,
-     38.83
+     46.895,
+     49.21,
+     51.515
     ],
     [
-     37.445,
-     39.967,
-     41.96
+     49.21,
+     51.985,
+     54.185
+    ],
+    [
+     51.985,
+     54.439,
+     57.37
     ]
    ],
    "marks": {
     "h": 0,
-    "ops": 2.84,
-    "not": 5.905,
-    "ask": 7.615,
-    "four": 11.33,
-    "spec": 13.39,
-    "c1": 17.81,
-    "c2": 20.82,
-    "c3": 25.275,
-    "arch": 28.715,
-    "c4": 30.075,
-    "see": 34.395,
-    "anc": 36.15,
-    "rule": 38.905,
-    "rule2": 42.035
+    "arc": 2.862,
+    "quest": 10.055,
+    "can": 16.65,
+    "not": 17.765,
+    "say": 22.09,
+    "mean": 23.477,
+    "con": 27.87,
+    "once": 32.69,
+    "arch": 36.152,
+    "c1": 38.125,
+    "c2": 39.245,
+    "spec": 42.205,
+    "c3": 43.405,
+    "c4": 45.325,
+    "c5": 46.418,
+    "see": 49.665,
+    "anc": 51.58,
+    "rule": 54.255,
+    "rule2": 57.465
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.79,
-     "text": "This is not only about chainsaws."
+     "t1": 2.798,
+     "text": "And what holds in every project?"
     },
     {
-     "t0": 2.84,
-     "t1": 5.855,
-     "text": "Ask for an operations manual, and you get one."
+     "t0": 2.862,
+     "t1": 10.005,
+     "text": "When Ralf once presented the anchors, he said: name arc42, and the model knows the twelve chapters."
     },
     {
-     "t0": 5.905,
-     "t1": 7.565,
-     "text": "Just not yours."
+     "t0": 10.055,
+     "t1": 14.01,
+     "text": "A listener asked: we have an operations manual of our own."
     },
     {
-     "t0": 7.615,
-     "t1": 11.28,
-     "text": "Or ask three people on your team what a spec is."
+     "t0": 14.06,
+     "t1": 16.6,
+     "text": "Can I simply ask for that, too?"
     },
     {
-     "t0": 11.33,
-     "t1": 13.3,
-     "text": "You get four answers."
+     "t0": 16.65,
+     "t1": 17.715,
+     "text": "You can."
     },
     {
-     "t0": 13.39,
-     "t1": 15.933,
-     "text": "A contract settles that, too."
+     "t0": 17.765,
+     "t1": 22,
+     "text": "But you won't get yours, because it was never in any book."
     },
     {
-     "t0": 15.997,
-     "t1": 20.77,
-     "text": "To us, a spec means: use cases according to Cockburn."
+     "t0": 22.09,
+     "t1": 27.82,
+     "text": "So you tell the model: when I say operations manual, this is what I mean."
     },
     {
-     "t0": 20.82,
-     "t1": 25.225,
-     "text": "Rules in EARS, a template for unambiguous sentences."
+     "t0": 27.87,
+     "t1": 32.64,
+     "text": "Ralf calls this a semantic contract, an agreement on meaning."
     },
     {
-     "t0": 25.275,
-     "t1": 28.625,
-     "text": "And an example in Gherkin for every rule."
+     "t0": 32.69,
+     "t1": 36.088,
+     "text": "Written once, it holds in every project."
     },
     {
-     "t0": 28.715,
-     "t1": 36.1,
-     "text": "Architecture means: arc42, and every decision as an ADR. Do you notice something?"
+     "t0": 36.152,
+     "t1": 49.615,
+     "text": "To us, architecture means: arc42, and every decision as an ADR. A spec means: use cases according to Cockburn, rules in EARS, and an example in Gherkin for every rule."
     },
     {
-     "t0": 36.15,
-     "t1": 38.855,
+     "t0": 49.665,
+     "t1": 51.53,
+     "text": "Do you notice something?"
+    },
+    {
+     "t0": 51.58,
+     "t1": 54.205,
      "text": "The contract is made of anchors."
     },
     {
-     "t0": 38.905,
-     "t1": 41.985,
+     "t0": 54.255,
+     "t1": 57.415,
      "text": "What the model knows, you call by its name."
     },
     {
-     "t0": 42.035,
-     "t1": 44.505,
+     "t0": 57.465,
+     "t1": 59.855,
      "text": "What it cannot know, you spell out."
     }
    ]
   },
   "gherkin": {
-   "dur": 29.051,
-   "lufs": -22.5,
+   "dur": 30.116,
+   "lufs": -22.3,
    "segs": [
     [
      0,
-     3.26,
+     1.235,
      0
     ],
     [
-     3.26,
-     5.77,
-     3.72
+     1.235,
+     4.67,
+     1.51
     ],
     [
-     5.77,
-     7.895,
-     6.595
+     4.67,
+     7.175,
+     5.385
     ],
     [
-     7.895,
-     12.755,
-     9.04
+     7.175,
+     9.24,
+     8.255
     ],
     [
-     12.755,
-     14.76,
-     14.4
+     9.24,
+     13.79,
+     10.64
     ],
     [
-     14.76,
-     18.395,
-     16.725
+     13.79,
+     15.775,
+     15.69
     ],
     [
-     18.395,
-     21.215,
-     20.835
+     15.775,
+     19.32,
+     17.995
     ],
     [
-     21.215,
-     26.201,
-     24.065
+     19.32,
+     22.04,
+     22.015
+    ],
+    [
+     22.04,
+     27.011,
+     25.145
     ]
    ],
    "marks": {
     "h": 0,
-    "given": 3.82,
-    "when": 9.118,
-    "then": 10.265,
-    "and": 12.265,
-    "test": 14.525,
-    "before": 16.845,
-    "bend": 20.92,
-    "beh": 24.25
+    "given": 5.515,
+    "when": 10.733,
+    "then": 11.88,
+    "and": 13.64,
+    "test": 15.82,
+    "before": 18.06,
+    "bend": 22.215,
+    "beh": 25.265
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.77,
-     "text": "And how do you know that the rule is really built in?"
+     "t1": 1.785,
+     "text": "Back to the saw."
     },
     {
-     "t0": 3.82,
-     "t1": 6.615,
+     "t0": 1.875,
+     "t1": 5.465,
+     "text": "How do you know that the rule is really built in?"
+    },
+    {
+     "t0": 5.515,
+     "t1": 8.35,
      "text": "That is what the examples are for."
     },
     {
-     "t0": 6.665,
-     "t1": 9.082,
+     "t0": 8.44,
+     "t1": 10.697,
      "text": "Given the saw is on loan."
     },
     {
-     "t0": 9.118,
-     "t1": 14.475,
+     "t0": 10.733,
+     "t1": 15.77,
      "text": "When it comes back, then it is in inspection, and nobody can borrow it."
     },
     {
-     "t0": 14.525,
-     "t1": 16.795,
+     "t0": 15.82,
+     "t1": 18.01,
      "text": "That is the test already."
     },
     {
-     "t0": 16.845,
-     "t1": 20.87,
+     "t0": 18.06,
+     "t1": 22.125,
      "text": "It is in the spec before there is a single line of code."
     },
     {
-     "t0": 20.92,
-     "t1": 24.12,
+     "t0": 22.215,
+     "t1": 25.215,
      "text": "So nobody can have copied it from the code."
     },
     {
-     "t0": 24.25,
-     "t1": 29.08,
+     "t0": 25.265,
+     "t1": 30.135,
      "text": "And it checks what the club sees, not what the program looks like inside."
     }
    ]
   },
   "file": {
-   "dur": 31.381,
+   "dur": 37.549,
    "lufs": -22.3,
    "segs": [
     [
      0,
-     3.29,
+     3.535,
      0
     ],
     [
-     3.29,
-     8,
-     3.755
+     3.535,
+     7.82,
+     4
     ],
     [
-     8,
-     14.11,
-     8.965
+     7.82,
+     12.815,
+     8.785
     ],
     [
-     14.11,
-     15.55,
-     15.575
+     12.815,
+     19.605,
+     14.28
     ],
     [
-     15.55,
-     23.56,
-     17.28
+     19.605,
+     21.125,
+     21.57
     ],
     [
-     23.56,
-     27,
-     25.79
+     21.125,
+     29.26,
+     23.355
     ],
     [
-     27,
-     28.526,
-     29.855
+     29.26,
+     32.625,
+     31.99
+    ],
+    [
+     32.625,
+     34.194,
+     35.98
     ]
    ],
    "marks": {
     "h": 0,
-    "share": 3.825,
-    "done": 9.045,
-    "d1": 11.445,
-    "d2": 12.565,
-    "d3": 14.005,
-    "short": 15.732,
-    "keep": 25.91,
-    "q": 30.108
+    "spec": 4.092,
+    "share": 8.965,
+    "done": 14.372,
+    "d1": 17.465,
+    "d2": 18.425,
+    "d3": 19.945,
+    "short": 21.645,
+    "keep": 32.09,
+    "q": 36.075
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.775,
-     "text": "All of this goes into the one file that was left over."
+     "t1": 4.028,
+     "text": "The contracts go into the one file that was left over."
     },
     {
-     "t0": 3.825,
-     "t1": 8.995,
-     "text": "It lives in the repository, and whoever clones it works by the same rules."
+     "t0": 4.092,
+     "t1": 8.875,
+     "text": "The spec sits next to it, because it holds for this project only."
     },
     {
-     "t0": 9.045,
-     "t1": 15.668,
-     "text": "It also says what done means: tests green, findings fixed, docs current."
+     "t0": 8.965,
+     "t1": 14.308,
+     "text": "Both live in the repository, and whoever clones it works by the same rules."
     },
     {
-     "t0": 15.732,
-     "t1": 17.347,
+     "t0": 14.372,
+     "t1": 21.595,
+     "text": "The file also says what done means: tests green, findings fixed, docs current."
+    },
+    {
+     "t0": 21.645,
+     "t1": 23.393,
      "text": "Keep it short."
     },
     {
-     "t0": 17.383,
-     "t1": 25.86,
+     "t0": 23.457,
+     "t1": 32.04,
      "text": "A study from 2026 tested such files: on average, the results got no better, only a fifth more expensive."
     },
     {
-     "t0": 25.91,
-     "t1": 29.992,
+     "t0": 32.09,
+     "t1": 36.025,
      "text": "So write down only what the model cannot know."
     },
     {
-     "t0": 30.108,
-     "t1": 31.405,
+     "t0": 36.075,
+     "t1": 37.585,
      "text": "And does it stick to that?"
     }
    ]
