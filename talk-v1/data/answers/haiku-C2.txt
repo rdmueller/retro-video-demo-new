@@ -1,0 +1,325 @@
+I couldn't compile or run these tests in this session, so treat the code as unverified until you run `./gradlew test` or the equivalent.
+
+**`src/main/java/stageclock/TimeStatus.java`**
+
+```java
+package stageclock;
+
+public enum TimeStatus {
+    GREEN,
+    YELLOW,
+    RED
+}
+```
+
+**`src/main/java/stageclock/StageClock.java`**
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Tracks the remaining time of a talk and reports its {@link TimeStatus}.
+ *
+ * <p>Time is read from an injected {@link Clock}, so the behaviour is fully
+ * deterministic under test. The status is derived on every call and never
+ * cached, so it stays correct without any background ticking.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration duration;
+    private final Duration warningThreshold;
+
+    // Written by the speaker's thread, read by the display thread.
+    private volatile Instant startedAt;
+
+    public StageClock(Clock clock, Duration duration, Duration warningThreshold) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.duration = Objects.requireNonNull(duration, "duration");
+        this.warningThreshold = Objects.requireNonNull(warningThreshold, "warningThreshold");
+
+        if (duration.isNegative() || duration.isZero()) {
+            throw new IllegalArgumentException("duration must be positive: " + duration);
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(duration) > 0) {
+            throw new IllegalArgumentException(
+                    "warningThreshold must be between zero and duration: " + warningThreshold);
+        }
+    }
+
+    /** A clock configured for the standard 45-minute talk with a 5-minute warning. */
+    public static StageClock forTalk(Clock clock) {
+        return new StageClock(clock, TALK_DURATION, WARNING_THRESHOLD);
+    }
+
+    /** Starts the talk. Can only be called once. */
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("Stage clock has already been started");
+        }
+        startedAt = clock.instant();
+    }
+
+    /**
+     * Time left in the talk. Before {@link #start()} this is the full duration.
+     * Never negative: once time is up it is {@link Duration#ZERO}.
+     */
+    public Duration remaining() {
+        Instant start = startedAt;
+        if (start == null) {
+            return duration;
+        }
+        Duration left = duration.minus(Duration.between(start, clock.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    /**
+     * GREEN while more than the warning threshold remains, YELLOW once the
+     * remaining time is at or below the threshold, and RED when time is up.
+     */
+    public TimeStatus status() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return TimeStatus.RED;
+        }
+        if (left.compareTo(warningThreshold) <= 0) {
+            return TimeStatus.YELLOW;
+        }
+        return TimeStatus.GREEN;
+    }
+}
+```
+
+**`src/test/java/stageclock/MutableClock.java`**
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+
+/** A test clock that only moves when the test tells it to. */
+final class MutableClock extends Clock {
+
+    private final ZoneId zone;
+    private Instant now;
+
+    MutableClock(Instant start) {
+        this(start, ZoneId.of("UTC"));
+    }
+
+    private MutableClock(Instant start, ZoneId zone) {
+        this.now = start;
+        this.zone = zone;
+    }
+
+    void advance(Duration duration) {
+        now = now.plus(duration);
+    }
+
+    @Override
+    public ZoneId getZone() {
+        return zone;
+    }
+
+    @Override
+    public Clock withZone(ZoneId zone) {
+        return new MutableClock(now, zone);
+    }
+
+    @Override
+    public Instant instant() {
+        return now;
+    }
+}
+```
+
+**`src/test/java/stageclock/StageClockTest.java`**
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-12-25T10:00:00Z");
+
+    private MutableClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new MutableClock(START);
+    }
+
+    @Nested
+    @DisplayName("before the talk starts")
+    class BeforeStart {
+
+        @Test
+        void showsFullDurationRemaining() {
+            StageClock stage = StageClock.forTalk(clock);
+
+            assertEquals(Duration.ofMinutes(45), stage.remaining());
+        }
+
+        @Test
+        void isGreen() {
+            StageClock stage = StageClock.forTalk(clock);
+
+            assertEquals(TimeStatus.GREEN, stage.status());
+        }
+
+        @Test
+        void doesNotAdvanceWithWallTimeAlone() {
+            StageClock stage = StageClock.forTalk(clock);
+            clock.advance(Duration.ofMinutes(50));
+
+            assertEquals(TimeStatus.GREEN, stage.status());
+            assertEquals(Duration.ofMinutes(45), stage.remaining());
+        }
+    }
+
+    @Nested
+    @DisplayName("status at each point of the talk")
+    class StatusTransitions {
+
+        @ParameterizedTest(name = "{0} seconds elapsed -> {1}")
+        @CsvSource({
+            "0,     GREEN",   // just started
+            "1800,  GREEN",   // 30:00, 15 minutes left
+            "2399,  GREEN",   // 39:59, 5:01 left
+            "2400,  YELLOW",  // 40:00, exactly 5:00 left
+            "2699,  YELLOW",  // 44:59, 0:01 left
+            "2700,  RED",     // 45:00, time is up
+            "3000,  RED"      // 50:00, overrun
+        })
+        void statusMatchesElapsedTime(long elapsedSeconds, TimeStatus expected) {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+
+            clock.advance(Duration.ofSeconds(elapsedSeconds));
+
+            assertEquals(expected, stage.status());
+        }
+    }
+
+    @Nested
+    @DisplayName("remaining time")
+    class Remaining {
+
+        @Test
+        void countsDownFromStart() {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+
+            clock.advance(Duration.ofMinutes(10));
+
+            assertEquals(Duration.ofMinutes(35), stage.remaining());
+        }
+
+        @Test
+        void clampsToZeroAfterTimeIsUp() {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+
+            clock.advance(Duration.ofMinutes(60));
+
+            assertEquals(Duration.ZERO, stage.remaining());
+        }
+    }
+
+    @Nested
+    @DisplayName("lifecycle")
+    class Lifecycle {
+
+        @Test
+        void startingTwiceIsRejected() {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+
+            assertThrows(IllegalStateException.class, stage::start);
+        }
+
+        @Test
+        void startTimeIsNotResetByASecondStart() {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+            clock.advance(Duration.ofMinutes(10));
+
+            assertThrows(IllegalStateException.class, stage::start);
+            assertEquals(Duration.ofMinutes(35), stage.remaining());
+        }
+    }
+
+    @Nested
+    @DisplayName("construction")
+    class Construction {
+
+        @Test
+        void talkFactoryUses45MinutesAndFiveMinuteWarning() {
+            StageClock stage = StageClock.forTalk(clock);
+            stage.start();
+
+            clock.advance(Duration.ofMinutes(40));
+            assertEquals(TimeStatus.YELLOW, stage.status());
+
+            clock.advance(Duration.ofMinutes(5));
+            assertEquals(TimeStatus.RED, stage.status());
+        }
+
+        @Test
+        void rejectsNullClock() {
+            assertThrows(NullPointerException.class,
+                    () -> new StageClock(null, Duration.ofMinutes(45), Duration.ofMinutes(5)));
+        }
+
+        @Test
+        void rejectsZeroOrNegativeDuration() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ZERO, Duration.ZERO));
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ofMinutes(-1), Duration.ZERO));
+        }
+
+        @Test
+        void rejectsNegativeWarningThreshold() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ofMinutes(45), Duration.ofMinutes(-1)));
+        }
+
+        @Test
+        void rejectsWarningThresholdLongerThanTalk() {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ofMinutes(45), Duration.ofMinutes(46)));
+        }
+    }
+}
+```
+
+Notes on the choices:
+
+- **Time source:** `StageClock` takes a `java.time.Clock`, so tests use a `MutableClock` that moves only when told to. That avoids `Thread.sleep` and flaky timing. I didn't use Mockito because there is no collaborator to mock here, and a fixed clock is clearer than stubbing `Clock.instant()`.
+- **Boundaries:** yellow starts at exactly five minutes remaining, and red starts at exactly zero remaining. The parameterized test covers both edges on either side.
+- **Thread safety:** `startedAt` is `volatile` because the display thread will read the clock while the speaker thread starts it.
+- **Wall clock:** `Clock.systemUTC()` can jump if NTP adjusts the system time. If that matters on stage, supply a monotonic-backed `Clock` implementation. The class does not need to change.

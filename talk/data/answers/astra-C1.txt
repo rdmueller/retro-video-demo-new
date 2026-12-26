@@ -1,0 +1,252 @@
+The clock starts when the talk begins and exposes two pieces of information: the remaining time and the colour. It has no dependency on a particular display or refresh mechanism.
+
+The following boundary conditions apply:
+
+- More than 5 minutes remaining: GREEN.
+- Exactly 5 minutes or less remaining, but more than zero: YELLOW.
+- Zero or less remaining: RED.
+- Once the talk is over, the remaining time stays at zero.
+
+The implementation uses a monotonic time source so that changes to the system's wall clock do not affect the countdown.
+
+Implementation
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.util.Objects;
+    import java.util.function.LongSupplier;
+
+    public final class StageClock {
+
+        private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+        private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+        public enum Colour {
+            GREEN,
+            YELLOW,
+            RED
+        }
+
+        public record Reading(Duration remaining, Colour colour) {}
+
+        private final LongSupplier nanoTime;
+        private final long startedAt;
+
+        public static StageClock start() {
+            return new StageClock(System::nanoTime);
+        }
+
+        StageClock(LongSupplier nanoTime) {
+            this.nanoTime = Objects.requireNonNull(nanoTime);
+            this.startedAt = nanoTime.getAsLong();
+        }
+
+        public Reading read() {
+            long elapsedNanos = nanoTime.getAsLong() - startedAt;
+            Duration remaining = TALK_DURATION.minusNanos(elapsedNanos);
+
+            if (remaining.isNegative() || remaining.isZero()) {
+                return new Reading(Duration.ZERO, Colour.RED);
+            }
+
+            if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+                return new Reading(remaining, Colour.YELLOW);
+            }
+
+            return new Reading(remaining, Colour.GREEN);
+        }
+    }
+
+Tests
+
+StageClockTest.java
+
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.Arguments;
+    import org.junit.jupiter.params.provider.MethodSource;
+
+    import java.time.Duration;
+    import java.util.stream.Stream;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.params.provider.Arguments.arguments;
+
+    class StageClockTest {
+
+        private long now;
+        private StageClock clock;
+
+        @BeforeEach
+        void setUp() {
+            now = Duration.ofHours(12).toNanos();
+            clock = new StageClock(() -> now);
+        }
+
+        @Test
+        void startsGreenWithFortyFiveMinutesRemaining() {
+            assertEquals(
+                new StageClock.Reading(
+                    Duration.ofMinutes(45),
+                    StageClock.Colour.GREEN
+                ),
+                clock.read()
+            );
+        }
+
+        @Test
+        void remainingTimeDecreasesAsTimePasses() {
+            advanceTimeBy(Duration.ofMinutes(10));
+
+            assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+
+            advanceTimeBy(Duration.ofMinutes(15));
+
+            assertEquals(Duration.ofMinutes(20), clock.read().remaining());
+        }
+
+        @ParameterizedTest(name = "{0}")
+        @MethodSource("clockReadings")
+        void showsCorrectRemainingTimeAndColour(
+                String scenario,
+                Duration elapsed,
+                Duration expectedRemaining,
+                StageClock.Colour expectedColour) {
+
+            advanceTimeBy(elapsed);
+
+            var expected = new StageClock.Reading(
+                expectedRemaining,
+                expectedColour
+            );
+
+            assertEquals(expected, clock.read());
+        }
+
+        private static Stream<Arguments> clockReadings() {
+            return Stream.of(
+                arguments(
+                    "Green during the talk",
+                    Duration.ofMinutes(20),
+                    Duration.ofMinutes(25),
+                    StageClock.Colour.GREEN
+                ),
+                arguments(
+                    "Green immediately before the five-minute warning",
+                    Duration.ofMinutes(40).minusNanos(1),
+                    Duration.ofMinutes(5).plusNanos(1),
+                    StageClock.Colour.GREEN
+                ),
+                arguments(
+                    "Yellow at exactly five minutes remaining",
+                    Duration.ofMinutes(40),
+                    Duration.ofMinutes(5),
+                    StageClock.Colour.YELLOW
+                ),
+                arguments(
+                    "Yellow immediately after the five-minute warning",
+                    Duration.ofMinutes(40).plusNanos(1),
+                    Duration.ofMinutes(5).minusNanos(1),
+                    StageClock.Colour.YELLOW
+                ),
+                arguments(
+                    "Yellow during the final five minutes",
+                    Duration.ofMinutes(43),
+                    Duration.ofMinutes(2),
+                    StageClock.Colour.YELLOW
+                ),
+                arguments(
+                    "Yellow immediately before time runs out",
+                    Duration.ofMinutes(45).minusNanos(1),
+                    Duration.ofNanos(1),
+                    StageClock.Colour.YELLOW
+                ),
+                arguments(
+                    "Red at exactly forty-five minutes",
+                    Duration.ofMinutes(45),
+                    Duration.ZERO,
+                    StageClock.Colour.RED
+                ),
+                arguments(
+                    "Red immediately after time runs out",
+                    Duration.ofMinutes(45).plusNanos(1),
+                    Duration.ZERO,
+                    StageClock.Colour.RED
+                ),
+                arguments(
+                    "Red long after the talk has ended",
+                    Duration.ofHours(2),
+                    Duration.ZERO,
+                    StageClock.Colour.RED
+                )
+            );
+        }
+
+        @Test
+        void readingTheClockDoesNotChangeItsState() {
+            advanceTimeBy(Duration.ofMinutes(42));
+
+            var firstReading = clock.read();
+            var secondReading = clock.read();
+
+            assertEquals(firstReading, secondReading);
+        }
+
+        @Test
+        void transitionsFromGreenToYellowToRedDuringOneTalk() {
+            assertEquals(StageClock.Colour.GREEN, clock.read().colour());
+
+            advanceTimeBy(Duration.ofMinutes(40));
+
+            assertEquals(StageClock.Colour.YELLOW, clock.read().colour());
+
+            advanceTimeBy(Duration.ofMinutes(5));
+
+            assertEquals(StageClock.Colour.RED, clock.read().colour());
+
+            advanceTimeBy(Duration.ofMinutes(10));
+
+            assertEquals(
+                new StageClock.Reading(Duration.ZERO, StageClock.Colour.RED),
+                clock.read()
+            );
+        }
+
+        private void advanceTimeBy(Duration duration) {
+            now += duration.toNanos();
+        }
+    }
+
+The production class and test class should be in the same package so that the test can access the package-private constructor.
+
+Usage
+
+    StageClock clock = StageClock.start();
+
+    // Whenever the display needs refreshing:
+    StageClock.Reading reading = clock.read();
+
+    Duration remaining = reading.remaining();
+    StageClock.Colour colour = reading.colour();
+
+Design decisions
+
+- Single responsibility. The clock calculates the remaining time and colour. Rendering, formatting and scheduling display updates belong elsewhere.
+- Monotonic time. System.nanoTime() measures elapsed time rather than calendar time. Adjustments to the system clock will not disrupt the countdown.
+- No background threads. The remaining time is calculated on demand. There is no timer to manage, no accumulated ticking error and no background resource to release.
+- Consistent readings. An immutable record returns the remaining time and colour together, calculated from a single observation of time. They cannot disagree because a threshold was crossed between two calls.
+- Explicit domain concepts. Duration represents time, and an enum represents the available colours. There are no magic numbers representing milliseconds or colour codes.
+- Minimal public API. Production callers simply start the clock and read it. The injectable time source is an implementation detail.
+
+Testing decisions
+
+- Deterministic tests. No Thread.sleep(), real-time waiting or timing tolerances.
+- Boundary value analysis. Both colour transitions are tested immediately before, exactly at, and immediately after their respective thresholds.
+- Behaviour-focused assertions. Tests verify observable results rather than internal calculations or method invocations.
+- Independent tests. Each test starts with a fresh clock and a controlled time source.
+- Nonzero starting time. This catches implementations that incorrectly treat the time source's absolute value as elapsed time.
+- Parameterized tests. Similar scenarios share test logic while retaining individually named test cases.
+- No duplicated production constants. The expected values express the requirements independently of the implementation.
+- No unnecessary mocking. Although Mockito is available, a controllable time source implemented with a lambda is simpler and sufficient. There are no collaborator interactions that need verification.

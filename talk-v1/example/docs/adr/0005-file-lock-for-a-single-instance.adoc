@@ -1,0 +1,32 @@
+= ADR 5: File Lock for a Single Instance
+
+== Status
+
+Accepted
+
+== Context
+
+Two clocks started from the same directory share one saved start, so quitting or resetting one deletes the start of the other. A second launch has to be refused (BR-22). The protection must not stay behind after a crash, or it would block the relaunch (BR-11).
+
+Pugh matrix, compared with a file lock (-1 worse, 0 same, +1 better):
+
+[cols="3,2,2,2",options="header"]
+|===
+| Criterion | File lock (baseline) | Local network port | File with the process ID
+| Freed after a crash | 0 | 0 | -1
+| Tied to the saved start, not to the computer | 0 | -1 | 0
+| Works on every file system | 0 | +1 | +1
+| *Total* | *0* | *0* | *0*
+|===
+
+The totals tie. A relaunch after a crash must always work, and only clocks that share a saved start are a danger. The file lock is the only option that is not worse on either point.
+
+== Decision
+
+The clock holds a lock on `data/clock.lock` while it runs. A second launch prints "The stage clock is already running." and exits with code 1.
+
+== Consequences
+
+* The system frees the lock when the process ends. The empty file stays, which is harmless.
+* If the lock cannot be taken for another reason, for example on a read-only disk or a file system without locks, the clock runs anyway and logs it. A second launch is then not refused.
+* Clocks started from different directories have their own saved starts and are not refused.

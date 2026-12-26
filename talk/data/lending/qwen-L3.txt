@@ -1,0 +1,232 @@
+```java
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One lendable thing in a library of things (hammer drill, projector, chainsaw, ...).
+ *
+ * States and legal moves:
+ *
+ *   AVAILABLE   --handOut(anyone)----------> ON_LOAN
+ *   AVAILABLE   --placeHold----------------> ON_HOLD
+ *   ON_HOLD     --handOut(head of queue)---> ON_LOAN
+ *   ON_HOLD     --cancelHold(last hold)----> AVAILABLE
+ *   ON_LOAN     --takeBack-----------------> AVAILABLE | ON_HOLD | NEEDS_SERVICE
+ *   AVAILABLE|ON_HOLD --flagForService-----> NEEDS_SERVICE
+ *   ON_LOAN     --flagForService-----------> stays ON_LOAN, serviced at check-in
+ *   NEEDS_SERVICE --startService-----------> IN_SERVICE
+ *   IN_SERVICE  --completeService----------> AVAILABLE | ON_HOLD
+ *   anything but ON_LOAN --retire----------> RETIRED   (terminal)
+ *
+ * Invariants:
+ *   - loan != null  exactly when state == ON_LOAN
+ *   - state == ON_HOLD  exactly when the item is in hand and the hold queue is non-empty
+ *   - an item in NEEDS_SERVICE / IN_SERVICE / RETIRED is never handed out
+ *   - holds survive loans and service; they are served FIFO
+ *
+ * Mutating methods are synchronized: two counter terminals may touch the same item.
+ */
+public final class Item {
+
+    public enum State { AVAILABLE, ON_HOLD, ON_LOAN, NEEDS_SERVICE, IN_SERVICE, RETIRED }
+
+    /** Receipt for a hand-out. */
+    public record Loan(String memberId, Instant handedOutAt) {
+        public Loan {
+            memberId = requireMember(memberId);
+            Objects.requireNonNull(handedOutAt, "handedOutAt");
+        }
+    }
+
+    private final String id;
+    private final String name;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private Loan loan;                       // non-null only while ON_LOAN
+    private boolean serviceRequested;        // sticky until service completes
+    private String serviceReason;
+    private Instant lastServiceAt;
+    private int serviceCount;
+
+    public Item(String id, String name) {
+        this.id = requireText(id, "id");
+        this.name = requireText(name, "name");
+    }
+
+    // ---------- handing out ----------
+
+    /** Hands the item to a member; a held item goes only to the member at the head of the queue. */
+    public synchronized Loan handOut(String memberId) {
+        memberId = requireMember(memberId);
+        switch (state) {
+            case AVAILABLE -> { /* free for anyone */ }
+            case ON_HOLD -> {
+                String holder = holds.getFirst();
+                if (!holder.equals(memberId)) {
+                    throw new IllegalStateException("Item " + id + " is held for " + holder);
+                }
+            }
+            case ON_LOAN -> throw new IllegalStateException(
+                    "Item " + id + " is already on loan to " + loan.memberId());
+            case NEEDS_SERVICE, IN_SERVICE -> throw new IllegalStateException(
+                    "Item " + id + " cannot be lent: " + state);
+            case RETIRED -> throw new IllegalStateException("Item " + id + " is retired");
+        }
+        if (state == State.ON_HOLD) {
+            holds.removeFirst();
+        }
+        loan = new Loan(memberId, Instant.now());
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    // ---------- taking back ----------
+
+    /** Checks the item in, reported as fit for lending. */
+    public synchronized State takeBack() {
+        return takeBack(false);
+    }
+
+    /**
+     * Checks the item in. {@code damaged} is the counter's verdict at the desk:
+     * a damaged item goes to NEEDS_SERVICE instead of back into circulation.
+     */
+    public synchronized State takeBack(boolean damaged) {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item " + id + " is not on loan (state " + state + ")");
+        }
+        loan = null;
+        if (damaged) {
+            serviceRequested = true;
+            if (serviceReason == null) serviceReason = "reported at check-in";
+        }
+        state = serviceRequested ? State.NEEDS_SERVICE : restingState();
+        return state;
+    }
+
+    // ---------- service ----------
+
+    /** Flags a fault. On loan, the flag waits for check-in; in hand, the item leaves circulation now. */
+    public synchronized void flagForService(String reason) {
+        requireText(reason, "reason");
+        switch (state) {
+            case ON_LOAN -> serviceRequested = true;
+            case AVAILABLE, ON_HOLD -> state = State.NEEDS_SERVICE;
+            case NEEDS_SERVICE -> { /* already flagged, keep it */ }
+            case IN_SERVICE -> throw new IllegalStateException("Item " + id + " is already on the bench");
+            case RETIRED -> throw new IllegalStateException("Item " + id + " is retired");
+        }
+        serviceReason = reason;
+    }
+
+    /** Puts a flagged item on the workbench. */
+    public synchronized void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("Item " + id + " is not awaiting service (state " + state + ")");
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /** Bench work done: the item rests as AVAILABLE, or ON_HOLD if someone is waiting. */
+    public synchronized State completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item " + id + " is not in service (state " + state + ")");
+        }
+        serviceRequested = false;
+        serviceReason = null;
+        lastServiceAt = Instant.now();
+        serviceCount++;
+        state = restingState();
+        return state;
+    }
+
+    /** End of life; never while out on loan. */
+    public synchronized void retire() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item " + id + " is on loan to " + loan.memberId());
+        }
+        holds.clear();
+        state = State.RETIRED;
+    }
+
+    // ---------- holds ----------
+
+    /** Queues a member; returns their 1-based position. An item in hand becomes ON_HOLD at once. */
+    public synchronized int placeHold(String memberId) {
+        memberId = requireMember(memberId);
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item " + id + " is retired");
+        }
+        if (state == State.ON_LOAN && loan.memberId().equals(memberId)) {
+            throw new IllegalArgumentException(memberId + " already has item " + id);
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalArgumentException(memberId + " already holds item " + id);
+        }
+        holds.addLast(memberId);
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+        return List.copyOf(holds).indexOf(memberId) + 1;
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        boolean removed = holds.remove(requireMember(memberId));
+        if (removed && state == State.ON_HOLD && holds.isEmpty()) {
+            state = State.AVAILABLE;
+        }
+        return removed;
+    }
+
+    // ---------- queries ----------
+
+    public String id() { return id; }
+
+    public String name() { return name; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized Optional<Loan> currentLoan() { return Optional.ofNullable(loan); }
+
+    public synchronized List<String> holds() { return List.copyOf(holds); }
+
+    public synchronized boolean isLendable() { return state == State.AVAILABLE || state == State.ON_HOLD; }
+
+    public synchronized boolean serviceRequested() { return serviceRequested; }
+
+    public synchronized Optional<String> serviceReason() { return Optional.ofNullable(serviceReason); }
+
+    public synchronized Optional<Instant> lastServiceAt() { return Optional.ofNullable(lastServiceAt); }
+
+    public synchronized int serviceCount() { return serviceCount; }
+
+    @Override
+    public synchronized String toString() {
+        return "Item[" + id + " " + name + " " + state
+                + (loan == null ? "" : " -> " + loan.memberId())
+                + (holds.isEmpty() ? "" : " holds=" + holds) + "]";
+    }
+
+    // ---------- internals ----------
+
+    /** Where an item in hand settles when nothing blocks it. */
+    private State restingState() {
+        return holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    private static String requireMember(String memberId) {
+        return requireText(memberId, "memberId");
+    }
+
+    private static String requireText(String value, String field) {
+        Objects.requireNonNull(value, field);
+        if (value.isBlank()) throw new IllegalArgumentException(field + " must not be blank");
+        return value;
+    }
+}
+```

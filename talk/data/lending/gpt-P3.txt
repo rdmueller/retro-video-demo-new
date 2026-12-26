@@ -1,0 +1,112 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+public final class Item {
+    public enum Kind {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        NEEDS_SERVICE, IN_SERVICE, AVAILABLE, ON_LOAN, RECALL_REQUIRED
+    }
+
+    public enum ServiceResult {
+        PASSED, FAILED
+    }
+
+    private final Kind kind;
+    private final Set<String> holds = new LinkedHashSet<>();
+    private State state = State.NEEDS_SERVICE;
+    private String borrower;
+
+    public Item(Kind kind) {
+        this.kind = Objects.requireNonNull(kind);
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<String> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    // Holds are FIFO and never override a safety restriction.
+    public synchronized boolean placeHold(String memberId) {
+        requireMemberId(memberId);
+        return !memberId.equals(borrower) && holds.add(memberId);
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        requireMemberId(memberId);
+        return holds.remove(memberId);
+    }
+
+    // Counter staff verify the member meets this item's lending requirements.
+    public synchronized void handOut(String memberId, boolean memberCleared) {
+        requireMemberId(memberId);
+        requireState(State.AVAILABLE);
+
+        if (!memberCleared) {
+            throw new IllegalStateException("Member is not cleared for this item");
+        }
+        if (!holds.isEmpty() && !holds.iterator().next().equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+
+        holds.remove(memberId);
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    // Call only after physically receiving this item. Every return needs inspection.
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN && state != State.RECALL_REQUIRED) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+
+        borrower = null;
+        state = State.NEEDS_SERVICE;
+    }
+
+    // If on loan, staff must contact the borrower to stop use and arrange return.
+    public synchronized void flagUnsafe() {
+        state = switch (state) {
+            case ON_LOAN, RECALL_REQUIRED -> State.RECALL_REQUIRED;
+            case AVAILABLE, NEEDS_SERVICE, IN_SERVICE -> State.NEEDS_SERVICE;
+        };
+    }
+
+    public synchronized void beginService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    // Only qualified staff may record PASSED after the item-specific inspection,
+    // any necessary repairs, and the required safety checks.
+    public synchronized void finishService(ServiceResult result) {
+        Objects.requireNonNull(result);
+        requireState(State.IN_SERVICE);
+        state = result == ServiceResult.PASSED
+                ? State.AVAILABLE
+                : State.NEEDS_SERVICE;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", found " + state);
+        }
+    }
+
+    private static void requireMemberId(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID is required");
+        }
+    }
+}

@@ -1,0 +1,9 @@
+Three holes, in order of how much damage they do:
+
+1. **The failed-inspection branch is undefined** — "not clean" needs its own outcome: how much deposit is withheld (by a published schedule, not by mood), and that the item goes to repair or retirement, never back to available.
+
+2. **Service outranks lending and holds** — an item at or over its category's loan count is not lendable and must not be offered to the queue; only completed service resets the counter, and being pulled for service must not cost a waiting member their position.
+
+3. **A hold needs a handoff rule** — available plus queue head yields one exclusive, expiring claim per member; no walk-in at the counter may take an item with a live hold, and an expired claim passes to the next in line, not back to the shelf.
+
+Runner-up worth writing down soon: one item, one active loan — checkout and claim-redemption must be atomic, or two members leave with the same chainsaw.

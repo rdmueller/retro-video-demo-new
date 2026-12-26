@@ -1,0 +1,417 @@
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
+
+/**
+ * One physical thing in a library of things. The class is the safety gate, not the catalogue:
+ * the desk, the web app and the volunteer with the clipboard all go through these methods.
+ *
+ * Invariants (all transitions are serialised under one lock and written to an append-only audit log):
+ *  I1  AVAILABLE  =>  a named, unexpired safety sign-off exists. No sign-off, no loan. Ever.
+ *  I2  Every return voids the previous sign-off. "It looked fine" is not a sign-off.
+ *  I3  A loan never runs past the sign-off expiry; the due date is capped by it.
+ *  I4  High-risk kinds need a current operator ticket for THAT member and THAT kind, plus a
+ *      safety brief at the counter. Chainsaw additionally needs a bench check after every loan.
+ *  I5  Service cannot be started or signed while the item is in someone's hands: a service
+ *      record for a tool you cannot see is a fiction.
+ *  I6  A failed service leaves the item on the bench. Only an explicit pass releases it.
+ *  I7  A recall is not cleared by servicing. It is cleared by a named safety officer, with
+ *      evidence, and only once the item is physically back. Retirement is terminal.
+ *  I8  Holds give priority only. They never waive I1-I7, and they die with the item.
+ *  I9  Doubt fails closed: missing data, impossible usage figures, expired certificates and
+ *      unknown states all refuse the loan rather than guess.
+ */
+public final class Item {
+
+    public enum State { AVAILABLE, ON_LOAN, AWAITING_INSPECTION, IN_SERVICE, RETIRED }
+
+    public enum Kind {
+        //             ticket  bench-every-return  max loan            use between services  loans between services  max sign-off life
+        HAMMER_DRILL   (true,  false, Duration.ofDays(3), Duration.ofHours(40),  10, Duration.ofDays(90)),
+        PROJECTOR      (false, false, Duration.ofDays(7), Duration.ofHours(500), 50, Duration.ofDays(365)),
+        CHAINSAW       (true,  true,  Duration.ofDays(1), Duration.ofHours(8),    1, Duration.ofDays(30)),
+        SEWING_MACHINE (false, false, Duration.ofDays(7), Duration.ofHours(100), 20, Duration.ofDays(180));
+
+        private final boolean ticketRequired;
+        private final boolean benchCheckEveryReturn;
+        private final Duration maxLoan;
+        private final Duration serviceInterval;
+        private final int maxLoansBetweenService;
+        private final Duration maxCertificateLife;
+
+        Kind(boolean ticketRequired, boolean benchCheckEveryReturn, Duration maxLoan,
+             Duration serviceInterval, int maxLoansBetweenService, Duration maxCertificateLife) {
+            this.ticketRequired = ticketRequired;
+            this.benchCheckEveryReturn = benchCheckEveryReturn;
+            this.maxLoan = maxLoan;
+            this.serviceInterval = serviceInterval;
+            this.maxLoansBetweenService = maxLoansBetweenService;
+            this.maxCertificateLife = maxCertificateLife;
+        }
+
+        public boolean ticketRequired()        { return ticketRequired; }
+        public boolean benchCheckEveryReturn() { return benchCheckEveryReturn; }
+
+        /** Printed on the receipt and read out at the counter. */
+        public String safetyNotice() {
+            return switch (this) {
+                case HAMMER_DRILL   -> "Eye and ear protection. Check the bit is seated and the clutch works. "
+                                     + "No gloves near the chuck. Scan the wall for cable and pipe before drilling.";
+                case PROJECTOR      -> "Lamp is hot: run the fan-down and let it cool before packing. "
+                                     + "Tape or mat the cable run. Do not stare into the lens.";
+                case CHAINSAW       -> "Chaps, helmet with visor, gloves, boots. Chain brake on at every start. "
+                                     + "Two hands, feet planted, no ladder, no cutting above shoulder height. "
+                                     + "Work alone: do not. Check chain tension and oil before the first cut.";
+                case SEWING_MACHINE -> "Unplug before changing needle or clearing a jam. Fingers clear of the "
+                                     + "presser foot. Hand-carry, foot pedal unplugged.";
+            };
+        }
+    }
+
+    /** Proof that this member was trained on this kind of tool. Verified here, not trusted from the caller. */
+    public record OperatorTicket(String memberId, Kind kind, String issuer, Instant expiresAt) {
+        public OperatorTicket {
+            memberId = requireText(memberId, "memberId");
+            issuer   = requireText(issuer, "issuer");
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(expiresAt, "expiresAt");
+        }
+        boolean covers(String member, Kind k, Instant now) {
+            return memberId.equals(member) && kind == k && expiresAt.isAfter(now);
+        }
+    }
+
+    public record Loan(String itemId, Kind kind, String memberId, Instant takenAt, Instant dueAt,
+                       Instant safetyValidUntil, String safetyNotice) {
+        public Loan {
+            Objects.requireNonNull(itemId); Objects.requireNonNull(kind); Objects.requireNonNull(memberId);
+            Objects.requireNonNull(takenAt); Objects.requireNonNull(dueAt); Objects.requireNonNull(safetyValidUntil);
+            Objects.requireNonNull(safetyNotice);
+            if (dueAt.isBefore(takenAt)) throw new IllegalArgumentException("due date precedes hand-out");
+        }
+        Loan dueImmediately(Instant now) {
+            return new Loan(itemId, kind, memberId, takenAt, now, safetyValidUntil, safetyNotice);
+        }
+        public boolean overdueAt(Instant now) { return now.isAfter(dueAt); }
+    }
+
+    public record SafetyCertificate(Instant checkedAt, Instant validUntil, String signedBy, String note) {
+        public SafetyCertificate {
+            Objects.requireNonNull(checkedAt); Objects.requireNonNull(validUntil);
+            signedBy = requireText(signedBy, "signedBy");
+            note = note == null ? "" : note.strip();
+            if (!validUntil.isAfter(checkedAt)) throw new IllegalArgumentException("sign-off expires at or before its check");
+        }
+        boolean currentAt(Instant now) { return validUntil.isAfter(now); }
+    }
+
+    /** The counter's return checklist. Silence is not "no fault": the questions must be asked. */
+    public record ReturnCondition(Duration usedFor, boolean faultSuspected, boolean incidentOrNearMiss,
+                                  boolean guardsOrSafetyPartsMissing, String notes) {
+        public ReturnCondition {
+            Objects.requireNonNull(usedFor, "usedFor");
+            if (usedFor.isNegative()) throw new IllegalArgumentException("negative usage");
+            notes = notes == null ? "" : notes.strip();
+        }
+        public static ReturnCondition uneventful(Duration usedFor) {
+            return new ReturnCondition(usedFor, false, false, false, "");
+        }
+        boolean anyDoubt() { return faultSuspected || incidentOrNearMiss || guardsOrSafetyPartsMissing; }
+    }
+
+    public record ServiceResult(boolean passed, Instant validUntil, String findings, boolean withdrawFromUse) {
+        public ServiceResult {
+            findings = requireText(findings, "findings"); // what was actually done, always, pass or fail
+            if (passed && validUntil == null) throw new IllegalArgumentException("a pass must carry an expiry");
+            if (passed && withdrawFromUse) throw new IllegalArgumentException("cannot pass and withdraw");
+        }
+        public static ServiceResult pass(Instant validUntil, String findings) {
+            return new ServiceResult(true, validUntil, findings, false);
+        }
+        public static ServiceResult fail(String findings) {
+            return new ServiceResult(false, null, findings, false);
+        }
+        public static ServiceResult scrap(String findings) {
+            return new ServiceResult(false, null, findings, true);
+        }
+    }
+
+    public record Event(Instant at, String actor, String action, String detail) { }
+
+    private static final int MAX_HOLDS = 8;
+    private static final Duration MAX_HOLD_LIFE = Duration.ofDays(60);
+
+    private final String id;
+    private final Kind kind;
+    private final Clock clock;
+    private final ReentrantLock lock = new ReentrantLock();
+    private final List<Event> audit = new ArrayList<>();
+    private final Map<String, Instant> holds = new LinkedHashMap<>(); // member -> hold expiry; insertion order = queue
+
+    // Everything below is guarded by 'lock'.
+    private State state = State.AWAITING_INSPECTION; // nothing new goes straight on the shelf
+    private SafetyCertificate certificate;           // null == no current sign-off
+    private Loan loan;                               // non-null == physically out of the building
+    private Duration useSinceService = Duration.ZERO;
+    private int loansSinceService;
+    private boolean benchServiceRequired = true;     // commissioning counts as a service
+    private String recallReason;                     // non-null == safety recall in force
+    private String benchTechnician;                  // non-null iff IN_SERVICE
+
+    public Item(String id, Kind kind, Clock clock) {
+        this.id = requireText(id, "id");
+        this.kind = Objects.requireNonNull(kind, "kind");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        logEvent(clock.instant(), "system", "ACCESSIONED", kind + "; awaiting commissioning sign-off");
+    }
+
+    // ---------------------------------------------------------------- handing out
+
+    /**
+     * The only way an item leaves. Refuses unless every safety condition holds; a refusal is
+     * logged too, because a pattern of refusals is itself a safety signal.
+     */
+    public Loan checkout(String memberId, OperatorTicket ticket, boolean safetyBriefGiven) {
+        String member = requireText(memberId, "memberId");
+        return inLock(() -> {
+            Instant now = clock.instant();
+            purgeExpiredHolds(now);
+
+            // Exhaustive: adding a state without deciding its lending rule breaks the build.
+            String refusal = switch (state) {
+                case AVAILABLE           -> null;
+                case ON_LOAN             -> "already out with " + loan.memberId();
+                case AWAITING_INSPECTION -> "back from loan, not yet checked";
+                case IN_SERVICE          -> "on the service bench";
+                case RETIRED             -> "withdrawn from use";
+            };
+            if (refusal != null) throw refuse(member, "CHECKOUT", refusal);
+            if (recallReason != null) throw refuse(member, "CHECKOUT", "safety recall: " + recallReason);
+
+            if (certificate == null || !certificate.currentAt(now)) {
+                certificate = null;
+                state = State.AWAITING_INSPECTION;
+                logEvent(now, "system", "WITHHELD", "sign-off missing or expired");
+                throw refuse(member, "CHECKOUT", "no current safety sign-off");
+            }
+            if (benchServiceRequired
+                    || useSinceService.compareTo(kind.serviceInterval) >= 0
+                    || loansSinceService >= kind.maxLoansBetweenService) {
+                benchServiceRequired = true;
+                certificate = null;
+                state = State.AWAITING_INSPECTION;
+                logEvent(now, "system", "WITHHELD", "service interval reached");
+                throw refuse(member, "CHECKOUT", "due for bench service");
+            }
+            if (!safetyBriefGiven) {
+                throw refuse(member, "CHECKOUT", "safety brief not given at the counter");
+            }
+            if (kind.ticketRequired && (ticket == null || !ticket.covers(member, kind, now))) {
+                throw refuse(member, "CHECKOUT", "no current operator ticket for " + kind);
+            }
+            if (!holds.isEmpty()) {
+                String head = holds.keySet().iterator().next();
+                if (!head.equals(member)) throw refuse(member, "CHECKOUT", "held for another member");
+            }
+
+            Instant due = earlier(now.plus(kind.maxLoan), certificate.validUntil()); // I3
+            Loan issued = new Loan(id, kind, member, now, due, certificate.validUntil(), kind.safetyNotice());
+            this.loan = issued;
+            this.state = State.ON_LOAN;
+            holds.remove(member);
+            logEvent(now, member, "CHECKOUT", "due " + due + "; brief given; ticket="
+                    + (ticket == null ? "not required" : ticket.issuer() + " exp " + ticket.expiresAt()));
+            return issued;
+        });
+    }
+
+    // ---------------------------------------------------------------- taking back
+
+    /**
+     * Accepts the item back from anyone (a neighbour may return it), never straight to the shelf.
+     * Works even for a RETIRED item, so a withdrawn tool can still be recorded as recovered.
+     */
+    public void takeBack(String returnedBy, ReturnCondition condition) {
+        String actor = requireText(returnedBy, "returnedBy");
+        Objects.requireNonNull(condition, "condition");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (loan == null) throw refuse(actor, "RETURN", "item is not on loan");
+            Loan closing = loan;
+
+            Duration out = Duration.between(closing.takenAt(), now);
+            if (out.isNegative()) out = Duration.ZERO;
+            boolean impossibleUsage = condition.usedFor().compareTo(out) > 0;
+            Duration counted = impossibleUsage ? out : condition.usedFor();
+
+            useSinceService = useSinceService.plus(counted);
+            loansSinceService++;
+
+            boolean mustBench = kind.benchCheckEveryReturn
+                    || condition.anyDoubt()
+                    || impossibleUsage
+                    || recallReason != null
+                    || useSinceService.compareTo(kind.serviceInterval) >= 0
+                    || loansSinceService >= kind.maxLoansBetweenService;
+            benchServiceRequired |= mustBench;
+
+            loan = null;
+            certificate = null;                                   // I2
+            if (state != State.RETIRED) state = State.AWAITING_INSPECTION;
+
+            String detail = "from " + closing.memberId() + "; used " + counted + "; overdue="
+                    + closing.overdueAt(now) + "; fault=" + condition.faultSuspected()
+                    + "; incident=" + condition.incidentOrNearMiss()
+                    + "; guards=" + condition.guardsOrSafetyPartsMissing()
+                    + "; usageFiguresInconsistent=" + impossibleUsage
+                    + "; next=" + (state == State.RETIRED ? "scrap/quarantine" : (mustBench ? "bench service" : "inspection"))
+                    + (condition.notes().isEmpty() ? "" : "; " + condition.notes());
+            logEvent(now, actor, "RETURN", detail);
+            if (condition.incidentOrNearMiss()) {
+                logEvent(now, actor, "INCIDENT", "near-miss/injury reported on " + id + " - notify safety officer");
+            }
+            if (!actor.equals(closing.memberId())) {
+                logEvent(now, actor, "RETURN NOTE", "handed in by someone other than the borrower");
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- inspection and service
+
+    /**
+     * Quick competent-person check between loans. Only for kinds that do not require a bench
+     * check, with no doubt flagged and no recall. Issues a fresh, capped sign-off.
+     */
+    public void passInspection(String inspectorId, Instant validUntil, String note) {
+        String inspector = requireText(inspectorId, "inspectorId");
+        Objects.requireNonNull(validUntil, "validUntil");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (state != State.AWAITING_INSPECTION) throw refuse(inspector, "INSPECTION", "not awaiting inspection: " + state);
+            if (recallReason != null) throw refuse(inspector, "INSPECTION", "recall in force: " + recallReason);
+            if (benchServiceRequired || kind.benchCheckEveryReturn) {
+                throw refuse(inspector, "INSPECTION", kind + " needs a technician's bench sign-off, not a visual check");
+            }
+            if (useSinceService.compareTo(kind.serviceInterval) >= 0 || loansSinceService >= kind.maxLoansBetweenService) {
+                throw refuse(inspector, "INSPECTION", "service interval reached");
+            }
+            Instant expiry = cappedValidity(now, validUntil);
+            certificate = new SafetyCertificate(now, expiry, inspector, note == null ? "visual and function check" : note);
+            state = State.AVAILABLE;
+            logEvent(now, inspector, "INSPECTION PASSED", "sign-off valid to " + expiry);
+        });
+    }
+
+    /** Claim the bench. Impossible while the item is out (I5). Voids any existing sign-off. */
+    public void beginService(String technicianId) {
+        String tech = requireText(technicianId, "technicianId");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (loan != null) throw refuse(tech, "SERVICE START", "item is still out with " + loan.memberId());
+            if (state == State.RETIRED) throw refuse(tech, "SERVICE START", "withdrawn from use");
+            if (state == State.IN_SERVICE) throw refuse(tech, "SERVICE START", "bench already claimed by " + benchTechnician);
+            state = State.IN_SERVICE;
+            benchTechnician = tech;
+            certificate = null;
+            logEvent(now, tech, "SERVICE START", kind + "; use since last service " + useSinceService
+                    + ", loans " + loansSinceService + (recallReason == null ? "" : "; recall: " + recallReason));
+        });
+    }
+
+    /**
+     * Close the bench job. A pass resets the service counters and issues a capped sign-off;
+     * a fail leaves the item on the bench (I6); scrap retires it. A pass does not clear a recall (I7).
+     */
+    public void completeService(String technicianId, ServiceResult result) {
+        String tech = requireText(technicianId, "technicianId");
+        Objects.requireNonNull(result, "result");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (state != State.IN_SERVICE) throw refuse(tech, "SERVICE END", "not on the bench: " + state);
+            if (!tech.equals(benchTechnician)) throw refuse(tech, "SERVICE END", "bench is signed out to " + benchTechnician);
+
+            if (result.withdrawFromUse()) {
+                retireLocked(now, tech, "withdrawn at service: " + result.findings());
+                return;
+            }
+            if (!result.passed()) {
+                certificate = null;
+                benchServiceRequired = true;
+                logEvent(now, tech, "SERVICE FAILED", result.findings() + "; item stays on the bench");
+                return;
+            }
+            Instant expiry = cappedValidity(now, result.validUntil());
+            certificate = new SafetyCertificate(now, expiry, tech, result.findings());
+            useSinceService = Duration.ZERO;
+            loansSinceService = 0;
+            benchServiceRequired = false;
+
+            if (recallReason == null) {
+                state = State.AVAILABLE;
+                benchTechnician = null;
+                logEvent(now, tech, "SERVICE PASSED", result.findings() + "; sign-off valid to " + expiry);
+            } else {
+                logEvent(now, tech, "SERVICE PASSED (WITHHELD)",
+                        result.findings() + "; recall still in force: " + recallReason);
+            }
+        });
+    }
+
+    // ---------------------------------------------------------------- recall, retirement, holds
+
+    /** Stop-use notice. Reaches an item that is already out by making it due back immediately. */
+    public void recall(String raisedBy, String reason) {
+        String actor = requireText(raisedBy, "raisedBy");
+        String why = requireText(reason, "reason");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (state == State.RETIRED) throw refuse(actor, "RECALL", "already withdrawn");
+            recallReason = why;
+            certificate = null;
+            benchServiceRequired = true;
+            if (loan != null) {
+                loan = loan.dueImmediately(now);
+                logEvent(now, actor, "RECALL - URGENT", why + "; contact " + loan.memberId() + ", stop use, return now");
+            } else {
+                if (state == State.AVAILABLE) state = State.AWAITING_INSPECTION;
+                logEvent(now, actor, "RECALL", why + "; item withheld");
+            }
+        });
+    }
+
+    /** Only a named safety officer, with evidence, and only once the item is back in the building. */
+    public void clearRecall(String safetyOfficerId, String evidence) {
+        String officer = requireText(safetyOfficerId, "safetyOfficerId");
+        String proof = requireText(evidence, "evidence");
+        inLock(() -> {
+            Instant now = clock.instant();
+            if (recallReason == null) throw refuse(officer, "CLEAR RECALL", "no recall in force");
+            if (loan != null) throw refuse(officer, "CLEAR RECALL", "item is still out; recall stands until it is back");
+            if (state == State.RETIRED) throw refuse(officer, "CLEAR RECALL", "item is withdrawn; retirement is terminal");
+            recallReason = null;
+            if (state == State.IN_SERVICE) {
+                benchTechnician = null;
+                if (certificate != null && certificate.currentAt(now) && !benchServiceRequired) {
+                    state = State.AVAILABLE;
+                } else {
+                    certificate = null;
+                    state = State.AWAITING_INSPECTION;
+                }
+            }
+            logEvent(now, officer, "RECALL CLEARED", proof + "; state now " + state);
+        });
+    }
+
+    /** Terminal. Allowed even while out, so a dangerous tool can be condemned before it comes back. */
+    public void retire(String actor, String reason) {
+        String who = requireText(actor, "actor");
+        String why = require

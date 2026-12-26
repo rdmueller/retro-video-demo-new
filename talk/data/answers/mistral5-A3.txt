@@ -1,0 +1,143 @@
+StageClock.java
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    /** Creates and starts a clock using the supplied time source. */
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = clock.instant();
+    }
+
+    public Reading read() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+
+        // A backwards-moving clock must not increase the remaining talk time.
+        if (elapsed.isNegative()) {
+            elapsed = Duration.ZERO;
+        }
+
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        Color color;
+        if (remaining.isZero()) {
+            color = Color.RED;
+        } else if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            color = Color.YELLOW;
+        } else {
+            color = Color.GREEN;
+        }
+
+        return new Reading(remaining, color);
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Reading(Duration remaining, Color color) {
+    }
+}
+
+StageClockTest.java
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(START);
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    void startsGreenWith45MinutesRemaining() {
+        assertReadingAt(
+                Duration.ZERO,
+                Duration.ofMinutes(45),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        assertReadingAt(
+                Duration.ofMinutes(39).plusSeconds(59),
+                Duration.ofMinutes(5).plusSeconds(1),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        assertReadingAt(
+                Duration.ofMinutes(40),
+                Duration.ofMinutes(5),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowWithLessThanFiveMinutesRemaining() {
+        assertReadingAt(
+                Duration.ofMinutes(44),
+                Duration.ofMinutes(1),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        assertReadingAt(
+                Duration.ofMinutes(45),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    @Test
+    void staysRedAndClampsRemainingTimeToZeroAfterTheEnd() {
+        assertReadingAt(
+                Duration.ofMinutes(50),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    private void assertReadingAt(
+            Duration elapsed,
+            Duration expectedRemaining,
+            StageClock.Color expectedColor) {
+
+        when(clock.instant()).thenReturn(START.plus(elapsed));
+
+        StageClock.Reading reading = stageClock.read();
+
+        assertEquals(expectedRemaining, reading.remaining());
+        assertEquals(expectedColor, reading.color());
+    }
+}
+
+The clock starts when constructed. More than five minutes remaining is green; five minutes or less, but above zero, is yellow; zero and all times after the end are red. Remaining time never becomes negative. No display or scheduling code is included.

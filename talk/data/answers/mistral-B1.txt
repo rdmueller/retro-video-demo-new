@@ -1,0 +1,141 @@
+Here is a London‑School (mockist) TDD implementation.  
+The tests drive the design by verifying interactions with the `StageDisplay` collaborator; the display itself is not implemented.
+
+### 1. The collaborator contract (not part of the job)
+```java
+import java.time.Duration;
+
+public interface StageDisplay {
+    void show(TalkLight light, Duration timeLeft);
+}
+```
+
+```java
+public enum TalkLight {
+    GREEN, YELLOW, RED
+}
+```
+
+### 2. The tests (JUnit 5 + Mockito)
+```java
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.mockito.Mockito.*;
+
+class StageClockTest {
+
+    private final StageDisplay display = mock(StageDisplay.class);
+    private final Clock clock = mock(Clock.class);
+
+    @Test
+    void showsGreenWithFullTimeAtStart() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        when(clock.instant()).thenReturn(start);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.GREEN, Duration.ofMinutes(45));
+    }
+
+    @Test
+    void showsGreenWhenMoreThanFiveMinutesRemain() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        Instant now   = start.plus(Duration.ofMinutes(39)); // 6 min left
+        when(clock.instant()).thenReturn(start, now);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.GREEN, Duration.ofMinutes(6));
+    }
+
+    @Test
+    void showsYellowWhenExactlyFiveMinutesRemain() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        Instant now   = start.plus(Duration.ofMinutes(40)); // 5 min left
+        when(clock.instant()).thenReturn(start, now);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.YELLOW, Duration.ofMinutes(5));
+    }
+
+    @Test
+    void showsYellowWhenLessThanFiveMinutesRemain() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        Instant now   = start.plus(Duration.ofMinutes(44)); // 1 min left
+        when(clock.instant()).thenReturn(start, now);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.YELLOW, Duration.ofMinutes(1));
+    }
+
+    @Test
+    void showsRedWhenTimeIsUp() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        Instant now   = start.plus(Duration.ofMinutes(45)); // 0 min left
+        when(clock.instant()).thenReturn(start, now);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.RED, Duration.ZERO);
+    }
+
+    @Test
+    void showsRedWhenTimeIsOver() {
+        Instant start = Instant.parse("2024-01-01T10:00:00Z");
+        Instant now   = start.plus(Duration.ofMinutes(50)); // talk finished 5 min ago
+        when(clock.instant()).thenReturn(start, now);
+
+        StageClock stageClock = new StageClock(display, clock, Duration.ofMinutes(45));
+        stageClock.update();
+
+        verify(display).show(TalkLight.RED, Duration.ZERO);
+    }
+}
+```
+
+### 3. The implementation
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+public class StageClock {
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final StageDisplay display;
+    private final Clock clock;
+    private final Duration talkDuration;
+    private final Instant startTime;
+
+    public StageClock(StageDisplay display, Clock clock, Duration talkDuration) {
+        this.display = display;
+        this.clock = clock;
+        this.talkDuration = talkDuration;
+        this.startTime = clock.instant();   // talk starts now
+    }
+
+    public void update() {
+        Duration elapsed  = Duration.between(startTime, clock.instant());
+        Duration remaining = talkDuration.minus(elapsed);
+
+        if (remaining.isNegative() || remaining.isZero()) {
+            display.show(TalkLight.RED, Duration.ZERO);
+        } else if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            display.show(TalkLight.YELLOW, remaining);
+        } else {
+            display.show(TalkLight.GREEN, remaining);
+        }
+    }
+}
+```

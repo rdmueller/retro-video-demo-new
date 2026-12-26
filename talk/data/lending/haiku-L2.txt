@@ -1,0 +1,116 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,      // on the shelf, can be handed out
+        ON_LOAN,        // with a member
+        NEEDS_SERVICE,  // taken back, must be serviced before the next loan
+        IN_SERVICE      // being serviced, cannot be lent
+    }
+
+    private final String id;
+    private final String name;
+    private final Deque<String> holds = new ArrayDeque<>();
+    private State state = State.AVAILABLE;
+    private String borrower;
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public String borrower() {
+        return borrower;
+    }
+
+    public List<String> holds() {
+        return List.copyOf(holds);
+    }
+
+    /** Counter hands the item out to a member. */
+    public void checkOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException(id + " cannot be lent while " + state);
+        }
+        if (!holds.isEmpty()) {
+            if (!holds.peekFirst().equals(memberId)) {
+                throw new IllegalStateException(id + " is held for another member");
+            }
+            holds.pollFirst();
+        }
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    /** Counter takes the item back. Pass true if it must be serviced before it can be lent again. */
+    public void checkIn(boolean needsService) {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException(id + " is not on loan (state: " + state + ")");
+        }
+        borrower = null;
+        state = needsService ? State.NEEDS_SERVICE : State.AVAILABLE;
+    }
+
+    /** A member places a hold. Holds are served first-in, first-out. */
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state == State.AVAILABLE && holds.isEmpty()) {
+            throw new IllegalStateException(id + " is available; check it out instead");
+        }
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException(id + " is already on loan to this member");
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException(memberId + " already holds " + id);
+        }
+        holds.addLast(memberId);
+    }
+
+    /** A member withdraws their hold. */
+    public void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException(memberId + " has no hold on " + id);
+        }
+    }
+
+    /** Service begins on an item that needs it. */
+    public void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException(id + " does not need service (state: " + state + ")");
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /** Service is complete; the item returns to the shelf. */
+    public void finishService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException(id + " is not in service (state: " + state + ")");
+        }
+        state = State.AVAILABLE;
+    }
+
+    @Override
+    public String toString() {
+        return "Item[" + id + ", " + name + ", " + state + "]";
+    }
+}
+```

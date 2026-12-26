@@ -1,0 +1,231 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class Item {
+
+    public enum State {
+        AWAITING_INSPECTION,
+        AVAILABLE,
+        HELD,
+        ON_LOAN,
+        RECALL_REQUIRED,
+        SERVICE_REQUIRED,
+        IN_SERVICE,
+        RETIRED
+    }
+
+    public enum InspectionResult {
+        SAFE,
+        UNSAFE,
+        INCONCLUSIVE
+    }
+
+    public enum ReturnCondition {
+        NO_KNOWN_DAMAGE,
+        DAMAGE_REPORTED,
+        UNKNOWN
+    }
+
+    public record Loan(UUID id, UUID memberId) {
+        public Loan {
+            Objects.requireNonNull(id);
+            Objects.requireNonNull(memberId);
+        }
+    }
+
+    // Implemented by the library's trusted authorization system.
+    public interface Authorization {
+        boolean mayBorrow(UUID memberId, UUID itemId);
+        boolean mayInspect(UUID staffId, UUID itemId);
+        boolean mayService(UUID staffId, UUID itemId);
+    }
+
+    private final UUID id;
+    private final String name;
+    private final Authorization authorization;
+    private final Deque<UUID> holds = new ArrayDeque<>();
+
+    // New items must pass inspection before their first loan.
+    private State state = State.AWAITING_INSPECTION;
+    private Loan loan;
+
+    public Item(UUID id, String name, Authorization authorization) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        this.authorization = Objects.requireNonNull(authorization);
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Item name cannot be blank");
+        }
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<Loan> currentLoan() {
+        return Optional.ofNullable(loan);
+    }
+
+    public synchronized Optional<UUID> nextHold() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    public synchronized void placeHold(UUID memberId) {
+        Objects.requireNonNull(memberId);
+
+        require(state != State.RETIRED, "Item is retired");
+        require(loan == null || !loan.memberId().equals(memberId),
+                "Member already has this item");
+        require(!holds.contains(memberId), "Member already has a hold");
+
+        holds.addLast(memberId);
+
+        if (state == State.AVAILABLE) {
+            state = State.HELD;
+        }
+    }
+
+    public synchronized void cancelHold(UUID memberId) {
+        Objects.requireNonNull(memberId);
+
+        require(holds.removeFirstOccurrence(memberId), "Hold not found");
+
+        if (state == State.HELD && holds.isEmpty()) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized Loan handOut(UUID memberId) {
+        Objects.requireNonNull(memberId);
+
+        require(state == State.AVAILABLE || state == State.HELD,
+                "Item is not cleared for lending");
+
+        require(holds.isEmpty() || memberId.equals(holds.peekFirst()),
+                "Item is reserved for another member");
+
+        // Includes any item-specific training, age and qualification rules.
+        if (!authorization.mayBorrow(memberId, id)) {
+            throw new SecurityException("Member is not authorized to use this item");
+        }
+
+        Loan newLoan = new Loan(UUID.randomUUID(), memberId);
+
+        if (!holds.isEmpty()) {
+            holds.removeFirst();
+        }
+
+        loan = newLoan;
+        state = State.ON_LOAN;
+
+        return newLoan;
+    }
+
+    public synchronized void takeBack(UUID loanId, ReturnCondition condition) {
+        Objects.requireNonNull(loanId);
+        Objects.requireNonNull(condition);
+
+        require(state == State.ON_LOAN || state == State.RECALL_REQUIRED,
+                "Item is not on loan");
+        require(loan.id().equals(loanId), "Loan does not match this item");
+
+        boolean needsService = state == State.RECALL_REQUIRED
+                || condition != ReturnCondition.NO_KNOWN_DAMAGE;
+
+        loan = null;
+
+        // A member's report is not a safety inspection.
+        state = needsService
+                ? State.SERVICE_REQUIRED
+                : State.AWAITING_INSPECTION;
+    }
+
+    public synchronized void requireService() {
+        // A safety concern can be raised even while the item is on loan.
+        // A hold must never override a safety restriction.
+        state = switch (state) {
+            case ON_LOAN, RECALL_REQUIRED -> State.RECALL_REQUIRED;
+            case AVAILABLE, HELD, AWAITING_INSPECTION, SERVICE_REQUIRED ->
+                    State.SERVICE_REQUIRED;
+            case IN_SERVICE -> State.IN_SERVICE;
+            case RETIRED -> State.RETIRED;
+        };
+    }
+
+    public synchronized void beginService(UUID staffId) {
+        Objects.requireNonNull(staffId);
+
+        require(state == State.SERVICE_REQUIRED,
+                "Item must be returned and marked for service");
+
+        if (!authorization.mayService(staffId, id)) {
+            throw new SecurityException("Staff member is not qualified to service this item");
+        }
+
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService(UUID staffId) {
+        Objects.requireNonNull(staffId);
+
+        require(state == State.IN_SERVICE, "Item is not being serviced");
+
+        if (!authorization.mayService(staffId, id)) {
+            throw new SecurityException("Staff member is not qualified to service this item");
+        }
+
+        // Completing repairs does not establish that the item is safe.
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized void recordInspection(
+            UUID staffId, InspectionResult result) {
+        Objects.requireNonNull(staffId);
+        Objects.requireNonNull(result);
+
+        require(state == State.AWAITING_INSPECTION,
+                "Item is not awaiting inspection");
+
+        if (!authorization.mayInspect(staffId, id)) {
+            throw new SecurityException("Staff member is not qualified to inspect this item");
+        }
+
+        // Only an affirmative safety inspection permits lending.
+        state = switch (result) {
+            case SAFE -> holds.isEmpty() ? State.AVAILABLE : State.HELD;
+            case UNSAFE, INCONCLUSIVE -> State.SERVICE_REQUIRED;
+        };
+    }
+
+    public synchronized void retire(UUID staffId) {
+        Objects.requireNonNull(staffId);
+
+        require(loan == null, "Recall and recover the item before retiring it");
+        require(state != State.RETIRED, "Item is already retired");
+
+        if (!authorization.mayService(staffId, id)) {
+            throw new SecurityException("Staff member is not authorized to retire this item");
+        }
+
+        holds.clear();
+        state = State.RETIRED;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalStateException(message);
+        }
+    }
+}

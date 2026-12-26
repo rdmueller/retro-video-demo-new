@@ -1,0 +1,186 @@
+```java
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AWAITING_INSPECTION,  // new or returned; nobody has checked it yet
+        AVAILABLE,            // checked and safe to hand out
+        ON_LOAN,
+        OUT_OF_SERVICE,       // defective or service due
+        IN_SERVICE,
+        RETIRED               // never lent again
+    }
+
+    public enum ReturnReport { NO_PROBLEM_NOTICED, DEFECT, INCIDENT_OR_INJURY }
+
+    public record LogEntry(LocalDate date, String who, String what) {}
+
+    private final String id;
+    private final String name;
+    private final boolean requiresInstruction;  // e.g. chainsaw
+    private final Period serviceInterval;
+
+    private State state = State.AWAITING_INSPECTION;
+    private LocalDate serviceDue;
+    private String borrower;
+    private LocalDate loanDue;
+    private String openDefect;                  // null if none is known
+    private final Deque<String> holds = new ArrayDeque<>();
+    private final List<LogEntry> log = new ArrayList<>();
+
+    public Item(String id, String name, boolean requiresInstruction,
+                Period serviceInterval, LocalDate firstServiceDue) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        this.requiresInstruction = requiresInstruction;
+        this.serviceInterval = Objects.requireNonNull(serviceInterval);
+        this.serviceDue = Objects.requireNonNull(firstServiceDue);
+        if (serviceInterval.isZero() || serviceInterval.isNegative()) {
+            throw new IllegalArgumentException("Service interval must be positive");
+        }
+    }
+
+    public synchronized void handOut(String member, boolean instructed,
+                                     LocalDate today, LocalDate due) {
+        Objects.requireNonNull(member);
+        require(state == State.AVAILABLE, "Not available: " + state);
+        require(!due.isBefore(today), "Due date is in the past");
+        require(due.isBefore(serviceDue), "Service falls due during the loan: " + serviceDue);
+        require(!requiresInstruction || instructed, "Member needs instruction first");
+        require(holds.isEmpty() || holds.peek().equals(member), "Held for another member");
+
+        holds.remove(member);
+        borrower = member;
+        loanDue = due;
+        state = State.ON_LOAN;
+        record(today, member, "handed out until " + due);
+    }
+
+    /** A return is accepted from anyone. The item is never lendable straight afterwards. */
+    public synchronized void takeBack(String returnedBy, ReturnReport report,
+                                      String note, LocalDate today) {
+        require(state == State.ON_LOAN, "Not on loan: " + state);
+        Objects.requireNonNull(report);
+
+        record(today, returnedBy, "returned: " + report + noteSuffix(note));
+        if (report != ReturnReport.NO_PROBLEM_NOTICED) {
+            openDefect = report + noteSuffix(note);
+        }
+        borrower = null;
+        loanDue = null;
+        state = openDefect == null ? State.AWAITING_INSPECTION : State.OUT_OF_SERVICE;
+    }
+
+    /** Staff check between loans. */
+    public synchronized void inspect(String inspector, boolean passed,
+                                     String note, LocalDate today) {
+        require(state == State.AWAITING_INSPECTION, "Not awaiting inspection: " + state);
+        record(today, inspector, (passed ? "inspection passed" : "inspection failed") + noteSuffix(note));
+
+        if (!passed) {
+            openDefect = "failed inspection" + noteSuffix(note);
+        }
+        state = passed && today.isBefore(serviceDue) ? State.AVAILABLE : State.OUT_OF_SERVICE;
+    }
+
+    /**
+     * Anyone may report a defect at any time. Returns the current borrower, if any,
+     * so that the counter can warn them to stop using the item.
+     */
+    public synchronized Optional<String> reportDefect(String reporter, String description,
+                                                      LocalDate today) {
+        require(state != State.RETIRED, "Item is retired");
+        openDefect = Objects.requireNonNull(description);
+        record(today, reporter, "defect reported: " + description);
+
+        if (state == State.AVAILABLE || state == State.AWAITING_INSPECTION) {
+            state = State.OUT_OF_SERVICE;
+        }
+        return Optional.ofNullable(borrower);
+    }
+
+    /** Run daily: pulls items from the shelf once their service is due. */
+    public synchronized void checkServiceDue(LocalDate today) {
+        boolean onShelf = state == State.AVAILABLE || state == State.AWAITING_INSPECTION;
+        if (onShelf && !today.isBefore(serviceDue)) {
+            state = State.OUT_OF_SERVICE;
+            record(today, "system", "service due");
+        }
+    }
+
+    public synchronized void startService(String technician, LocalDate today) {
+        require(state == State.OUT_OF_SERVICE
+                || state == State.AVAILABLE
+                || state == State.AWAITING_INSPECTION, "Cannot start service: " + state);
+        state = State.IN_SERVICE;
+        record(today, technician, "service started");
+    }
+
+    public synchronized void completeService(String technician, boolean safe,
+                                             String note, LocalDate today) {
+        require(state == State.IN_SERVICE, "Not in service: " + state);
+        record(today, technician, (safe ? "service passed" : "service failed") + noteSuffix(note));
+
+        if (safe) {
+            openDefect = null;
+            serviceDue = today.plus(serviceInterval);
+            state = State.AVAILABLE;
+        } else {
+            openDefect = "failed service" + noteSuffix(note);
+            state = State.OUT_OF_SERVICE;
+        }
+    }
+
+    public synchronized void retire(String staff, String reason, LocalDate today) {
+        require(state != State.ON_LOAN, "Take the item back first");
+        require(state != State.RETIRED, "Already retired");
+        state = State.RETIRED;
+        holds.clear();
+        record(today, staff, "retired: " + reason);
+    }
+
+    /** A hold reserves a place in the queue. It never overrides a safety check. */
+    public synchronized void placeHold(String member) {
+        Objects.requireNonNull(member);
+        require(state != State.RETIRED, "Item is retired");
+        require(!member.equals(borrower), "Member already has the item");
+        require(!holds.contains(member), "Hold already placed");
+        holds.add(member);
+    }
+
+    public synchronized void cancelHold(String member) {
+        holds.remove(member);
+    }
+
+    public String id() { return id; }
+    public String name() { return name; }
+    public synchronized State state() { return state; }
+    public synchronized LocalDate serviceDue() { return serviceDue; }
+    public synchronized Optional<String> borrower() { return Optional.ofNullable(borrower); }
+    public synchronized Optional<LocalDate> loanDue() { return Optional.ofNullable(loanDue); }
+    public synchronized Optional<String> openDefect() { return Optional.ofNullable(openDefect); }
+    public synchronized List<LogEntry> log() { return List.copyOf(log); }
+
+    private void record(LocalDate date, String who, String what) {
+        log.add(new LogEntry(Objects.requireNonNull(date), Objects.requireNonNull(who), what));
+    }
+
+    private static String noteSuffix(String note) {
+        return note == null || note.isBlank() ? "" : " (" + note + ")";
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) {
+            throw new IllegalStateException(message);
+        }
+    }
+}
+```

@@ -1,0 +1,121 @@
+Implementation:
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+public class StageClock {
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Instant startTime;
+    private final Clock clock;
+
+    public StageClock(Instant startTime, Clock clock) {
+        this.startTime = startTime;
+        this.clock = clock;
+    }
+
+    public static StageClock startNow(Clock clock) {
+        return new StageClock(clock.instant(), clock);
+    }
+
+    public Duration getRemainingTime() {
+        Duration elapsed = Duration.between(startTime, clock.instant());
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color getColor() {
+        Duration remaining = getRemainingTime();
+        if (remaining.isZero()) {
+            return Color.RED;
+        } else if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        } else {
+            return Color.GREEN;
+        }
+    }
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+}
+```
+
+Tests:
+
+```java
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2024-01-01T12:00:00Z");
+
+    private StageClock clockAfter(Duration elapsed) {
+        Clock mockClock = mock(Clock.class);
+        when(mockClock.instant()).thenReturn(START.plus(elapsed));
+        return new StageClock(START, mockClock);
+    }
+
+    @Test
+    void remainingTimeIsFortyFiveMinutesAtStart() {
+        StageClock clock = clockAfter(Duration.ZERO);
+        assertEquals(Duration.ofMinutes(45), clock.getRemainingTime());
+        assertEquals(StageClock.Color.GREEN, clock.getColor());
+    }
+
+    @Test
+    void colorIsGreenWhenMoreThanFiveMinutesRemain() {
+        StageClock clock = clockAfter(Duration.ofMinutes(39).plusSeconds(59)); // 5 min 1 sec left
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), clock.getRemainingTime());
+        assertEquals(StageClock.Color.GREEN, clock.getColor());
+    }
+
+    @Test
+    void colorIsYellowWhenExactlyFiveMinutesRemain() {
+        StageClock clock = clockAfter(Duration.ofMinutes(40)); // 5 min left
+        assertEquals(Duration.ofMinutes(5), clock.getRemainingTime());
+        assertEquals(StageClock.Color.YELLOW, clock.getColor());
+    }
+
+    @Test
+    void colorIsYellowWhenLessThanFiveMinutesRemain() {
+        StageClock clock = clockAfter(Duration.ofMinutes(44).plusSeconds(30)); // 30 sec left
+        assertEquals(Duration.ofSeconds(30), clock.getRemainingTime());
+        assertEquals(StageClock.Color.YELLOW, clock.getColor());
+    }
+
+    @Test
+    void colorIsRedWhenTimeIsUp() {
+        StageClock clock = clockAfter(Duration.ofMinutes(45)); // 0 left
+        assertEquals(Duration.ZERO, clock.getRemainingTime());
+        assertEquals(StageClock.Color.RED, clock.getColor());
+    }
+
+    @Test
+    void remainingTimeIsZeroAndColorIsRedDuringOvertime() {
+        StageClock clock = clockAfter(Duration.ofMinutes(46)); // 1 min overtime
+        assertEquals(Duration.ZERO, clock.getRemainingTime());
+        assertEquals(StageClock.Color.RED, clock.getColor());
+    }
+
+    @Test
+    void startNowCapturesCurrentInstant() {
+        Clock fixedClock = Clock.fixed(START, ZoneId.of("UTC"));
+        StageClock clock = StageClock.startNow(fixedClock);
+        assertEquals(Duration.ofMinutes(45), clock.getRemainingTime());
+        assertEquals(StageClock.Color.GREEN, clock.getColor());
+    }
+}
+```

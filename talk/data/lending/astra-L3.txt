@@ -1,0 +1,139 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_HOLD,
+        ON_LOAN,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+    private final Set<String> holds = new LinkedHashSet<>();
+
+    private String borrowerId;
+    private boolean inService;
+
+    public Item(String id, String name) {
+        this.id = requireNonBlank(id, "id");
+        this.name = requireNonBlank(name, "name");
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public synchronized State getState() {
+        if (inService) {
+            return State.IN_SERVICE;
+        }
+        if (borrowerId != null) {
+            return State.ON_LOAN;
+        }
+        return holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    public synchronized Optional<String> getBorrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public synchronized Optional<String> getNextHoldMemberId() {
+        return holds.stream().findFirst();
+    }
+
+    public synchronized void handOut(String memberId) {
+        requireNonBlank(memberId, "memberId");
+
+        switch (getState()) {
+            case ON_LOAN ->
+                throw new IllegalStateException("Item is already on loan.");
+            case IN_SERVICE ->
+                throw new IllegalStateException("Item is in service.");
+            case ON_HOLD -> {
+                String nextMemberId = holds.iterator().next();
+                if (!nextMemberId.equals(memberId)) {
+                    throw new IllegalStateException(
+                        "Item is reserved for another member."
+                    );
+                }
+                holds.remove(memberId);
+            }
+            case AVAILABLE -> {
+                // Any member may borrow an available item.
+            }
+        }
+
+        borrowerId = memberId;
+    }
+
+    public synchronized void takeBack() {
+        if (getState() != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan.");
+        }
+
+        borrowerId = null;
+    }
+
+    public synchronized void startService() {
+        if (getState() == State.ON_LOAN) {
+            throw new IllegalStateException(
+                "Item must be returned before service."
+            );
+        }
+        if (inService) {
+            throw new IllegalStateException("Item is already in service.");
+        }
+
+        inService = true;
+    }
+
+    public synchronized void finishService() {
+        if (!inService) {
+            throw new IllegalStateException("Item is not in service.");
+        }
+
+        inService = false;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+
+        if (memberId.equals(borrowerId)) {
+            throw new IllegalStateException(
+                "The current borrower cannot place a hold."
+            );
+        }
+        if (!holds.add(memberId)) {
+            throw new IllegalStateException(
+                "Member already has a hold on this item."
+            );
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException(
+                "Member has no hold on this item."
+            );
+        }
+    }
+
+    private static String requireNonBlank(String value, String field) {
+        Objects.requireNonNull(value, field + " must not be null.");
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank.");
+        }
+        return value;
+    }
+}

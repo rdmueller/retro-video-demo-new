@@ -1,0 +1,118 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class Item {
+    public enum Kind {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,
+        HELD,
+        ON_LOAN,
+        ON_LOAN_SERVICE_REQUIRED,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final UUID id;
+    private final Kind kind;
+    private final LinkedHashSet<UUID> holds = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private UUID borrower;
+
+    public Item(UUID id, Kind kind) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.kind = Objects.requireNonNull(kind, "kind");
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<UUID> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public synchronized boolean placeHold(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.equals(borrower) || !holds.add(memberId)) {
+            return false;
+        }
+        if (state == State.AVAILABLE) {
+            state = State.HELD;
+        }
+        return true;
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        boolean removed = holds.remove(memberId);
+        if (removed && state == State.HELD) {
+            state = readyState();
+        }
+        return removed;
+    }
+
+    public synchronized void handOut(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.AVAILABLE && state != State.HELD) {
+            throw new IllegalStateException("Cannot hand out an item in state " + state);
+        }
+        if (state == State.HELD && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("The first hold belongs to another member");
+        }
+
+        holds.remove(memberId);
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack(boolean needsService) {
+        if (state != State.ON_LOAN && state != State.ON_LOAN_SERVICE_REQUIRED) {
+            throw new IllegalStateException("The item is not on loan");
+        }
+
+        borrower = null;
+        state = needsService || state == State.ON_LOAN_SERVICE_REQUIRED
+                ? State.NEEDS_SERVICE
+                : readyState();
+    }
+
+    public synchronized void markForService() {
+        state = switch (state) {
+            case AVAILABLE, HELD -> State.NEEDS_SERVICE;
+            case ON_LOAN -> State.ON_LOAN_SERVICE_REQUIRED;
+            case ON_LOAN_SERVICE_REQUIRED, NEEDS_SERVICE, IN_SERVICE -> state;
+        };
+    }
+
+    public synchronized void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("Cannot start service in state " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("The item is not in service");
+        }
+        state = readyState();
+    }
+
+    private State readyState() {
+        return holds.isEmpty() ? State.AVAILABLE : State.HELD;
+    }
+}

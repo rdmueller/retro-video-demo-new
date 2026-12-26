@@ -1,0 +1,147 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE, ON_LOAN, AWAITING_INSPECTION, SERVICE_REQUIRED, IN_SERVICE
+    }
+
+    public enum Inspection {
+        CLEAN, NEEDS_SERVICE
+    }
+
+    // The library keeps this capability with the warden.
+    public static final class WardenKey {}
+
+    // Amounts are in the smallest unit of the library's currency.
+    public record Refund(String memberId, long amount) {}
+
+    private record Loan(String memberId, long deposit) {}
+
+    private final Category category;
+    private final int loansBetweenServices;
+    private final WardenKey wardenKey;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private Loan unsettledLoan;
+
+    public Item(Category category, Map<Category, Integer> serviceIntervals,
+                WardenKey wardenKey) {
+        this.category = Objects.requireNonNull(category, "category");
+        this.wardenKey = Objects.requireNonNull(wardenKey, "wardenKey");
+        Integer interval = Objects.requireNonNull(serviceIntervals, "serviceIntervals")
+                .get(category);
+        if (interval == null || interval <= 0) {
+            throw new IllegalArgumentException("Category needs a positive service interval");
+        }
+        this.loansBetweenServices = interval;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean isScheduledServiceDue() {
+        return loansSinceService >= loansBetweenServices;
+    }
+
+    public synchronized List<String> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    public synchronized void placeHold(String memberId) {
+        requireMember(memberId);
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member already has a hold");
+        }
+        holds.addLast(memberId);
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        requireMember(memberId);
+        return holds.removeFirstOccurrence(memberId);
+    }
+
+    // The counter passes in the deposit it collected, not a rental price.
+    public synchronized void handOut(String memberId, long deposit) {
+        requireMember(memberId);
+        if (deposit < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+        requireState(State.AVAILABLE);
+
+        String first = holds.peekFirst();
+        if (first != null && !first.equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+
+        unsettledLoan = new Loan(memberId, deposit);
+        if (first != null) {
+            holds.removeFirst();
+        }
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // A refund instruction is issued once, on the first clean inspection.
+    public synchronized Optional<Refund> inspect(WardenKey key, Inspection result) {
+        if (key != wardenKey) {
+            throw new SecurityException("Only the warden may inspect this item");
+        }
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result, "result");
+
+        if (result == Inspection.NEEDS_SERVICE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        Refund refund = unsettledLoan == null ? null
+                : new Refund(unsettledLoan.memberId(), unsettledLoan.deposit());
+        unsettledLoan = null;
+        state = isScheduledServiceDue() ? State.SERVICE_REQUIRED : State.AVAILABLE;
+        return Optional.ofNullable(refund);
+    }
+
+    public synchronized void beginService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void finishService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", was " + state);
+        }
+    }
+
+    private static void requireMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID is required");
+        }
+    }
+}

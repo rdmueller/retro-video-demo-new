@@ -1,0 +1,335 @@
+Here is a clean, testable implementation. The domain object knows nothing about UI – it only returns an immutable snapshot containing the remaining time and the active light.
+
+### Implementation – `StageClock.java`
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Stage clock for a conference talk.
+ * <p>
+ * The talk has a fixed duration. The clock reports how much time is left
+ * and which traffic light is active:
+ * <ul>
+ *   <li>GREEN  – more than the warning threshold remains</li>
+ *   <li>YELLOW – warning threshold or less remains, but time is not up yet</li>
+ *   <li>RED    – time is up (remaining is clamped to zero)</li>
+ * </ul>
+ * Display concerns are deliberately left out.
+ */
+public final class StageClock {
+
+    private final Instant startedAt;
+    private final Duration duration;
+    private final Duration warningThreshold;
+    private final Clock clock;
+
+    private StageClock(Instant startedAt, Duration duration, Duration warningThreshold, Clock clock) {
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt must not be null");
+        this.duration = Objects.requireNonNull(duration, "duration must not be null");
+        this.warningThreshold = Objects.requireNonNull(warningThreshold, "warningThreshold must not be null");
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+
+        if (duration.isZero() || duration.isNegative()) {
+            throw new IllegalArgumentException("duration must be positive");
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(duration) > 0) {
+            throw new IllegalArgumentException("warningThreshold must be between 0 and duration inclusive");
+        }
+    }
+
+    /** Starts the clock right now according to the supplied {@link Clock}. */
+    public static StageClock startNow(Clock clock, Duration duration, Duration warningThreshold) {
+        Objects.requireNonNull(clock, "clock must not be null");
+        return new StageClock(clock.instant(), duration, warningThreshold, clock);
+    }
+
+    /** Starts the clock at an explicit instant (handy for tests or resuming a talk). */
+    public static StageClock startedAt(Instant startedAt, Clock clock, Duration duration, Duration warningThreshold) {
+        return new StageClock(startedAt, duration, warningThreshold, clock);
+    }
+
+    /**
+     * Current reading of the clock.
+     * Remaining time is never negative; it is clamped to {@link Duration#ZERO} once the talk is over.
+     */
+    public Snapshot snapshot() {
+        Instant now = clock.instant();
+        Duration elapsed = Duration.between(startedAt, now);
+        Duration remaining = duration.minus(elapsed);
+
+        if (remaining.isNegative() || remaining.isZero()) {
+            return new Snapshot(Duration.ZERO, Light.RED);
+        }
+        if (remaining.compareTo(warningThreshold) <= 0) {
+            return new Snapshot(remaining, Light.YELLOW);
+        }
+        return new Snapshot(remaining, Light.GREEN);
+    }
+
+    /** Immutable point-in-time reading. */
+    public record Snapshot(Duration remainingTime, Light light) {
+        public Snapshot {
+            Objects.requireNonNull(remainingTime, "remainingTime must not be null");
+            Objects.requireNonNull(light, "light must not be null");
+            if (remainingTime.isNegative()) {
+                throw new IllegalArgumentException("remainingTime must not be negative");
+            }
+        }
+    }
+
+    public enum Light {
+        GREEN, YELLOW, RED
+    }
+}
+```
+
+### Tests – `StageClockTest.java`
+
+The tests use a small mutable `Clock` test double so we can “time-travel” deterministically. A Mockito example is included as an alternative for mocking `java.time.Clock` when you prefer not to write a custom test double.
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-06-01T09:00:00Z");
+    private static final Duration TALK = Duration.ofMinutes(45);
+    private static final Duration WARN = Duration.ofMinutes(5);
+
+    private MutableClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new MutableClock(START);
+        stageClock = StageClock.startedAt(START, clock, TALK, WARN);
+    }
+
+    // ------------------------------------------------------------------
+    // Behaviour: green phase
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("Green phase (more than 5 minutes left)")
+    class GreenPhase {
+
+        @Test
+        void atStartShowsFullDurationAndGreen() {
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(TALK, s.remainingTime());
+            assertEquals(StageClock.Light.GREEN, s.light());
+        }
+
+        @Test
+        void justAboveWarningThresholdIsStillGreen() {
+            clock.advance(Duration.ofMinutes(39).plusSeconds(59)); // 5 min 1 sec left
+
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(Duration.ofMinutes(5).plusSeconds(1), s.remainingTime());
+            assertEquals(StageClock.Light.GREEN, s.light());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Behaviour: yellow phase
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("Yellow phase (5 minutes or less left, but not zero)")
+    class YellowPhase {
+
+        @Test
+        void exactlyAtWarningThresholdTurnsYellow() {
+            clock.advance(Duration.ofMinutes(40)); // exactly 5 min remaining
+
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(Duration.ofMinutes(5), s.remainingTime());
+            assertEquals(StageClock.Light.YELLOW, s.light());
+        }
+
+        @Test
+        void oneSecondBeforeEndIsYellow() {
+            clock.advance(TALK.minusSeconds(1)); // 1 sec left
+
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(Duration.ofSeconds(1), s.remainingTime());
+            assertEquals(StageClock.Light.YELLOW, s.light());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Behaviour: red phase
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("Red phase (time up)")
+    class RedPhase {
+
+        @Test
+        void exactlyAtEndTurnsRedWithZeroRemaining() {
+            clock.advance(TALK);
+
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(Duration.ZERO, s.remainingTime());
+            assertEquals(StageClock.Light.RED, s.light());
+        }
+
+        @Test
+        void afterEndStaysRedAndClampsToZero() {
+            clock.advance(TALK.plusMinutes(10));
+
+            StageClock.Snapshot s = stageClock.snapshot();
+
+            assertEquals(Duration.ZERO, s.remainingTime());
+            assertEquals(StageClock.Light.RED, s.light());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Boundary matrix
+    // ------------------------------------------------------------------
+    @ParameterizedTest(name = "elapsed {0} -> light {1}, remaining {2}")
+    @MethodSource("transitions")
+    void lightTransitions(Duration elapsed, StageClock.Light expectedLight, Duration expectedRemaining) {
+        clock.advance(elapsed);
+
+        StageClock.Snapshot s = stageClock.snapshot();
+
+        assertEquals(expectedLight, s.light());
+        assertEquals(expectedRemaining, s.remainingTime());
+    }
+
+    static Stream<Arguments> transitions() {
+        return Stream.of(
+            Arguments.of(Duration.ZERO,                              StageClock.Light.GREEN,  TALK),
+            Arguments.of(Duration.ofMinutes(20),                     StageClock.Light.GREEN,  Duration.ofMinutes(25)),
+            Arguments.of(Duration.ofMinutes(39).plusSeconds(59),     StageClock.Light.GREEN,  Duration.ofMinutes(5).plusSeconds(1)),
+            Arguments.of(Duration.ofMinutes(40),                     StageClock.Light.YELLOW, Duration.ofMinutes(5)),
+            Arguments.of(Duration.ofMinutes(44).plusSeconds(59),     StageClock.Light.YELLOW, Duration.ofSeconds(1)),
+            Arguments.of(TALK,                                       StageClock.Light.RED,    Duration.ZERO),
+            Arguments.of(TALK.plusSeconds(30),                        StageClock.Light.RED,    Duration.ZERO)
+        );
+    }
+
+    // ------------------------------------------------------------------
+    // Factory methods
+    // ------------------------------------------------------------------
+    @Test
+    void startNowCapturesCurrentInstantFromClock() {
+        StageClock c = StageClock.startNow(clock, TALK, WARN);
+
+        StageClock.Snapshot s = c.snapshot();
+
+        assertEquals(TALK, s.remainingTime());
+        assertEquals(StageClock.Light.GREEN, s.light());
+    }
+
+    // ------------------------------------------------------------------
+    // Validation
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("Construction validation")
+    class Validation {
+
+        @Test
+        void nullClockIsRejected() {
+            assertThrows(NullPointerException.class,
+                () -> StageClock.startedAt(START, null, TALK, WARN));
+        }
+
+        @Test
+        void zeroOrNegativeDurationIsRejected() {
+            assertThrows(IllegalArgumentException.class,
+                () -> StageClock.startedAt(START, clock, Duration.ZERO, WARN));
+            assertThrows(IllegalArgumentException.class,
+                () -> StageClock.startedAt(START, clock, Duration.ofMinutes(-1), WARN));
+        }
+
+        @Test
+        void warningThresholdOutsideDurationIsRejected() {
+            assertThrows(IllegalArgumentException.class,
+                () -> StageClock.startedAt(START, clock, TALK, Duration.ofMinutes(46)));
+            assertThrows(IllegalArgumentException.class,
+                () -> StageClock.startedAt(START, clock, TALK, Duration.ofMinutes(-1)));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Alternative: using Mockito to control time
+    // ------------------------------------------------------------------
+    @Nested
+    @DisplayName("With Mockito (alternative to MutableClock)")
+    class WithMockito {
+
+        @Test
+        void mockedClockDrivesTransitions() {
+            Clock mockClock = mock(Clock.class);
+            when(mockClock.instant())
+                .thenReturn(START)
+                .thenReturn(START.plus(Duration.ofMinutes(40)))
+                .thenReturn(START.plus(TALK));
+
+            StageClock sc = StageClock.startNow(mockClock, TALK, WARN);
+
+            assertEquals(StageClock.Light.GREEN,  sc.snapshot().light());
+            assertEquals(StageClock.Light.YELLOW, sc.snapshot().light());
+            assertEquals(StageClock.Light.RED,    sc.snapshot().light());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Test double: a Clock we can advance manually
+    // ------------------------------------------------------------------
+    static final class MutableClock extends Clock {
+        private Instant instant;
+        private final ZoneId zone;
+
+        MutableClock(Instant instant) {
+            this(instant, ZoneOffset.UTC);
+        }
+
+        private MutableClock(Instant instant, ZoneId zone) {
+            this.instant = instant;
+            this.zone = zone;
+        }
+
+        void advance(Duration duration) {
+            instant = instant.plus(duration);
+        }
+
+        @Override public ZoneId getZone()                 { return zone; }
+        @Override public Clock withZone(ZoneId zone)     { return new MutableClock(instant, zone); }
+        @Override public Instant instant()                { return instant; }
+    }
+}
+```
+
+### Design notes
+
+* **Time injection** – `java.time.Clock` is injected so tests can control time precisely without sleeping. A small `MutableClock` test double is clearer than mocking for “time travel”; the Mockito example shows the alternative when you prefer mocks.
+* **No display logic** – `StageClock` returns an immutable `Snapshot` record. A UI layer can simply read `snapshot().remainingTime()` and `snapshot().light()`.
+* **Boundaries** – Green while `remaining > warningThreshold`; Yellow while `0 < remaining <= warningThreshold`; Red when `remaining <= 0`, clamped to `Duration.ZERO` so the speaker never sees a negative value.
+* **Validation** – the constructor rejects nonsensical inputs (non-positive talk duration, warning threshold outside the talk) early.
+* **Java 21 features** – records for the immutable snapshot, `final` class to prevent subclassing, and modern JUnit 5 (`@Nested`, parameterized tests with `@MethodSource`) for readable, table-driven boundary tests.

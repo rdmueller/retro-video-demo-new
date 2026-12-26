@@ -1,0 +1,193 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        IN_SERVICE
+    }
+
+    public enum Category {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    public record Member(String id) {
+        public Member {
+            id = requireId(id);
+        }
+    }
+
+    public record Warden(String id) {
+        public Warden {
+            id = requireId(id);
+        }
+    }
+
+    public record DepositRefund(Member member, long amountCents) {
+        public DepositRefund {
+            Objects.requireNonNull(member, "member");
+            if (amountCents < 0) {
+                throw new IllegalArgumentException("Refund cannot be negative");
+            }
+        }
+    }
+
+    public record InspectionResult(
+            boolean clean,
+            Optional<DepositRefund> depositRefundDue,
+            State resultingState) {
+        public InspectionResult {
+            Objects.requireNonNull(depositRefundDue, "depositRefundDue");
+            Objects.requireNonNull(resultingState, "resultingState");
+            if (!clean && depositRefundDue.isPresent()) {
+                throw new IllegalArgumentException("A failed inspection cannot trigger a refund");
+            }
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final int serviceIntervalInLoans;
+    private final Deque<Member> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private Member borrower;
+    private long depositForCurrentLoanCents;
+
+    public Item(String id, Category category, int categoryServiceIntervalInLoans) {
+        this.id = requireId(id);
+        this.category = Objects.requireNonNull(category, "category");
+        if (categoryServiceIntervalInLoans <= 0) {
+            throw new IllegalArgumentException("Service interval must be positive");
+        }
+        this.serviceIntervalInLoans = categoryServiceIntervalInLoans;
+    }
+
+    public synchronized void hold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (holds.contains(member)) {
+            throw new IllegalArgumentException("Member already has a hold");
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized void handOut(Member member, long depositCents) {
+        Objects.requireNonNull(member, "member");
+        if (depositCents < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+        requireState(State.AVAILABLE);
+
+        if (isServiceDue()) {
+            state = State.IN_SERVICE;
+            throw new IllegalStateException("Service is due");
+        }
+        if (borrower != null) {
+            throw new IllegalStateException("Previous loan has not been settled");
+        }
+
+        if (!holds.isEmpty()) {
+            Member next = holds.peekFirst();
+            if (!next.equals(member)) {
+                throw new IllegalStateException("Holds must be served in queue order");
+            }
+            holds.removeFirst();
+        }
+
+        borrower = member;
+        depositForCurrentLoanCents = depositCents;
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        if (borrower == null) {
+            throw new IllegalStateException("No active loan");
+        }
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized InspectionResult inspect(Warden warden, boolean clean) {
+        Objects.requireNonNull(warden, "warden");
+        requireState(State.AWAITING_INSPECTION);
+
+        Optional<DepositRefund> refundDue = Optional.empty();
+
+        if (clean) {
+            if (borrower != null) {
+                refundDue = Optional.of(new DepositRefund(
+                        borrower, depositForCurrentLoanCents));
+                borrower = null;
+                depositForCurrentLoanCents = 0;
+            }
+            state = isServiceDue() ? State.IN_SERVICE : State.AVAILABLE;
+        } else {
+            state = State.IN_SERVICE;
+        }
+
+        return new InspectionResult(clean, refundDue, state);
+    }
+
+    public synchronized void service() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public int serviceIntervalInLoans() {
+        return serviceIntervalInLoans;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized boolean serviceDue() {
+        return isServiceDue();
+    }
+
+    public synchronized List<Member> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    private boolean isServiceDue() {
+        return loansSinceService >= serviceIntervalInLoans;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected " + expected + " but was " + state);
+        }
+    }
+
+    private static String requireId(String id) {
+        Objects.requireNonNull(id, "id");
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("Id cannot be blank");
+        }
+        return id;
+    }
+}

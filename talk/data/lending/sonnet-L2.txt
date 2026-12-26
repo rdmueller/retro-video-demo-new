@@ -1,0 +1,94 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+
+public class Item {
+
+    public sealed interface State {}
+    public record Available() implements State {}
+    public record Lent(String memberId) implements State {}
+    /** Waiting for or undergoing service. Cannot be lent. */
+    public record InService() implements State {}
+
+    private final String id;
+    private final String name;
+    private State state = new Available();
+
+    /** Members waiting, first come first served. Independent of state: a lent item can be held. */
+    private final LinkedHashSet<String> holds = new LinkedHashSet<>();
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+    }
+
+    public void handOut(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (!(state instanceof Available)) {
+            throw illegal("hand out");
+        }
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+        holds.remove(memberId);
+        state = new Lent(memberId);
+    }
+
+    public void takeBack(boolean needsService) {
+        if (!(state instanceof Lent)) {
+            throw illegal("take back");
+        }
+        state = needsService ? new InService() : new Available();
+    }
+
+    public void sendToService() {
+        if (!(state instanceof Available)) {
+            throw illegal("send to service");
+        }
+        state = new InService();
+    }
+
+    public void returnFromService() {
+        if (!(state instanceof InService)) {
+            throw illegal("return from service");
+        }
+        state = new Available();
+    }
+
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (state instanceof Lent(var borrower) && borrower.equals(memberId)) {
+            throw new IllegalStateException("Member " + memberId + " already has item " + id);
+        }
+        if (!holds.add(memberId)) {
+            throw new IllegalStateException("Member " + memberId + " already holds item " + id);
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException("Member " + memberId + " has no hold on item " + id);
+        }
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> nextHolder() {
+        return holds.stream().findFirst();
+    }
+
+    private IllegalStateException illegal(String action) {
+        return new IllegalStateException(
+                "Cannot " + action + " item " + id + " in state " + state.getClass().getSimpleName());
+    }
+}

@@ -1,0 +1,160 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public class Item {
+
+    public enum Kind { HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE }
+
+    public enum State { AVAILABLE, ON_HOLD, OUT, IN_SERVICE }
+
+    public record Member(String name) {
+        public Member {
+            Objects.requireNonNull(name, "name");
+        }
+    }
+
+    private final Kind kind;
+    private final Deque<Member> holdQueue = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private Member heldFor;      // member the item is reserved for (state ON_HOLD)
+    private Member checkedOutTo; // member currently borrowing the item (state OUT)
+    private boolean serviceNeeded;
+
+    public Item(Kind kind) {
+        this.kind = Objects.requireNonNull(kind, "kind");
+    }
+
+    // ----- queries -----
+
+    public Kind kind() { return kind; }
+
+    public State state() { return state; }
+
+    public boolean isAvailable() { return state == State.AVAILABLE; }
+
+    public boolean isOnHold() { return state == State.ON_HOLD; }
+
+    public boolean isOut() { return state == State.OUT; }
+
+    public boolean isInService() { return state == State.IN_SERVICE; }
+
+    public boolean needsService() { return serviceNeeded; }
+
+    public Optional<Member> heldFor() { return Optional.ofNullable(heldFor); }
+
+    public Optional<Member> checkedOutTo() { return Optional.ofNullable(checkedOutTo); }
+
+    /** Members waiting in the hold queue (excludes the member it is reserved for). */
+    public List<Member> holds() { return List.copyOf(holdQueue); }
+
+    // ----- holds -----
+
+    /** Places a hold. An available item is immediately reserved for the first holder. */
+    public void placeHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (member.equals(heldFor) || member.equals(checkedOutTo) || holdQueue.contains(member)) {
+            return;
+        }
+        holdQueue.addLast(member);
+        reserveIfAvailable();
+    }
+
+    /** Cancels a member's hold. */
+    public void cancelHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        holdQueue.remove(member);
+        if (member.equals(heldFor)) {
+            heldFor = null;
+            reserveIfAvailable();
+        }
+    }
+
+    private void reserveIfAvailable() {
+        if (state == State.AVAILABLE || (state == State.ON_HOLD && heldFor == null)) {
+            heldFor = holdQueue.pollFirst();
+            state = heldFor == null ? State.AVAILABLE : State.ON_HOLD;
+        }
+    }
+
+    // ----- handing out / taking back -----
+
+    /** Hands the item out. A held item can only go to the member it is reserved for. */
+    public void handOut(Member member) {
+        Objects.requireNonNull(member, "member");
+        switch (state) {
+            case AVAILABLE -> {
+                if (!holdQueue.isEmpty()) {
+                    Member first = holdQueue.peekFirst();
+                    if (!first.equals(member)) {
+                        throw new IllegalStateException(kind + " is reserved for " + first);
+                    }
+                    holdQueue.pollFirst();
+                }
+                state = State.OUT;
+                checkedOutTo = member;
+            }
+            case ON_HOLD -> {
+                if (!member.equals(heldFor)) {
+                    throw new IllegalStateException(kind + " is held for " + heldFor + ", not " + member);
+                }
+                state = State.OUT;
+                checkedOutTo = member;
+                heldFor = null;
+            }
+            case OUT, IN_SERVICE -> throw new IllegalStateException("cannot hand out " + kind + " while " + state);
+        }
+    }
+
+    /** Takes the item back. If holds are waiting, it becomes reserved for the next one; if it needs service, it goes to the workshop. */
+    public void takeBack() {
+        if (state != State.OUT) {
+            throw new IllegalStateException("cannot take back " + kind + " while " + state);
+        }
+        checkedOutTo = null;
+        if (serviceNeeded) {
+            state = State.IN_SERVICE;
+        } else {
+            heldFor = holdQueue.pollFirst();
+            state = heldFor == null ? State.AVAILABLE : State.ON_HOLD;
+        }
+    }
+
+    // ----- service -----
+
+    /** Flags the item as needing service (e.g. reported damaged or worn). */
+    public void flagServiceNeeded() {
+        serviceNeeded = true;
+    }
+
+    /** Sends an available item to the workshop. */
+    public void sendToService() {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("cannot send " + kind + " to service while " + state);
+        }
+        serviceNeeded = true;
+        state = State.IN_SERVICE;
+    }
+
+    /** Finishes service; the item returns to circulation, or to the next hold if one is waiting. */
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("cannot complete service on " + kind + " while " + state);
+        }
+        serviceNeeded = false;
+        heldFor = holdQueue.pollFirst();
+        state = heldFor == null ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    @Override
+    public String toString() {
+        return kind + " [" + state
+                + (heldFor != null ? ", held for " + heldFor.name() : "")
+                + (checkedOutTo != null ? ", out to " + checkedOutTo.name() : "")
+                + (serviceNeeded ? ", needs service" : "")
+                + (holdQueue.isEmpty() ? "" : ", " + holdQueue.size() + " waiting") + "]";
+    }
+}

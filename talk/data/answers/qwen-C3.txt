@@ -1,0 +1,263 @@
+## Decisions (made explicit, because the spec leaves them open)
+
+* **Yellow is inclusive at exactly 5:00 left; red is inclusive at exactly 0:00 left.** So: `remaining > 5min` → GREEN, `0 < remaining <= 5min` → YELLOW, `remaining <= 0` → RED.
+* **Remaining time is clamped at zero.** "Red when the time is up" says nothing about showing overtime, so the clock never reports a negative duration. (If overtime is wanted later, that's a new requirement, not a guess.)
+* **Time is injected** as a `java.time.Clock`. The clock starts running when it is constructed. No `System.currentTimeMillis()`, no `Thread.sleep`, no timers — the domain object is a pure function of "now".
+* **No formatting, no rounding, no display** — `Duration` + an enum out, full precision. Rounding is a display concern and would corrupt the boundary semantics.
+* **No speculative configurability.** 45 min and 5 min are named constants. Tests don't need shorter durations because they control time directly.
+
+## Production code
+
+```java
+package conference.stageclock;
+
+/** What the speaker should see. The rendering is somebody else's job. */
+public enum StageClockState {
+    GREEN, YELLOW, RED
+}
+```
+
+```java
+package conference.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * A countdown for a conference talk.
+ *
+ * <p>The clock starts running when it is created. It is green while more than
+ * {@link #WARNING_THRESHOLD} is left, yellow while at most {@link #WARNING_THRESHOLD}
+ * but more than zero is left, and red once the time is up.
+ *
+ * <p>Remaining time is clamped at zero; overtime is not reported.
+ * Instances are safe to read from multiple threads as long as the supplied
+ * {@link Clock} is.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock ticker;
+    private final Instant startedAt;
+
+    public StageClock(Clock ticker) {
+        this.ticker = Objects.requireNonNull(ticker, "ticker");
+        this.startedAt = ticker.instant();
+    }
+
+    /** Time left for the speaker, never negative, never longer than the talk. */
+    public Duration remaining() {
+        Duration elapsed = Duration.between(startedAt, ticker.instant());
+        Duration left = TALK_LENGTH.minus(elapsed);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    public StageClockState state() {
+        Duration left = remaining();
+        if (!left.isPositive()) {
+            return StageClockState.RED;
+        }
+        return left.compareTo(WARNING_THRESHOLD) <= 0
+                ? StageClockState.YELLOW
+                : StageClockState.GREEN;
+    }
+}
+```
+
+## Test fixture
+
+```java
+package conference.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+/** A clock the test drives by hand. Time only moves when the test says so. */
+final class MutableClock extends Clock {
+
+    private Instant now;
+
+    MutableClock(Instant start) {
+        this.now = start;
+    }
+
+    void advance(Duration amount) {
+        now = now.plus(amount);
+    }
+
+    @Override public Instant instant() { return now; }
+    @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+
+    @Override public Clock withZone(ZoneId zone) {
+        throw new UnsupportedOperationException("not needed by StageClock");
+    }
+}
+```
+
+## Tests
+
+```java
+package conference.stageclock;
+
+import static conference.stageclock.StageClockState.GREEN;
+import static conference.stageclock.StageClockState.RED;
+import static conference.stageclock.StageClockState.YELLOW;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class StageClockTest {
+
+    private static final Instant TALK_START = Instant.parse("2025-09-17T09:00:00Z");
+
+    private MutableClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void startTheTalk() {
+        clock = new MutableClock(TALK_START);
+        stageClock = new StageClock(clock);
+    }
+
+    @Nested
+    @DisplayName("when the talk starts")
+    class AtTheStart {
+
+        @Test
+        void showsTheWholeTalkAsRemaining() {
+            assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+        }
+
+        @Test
+        void isGreen() {
+            assertEquals(GREEN, stageClock.state());
+        }
+    }
+
+    @Nested
+    @DisplayName("colour boundaries")
+    class Boundaries {
+
+        @ParameterizedTest(name = "{0} into the talk -> {1}")
+        @CsvSource({
+            "PT0S,          GREEN",
+            "PT20M,         GREEN",
+            "PT39M59.999S,  GREEN",   // a hair before five minutes are left
+            "PT40M,         YELLOW",  // exactly five minutes left
+            "PT40M0.001S,   YELLOW",
+            "PT44M59.999S,  YELLOW",  // a hair before time is up
+            "PT45M,         RED",     // exactly time up
+            "PT45M0.001S,   RED",
+            "PT1H30M,       RED"      // speaker ran badly over
+        })
+        void turnsYellowWithFiveMinutesLeftAndRedWhenTimeIsUp(
+                Duration elapsed, StageClockState expected) {
+            clock.advance(elapsed);
+
+            assertEquals(expected, stageClock.state());
+        }
+    }
+
+    @Nested
+    @DisplayName("remaining time")
+    class RemainingTime {
+
+        @ParameterizedTest(name = "{0} into the talk -> {1} left")
+        @CsvSource({
+            "PT0S,      PT45M",
+            "PT1M,      PT44M",
+            "PT40M,     PT5M",
+            "PT44M59S,  PT1S",
+            "PT45M,     PT0S",
+            "PT50M,     PT0S"
+        })
+        void countsDownFromTheTalkLength(Duration elapsed, Duration expectedRemaining) {
+            clock.advance(elapsed);
+
+            assertEquals(expectedRemaining, stageClock.remaining());
+        }
+
+        @Test
+        void isNeverNegativeEvenLongAfterTheTalkEnded() {
+            clock.advance(Duration.ofHours(3));
+
+            assertEquals(Duration.ZERO, stageClock.remaining());
+        }
+
+        @Test
+        void keepsSubSecondPrecisionForTheDisplayToRound() {
+            clock.advance(Duration.ofMillis(1));
+
+            assertEquals(Duration.ofMinutes(45).minusMillis(1), stageClock.remaining());
+        }
+
+        @Test
+        void shrinksAsTimePasses() {
+            Duration before = stageClock.remaining();
+
+            clock.advance(Duration.ofMinutes(10));
+
+            assertEquals(before.minus(Duration.ofMinutes(10)), stageClock.remaining());
+        }
+    }
+
+    @Nested
+    @DisplayName("reading the clock")
+    class Reading {
+
+        @Test
+        void doesNotChangeWhatTheNextReadSees() {
+            clock.advance(Duration.ofMinutes(40));
+
+            stageClock.remaining();
+            stageClock.state();
+
+            assertEquals(Duration.ofMinutes(5), stageClock.remaining());
+            assertEquals(YELLOW, stageClock.state());
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"1970-01-01T00:00:00Z", "2038-01-19T03:14:07Z"})
+        void dependsOnlyOnElapsedTimeNotOnTheWallClock(String startInstant) {
+            MutableClock otherClock = new MutableClock(Instant.parse(startInstant));
+            StageClock other = new StageClock(otherClock);
+
+            otherClock.advance(Duration.ofMinutes(41));
+
+            assertEquals(Duration.ofMinutes(4), other.remaining());
+            assertEquals(YELLOW, other.state());
+        }
+    }
+
+    @Test
+    void refusesToExistWithoutATimeSource() {
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+}
+```
+
+## Why the tests look like this
+
+* **Behaviour, not implementation:** every assertion goes through `remaining()` / `state()`. No reflection, no getters added for tests, nothing asserts *how* the colour is computed.
+* **Boundaries are the feature.** The interesting cases are 5:00 left and 0:00 left, so each is tested at the exact value and one millisecond either side. A single "at 40 minutes it is yellow" test would pass with an off-by-one `<` vs `<=`.
+* **Deterministic and fast:** time is a collaborator, advanced explicitly. No sleeps, no flakiness, whole suite runs in milliseconds, and the 45-minute talk is tested without waiting 45 minutes.
+* **One reason to fail per test**, with names that read as the specification; `@ParameterizedTest` names include the inputs so a failure report tells you which boundary broke.
+* **Real production constants** (45 min, 5 min) are exercised — the tests would catch someone changing the talk length or the warning threshold.
+* **Mockito is deliberately unused.** There is no collaborator with behaviour worth verifying; `Clock` is a value producer, and a hand-written `MutableClock` expresses "advance 40 minutes" far more clearly than stubbing `instant()` with consecutive returns. Reaching for a mock here would add ceremony and couple the tests to call counts.
+* **Not tested, on purpose:** anything about rendering, and a clock that jumps backwards (system time correction). The latter is unspecified; if it matters, it needs a decision first — clamp, ignore, or fail — and then a test.

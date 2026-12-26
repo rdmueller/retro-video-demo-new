@@ -1,0 +1,150 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AWAITING_INSPECTION, AVAILABLE, ON_LOAN, SERVICE_REQUIRED, IN_SERVICE
+    }
+
+    public enum InspectionResult {
+        CLEAN, UNSAFE
+    }
+
+    // Use the library's approved policy for this category.
+    public record ServicePolicy(Category category, int maxLoansBetweenServices) {
+        public ServicePolicy {
+            Objects.requireNonNull(category, "category");
+            if (maxLoansBetweenServices <= 0) {
+                throw new IllegalArgumentException("Service interval must be positive");
+            }
+        }
+    }
+
+    // The application creates this capability and gives it only to its warden.
+    public static final class WardenPermit {}
+
+    public record Loan(UUID id, UUID memberId, long depositInMinorUnits) {}
+
+    public record Refund(UUID loanId, UUID memberId, long amountInMinorUnits) {}
+
+    private final ServicePolicy policy;
+    private final long requiredDeposit;
+    private final WardenPermit wardenPermit;
+    private final LinkedHashSet<UUID> holds = new LinkedHashSet<>();
+
+    private State state = State.AWAITING_INSPECTION;
+    private int loansSinceService;
+    private Loan unrefundedLoan;
+
+    public Item(ServicePolicy policy, long requiredDeposit, WardenPermit wardenPermit) {
+        this.policy = Objects.requireNonNull(policy, "policy");
+        this.wardenPermit = Objects.requireNonNull(wardenPermit, "wardenPermit");
+        if (requiredDeposit < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+        this.requiredDeposit = requiredDeposit;
+    }
+
+    public Category category() {
+        return policy.category();
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean scheduledServiceDue() {
+        return loansSinceService >= policy.maxLoansBetweenServices();
+    }
+
+    // A duplicate hold leaves the member in their original position.
+    public synchronized boolean placeHold(UUID memberId) {
+        return holds.add(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        return holds.remove(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized Optional<UUID> nextHold() {
+        return holds.isEmpty() ? Optional.empty() : Optional.of(holds.getFirst());
+    }
+
+    // The counter confirms receipt of the deposit; Item does not move money.
+    public synchronized Loan handOut(UUID memberId, long depositReceived) {
+        Objects.requireNonNull(memberId, "memberId");
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("The first hold has priority");
+        }
+        if (depositReceived != requiredDeposit) {
+            throw new IllegalArgumentException("Incorrect deposit amount");
+        }
+
+        Loan loan = new Loan(UUID.randomUUID(), memberId, depositReceived);
+        holds.remove(memberId);
+        unrefundedLoan = loan;
+        loansSinceService++;
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    public synchronized void takeBack(UUID loanId) {
+        requireState(State.ON_LOAN);
+        if (!unrefundedLoan.id().equals(loanId)) {
+            throw new IllegalArgumentException("Return does not match the current loan");
+        }
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // A clean inspection releases the full deposit even if scheduled service is due.
+    // An unsafe inspection keeps the deposit pending until a clean inspection.
+    // The counter pays the refund using the loan ID as its deduplication key.
+    public synchronized Optional<Refund> inspect(WardenPermit permit,
+                                                  InspectionResult result) {
+        if (permit != wardenPermit) {
+            throw new SecurityException("Only the warden may record an inspection");
+        }
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result, "result");
+
+        if (result == InspectionResult.UNSAFE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        Optional<Refund> refund = unrefundedLoan == null
+                ? Optional.empty()
+                : Optional.of(new Refund(unrefundedLoan.id(),
+                        unrefundedLoan.memberId(), unrefundedLoan.depositInMinorUnits()));
+
+        unrefundedLoan = null;
+        state = scheduledServiceDue() ? State.SERVICE_REQUIRED : State.AVAILABLE;
+        return refund;
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    // Call only after all required service has been performed.
+    public synchronized void finishService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", but was " + state);
+        }
+    }
+}

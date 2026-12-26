@@ -1,0 +1,245 @@
+Design decisions (short version)
+
+- Time is an injected dependency, not a hidden call to the wall clock. Java 17+ has `java.time.InstantSource`, which is exactly "give me an Instant" — narrower than `Clock` (no zone/withZone baggage), and `Clock` implements it, so real wiring is `InstantSource.system()` or any `Clock`. This makes every test deterministic: no sleeps, no flakiness, a 45-minute talk tested in microseconds.
+- The clock is pull-based: `remaining()` and `signal()`. No threads, no timers, no display, no listeners — nothing in the spec asks for push, and a polling API is trivially testable.
+- The talk starts when the object is constructed (that's when the operator hits "go").
+- Thresholds are inclusive: exactly 5:00 left is yellow, exactly 0:00 left is red.
+- Remaining time is clamped at zero. A speaker who runs over sees 0:00 / red, not negative time. Overtime accounting is not in the spec; if it's wanted later, add `overtime()` rather than changing `remaining()`.
+- `remaining()` returns an exact `Duration`. Rounding/formatting belongs to the display.
+
+Production code
+
+File: src/main/java/conference/stage/StageClock.java
+
+    package conference.stage;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    /**
+     * Counts down the time left in a talk and reports the signal the speaker should see:
+     * GREEN while more than five minutes are left, YELLOW during the last five minutes,
+     * RED once the time is up.
+     *
+     * <p>The clock starts when it is constructed. It is pull-based and holds no threads;
+     * the display decides how often to refresh. Instances are immutable and safe to read
+     * from several threads, provided the {@link InstantSource} is thread-safe.
+     */
+    public final class StageClock {
+
+        public enum Signal { GREEN, YELLOW, RED }
+
+        public static final Duration STANDARD_TALK_LENGTH = Duration.ofMinutes(45);
+        public static final Duration WARNING_LEAD_TIME = Duration.ofMinutes(5);
+
+        private final InstantSource timeSource;
+        private final Instant talkEndsAt;
+
+        /**
+         * Starts a talk of {@code talkLength} right now.
+         *
+         * @throws NullPointerException     if either argument is null
+         * @throws IllegalArgumentException if {@code talkLength} is zero or negative
+         */
+        public StageClock(Duration talkLength, InstantSource timeSource) {
+            Objects.requireNonNull(talkLength, "talkLength");
+            Objects.requireNonNull(timeSource, "timeSource");
+            if (talkLength.isZero() || talkLength.isNegative()) {
+                throw new IllegalArgumentException("talkLength must be positive, but was " + talkLength);
+            }
+            this.timeSource = timeSource;
+            this.talkEndsAt = timeSource.instant().plus(talkLength);
+        }
+
+        /** Time left in the talk; never negative, ZERO once the time is up. */
+        public Duration remaining() {
+            Duration left = Duration.between(timeSource.instant(), talkEndsAt);
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        /** The colour the speaker should see right now. */
+        public Signal signal() {
+            Duration left = remaining();
+            if (left.isZero()) {
+                return Signal.RED;
+            }
+            return left.compareTo(WARNING_LEAD_TIME) <= 0 ? Signal.YELLOW : Signal.GREEN;
+        }
+    }
+
+Test double (a fake, not a mock)
+
+File: src/test/java/conference/stage/MutableInstantSource.java
+
+    package conference.stage;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    /** A hand-cranked time source: tests move time explicitly instead of waiting for it. */
+    final class MutableInstantSource implements InstantSource {
+
+        private Instant now;
+
+        MutableInstantSource(Instant start) {
+            this.now = Objects.requireNonNull(start, "start");
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        void advance(Duration amount) {
+            if (amount.isNegative()) {
+                throw new IllegalArgumentException("time only moves forward in these tests: " + amount);
+            }
+            now = now.plus(amount);
+        }
+    }
+
+Tests
+
+File: src/test/java/conference/stage/StageClockTest.java
+
+    package conference.stage;
+
+    import static conference.stage.StageClock.Signal.GREEN;
+    import static conference.stage.StageClock.Signal.RED;
+    import static conference.stage.StageClock.Signal.YELLOW;
+    import static org.junit.jupiter.api.Assertions.assertAll;
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.DisplayName;
+    import org.junit.jupiter.api.Nested;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import org.junit.jupiter.params.provider.ValueSource;
+
+    @DisplayName("A stage clock for a 45 minute talk")
+    class StageClockTest {
+
+        // Pinned from the specification on purpose: not StageClock.STANDARD_TALK_LENGTH,
+        // so that a wrong constant in production fails these tests instead of hiding in them.
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Instant TALK_START = Instant.parse("2025-06-12T09:00:00Z");
+
+        private MutableInstantSource timeSource;
+        private StageClock stageClock;
+
+        @BeforeEach
+        void startTalk() {
+            timeSource = new MutableInstantSource(TALK_START);
+            stageClock = new StageClock(TALK_LENGTH, timeSource);
+        }
+
+        @Test
+        void showsTheFullTalkLengthAndGreenAtTheStart() {
+            assertAll(
+                    () -> assertEquals(Duration.ofMinutes(45), stageClock.remaining()),
+                    () -> assertEquals(GREEN, stageClock.signal()));
+        }
+
+        @ParameterizedTest(name = "{0} into the talk: {1} left, {2}")
+        @CsvSource({
+            "PT0S,                PT45M,             GREEN",
+            "PT1M,                PT44M,             GREEN",
+            "PT39M59.999999999S,  PT5M0.000000001S,  GREEN",
+            "PT40M,               PT5M,              YELLOW",
+            "PT42M30S,            PT2M30S,           YELLOW",
+            "PT44M59.999999999S,  PT0.000000001S,    YELLOW",
+            "PT45M,               PT0S,              RED",
+            "PT45M0.000000001S,   PT0S,              RED",
+            "PT1H30M,             PT0S,              RED"
+        })
+        void reportsRemainingTimeAndSignalThroughoutTheTalk(
+                Duration elapsed, Duration expectedRemaining, StageClock.Signal expectedSignal) {
+            timeSource.advance(elapsed);
+
+            assertAll(
+                    () -> assertEquals(expectedRemaining, stageClock.remaining()),
+                    () -> assertEquals(expectedSignal, stageClock.signal()));
+        }
+
+        @Test
+        void countsDownOnEveryQueryRatherThanCachingTheStartValue() {
+            timeSource.advance(Duration.ofMinutes(20));
+            assertEquals(Duration.ofMinutes(25), stageClock.remaining());
+
+            timeSource.advance(Duration.ofMinutes(21));
+            assertAll(
+                    () -> assertEquals(Duration.ofMinutes(4), stageClock.remaining()),
+                    () -> assertEquals(YELLOW, stageClock.signal()));
+        }
+
+        @Test
+        void keepsShowingZeroAndRedWhileTheSpeakerRunsOver() {
+            timeSource.advance(Duration.ofMinutes(50));
+            timeSource.advance(Duration.ofMinutes(10));
+
+            assertAll(
+                    () -> assertEquals(Duration.ZERO, stageClock.remaining()),
+                    () -> assertEquals(RED, stageClock.signal()));
+        }
+
+        @Test
+        void startsYellowWhenTheTalkIsShorterThanTheWarningLeadTime() {
+            StageClock lightningTalk = new StageClock(Duration.ofMinutes(3), timeSource);
+
+            assertEquals(YELLOW, lightningTalk.signal());
+        }
+
+        @Test
+        void standardTalkLengthIsFortyFiveMinutes() {
+            assertEquals(Duration.ofMinutes(45), StageClock.STANDARD_TALK_LENGTH);
+        }
+
+        @Nested
+        @DisplayName("rejects impossible configuration")
+        class InvalidConfiguration {
+
+            @ParameterizedTest
+            @ValueSource(strings = {"PT0S", "PT-1S"})
+            void rejectsTalkLengthsThatAreNotPositive(String talkLength) {
+                assertThrows(IllegalArgumentException.class,
+                        () -> new StageClock(Duration.parse(talkLength), timeSource));
+            }
+
+            @Test
+            void rejectsAMissingTalkLength() {
+                assertThrows(NullPointerException.class, () -> new StageClock(null, timeSource));
+            }
+
+            @Test
+            void rejectsAMissingTimeSource() {
+                assertThrows(NullPointerException.class, () -> new StageClock(TALK_LENGTH, null));
+            }
+        }
+    }
+
+Why these tests
+
+- The boundary table is the heart of the feature: one nanosecond either side of 5:00 and of 0:00. Off-by-one and inclusive/exclusive mistakes are the only real bugs this class can have, and each row names itself in the test report.
+- Expected values are literals from the spec (45, 5, 0), never computed from production constants or from the same formula the implementation uses — otherwise the test would agree with any bug.
+- No `Thread.sleep`, no real clock, no timing tolerance. Time is data, moved by the test.
+- Each test states one behaviour; `assertAll` groups assertions that describe the same behaviour (remaining + colour at one instant) so a failure reports both.
+- Guard-clause tests document the contract of the constructor; the short-talk test documents a deliberate consequence of a configurable length instead of leaving it undefined.
+
+On Mockito
+
+Mockito is available but deliberately unused here. The only collaborator is a time source whose entire contract is "return the Instant I was told to return" — a five-line fake expresses that more clearly than stubbing, and it can be advanced repeatedly without sequential `thenReturn` chains that silently couple tests to how many times the implementation reads the clock. Mocking `InstantSource` with `when(...).thenReturn(t1, t2, t3)` would make a harmless extra `instant()` call break a test; that's testing implementation detail.
+
+Mockito earns its place when a collaborator is verified rather than stubbed — e.g. if the display later subscribes to colour changes, `verify(display).show(RED)` and `verifyNoMoreInteractions` would be the right tool, and the clock would grow a listener seam. Nothing in the current feature needs that.
+
+Deployment note
+
+`InstantSource.system()` is wall-clock time, so an NTP correction mid-talk can move the countdown. Because the dependency is an interface, the production wiring can supply a monotonic source (anchored once to `Instant.now()` and then advanced with `System.nanoTime()`) without touching `StageClock` or its tests. Example wiring: `new StageClock(StageClock.STANDARD_TALK_LENGTH, InstantSource.system())`.

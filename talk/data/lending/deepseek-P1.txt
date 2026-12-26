@@ -1,0 +1,140 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public final class Item {
+    public enum State { AVAILABLE, ON_HOLD, ON_LOAN, IN_SERVICE, RETIRED }
+    public enum Condition { SAFE, NEEDS_SERVICE, UNSAFE }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private Condition condition = Condition.SAFE;
+    private String loanedTo;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized Condition getCondition() {
+        return condition;
+    }
+
+    public synchronized boolean isAvailable() {
+        return state == State.AVAILABLE;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        requireMember(memberId);
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item is retired");
+        }
+        if (state == State.ON_LOAN && memberId.equals(loanedTo)) {
+            throw new IllegalStateException("Member already has the item");
+        }
+        if (!holds.contains(memberId)) {
+            holds.addLast(memberId);
+        }
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+    }
+
+    public synchronized void handOut(String memberId) {
+        requireMember(memberId);
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item is retired");
+        }
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Item is in service");
+        }
+        if (condition != Condition.SAFE) {
+            throw new IllegalStateException("Item is not safe to lend");
+        }
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item is already on loan");
+        }
+        if (!holds.isEmpty()) {
+            if (!holds.peekFirst().equals(memberId)) {
+                throw new IllegalStateException("Item is held for another member");
+            }
+            holds.removeFirst();
+        }
+        state = State.ON_LOAN;
+        loanedTo = memberId;
+    }
+
+    public synchronized void takeBack(String memberId) {
+        takeBack(memberId, false);
+    }
+
+    public synchronized void takeBack(String memberId, boolean needsService) {
+        requireMember(memberId);
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+        if (!memberId.equals(loanedTo)) {
+            throw new IllegalStateException("Item was not lent to this member");
+        }
+        loanedTo = null;
+        if (needsService) {
+            condition = Condition.NEEDS_SERVICE;
+            state = State.IN_SERVICE;
+        } else {
+            state = holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+        }
+    }
+
+    public synchronized void beginService() {
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item is retired");
+        }
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item is on loan");
+        }
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Item is already in service");
+        }
+        condition = Condition.NEEDS_SERVICE;
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+        condition = Condition.SAFE;
+        state = holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    public synchronized void quarantine() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item is on loan");
+        }
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item is retired");
+        }
+        condition = Condition.UNSAFE;
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void retire() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item is on loan");
+        }
+        state = State.RETIRED;
+        holds.clear();
+    }
+
+    private static void requireMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("memberId must not be blank");
+        }
+    }
+}

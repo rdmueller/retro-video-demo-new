@@ -1,0 +1,163 @@
+The clock starts when StageClock.start(...) is called. Clients poll snapshot() to obtain both the remaining time and color; no display code is included. Remaining time is clamped to zero after the talk ends.
+
+StageClock.java
+----------------
+package com.example.stage;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    public record Snapshot(Duration timeLeft, Color color) {
+        public Snapshot {
+            Objects.requireNonNull(timeLeft, "timeLeft");
+            Objects.requireNonNull(color, "color");
+            if (timeLeft.isNegative()) {
+                throw new IllegalArgumentException("timeLeft cannot be negative");
+            }
+        }
+    }
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    public StageClock(Clock clock, Instant startedAt) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+    }
+
+    public static StageClock start(Clock clock) {
+        Objects.requireNonNull(clock, "clock");
+        return new StageClock(clock, clock.instant());
+    }
+
+    public Snapshot snapshot() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+
+        // Protect against a wall clock moving backwards.
+        if (elapsed.isNegative()) {
+            elapsed = Duration.ZERO;
+        }
+
+        Duration timeLeft = TALK_DURATION.minus(elapsed);
+        if (timeLeft.isNegative()) {
+            timeLeft = Duration.ZERO;
+        }
+
+        Color color;
+        if (timeLeft.isZero()) {
+            color = Color.RED;
+        } else if (timeLeft.compareTo(YELLOW_THRESHOLD) <= 0) {
+            color = Color.YELLOW;
+        } else {
+            color = Color.GREEN;
+        }
+
+        return new Snapshot(timeLeft, color);
+    }
+}
+
+StageClockTest.java
+-------------------
+package com.example.stage;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        stageClock = new StageClock(clock, START);
+    }
+
+    private StageClock.Snapshot snapshotAfter(Duration elapsed) {
+        when(clock.instant()).thenReturn(START.plus(elapsed));
+        return stageClock.snapshot();
+    }
+
+    @Test
+    void startsGreenWith45MinutesLeft() {
+        StageClock.Snapshot snapshot = snapshotAfter(Duration.ZERO);
+
+        assertEquals(Duration.ofMinutes(45), snapshot.timeLeft());
+        assertEquals(StageClock.Color.GREEN, snapshot.color());
+    }
+
+    @Test
+    void isGreenJustAboveFiveMinutesLeft() {
+        Duration elapsed = Duration.ofMinutes(40).minusNanos(1);
+
+        StageClock.Snapshot snapshot = snapshotAfter(elapsed);
+
+        assertEquals(Duration.ofMinutes(5).plusNanos(1), snapshot.timeLeft());
+        assertEquals(StageClock.Color.GREEN, snapshot.color());
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesLeft() {
+        StageClock.Snapshot snapshot = snapshotAfter(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), snapshot.timeLeft());
+        assertEquals(StageClock.Color.YELLOW, snapshot.color());
+    }
+
+    @Test
+    void remainsYellowJustBeforeTimeIsUp() {
+        StageClock.Snapshot snapshot =
+                snapshotAfter(Duration.ofMinutes(45).minusSeconds(1));
+
+        assertEquals(Duration.ofSeconds(1), snapshot.timeLeft());
+        assertEquals(StageClock.Color.YELLOW, snapshot.color());
+    }
+
+    @Test
+    void turnsRedAtExactlyFortyFiveMinutes() {
+        StageClock.Snapshot snapshot = snapshotAfter(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, snapshot.timeLeft());
+        assertEquals(StageClock.Color.RED, snapshot.color());
+    }
+
+    @Test
+    void remainsRedWithZeroTimeLeftAfterTheTalkEnds() {
+        StageClock.Snapshot snapshot = snapshotAfter(Duration.ofMinutes(50));
+
+        assertEquals(Duration.ZERO, snapshot.timeLeft());
+        assertEquals(StageClock.Color.RED, snapshot.color());
+    }
+
+    @Test
+    void doesNotExceedFullDurationIfClockMovesBackwards() {
+        StageClock.Snapshot snapshot = snapshotAfter(Duration.ofMinutes(-1));
+
+        assertEquals(Duration.ofMinutes(45), snapshot.timeLeft());
+        assertEquals(StageClock.Color.GREEN, snapshot.color());
+    }
+}
+
+Production usage:
+
+    StageClock stageClock = StageClock.start(Clock.systemUTC());
+    StageClock.Snapshot snapshot = stageClock.snapshot();

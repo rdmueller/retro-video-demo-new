@@ -1,0 +1,176 @@
+The implementation uses a monotonic time source (`System.nanoTime()`) to measure elapsed time. This avoids problems caused by changes to the system clock and allows the tests to control time without waiting.
+
+Assumptions:
+- The clock starts when it is created.
+- With more than five minutes remaining, it is green.
+- With exactly five minutes or less remaining, it is yellow.
+- With no time remaining, it is red.
+- Remaining time never becomes negative.
+- The display can request the current state whenever it needs to refresh.
+
+Production code
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.util.function.LongSupplier;
+
+    public final class StageClock {
+
+        private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+        private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+        public enum Colour {
+            GREEN, YELLOW, RED
+        }
+
+        public record Reading(Duration remaining, Colour colour) {}
+
+        private final LongSupplier ticker;
+        private final long startTime;
+
+        public StageClock() {
+            this(System::nanoTime);
+        }
+
+        StageClock(LongSupplier ticker) {
+            this.ticker = ticker;
+            this.startTime = ticker.getAsLong();
+        }
+
+        public Reading read() {
+            Duration elapsed = Duration.ofNanos(ticker.getAsLong() - startTime);
+            Duration remaining = TALK_DURATION.minus(elapsed);
+
+            if (remaining.isNegative() || remaining.isZero()) {
+                return new Reading(Duration.ZERO, Colour.RED);
+            }
+
+            if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+                return new Reading(remaining, Colour.YELLOW);
+            }
+
+            return new Reading(remaining, Colour.GREEN);
+        }
+    }
+
+Tests
+
+StageClockTest.java
+
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+
+    import java.time.Duration;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    class StageClockTest {
+
+        private long currentTime;
+        private StageClock clock;
+
+        @BeforeEach
+        void setUp() {
+            currentTime = Duration.ofHours(12).toNanos();
+            clock = new StageClock(() -> currentTime);
+        }
+
+        @Test
+        void startsGreenWithFortyFiveMinutesRemaining() {
+            assertReading(Duration.ofMinutes(45), StageClock.Colour.GREEN);
+        }
+
+        @Test
+        void countsDownAsTimePasses() {
+            advanceTimeBy(Duration.ofMinutes(10));
+
+            assertReading(Duration.ofMinutes(35), StageClock.Colour.GREEN);
+
+            advanceTimeBy(Duration.ofMinutes(5));
+
+            assertReading(Duration.ofMinutes(30), StageClock.Colour.GREEN);
+        }
+
+        @Test
+        void remainsGreenWithJustOverFiveMinutesRemaining() {
+            advanceTimeBy(Duration.ofMinutes(40).minusNanos(1));
+
+            assertReading(
+                    Duration.ofMinutes(5).plusNanos(1),
+                    StageClock.Colour.GREEN
+            );
+        }
+
+        @Test
+        void turnsYellowWithExactlyFiveMinutesRemaining() {
+            advanceTimeBy(Duration.ofMinutes(40));
+
+            assertReading(Duration.ofMinutes(5), StageClock.Colour.YELLOW);
+        }
+
+        @Test
+        void remainsYellowWithLessThanFiveMinutesRemaining() {
+            advanceTimeBy(Duration.ofMinutes(42));
+
+            assertReading(Duration.ofMinutes(3), StageClock.Colour.YELLOW);
+        }
+
+        @Test
+        void remainsYellowUntilTimeRunsOut() {
+            advanceTimeBy(Duration.ofMinutes(45).minusNanos(1));
+
+            assertReading(Duration.ofNanos(1), StageClock.Colour.YELLOW);
+        }
+
+        @Test
+        void turnsRedWhenTimeRunsOut() {
+            advanceTimeBy(Duration.ofMinutes(45));
+
+            assertReading(Duration.ZERO, StageClock.Colour.RED);
+        }
+
+        @Test
+        void remainsRedWithZeroTimeRemainingAfterTheTalkEnds() {
+            advanceTimeBy(Duration.ofMinutes(46));
+
+            assertReading(Duration.ZERO, StageClock.Colour.RED);
+        }
+
+        @Test
+        void readingTheClockDoesNotChangeItsState() {
+            advanceTimeBy(Duration.ofMinutes(20));
+
+            StageClock.Reading firstReading = clock.read();
+            StageClock.Reading secondReading = clock.read();
+
+            assertEquals(firstReading, secondReading);
+        }
+
+        private void advanceTimeBy(Duration duration) {
+            currentTime += duration.toNanos();
+        }
+
+        private void assertReading(Duration remaining, StageClock.Colour colour) {
+            assertEquals(new StageClock.Reading(remaining, colour), clock.read());
+        }
+    }
+
+Design decisions
+
+- Monotonic time: System.nanoTime() is designed for measuring elapsed time. Unlike wall-clock time, it is unaffected by clock corrections or daylight saving changes.
+- Dependency injection: The package-private constructor allows tests to supply a controllable time source without complicating the public API.
+- Immutable reading: A Java record represents the remaining time and colour together. Both values are calculated from the same instant, preventing inconsistent readings at colour transitions.
+- Duration rather than primitive time values: Makes units explicit and avoids scattered conversion logic.
+- No background threads: The clock calculates its state on demand. Scheduling display refreshes is a separate responsibility.
+- No unnecessary abstractions: The requirements do not call for configurable durations, pause/resume functionality, listeners or display integration.
+
+Testing decisions
+
+- Deterministic: Tests do not depend on real time, thread scheduling or execution speed.
+- Fast: No Thread.sleep() or waiting for actual deadlines.
+- Boundary-value testing: Both colour transitions are tested immediately before and exactly at their thresholds.
+- Independent: Every test starts with a fresh clock and time source.
+- Behaviour-focused: Tests verify observable results rather than private methods or implementation details.
+- Non-zero starting time: Ensures the implementation measures elapsed time relative to when the clock was created rather than assuming the time source begins at zero.
+- No Mockito: Although available, Mockito is unnecessary here. A controllable lambda provides a simpler and more expressive test double without mocking interactions that are not part of the requirements.

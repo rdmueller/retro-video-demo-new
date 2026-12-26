@@ -1,0 +1,269 @@
+```java
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One physical thing on the shelf.
+ *
+ * Invariants (the whole point is that nobody gets hurt):
+ *  1. AVAILABLE is reachable through exactly one door: a warden's CLEAN inspection.
+ *     takeBack() never completes a loan; it opens an inspection.
+ *  2. Service is owed by use, counted in loans since the last service, never by the calendar.
+ *     There is no clock, no date and no expiry anywhere in this file.
+ *  3. A deposit is escrow, not a price. It leaves this class in full or not at all;
+ *     no code path here reduces it.
+ *  4. A hold is a position in a queue. It promises no date and it never lapses on its own.
+ *
+ * All mutators are synchronized: one item, one counter, one transition at a time.
+ */
+public final class Item {
+
+    public enum Category {
+        HAMMER_DRILL(10, true),
+        PROJECTOR(50, false),
+        CHAINSAW(5, true),
+        SEWING_MACHINE(20, true);
+
+        private final int loansPerService;
+        private final boolean briefingRequired;
+
+        Category(int loansPerService, boolean briefingRequired) {
+            this.loansPerService = loansPerService;
+            this.briefingRequired = briefingRequired;
+        }
+
+        public int loansPerService() { return loansPerService; }
+        public boolean briefingRequired() { return briefingRequired; }
+    }
+
+    /** RETIRED is terminal: a withdrawn item never comes back. */
+    public enum State { AVAILABLE, ON_LOAN, AWAITING_INSPECTION, IN_SERVICE, RETIRED }
+
+    public enum Verdict { CLEAN, NEEDS_SERVICE, WITHDRAW }
+
+    /** The type is the authority: no warden, no inspection, no availability. */
+    public record Warden(String id) {
+        public Warden {
+            Objects.requireNonNull(id, "warden id");
+            if (id.isBlank()) throw new IllegalArgumentException("blank warden id");
+        }
+    }
+
+    public record Borrower(String id, Set<Category> briefedFor) {
+        public Borrower {
+            Objects.requireNonNull(id, "member id");
+            if (id.isBlank()) throw new IllegalArgumentException("blank member id");
+            briefedFor = (briefedFor == null || briefedFor.isEmpty())
+                    ? Set.of()
+                    : Collections.unmodifiableSet(EnumSet.copyOf(briefedFor));
+        }
+    }
+
+    public record Loan(String itemId, String borrowerId, int loanNumber, long depositCents) { }
+
+    public record Inspection(String itemId, Warden warden, Verdict verdict,
+                             State resultingState, long depositReleasedCents) { }
+
+    private final String id;
+    private final Category category;
+    private final long depositCents;
+
+    private State state = State.AWAITING_INSPECTION; // a new item earns the shelf, it does not start on it
+    private int loansSinceService;
+    private int totalLoans;
+    private String currentBorrower;
+    private long depositHeldCents;
+    private boolean hazardReported;
+    private String lastNote = "intake: not yet inspected";
+
+    private final LinkedHashSet<String> holds = new LinkedHashSet<>(); // insertion order = queue order
+
+    public Item(String id, Category category, long depositCents) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(category, "category");
+        if (id.isBlank()) throw new IllegalArgumentException("blank item id");
+        if (depositCents < 0) throw new IllegalArgumentException("negative deposit");
+        this.id = id;
+        this.category = category;
+        this.depositCents = depositCents;
+    }
+
+    // ---------------------------------------------------------------- handing out
+
+    public synchronized Loan handOut(Borrower borrower) {
+        Objects.requireNonNull(borrower, "borrower");
+        require(state == State.AVAILABLE, "not on the shelf: " + state);
+        require(!hazardReported, "hazard reported; only a warden's clean inspection clears it");
+        require(!serviceDue(), "service owed after " + loansSinceService + " loans");
+
+        String head = holds.isEmpty() ? null : holds.iterator().next();
+        require(head == null || head.equals(borrower.id()),
+                "held for the member at the front of the queue");
+        require(!category.briefingRequired() || borrower.briefedFor().contains(category),
+                "safety briefing required for " + category);
+
+        holds.remove(borrower.id());
+        loansSinceService++;              // use, not time
+        totalLoans++;
+        currentBorrower = borrower.id();
+        depositHeldCents = depositCents;  // escrow taken at the counter
+        state = State.ON_LOAN;
+        return new Loan(id, borrower.id(), totalLoans, depositCents);
+    }
+
+    // ---------------------------------------------------------------- taking back
+
+    /** A return is not a completion. It buys an inspection, nothing more. */
+    public synchronized void takeBack() {
+        require(state == State.ON_LOAN, "not out on loan: " + state);
+        currentBorrower = null;
+        state = State.AWAITING_INSPECTION;
+        // deposit stays held; the shelf stays closed until the warden speaks
+    }
+
+    // ---------------------------------------------------------------- inspection
+
+    public synchronized Inspection inspect(Warden warden, Verdict verdict, String note) {
+        Objects.requireNonNull(warden, "warden");
+        Objects.requireNonNull(verdict, "verdict");
+        require(state == State.AWAITING_INSPECTION, "nothing to inspect: " + state);
+        lastNote = note;
+
+        long released = 0;
+        switch (verdict) {
+            case CLEAN -> {
+                hazardReported = false;
+                released = releaseInFull();          // deposit back, whole
+                state = serviceDue() ? State.IN_SERVICE : State.AVAILABLE;
+            }
+            case NEEDS_SERVICE -> state = State.IN_SERVICE;   // deposit still escrow, never a fee
+            case WITHDRAW -> {
+                state = State.RETIRED;
+                holds.clear();                       // a queue that can never be served is not a queue
+            }
+        }
+        return new Inspection(id, warden, verdict, state, released);
+    }
+
+    // ---------------------------------------------------------------- service
+
+    public synchronized void startService(Warden warden, String reason) {
+        Objects.requireNonNull(warden, "warden");
+        require(state == State.AVAILABLE || state == State.AWAITING_INSPECTION || state == State.IN_SERVICE,
+                "cannot pull an item that is out or withdrawn: " + state);
+        lastNote = reason;
+        state = State.IN_SERVICE;
+    }
+
+    /** Repairs do not put it back on the shelf; they earn it an inspection. */
+    public synchronized void completeService(Warden warden, String workDone) {
+        Objects.requireNonNull(warden, "warden");
+        require(state == State.IN_SERVICE, "not in service: " + state);
+        loansSinceService = 0;   // the use counter resets here and nowhere else
+        lastNote = workDone;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized void retire(Warden warden, String reason) {
+        Objects.requireNonNull(warden, "warden");
+        require(state != State.ON_LOAN, "it is in someone's hands; get it back first");
+        require(state != State.RETIRED, "already withdrawn");
+        lastNote = reason;
+        state = State.RETIRED;
+        holds.clear();
+    }
+
+    /** Anyone may pull an item out of circulation. Putting it back takes a warden. */
+    public synchronized void reportHazard(String reporterId, String description) {
+        Objects.requireNonNull(reporterId, "reporter");
+        require(state != State.RETIRED, "already withdrawn");
+        hazardReported = true;
+        lastNote = "hazard: " + description;
+        if (state != State.ON_LOAN) state = State.IN_SERVICE;
+        // if it is out, the flag rides home with it and bars the next hand-out
+    }
+
+    // ---------------------------------------------------------------- deposit
+
+    /** Explicit resolution of escrow after a non-clean inspection. Full amount or nothing. */
+    public synchronized long releaseDeposit(Warden warden, String reason) {
+        Objects.requireNonNull(warden, "warden");
+        require(state != State.ON_LOAN, "the deposit sits with the loan until the item is back");
+        lastNote = "deposit: " + reason;
+        return releaseInFull();
+    }
+
+    private long releaseInFull() {
+        long amount = depositHeldCents;
+        depositHeldCents = 0;
+        return amount;
+    }
+
+    // ---------------------------------------------------------------- holds
+
+    /** @return 1-based place in the queue. No date is promised and none is stored. */
+    public synchronized int placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "member id");
+        require(state != State.RETIRED, "withdrawn; no queue can be served");
+        require(!memberId.equals(currentBorrower), "already holding the item itself");
+        holds.add(memberId);
+        return positionOf(memberId);
+    }
+
+    /** Member cancels, or staff remove a no-show. Never automatic, never by elapsed time. */
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(memberId);
+    }
+
+    public synchronized Optional<String> nextInLine() {
+        return holds.isEmpty() ? Optional.empty() : Optional.of(holds.iterator().next());
+    }
+
+    public synchronized List<String> queue() {
+        return List.copyOf(new ArrayList<>(holds));
+    }
+
+    public synchronized int positionOf(String memberId) {
+        int i = 1;
+        for (String m : holds) {
+            if (m.equals(memberId)) return i;
+            i++;
+        }
+        return 0; // not in the queue
+    }
+
+    // ---------------------------------------------------------------- reading
+
+    public String id() { return id; }
+    public Category category() { return category; }
+    public synchronized State state() { return state; }
+    public synchronized boolean serviceDue() { return loansSinceService >= category.loansPerService(); }
+    public synchronized int loansSinceService() { return loansSinceService; }
+    public synchronized int loansUntilService() { return Math.max(0, category.loansPerService() - loansSinceService); }
+    public synchronized int totalLoans() { return totalLoans; }
+    public synchronized long depositCents() { return depositCents; }
+    public synchronized long depositHeldCents() { return depositHeldCents; }
+    public synchronized boolean hazardReported() { return hazardReported; }
+    public synchronized String borrowerId() { return currentBorrower; }
+    public synchronized String lastNote() { return lastNote; }
+
+    @Override
+    public synchronized String toString() {
+        return id + " [" + category + "] " + state
+                + " loansSinceService=" + loansSinceService + "/" + category.loansPerService()
+                + (hazardReported ? " HAZARD" : "")
+                + " depositHeld=" + depositHeldCents
+                + " queue=" + holds.size();
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+}
+```

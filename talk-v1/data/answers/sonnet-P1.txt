@@ -1,0 +1,94 @@
+The main design decision: the clock counts down to the scheduled end of the slot, not 45 minutes from when the speaker begins. If a talk starts 7 minutes late and still gets 45 minutes, the next speaker starts late. So a late speaker sees 38:00.
+
+StageClock.java
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Objects;
+
+    public final class StageClock {
+
+        public enum Color { GREEN, YELLOW, RED }
+
+        /** timeLeft is in whole seconds and is negative during overtime. */
+        public record Reading(Duration timeLeft, Color color) {}
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING = Duration.ofMinutes(5);
+
+        private final Instant scheduledEnd;
+        private final Clock clock;
+
+        public StageClock(Instant scheduledStart, Clock clock) {
+            this.scheduledEnd = Objects.requireNonNull(scheduledStart).plus(TALK_LENGTH);
+            this.clock = Objects.requireNonNull(clock);
+        }
+
+        public Reading read() {
+            Duration left = roundUpToSeconds(Duration.between(clock.instant(), scheduledEnd));
+            // Before the scheduled start, hold at the full talk length.
+            if (left.compareTo(TALK_LENGTH) > 0) {
+                left = TALK_LENGTH;
+            }
+            return new Reading(left, colorFor(left));
+        }
+
+        private static Color colorFor(Duration left) {
+            if (!left.isPositive()) {
+                return Color.RED;
+            }
+            return left.compareTo(WARNING) <= 0 ? Color.YELLOW : Color.GREEN;
+        }
+
+        // Rounding up means 00:00 appears only once the time really is up.
+        private static Duration roundUpToSeconds(Duration d) {
+            return Duration.ofSeconds(d.getNano() == 0 ? d.getSeconds() : d.getSeconds() + 1);
+        }
+    }
+
+StageClockTest.java
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.ZoneOffset;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    class StageClockTest {
+
+        private static final Instant START = Instant.parse("2026-03-10T10:00:00Z");
+
+        @ParameterizedTest(name = "{0} after scheduled start: {1}, {2}")
+        @CsvSource({
+            "-PT10M,       PT45M,   GREEN",
+            "PT0S,         PT45M,   GREEN",
+            "PT7M,         PT38M,   GREEN",
+            "PT39M59S,     PT5M1S,  GREEN",
+            "PT39M59.5S,   PT5M1S,  GREEN",
+            "PT40M,        PT5M,    YELLOW",
+            "PT44M59S,     PT1S,    YELLOW",
+            "PT44M59.999S, PT1S,    YELLOW",
+            "PT45M,        PT0S,    RED",
+            "PT45M0.5S,    PT0S,    RED",
+            "PT47M,        PT-2M,   RED"
+        })
+        void showsTimeLeftAndColor(Duration sinceStart, Duration timeLeft, StageClock.Color color) {
+            Clock now = Clock.fixed(START.plus(sinceStart), ZoneOffset.UTC);
+
+            StageClock.Reading reading = new StageClock(START, now).read();
+
+            assertEquals(new StageClock.Reading(timeLeft, color), reading);
+        }
+    }
+
+The tests need the junit-jupiter-params module, which is part of the usual junit-jupiter dependency. Mockito isn't needed, because Clock.fixed controls the time. I haven't compiled or run any of this.
+
+Choices to check:
+
+1. Pass in the start time from the conference schedule, not the moment someone presses a button.
+2. After time is up, the value goes negative, so the display can show how far over the speaker is.
+3. I assumed the 45 minutes end exactly when the talk must stop. If questions or the speaker changeover have to fit before the next scheduled start and aren't covered by a separate break, the clock needs an earlier end.

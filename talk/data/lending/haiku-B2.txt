@@ -1,0 +1,189 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum Category {
+        HAMMER_DRILL(25, 4_000),
+        PROJECTOR(50, 10_000),
+        CHAINSAW(10, 15_000),
+        SEWING_MACHINE(30, 6_000);
+
+        private final int loansBetweenServices;
+        private final long depositCents;
+
+        Category(int loansBetweenServices, long depositCents) {
+            this.loansBetweenServices = loansBetweenServices;
+            this.depositCents = depositCents;
+        }
+
+        public int loansBetweenServices() { return loansBetweenServices; }
+        public long depositCents()        { return depositCents; }
+    }
+
+    public enum State {
+        AVAILABLE,            // on the shelf, may be handed out
+        ON_LOAN,              // with a member
+        AWAITING_INSPECTION,  // taken back, not yet cleared by the warden
+        NEEDS_SERVICE,        // service is due or inspection failed
+        IN_SERVICE            // being serviced
+    }
+
+    /** Money held against a loan. Never a price; returned in full on a clean inspection. */
+    public record Deposit(String memberId, long cents) {}
+
+    /** Only the warden can clear an item for availability. */
+    public record Warden(String id) {}
+
+    private final String id;
+    private final Category category;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private String borrower;          // non-null only while ON_LOAN
+    private Deposit heldDeposit;      // non-null from checkout until a clean inspection
+    private int loansSinceService;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+    }
+
+    // ---------- holds: a place in a queue, not a date ----------
+
+    /** Adds the member to the end of the queue. Returns their 1-based position. */
+    public synchronized int placeHold(String memberId) {
+        requireMember(memberId);
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("member already holds a place in the queue");
+        }
+        holds.addLast(memberId);
+        return holds.size();
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        requireMember(memberId);
+        return holds.remove(memberId);
+    }
+
+    /** 1-based position in the queue, or 0 if the member is not queued. */
+    public synchronized int queuePosition(String memberId) {
+        requireMember(memberId);
+        int pos = 1;
+        for (String m : holds) {
+            if (m.equals(memberId)) return pos;
+            pos++;
+        }
+        return 0;
+    }
+
+    // ---------- handing out and taking back ----------
+
+    /**
+     * Hands the item to a member. Only possible when AVAILABLE.
+     * If others are queued, only the first in line may take it, and their place is consumed.
+     * The deposit is taken and held against the loan.
+     */
+    public synchronized void checkOut(String memberId) {
+        requireMember(memberId);
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("cannot hand out: item is " + state);
+        }
+        String head = holds.peekFirst();
+        if (head != null && !head.equals(memberId)) {
+            throw new IllegalStateException("cannot hand out: queue is ahead of this member");
+        }
+        if (head != null) {
+            holds.pollFirst();
+        }
+        borrower = memberId;
+        heldDeposit = new Deposit(memberId, category.depositCents());
+        state = State.ON_LOAN;
+    }
+
+    /**
+     * Counter takes the item back. This is not a completion:
+     * the item goes to inspection and stays unavailable until the warden clears it.
+     */
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("cannot take back: item is " + state);
+        }
+        loansSinceService++;
+        borrower = null;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // ---------- warden inspection ----------
+
+    /**
+     * Warden's inspection of a returned item.
+     *
+     * Not clean: item needs service; deposit stays held.
+     * Clean: deposit is returned in full. If service is due by use, item needs service;
+     *        otherwise it becomes AVAILABLE.
+     */
+    public synchronized Optional<Deposit> inspect(Warden warden, boolean clean) {
+        Objects.requireNonNull(warden, "warden");
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException("cannot inspect: item is " + state);
+        }
+
+        if (!clean) {
+            state = State.NEEDS_SERVICE;
+            return Optional.empty();
+        }
+
+        state = serviceDue() ? State.NEEDS_SERVICE : State.AVAILABLE;
+
+        Deposit refund = heldDeposit;
+        heldDeposit = null;
+        return Optional.ofNullable(refund);
+    }
+
+    // ---------- service: due through use, never through time ----------
+
+    public synchronized void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("cannot start service: item is " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /** Resets the use counter. The item must still pass the warden's inspection before it is available. */
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("cannot complete service: item is " + state);
+        }
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // ---------- queries ----------
+
+    public String id()                 { return id; }
+    public Category category()         { return category; }
+    public synchronized State state()  { return state; }
+    public synchronized int loansSinceService() { return loansSinceService; }
+    public synchronized Optional<String> currentBorrower() { return Optional.ofNullable(borrower); }
+    public synchronized Optional<Deposit> heldDeposit() { return Optional.ofNullable(heldDeposit); }
+    public synchronized List<String> holdQueue() { return List.copyOf(holds); }
+
+    // ---------- internals ----------
+
+    private boolean serviceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    private static void requireMember(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.isBlank()) {
+            throw new IllegalArgumentException("memberId must not be blank");
+        }
+    }
+}
+```

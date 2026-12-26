@@ -1,0 +1,102 @@
+The clock counts down to the scheduled end of the slot, not 45 minutes from when the speaker starts. If a talk begins 10 minutes late and still gets 45 minutes, the next speaker starts late, so this clock shows 35 minutes instead.
+
+StageClock.java
+
+```java
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.Objects;
+
+public final class StageClock {
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING = Duration.ofMinutes(5);
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** timeLeft is negative once the talk is overrunning. */
+    public record Reading(Duration timeLeft, Color color) {}
+
+    private final Instant scheduledEnd;
+    private final InstantSource time;
+
+    /** @param scheduledStart start according to the programme, not when the speaker actually begins */
+    public StageClock(Instant scheduledStart, InstantSource time) {
+        this.scheduledEnd = scheduledStart.plus(TALK_LENGTH);
+        this.time = Objects.requireNonNull(time);
+    }
+
+    public Reading read() {
+        Duration left = Duration.between(time.instant(), scheduledEnd);
+        return new Reading(left, colorFor(left));
+    }
+
+    private static Color colorFor(Duration left) {
+        if (!left.isPositive()) {
+            return Color.RED;
+        }
+        return left.compareTo(WARNING) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+StageClockTest.java
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-03-10T09:00:00Z");
+
+    @ParameterizedTest(name = "{0} after scheduled start: {1} left, {2}")
+    @CsvSource({
+        "-PT3M,        PT48M,     GREEN",  // early start: the end does not move
+        "PT0S,         PT45M,     GREEN",
+        "PT10M,        PT35M,     GREEN",  // late start: less than 45 minutes left
+        "PT39M59.999S, PT5M0.001S, GREEN",
+        "PT40M,        PT5M,      YELLOW",
+        "PT44M59.999S, PT0.001S,  YELLOW",
+        "PT45M,        PT0S,      RED",
+        "PT47M,        -PT2M,     RED"
+    })
+    void showsTimeLeftUntilScheduledEnd(Duration sinceStart, Duration left, StageClock.Color color) {
+        var clock = new StageClock(START, InstantSource.fixed(START.plus(sinceStart)));
+
+        assertEquals(new StageClock.Reading(left, color), clock.read());
+    }
+
+    @Test
+    void readsTheCurrentTimeEveryTime() {
+        InstantSource time = mock(InstantSource.class);
+        when(time.instant()).thenReturn(
+                START.plus(Duration.ofMinutes(39)),
+                START.plus(Duration.ofMinutes(41)));
+        var clock = new StageClock(START, time);
+
+        assertEquals(StageClock.Color.GREEN, clock.read().color());
+        assertEquals(StageClock.Color.YELLOW, clock.read().color());
+    }
+}
+```
+
+I haven't compiled or run this. The parameterized test needs junit-jupiter-params, which the usual junit-jupiter dependency includes.
+
+In production, create it with `new StageClock(startFromProgramme, InstantSource.system())`.
+
+Choices I made that you might change:
+
+- At exactly 5:00 left the clock is yellow, and at exactly 0:00 it is red.
+- It keeps counting below zero, so the display can show how far the speaker has overrun.
+- The slot is assumed to end 45 minutes after the scheduled start. If Q&A or the speaker changeover has to fit inside those 45 minutes, the end needs to be earlier.
+- For the display: round partial seconds up, so that 0:00 doesn't appear while the clock is still yellow.

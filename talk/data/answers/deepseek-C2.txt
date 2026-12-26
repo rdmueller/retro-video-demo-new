@@ -1,0 +1,145 @@
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    public StageClock(Clock clock, Instant startedAt) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+    }
+
+    public Duration remaining() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color color() {
+        Duration remaining = remaining();
+
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+
+Tests:
+
+package com.example.stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+
+    private final MutableClock clock = new MutableClock(START);
+    private final StageClock stageClock = new StageClock(clock, START);
+
+    @Test
+    void startsGreenWithFullTalkRemaining() {
+        assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+        assertEquals(StageClock.Color.GREEN, stageClock.color());
+    }
+
+    @Test
+    void isGreenWhenMoreThanFiveMinutesRemain() {
+        clock.advance(Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), stageClock.remaining());
+        assertEquals(StageClock.Color.GREEN, stageClock.color());
+    }
+
+    @Test
+    void turnsYellowExactlyWhenFiveMinutesRemain() {
+        clock.advance(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), stageClock.remaining());
+        assertEquals(StageClock.Color.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        clock.advance(Duration.ofMinutes(44).plusSeconds(59));
+
+        assertEquals(Duration.ofSeconds(1), stageClock.remaining());
+        assertEquals(StageClock.Color.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void turnsRedExactlyWhenTimeIsUp() {
+        clock.advance(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, stageClock.remaining());
+        assertEquals(StageClock.Color.RED, stageClock.color());
+    }
+
+    @Test
+    void remainsRedAndReportsNoTimeLeftAfterTimeIsUp() {
+        clock.advance(Duration.ofMinutes(46));
+
+        assertEquals(Duration.ZERO, stageClock.remaining());
+        assertEquals(StageClock.Color.RED, stageClock.color());
+    }
+
+    private static final class MutableClock extends Clock {
+
+        private Instant instant;
+        private final ZoneId zone;
+
+        private MutableClock(Instant instant) {
+            this(instant, ZoneOffset.UTC);
+        }
+
+        private MutableClock(Instant instant, ZoneId zone) {
+            this.instant = instant;
+            this.zone = zone;
+        }
+
+        void advance(Duration duration) {
+            instant = instant.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new MutableClock(instant, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return instant;
+        }
+    }
+}

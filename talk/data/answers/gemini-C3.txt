@@ -1,0 +1,225 @@
+Design notes
+------------
+- Time dependency is injected via java.time.Clock so tests are deterministic and never use Thread.sleep. Using a simple controllable Clock fake is cleaner and less brittle than mocking java.time.Clock with Mockito.
+- Reading the clock returns an immutable Reading record containing both the remaining Duration and the Color so callers always observe a consistent snapshot.
+- Remaining time is clamped between 0 and 45 minutes (handles overtime and backward clock adjustments).
+- Color rules:
+  - More than 5 minutes left: GREEN
+  - 5 minutes or less left (and > 0): YELLOW
+  - 0 time left: RED
+
+
+Implementation: StageClock.java
+-------------------------------
+package com.conference.clock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
+
+public class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Reading(Duration remainingTime, Color color) {
+        public Reading {
+            Objects.requireNonNull(remainingTime, "remainingTime must not be null");
+            Objects.requireNonNull(color, "color must not be null");
+        }
+    }
+
+    private final Clock clock;
+    private final AtomicReference<Instant> startedAt = new AtomicReference<>();
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    public void start() {
+        if (!startedAt.compareAndSet(null, clock.instant())) {
+            throw new IllegalStateException("Stage clock has already been started");
+        }
+    }
+
+    public Reading read() {
+        Instant start = startedAt.get();
+        if (start == null) {
+            return new Reading(TALK_DURATION, Color.GREEN);
+        }
+
+        Duration elapsed = Duration.between(start, clock.instant());
+        if (elapsed.isNegative()) {
+            elapsed = Duration.ZERO;
+        }
+
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        return new Reading(remaining, colorFor(remaining));
+    }
+
+    private Color colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+
+
+Tests: StageClockTest.java
+--------------------------
+package com.conference.clock;
+
+import com.conference.clock.StageClock.Color;
+import com.conference.clock.StageClock.Reading;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class StageClockTest {
+
+    private MutableClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new MutableClock(Instant.parse("2025-01-01T09:00:00Z"));
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    @DisplayName("rejects a null clock")
+    void rejectsNullClock() {
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+
+    @Nested
+    @DisplayName("before the talk starts")
+    class BeforeStart {
+
+        @Test
+        @DisplayName("shows full 45 minutes and GREEN even as time passes")
+        void showsFullDurationAndGreenBeforeStart() {
+            clock.advanceBy(Duration.ofMinutes(10));
+
+            Reading reading = stageClock.read();
+
+            assertEquals(Duration.ofMinutes(45), reading.remainingTime());
+            assertEquals(Color.GREEN, reading.color());
+        }
+    }
+
+    @Nested
+    @DisplayName("starting the clock")
+    class Starting {
+
+        @Test
+        @DisplayName("cannot be started more than once")
+        void cannotStartTwice() {
+            stageClock.start();
+
+            assertThrows(IllegalStateException.class, () -> stageClock.start());
+        }
+    }
+
+    @Nested
+    @DisplayName("during and after the talk")
+    class DuringTalk {
+
+        @ParameterizedTest(name = "after {0} elapsed -> remaining={1}, color={2}")
+        @CsvSource({
+                "PT0S,          PT45M,       GREEN",
+                "PT39M59.999S,  PT5M0.001S,  GREEN",
+                "PT40M,         PT5M,        YELLOW",
+                "PT44M59.999S,  PT0.001S,    YELLOW",
+                "PT45M,         PT0S,        RED",
+                "PT60M,         PT0S,        RED"
+        })
+        @DisplayName("transitions remaining time and color accurately at boundaries")
+        void transitionsAtBoundaries(Duration elapsed, Duration expectedRemaining, Color expectedColor) {
+            stageClock.start();
+
+            clock.advanceBy(elapsed);
+            Reading reading = stageClock.read();
+
+            assertEquals(expectedRemaining, reading.remainingTime());
+            assertEquals(expectedColor, reading.color());
+        }
+
+        @Test
+        @DisplayName("clamps remaining time to 45 minutes if the system clock moves backwards")
+        void clampsRemainingTimeOnBackwardClockJump() {
+            stageClock.start();
+
+            clock.rewindBy(Duration.ofSeconds(5));
+            Reading reading = stageClock.read();
+
+            assertEquals(Duration.ofMinutes(45), reading.remainingTime());
+            assertEquals(Color.GREEN, reading.color());
+        }
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant currentInstant;
+        private final ZoneId zone;
+
+        private MutableClock(Instant initialInstant) {
+            this(initialInstant, ZoneOffset.UTC);
+        }
+
+        private MutableClock(Instant initialInstant, ZoneId zone) {
+            this.currentInstant = initialInstant;
+            this.zone = zone;
+        }
+
+        void advanceBy(Duration duration) {
+            currentInstant = currentInstant.plus(duration);
+        }
+
+        void rewindBy(Duration duration) {
+            currentInstant = currentInstant.minus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new MutableClock(currentInstant, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return currentInstant;
+        }
+    }
+}

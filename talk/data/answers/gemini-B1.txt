@@ -1,0 +1,254 @@
+London School TDD Design Overview
+---------------------------------
+In the London School (mockist, outside-in) approach, we start from the outside boundary of our system and discover the collaborator interfaces that the core domain object needs to talk to.
+
+1. Output Port (Collaborator): Since the display itself is not part of the job, we define a ClockDisplay interface. The StageClock follows "Tell, Don't Ask" by pushing the remaining duration and color to the display.
+2. Input Port (Collaborator): Time is an external dependency. We inject java.time.Clock so we can control time deterministically in tests using Mockito.
+3. Progression: We write each test first (Red), mocking Clock and ClockDisplay, implement the minimal code to pass (Green), and refactor.
+
+
+TDD Cycle Progression
+---------------------
+1. Test: starting the clock shows 45 minutes left and GREEN.
+   - Red: StageClock, ClockDisplay, and ClockColor do not exist yet.
+   - Green: Define ClockDisplay and ClockColor; implement StageClock.start() to record startTime and call display.show(45m, GREEN).
+
+2. Test: ticking after 10 minutes shows 35 minutes left and GREEN.
+   - Red: StageClock.tick() does not exist.
+   - Green: Implement tick() calculating remaining = 45m - elapsed.
+
+3. Test: ticking when 5 minutes and 1 second remain stays GREEN; ticking when exactly 5 minutes remain (40 minutes elapsed) turns YELLOW.
+   - Red: StageClock always sends GREEN.
+   - Green: Add threshold check for 5 minutes or less -> YELLOW.
+
+4. Test: ticking when time is up (45 minutes elapsed) shows 0 remaining and turns RED; overtime (46 minutes elapsed) clamps remaining to 0 and stays RED.
+   - Red: StageClock sends YELLOW or negative duration at/past 45 minutes.
+   - Green: Clamp negative duration to Duration.ZERO; return RED when remaining is zero.
+   - Refactor: Extract clampToZero and determineColor helper methods for clarity.
+
+5. Test: ticking before starting throws IllegalStateException.
+   - Red: NullPointerException occurs instead of a clear domain error.
+   - Green: Add guard check in tick().
+
+
+Implementation (Java 21)
+------------------------
+
+=== ClockColor.java ===
+
+package stageclock;
+
+public enum ClockColor {
+    GREEN,
+    YELLOW,
+    RED
+}
+
+
+=== ClockDisplay.java ===
+
+package stageclock;
+
+import java.time.Duration;
+
+public interface ClockDisplay {
+    void show(Duration timeLeft, ClockColor color);
+}
+
+
+=== StageClock.java ===
+
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public class StageClock {
+
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final ClockDisplay display;
+    private Instant startTime;
+
+    public StageClock(Clock clock, ClockDisplay display) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.display = Objects.requireNonNull(display, "display must not be null");
+    }
+
+    public void start() {
+        this.startTime = clock.instant();
+        tick();
+    }
+
+    public void tick() {
+        if (startTime == null) {
+            throw new IllegalStateException("StageClock must be started before ticking.");
+        }
+        Duration elapsed = Duration.between(startTime, clock.instant());
+        Duration remaining = clampToZero(TALK_DURATION.minus(elapsed));
+        ClockColor color = determineColor(remaining);
+        display.show(remaining, color);
+    }
+
+    private Duration clampToZero(Duration duration) {
+        return duration.isNegative() ? Duration.ZERO : duration;
+    }
+
+    private ClockColor determineColor(Duration remaining) {
+        if (remaining.isZero()) {
+            return ClockColor.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return ClockColor.YELLOW;
+        }
+        return ClockColor.GREEN;
+    }
+}
+
+
+Test Suite (JUnit 5 + Mockito)
+------------------------------
+
+=== StageClockTest.java ===
+
+package stageclock;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START_TIME = Instant.parse("2025-05-01T10:00:00Z");
+
+    @Mock
+    private Clock clock;
+
+    @Mock
+    private ClockDisplay display;
+
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        stageClock = new StageClock(clock, display);
+    }
+
+    @Test
+    void startShowsFullTalkDurationInGreen() {
+        when(clock.instant()).thenReturn(START_TIME);
+
+        stageClock.start();
+
+        verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void tickShowsRemainingTimeInGreenWhileMoreThanFiveMinutesLeft() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(10))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        InOrder order = inOrder(display);
+        order.verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        order.verify(display).show(Duration.ofMinutes(35), ClockColor.GREEN);
+        order.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void tickStaysGreenJustBeforeFiveMinuteMark() {
+        Duration justBeforeWarning = Duration.ofMinutes(39).plusSeconds(59);
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(justBeforeWarning)
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), ClockColor.GREEN);
+    }
+
+    @Test
+    void tickTurnsYellowWhenFiveMinutesAreLeft() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(40))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofMinutes(5), ClockColor.YELLOW);
+    }
+
+    @Test
+    void tickStaysYellowWithOneSecondLeft() {
+        Duration almostDone = Duration.ofMinutes(44).plusSeconds(59);
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(almostDone)
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofSeconds(1), ClockColor.YELLOW);
+    }
+
+    @Test
+    void tickTurnsRedWhenTimeIsUp() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(45))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ZERO, ClockColor.RED);
+    }
+
+    @Test
+    void tickClampsRemainingTimeToZeroAndStaysRedWhenOvertime() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(47))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ZERO, ClockColor.RED);
+    }
+
+    @Test
+    void tickBeforeStartThrowsIllegalStateException() {
+        assertThrows(IllegalStateException.class, () -> stageClock.tick());
+        verifyNoInteractions(display);
+    }
+}

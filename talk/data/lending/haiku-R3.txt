@@ -1,0 +1,170 @@
+```java
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        NEEDS_SERVICE
+    }
+
+    public record Category(String name, int serviceAfterLoans, BigDecimal deposit) {
+        public Category {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(deposit, "deposit");
+            if (serviceAfterLoans <= 0) {
+                throw new IllegalArgumentException("serviceAfterLoans must be positive");
+            }
+            if (deposit.signum() < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private String borrower;
+    private BigDecimal heldDeposit = BigDecimal.ZERO;
+    private int loansSinceService;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+    }
+
+    // --- queries ---
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public BigDecimal heldDeposit() {
+        return heldDeposit;
+    }
+
+    public int loansSinceService() {
+        return loansSinceService;
+    }
+
+    /** Service is due through use only: loan count, never elapsed time. */
+    public boolean serviceDue() {
+        return loansSinceService >= category.serviceAfterLoans();
+    }
+
+    /** 1-based place in the hold queue, or empty if the member has no place. */
+    public Optional<Integer> holdPosition(String memberId) {
+        int position = 1;
+        for (String queued : holds) {
+            if (queued.equals(memberId)) {
+                return Optional.of(position);
+            }
+            position++;
+        }
+        return Optional.empty();
+    }
+
+    // --- holds: a place in a queue, not a date ---
+
+    /** Returns the member's place in the queue. */
+    public int placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException("member already has this item");
+        }
+        if (holdPosition(memberId).isPresent()) {
+            throw new IllegalStateException("member already has a place in the queue");
+        }
+        holds.addLast(memberId);
+        return holds.size();
+    }
+
+    public void cancelHold(String memberId) {
+        holds.remove(memberId);
+    }
+
+    // --- counter: hand out and take back ---
+
+    /**
+     * Hands the item out and takes the deposit. If anyone is queued,
+     * only the member at the front of the queue may take it.
+     */
+    public void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        requireState(State.AVAILABLE, "hand out");
+        if (!holds.isEmpty() && !holds.peekFirst().equals(memberId)) {
+            throw new IllegalStateException("item is reserved for the next member in the queue");
+        }
+        holds.pollFirst();
+        borrower = memberId;
+        heldDeposit = category.deposit();
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    /** A return is not a completion: the item goes to inspection. */
+    public void takeBack(String memberId) {
+        requireState(State.ON_LOAN, "take back");
+        if (!memberId.equals(borrower)) {
+            throw new IllegalArgumentException("item is not on loan to " + memberId);
+        }
+        borrower = null;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // --- warden: inspection and service ---
+
+    /**
+     * Warden's inspection. Returns the amount of deposit refunded: the full
+     * deposit after a clean inspection, zero otherwise (the deposit stays held).
+     * Only a clean inspection makes the item available, and only if service
+     * is not due. An unclean item needs service before it can be lent again.
+     */
+    public BigDecimal inspect(boolean clean) {
+        requireState(State.AWAITING_INSPECTION, "inspect");
+        if (!clean) {
+            state = State.NEEDS_SERVICE;
+            return BigDecimal.ZERO;
+        }
+        BigDecimal refund = heldDeposit;
+        heldDeposit = BigDecimal.ZERO;
+        state = serviceDue() ? State.NEEDS_SERVICE : State.AVAILABLE;
+        return refund;
+    }
+
+    /** Service resets the use counter; the item then needs inspection before it is available. */
+    public void completeService() {
+        requireState(State.NEEDS_SERVICE, "complete service");
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // --- helpers ---
+
+    private void requireState(State expected, String action) {
+        if (state != expected) {
+            throw new IllegalStateException("cannot " + action + " while " + state);
+        }
+    }
+}
+```

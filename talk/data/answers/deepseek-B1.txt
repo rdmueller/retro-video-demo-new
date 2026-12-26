@@ -1,0 +1,120 @@
+Use a small domain object; the external display is a boundary and is not implemented. The wall clock is a collaborator, mocked in the London-style tests.
+
+StageColor.java
+
+package com.example.stageclock;
+
+public enum StageColor {
+    GREEN,
+    YELLOW,
+    RED
+}
+
+StageClock.java
+
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant start;
+
+    public StageClock(Clock clock, Instant start) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.start = Objects.requireNonNull(start, "start");
+    }
+
+    public Duration remaining() {
+        Instant now = clock.instant();
+        Duration remaining = Duration.between(now, start.plus(TALK_DURATION));
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public StageColor color() {
+        Duration remaining = remaining();
+
+        if (remaining.isZero()) {
+            return StageColor.RED;
+        }
+
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return StageColor.YELLOW;
+        }
+
+        return StageColor.GREEN;
+    }
+}
+
+StageClockTest.java
+
+package com.example.stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2024-01-01T09:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        stageClock = new StageClock(clock, START);
+    }
+
+    @Test
+    void startsGreenWithFortyFiveMinutesRemaining() {
+        when(clock.instant()).thenReturn(START);
+
+        assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+        assertEquals(StageColor.GREEN, stageClock.color());
+    }
+
+    @Test
+    void remainsGreenWithMoreThanFiveMinutesRemaining() {
+        when(clock.instant()).thenReturn(START.plusMinutes(39));
+
+        assertEquals(Duration.ofMinutes(6), stageClock.remaining());
+        assertEquals(StageColor.GREEN, stageClock.color());
+    }
+
+    @Test
+    void turnsYellowWhenFiveMinutesRemain() {
+        when(clock.instant()).thenReturn(START.plusMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), stageClock.remaining());
+        assertEquals(StageColor.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        when(clock.instant()).thenReturn(START.plusMinutes(45));
+
+        assertEquals(Duration.ZERO, stageClock.remaining());
+        assertEquals(StageColor.RED, stageClock.color());
+    }
+
+    @Test
+    void staysRedAfterTimeIsUpAndClampsRemainingToZero() {
+        when(clock.instant()).thenReturn(START.plusMinutes(46));
+
+        assertEquals(Duration.ZERO, stageClock.remaining());
+        assertEquals(StageColor.RED, stageClock.color());
+    }
+}

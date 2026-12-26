@@ -1,0 +1,98 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+public final class Item {
+
+    public sealed interface State {}
+    public record Available() implements State {}
+    public record OnLoan(String memberId) implements State {}
+    public record InService() implements State {}
+
+    private final String id;
+    private final String name;
+
+    private State state = new Available();
+
+    // A hold is not a state: an item can be on loan or in service and still have holds.
+    private final SequencedSet<String> holds = new LinkedHashSet<>();
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> nextHolder() {
+        return holds.isEmpty() ? Optional.empty() : Optional.of(holds.getFirst());
+    }
+
+    public void handOut(String memberId) {
+        Objects.requireNonNull(memberId);
+        requireAvailable("hand out");
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException(name + " is held for another member");
+        }
+        holds.remove(memberId);
+        state = new OnLoan(memberId);
+    }
+
+    /** Takes the item back; the counter decides whether it goes to service. */
+    public void takeBack(boolean needsService) {
+        if (!(state instanceof OnLoan)) {
+            throw new IllegalStateException("Cannot take back " + name + ": it is not on loan");
+        }
+        state = needsService ? new InService() : new Available();
+    }
+
+    public void sendToService() {
+        requireAvailable("send to service");
+        state = new InService();
+    }
+
+    public void returnFromService() {
+        if (!(state instanceof InService)) {
+            throw new IllegalStateException(name + " is not in service");
+        }
+        state = new Available();
+    }
+
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (state instanceof OnLoan(var borrower) && borrower.equals(memberId)) {
+            throw new IllegalStateException("Member already has " + name);
+        }
+        if (!holds.add(memberId)) {
+            throw new IllegalStateException("Member already has a hold on " + name);
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException("Member has no hold on " + name);
+        }
+    }
+
+    private void requireAvailable(String action) {
+        String reason = switch (state) {
+            case Available a -> null;
+            case OnLoan l -> "it is on loan";
+            case InService s -> "it is in service";
+        };
+        if (reason != null) {
+            throw new IllegalStateException("Cannot " + action + " " + name + ": " + reason);
+        }
+    }
+}

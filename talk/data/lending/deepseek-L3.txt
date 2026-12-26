@@ -1,0 +1,96 @@
+public final class Item {
+
+    public enum State { AVAILABLE, ON_HOLD, ON_LOAN, IN_SERVICE }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String heldBy;
+    private String lentTo;
+
+    public Item(String id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    public synchronized void lend(String member) {
+        switch (state) {
+            case AVAILABLE -> {
+                state = State.ON_LOAN;
+                lentTo = member;
+            }
+            case ON_HOLD -> {
+                if (!heldBy.equals(member)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                state = State.ON_LOAN;
+                lentTo = member;
+                heldBy = null;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Item is already on loan");
+            case IN_SERVICE -> throw new IllegalStateException("Item is in service");
+        }
+    }
+
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+        state = State.AVAILABLE;
+        lentTo = null;
+    }
+
+    public synchronized void sendToService() {
+        switch (state) {
+            case AVAILABLE, ON_HOLD -> {
+                state = State.IN_SERVICE;
+                heldBy = null;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Take the item back before service");
+            case IN_SERVICE -> throw new IllegalStateException("Item is already in service");
+        }
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+        state = State.AVAILABLE;
+    }
+
+    public synchronized void placeHold(String member) {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item is not available for a hold");
+        }
+        state = State.ON_HOLD;
+        heldBy = member;
+    }
+
+    public synchronized void cancelHold() {
+        if (state != State.ON_HOLD) {
+            throw new IllegalStateException("Item has no hold");
+        }
+        state = State.AVAILABLE;
+        heldBy = null;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized String heldBy() {
+        return heldBy;
+    }
+
+    public synchronized String lentTo() {
+        return lentTo;
+    }
+}

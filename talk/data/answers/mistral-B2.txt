@@ -1,0 +1,172 @@
+Here is a London‑School (mockist) TDD implementation.  
+The only collaborator is `java.time.Clock`; we mock it to control time and verify the behaviour outside‑in.
+
+---
+
+### 1. Tests first (red)
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Instant T0 = Instant.parse("2025-01-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        stageClock = new StageClock(clock, TALK_DURATION);
+    }
+
+    @Test
+    void isGreenAtStart() {
+        when(clock.instant()).thenReturn(T0, T0);          // start, then status query
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.GREEN, stageClock.currentColor());
+    }
+
+    @Test
+    void isGreenWhenMoreThanFiveMinutesRemain() {
+        // 39 min elapsed → 6 min left
+        when(clock.instant()).thenReturn(T0, T0.plus(Duration.ofMinutes(39)));
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.GREEN, stageClock.currentColor());
+    }
+
+    @Test
+    void isYellowWhenExactlyFiveMinutesRemain() {
+        // 40 min elapsed → 5 min left
+        when(clock.instant()).thenReturn(T0, T0.plus(Duration.ofMinutes(40)));
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.YELLOW, stageClock.currentColor());
+    }
+
+    @Test
+    void isYellowWhenLessThanFiveMinutesRemainButNotZero() {
+        // 44 min elapsed → 1 min left
+        when(clock.instant()).thenReturn(T0, T0.plus(Duration.ofMinutes(44)));
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.YELLOW, stageClock.currentColor());
+    }
+
+    @Test
+    void isRedWhenTimeIsUp() {
+        when(clock.instant()).thenReturn(T0, T0.plus(TALK_DURATION));
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.RED, stageClock.currentColor());
+    }
+
+    @Test
+    void isRedWhenTimeHasPassed() {
+        when(clock.instant()).thenReturn(T0, T0.plus(TALK_DURATION).plusSeconds(1));
+
+        stageClock.start();
+
+        assertEquals(StageClock.Color.RED, stageClock.currentColor());
+    }
+
+    @Test
+    void reportsTimeLeft() {
+        when(clock.instant()).thenReturn(T0, T0.plus(Duration.ofMinutes(15)));
+
+        stageClock.start();
+
+        assertEquals(Duration.ofMinutes(30), stageClock.timeLeft());
+    }
+
+    @Test
+    void throwsIfQueriedBeforeStart() {
+        assertThrows(IllegalStateException.class, stageClock::currentColor);
+        assertThrows(IllegalStateException.class, stageClock::timeLeft);
+    }
+}
+```
+
+---
+
+### 2. Implementation (green)
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+public class StageClock {
+
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration talkDuration;
+    private Instant startTime;
+
+    public StageClock(Clock clock, Duration talkDuration) {
+        this.clock = clock;
+        this.talkDuration = talkDuration;
+    }
+
+    /** Marks the beginning of the talk. */
+    public void start() {
+        this.startTime = clock.instant();
+    }
+
+    /** How much time is still left (can be negative if over time). */
+    public Duration timeLeft() {
+        ensureStarted();
+        Duration elapsed = Duration.between(startTime, clock.instant());
+        return talkDuration.minus(elapsed);
+    }
+
+    /** Current signal colour for the speaker. */
+    public Color currentColor() {
+        Duration left = timeLeft();
+        if (left.compareTo(Duration.ZERO) <= 0) {
+            return Color.RED;
+        }
+        if (left.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+
+    private void ensureStarted() {
+        if (startTime == null) {
+            throw new IllegalStateException("Talk has not been started");
+        }
+    }
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+}
+```
+
+---
+
+### 3. Notes on the London‑School approach
+
+* **Outside‑in:** the tests express the required behaviour (green → yellow → red) before any implementation exists.
+* **Mockist style:** the only external dependency, `Clock`, is mocked. We stub `clock.instant()` to return different values on successive calls (first call in `start()`, second in `timeLeft()`), so the tests run instantly without real waiting.
+* **No display:** because the UI is out of scope, the class simply exposes `currentColor()` and `timeLeft()`; a caller (or a future display adapter) can read those values.

@@ -1,0 +1,169 @@
+The implementation uses a monotonic time source (`System.nanoTime`) so that changes to the system clock do not affect the countdown. The time source is injectable, allowing tests to run instantly without sleeping.
+
+Assumptions:
+- The countdown starts when the stage clock is created.
+- The clock is green when more than five minutes remain.
+- The clock is yellow when five minutes or less remain, but time has not expired.
+- The clock is red when time expires.
+- Remaining time never goes below zero.
+
+StageClock.java
+
+```java
+import java.time.Duration;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final LongSupplier nanoTime;
+    private final long startTime;
+
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+        this.startTime = nanoTime.getAsLong();
+    }
+
+    public Duration timeRemaining() {
+        long elapsedNanos = nanoTime.getAsLong() - startTime;
+        Duration remaining = TALK_DURATION.minusNanos(elapsedNanos);
+
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color color() {
+        Duration remaining = timeRemaining();
+
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+
+        return Color.GREEN;
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+}
+```
+
+StageClockTest.java
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+
+    private final AtomicLong nanoTime = new AtomicLong();
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new StageClock(nanoTime::get);
+    }
+
+    @Test
+    void startsWithFortyFiveMinutesRemaining() {
+        assertEquals(Duration.ofMinutes(45), clock.timeRemaining());
+    }
+
+    @Test
+    void startsGreen() {
+        assertEquals(StageClock.Color.GREEN, clock.color());
+    }
+
+    @Test
+    void countsDownAsTimePasses() {
+        advanceTime(Duration.ofMinutes(10));
+
+        assertEquals(Duration.ofMinutes(35), clock.timeRemaining());
+    }
+
+    @Test
+    void staysGreenUntilFiveMinutesRemain() {
+        advanceTime(Duration.ofMinutes(40).minusNanos(1));
+
+        assertEquals(StageClock.Color.GREEN, clock.color());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        advanceTime(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), clock.timeRemaining());
+        assertEquals(StageClock.Color.YELLOW, clock.color());
+    }
+
+    @Test
+    void staysYellowUntilTimeRunsOut() {
+        advanceTime(Duration.ofMinutes(45).minusNanos(1));
+
+        assertEquals(Duration.ofNanos(1), clock.timeRemaining());
+        assertEquals(StageClock.Color.YELLOW, clock.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeRunsOut() {
+        advanceTime(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, clock.timeRemaining());
+        assertEquals(StageClock.Color.RED, clock.color());
+    }
+
+    @Test
+    void staysRedAfterTimeRunsOut() {
+        advanceTime(Duration.ofMinutes(50));
+
+        assertEquals(StageClock.Color.RED, clock.color());
+    }
+
+    @Test
+    void remainingTimeNeverGoesBelowZero() {
+        advanceTime(Duration.ofMinutes(50));
+
+        assertEquals(Duration.ZERO, clock.timeRemaining());
+    }
+
+    @Test
+    void measuresElapsedTimeRelativeToWhenTheClockWasCreated() {
+        advanceTime(Duration.ofHours(2));
+        StageClock anotherClock = new StageClock(nanoTime::get);
+
+        advanceTime(Duration.ofMinutes(15));
+
+        assertEquals(Duration.ofMinutes(30), anotherClock.timeRemaining());
+        assertEquals(StageClock.Color.GREEN, anotherClock.color());
+    }
+
+    private void advanceTime(Duration duration) {
+        nanoTime.addAndGet(duration.toNanos());
+    }
+}
+```
+
+Design notes:
+
+- No background threads or scheduled tasks are necessary. The remaining time is calculated whenever it is requested.
+- `Duration` makes the time calculations explicit and avoids mixing time units.
+- The package-private constructor allows tests to control time without exposing that detail in the public API.
+- The tests cover both sides of each color transition, including the exact boundaries.
+- Mockito is unnecessary here because a simple controllable time source is sufficient.
+- Display formatting, rendering, and refresh frequency remain the responsibility of the display layer.

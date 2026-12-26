@@ -1,0 +1,149 @@
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AWAITING_INSPECTION, AVAILABLE, ON_LOAN, SERVICE_REQUIRED, IN_SERVICE
+    }
+
+    public enum Inspection {
+        CLEAN, FAILED
+    }
+
+    // Share the configured policy among items in the same category.
+    public record ServicePolicy(Category category, int loansBetweenServices) {
+        public ServicePolicy {
+            Objects.requireNonNull(category, "category");
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("Service interval must be positive");
+            }
+        }
+    }
+
+    // Identity token issued by the caller to the authorized warden.
+    public static final class Warden {}
+
+    // A refund instruction; this class does not move money.
+    public record Refund(String memberId, long amountInCents) {}
+
+    private final ServicePolicy servicePolicy;
+    private final long depositInCents;
+    private final Warden warden;
+    private final Set<String> holds = new LinkedHashSet<>();
+
+    // Even a newly registered item must pass inspection before its first loan.
+    private State state = State.AWAITING_INSPECTION;
+    private int loansSinceService;
+    private Refund pendingRefund;
+
+    public Item(ServicePolicy servicePolicy, long depositInCents, Warden warden) {
+        this.servicePolicy = Objects.requireNonNull(servicePolicy, "servicePolicy");
+        this.warden = Objects.requireNonNull(warden, "warden");
+        if (depositInCents < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+        this.depositInCents = depositInCents;
+    }
+
+    public Category category() {
+        return servicePolicy.category();
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean serviceDueFromUse() {
+        return loansSinceService >= servicePolicy.loansBetweenServices();
+    }
+
+    public synchronized boolean placeHold(String memberId) {
+        return holds.add(requireMemberId(memberId));
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(requireMemberId(memberId));
+    }
+
+    public synchronized List<String> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    // The counter calls this with the deposit it collected, not a rental charge.
+    public synchronized void handOut(String memberId, long depositCollectedInCents) {
+        requireMemberId(memberId);
+        requireState(State.AVAILABLE);
+
+        if (serviceDueFromUse()) {
+            throw new IllegalStateException("Service is due");
+        }
+        if (!holds.isEmpty() && !holds.iterator().next().equals(memberId)) {
+            throw new IllegalStateException("The first member in the hold queue has priority");
+        }
+        if (depositCollectedInCents != depositInCents) {
+            throw new IllegalArgumentException("The full deposit is required");
+        }
+
+        holds.remove(memberId);
+        pendingRefund = new Refund(memberId, depositCollectedInCents);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized Optional<Refund> inspect(Warden inspector, Inspection result) {
+        if (inspector != warden) {
+            throw new SecurityException("Only the assigned warden may inspect this item");
+        }
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result, "result");
+
+        if (result == Inspection.FAILED) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        // A clean inspection releases the full deposit even if scheduled
+        // service is due. The item itself stays out of circulation in that case.
+        state = serviceDueFromUse() ? State.SERVICE_REQUIRED : State.AVAILABLE;
+        Refund refund = pendingRefund;
+        pendingRefund = null;
+        return Optional.ofNullable(refund);
+    }
+
+    public synchronized void beginService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", but item is " + state);
+        }
+    }
+
+    private static String requireMemberId(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID cannot be blank");
+        }
+        return memberId;
+    }
+}

@@ -1,0 +1,141 @@
+**StageClock.java**
+
+```java
+import java.time.Duration;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    public enum Colour { GREEN, YELLOW, RED }
+
+    /** Time and colour taken at the same instant, so they always agree. */
+    public record Reading(Duration remaining, Colour colour) {}
+
+    private static final Duration TALK = Duration.ofMinutes(45);
+    private static final Duration WARNING = Duration.ofMinutes(5);
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+
+    private final LongSupplier nanoTime;
+    private boolean started;
+    private long startedAt;
+
+    public StageClock() {
+        this(System::nanoTime); // unaffected by changes to the system time
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+    }
+
+    /** Starts the talk. Further calls are ignored, so a double press cannot reset the clock. */
+    public void start() {
+        if (!started) {
+            startedAt = nanoTime.getAsLong();
+            started = true;
+        }
+    }
+
+    public Reading read() {
+        Duration remaining = remaining();
+        return new Reading(remaining, colourFor(remaining));
+    }
+
+    /** Whole seconds, rounded up: zero appears only when the time is really up. */
+    private Duration remaining() {
+        if (!started) {
+            return TALK;
+        }
+        long left = TALK.toNanos() - (nanoTime.getAsLong() - startedAt);
+        if (left <= 0) {
+            return Duration.ZERO;
+        }
+        return Duration.ofSeconds(Math.ceilDiv(left, NANOS_PER_SECOND));
+    }
+
+    private static Colour colourFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Colour.RED;
+        }
+        return remaining.compareTo(WARNING) <= 0 ? Colour.YELLOW : Colour.GREEN;
+    }
+}
+```
+
+**StageClockTest.java**
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private long now = 123_456_789L;
+    private final StageClock clock = new StageClock(() -> now);
+
+    private void pass(Duration time) {
+        now += time.toNanos();
+    }
+
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT0S,           PT45M,    GREEN",
+        "PT0.001S,       PT45M,    GREEN",
+        "PT1S,           PT44M59S, GREEN",
+        "PT39M59S,       PT5M1S,   GREEN",
+        "PT39M59.999S,   PT5M1S,   GREEN",
+        "PT40M,          PT5M,     YELLOW",
+        "PT44M59S,       PT1S,     YELLOW",
+        "PT44M59.999S,   PT1S,     YELLOW",
+        "PT45M,          PT0S,     RED",
+        "PT2H,           PT0S,     RED"
+    })
+    void showsTimeLeftAndColour(Duration elapsed, Duration left, StageClock.Colour colour) {
+        clock.start();
+        pass(elapsed);
+
+        assertEquals(new StageClock.Reading(left, colour), clock.read());
+    }
+
+    @Test
+    void doesNotCountDownBeforeStart() {
+        pass(Duration.ofHours(1));
+
+        assertEquals(
+                new StageClock.Reading(Duration.ofMinutes(45), StageClock.Colour.GREEN),
+                clock.read());
+    }
+
+    @Test
+    void secondStartDoesNotReset() {
+        clock.start();
+        pass(Duration.ofMinutes(10));
+        clock.start();
+
+        assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+    }
+
+    @Test
+    void survivesTickerOverflow() {
+        now = Long.MAX_VALUE - 1;
+        clock.start();
+        pass(Duration.ofMinutes(1));
+
+        assertEquals(Duration.ofMinutes(44), clock.read().remaining());
+    }
+}
+```
+
+I haven't compiled or run this. The parameterized test needs the `junit-jupiter-params` module, which is included in the `junit-jupiter` aggregate dependency. Mockito isn't needed because a lambda can stand in for the time source.
+
+The display should call `read()` repeatedly, for example several times a second.
+
+Choices I made that you might want to change:
+
+- **After 45 minutes** the clock stays at zero and red. If the speaker should see how far they have overrun, the remaining time would need to go negative.
+- **Starting** is explicit, through `start()`. There is no pause or reset; a new talk gets a new `StageClock`.
+- **Boundaries:** it turns yellow at exactly 5:00 and red at exactly 0:00.
+- **Threading:** `start()` and `read()` are assumed to be called from the same thread, such as the UI thread.

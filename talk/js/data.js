@@ -1,4 +1,4 @@
-// 45 real answers: three models (Haiku 5.5, Sonnet 5.6, Opus 5.6), three runs each, five prompts.
+// 45 real answers: three models (Haiku 5.5, Sonnet 5.6, Opus 5.6), three runs each; the other models of the comparison are in data/answers.
 // Every answer is a run of lines: t = test, c = code. Prose is left out. How it was measured: see sources.html.
 export const MODELS = ['Haiku 5.5', 'Sonnet 5.6', 'Opus 5.6'];
 export const PROMPTS = { A: 'Implement this and add tests.', B: 'Implement this. TDD, London School.', C: 'Implement this. Write good tests that follow best practices.' };
@@ -9,7 +9,13 @@ export const STRIPS = {
   D: ['t170c136', 't188c143', 'c23t171c117', 't181c153t102c174', 't251c200', 't262c223', 't252c171', 't189c132t26c27t55c38t17c26', 't236c182'],
   P: ['c59t114', 'c48t96', 'c65t104', 'c35t29', 'c28t37', 'c28t39', 'c28t35', 'c37t41', 'c43t47'],
 };
-// where the 27 clocks of A, B and C get the time from: [stopwatch, wall clock] per model
-export const SOURCE = [[2, 7], [7, 2], [3, 6]];
-// how many clocks know the end of the slot once the job names its purpose, per model, out of three
-export const PURPOSE = [0, 3, 3];
+// Ten models, three runs each, in the order of the scene spread: 1 = the test comes first (node talk/evals/score.mjs order)
+export const FIRST = { C: '000000000000000000000000000000', B: '111111111111111111111011000011' };
+// The same ten models in the experiments with the library of things. service: of six programs that knew the rule, how many keep it after a service, too.
+// purpose, both: of three programs, how many ask for training when only the purpose is given, or the rules and the purpose. A test compares this with the stored answers.
+export const TEN = [
+  { id: 'haiku', name: 'Haiku 5.5', maker: 'Anthropic', service: 6, purpose: 0, both: 0 }, { id: 'sonnet', name: 'Sonnet 5.6', maker: 'Anthropic', service: 5, purpose: 2, both: 0 }, { id: 'opus', name: 'Opus 5.6', maker: 'Anthropic', service: 6, purpose: 3, both: 0 },
+  { id: 'astra', name: 'GPT-6.3 Astra', maker: 'OpenAI', service: 6, purpose: 2, both: 0 }, { id: 'gpt', name: 'GPT-6.2 Sol', maker: 'OpenAI', service: 6, purpose: 0, both: 0 },
+  { id: 'mistral', name: 'Mistral Large 4', maker: 'Mistral', service: 1, purpose: 0, both: 0 }, { id: 'mistral5', name: 'Mistral 5 Flash', maker: 'Mistral', service: 6, purpose: 0, both: 0 },
+  { id: 'gemini', name: 'Gemini 4 Hydrogen', maker: 'Google', service: 0, purpose: 2, both: 0 }, { id: 'deepseek', name: 'DeepSeek V4.1 Flash', maker: 'DeepSeek', service: 6, purpose: 0, both: 0 }, { id: 'qwen', name: 'Qwen 4 Max', maker: 'Alibaba', service: 3, purpose: 3, both: 3 },
+].map((m, i) => ({ ...m, first: [...FIRST.B].slice(i * 3, i * 3 + 3).filter((x) => x === '1').length }));

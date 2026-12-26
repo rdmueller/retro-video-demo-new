@@ -1,0 +1,130 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+
+public final class Item {
+
+    public enum Category {
+        HAMMER_DRILL(3),
+        PROJECTOR(6),
+        CHAINSAW(2),
+        SEWING_MACHINE(10);
+
+        private final int serviceEveryLoans;
+
+        Category(int serviceEveryLoans) {
+            this.serviceEveryLoans = serviceEveryLoans;
+        }
+
+        public int serviceEveryLoans() {
+            return serviceEveryLoans;
+        }
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        IN_SERVICE
+    }
+
+    public record Member(String cardNumber, String name) {}
+
+    public record InspectionOutcome(boolean clean, boolean sentToService, long depositRefundedCents, State newState) {}
+
+    private final String serialNumber;
+    private final Category category;
+    private final long depositCents;
+
+    private State state = State.AVAILABLE;
+    private Member holder;
+    private int loansSinceService;
+    private boolean depositHeld;
+    private final Deque<Member> holdQueue = new ArrayDeque<>();
+
+    public Item(String serialNumber, Category category, long depositCents) {
+        if (serialNumber == null || serialNumber.isBlank()) throw new IllegalArgumentException("serialNumber");
+        if (category == null) throw new IllegalArgumentException("category");
+        if (depositCents < 0) throw new IllegalArgumentException("depositCents");
+        this.serialNumber = serialNumber;
+        this.category = category;
+        this.depositCents = depositCents;
+    }
+
+    public String serialNumber() { return serialNumber; }
+    public Category category() { return category; }
+    public State state() { return state; }
+    public Member holder() { return holder; }
+    public long depositCents() { return depositCents; }
+    public boolean depositHeld() { return depositHeld; }
+    public int loansSinceService() { return loansSinceService; }
+    public boolean serviceDue() { return loansSinceService >= category.serviceEveryLoans(); }
+    public int holdCount() { return holdQueue.size(); }
+
+    public int placeHold(Member member) {
+        holdQueue.addLast(member);
+        return holdQueue.size();
+    }
+
+    public int holdPosition(Member member) {
+        int position = 1;
+        for (Member m : holdQueue) {
+            if (m.equals(member)) return position;
+            position++;
+        }
+        return -1;
+    }
+
+    public Member nextHold() { return holdQueue.peekFirst(); }
+
+    public boolean cancelHold(Member member) { return holdQueue.remove(member); }
+
+    public void handOut(Member member) {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("cannot hand out in state " + state);
+        }
+        if (serviceDue()) {
+            throw new IllegalStateException("service is due");
+        }
+        Member head = holdQueue.peekFirst();
+        if (head != null) {
+            if (!head.equals(member)) {
+                throw new IllegalStateException("first in hold queue is " + head.cardNumber());
+            }
+            holdQueue.pollFirst();
+        }
+        holder = member;
+        state = State.ON_LOAN;
+        loansSinceService++;
+        depositHeld = true;
+    }
+
+    public void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("cannot take back in state " + state);
+        }
+        holder = null;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public InspectionOutcome inspect(boolean clean) {
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException("cannot inspect in state " + state);
+        }
+        long refund = 0L;
+        if (clean) {
+            refund = depositHeld ? depositCents : 0L;
+            depositHeld = false;
+        }
+        boolean sentToService = !clean || serviceDue();
+        state = sentToService ? State.IN_SERVICE : State.AVAILABLE;
+        return new InspectionOutcome(clean, sentToService, refund, state);
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("cannot complete service in state " + state);
+        }
+        loansSinceService = 0;
+        state = State.AVAILABLE;
+    }
+}

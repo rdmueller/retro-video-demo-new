@@ -1,0 +1,120 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        INSPECTION,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String category;
+    private final int serviceAfterLoans;
+    private State state = State.AVAILABLE;
+    private String borrowerId;
+    private int loansSinceService;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String category, int serviceAfterLoans) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+        if (serviceAfterLoans <= 0) {
+            throw new IllegalArgumentException("serviceAfterLoans must be positive");
+        }
+        this.serviceAfterLoans = serviceAfterLoans;
+    }
+
+    public synchronized void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item is not available: " + state);
+        }
+        if (isServiceDue()) {
+            throw new IllegalStateException("Service is due");
+        }
+        if (!holds.isEmpty() && !holds.peekFirst().equals(memberId)) {
+            throw new IllegalStateException("Member is not at the head of the hold queue");
+        }
+        if (!holds.isEmpty()) {
+            holds.removeFirst();
+        }
+        state = State.ON_LOAN;
+        borrowerId = memberId;
+        loansSinceService++;
+    }
+
+    public synchronized void takeBack(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan: " + state);
+        }
+        if (!Objects.equals(borrowerId, memberId)) {
+            throw new IllegalStateException("Item is not on loan to this member");
+        }
+        state = State.INSPECTION;
+        borrowerId = null;
+    }
+
+    public synchronized boolean inspect(boolean clean) {
+        if (state != State.INSPECTION) {
+            throw new IllegalStateException("Item is not awaiting inspection: " + state);
+        }
+        if (clean && !isServiceDue()) {
+            state = State.AVAILABLE;
+            return true;
+        }
+        state = State.IN_SERVICE;
+        return false;
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service: " + state);
+        }
+        loansSinceService = 0;
+        state = State.INSPECTION;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member already holds a place");
+        }
+        if (Objects.equals(borrowerId, memberId)) {
+            throw new IllegalStateException("Member already has the item");
+        }
+        holds.addLast(memberId);
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException("Member has no hold");
+        }
+    }
+
+    public synchronized boolean isServiceDue() {
+        return loansSinceService >= serviceAfterLoans;
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized String getBorrowerId() {
+        return borrowerId;
+    }
+
+    public synchronized String getId() {
+        return id;
+    }
+
+    public synchronized String getCategory() {
+        return category;
+    }
+}
+```

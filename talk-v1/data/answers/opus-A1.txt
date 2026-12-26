@@ -1,0 +1,156 @@
+I haven't compiled or run any of this, since I had no tools here.
+
+FILE: src/main/java/stageclock/Signal.java
+
+    package stageclock;
+
+    public enum Signal {
+        GREEN, YELLOW, RED
+    }
+
+FILE: src/main/java/stageclock/Reading.java
+
+    package stageclock;
+
+    import java.time.Duration;
+
+    /** What the speaker sees at one moment. The signal always matches the time left. */
+    public record Reading(Duration timeLeft) {
+
+        private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+        public Signal signal() {
+            if (!timeLeft.isPositive()) {
+                return Signal.RED;
+            }
+            if (timeLeft.compareTo(WARNING_THRESHOLD) <= 0) {
+                return Signal.YELLOW;
+            }
+            return Signal.GREEN;
+        }
+    }
+
+FILE: src/main/java/stageclock/StageClock.java
+
+    package stageclock;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    /** Counts down a 45-minute talk. Not thread-safe. */
+    public final class StageClock {
+
+        public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+
+        private final InstantSource time;
+        private Instant startedAt;
+
+        public StageClock(InstantSource time) {
+            this.time = Objects.requireNonNull(time);
+        }
+
+        public void start() {
+            if (startedAt != null) {
+                throw new IllegalStateException("The talk has already started");
+            }
+            startedAt = time.instant();
+        }
+
+        public Reading read() {
+            if (startedAt == null) {
+                return new Reading(TALK_LENGTH);
+            }
+            Duration elapsed = Duration.between(startedAt, time.instant());
+            Duration left = TALK_LENGTH.minus(elapsed);
+            return new Reading(left.isNegative() ? Duration.ZERO : left);
+        }
+    }
+
+FILE: src/test/java/stageclock/StageClockTest.java
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    class StageClockTest {
+
+        private Instant now = Instant.parse("2025-01-01T10:00:00Z");
+        private final StageClock clock = new StageClock(() -> now);
+
+        @Test
+        void showsFullTimeInGreenUntilStarted() {
+            advance(Duration.ofMinutes(10));
+
+            assertReading(Duration.ofMinutes(45), Signal.GREEN);
+        }
+
+        @Test
+        void countsFromTheMomentOfStarting() {
+            advance(Duration.ofMinutes(10));
+            clock.start();
+            advance(Duration.ofMinutes(1));
+
+            assertReading(Duration.ofMinutes(44), Signal.GREEN);
+        }
+
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT0S,         PT45M,      GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,       YELLOW",
+            "PT44M59.999S, PT0.001S,   YELLOW",
+            "PT45M,        PT0S,       RED",
+            "PT50M,        PT0S,       RED"
+        })
+        void showsTimeLeftAndSignal(Duration elapsed, Duration left, Signal signal) {
+            clock.start();
+            advance(elapsed);
+
+            assertReading(left, signal);
+        }
+
+        @Test
+        void secondStartIsRejectedAndDoesNotResetTheCountdown() {
+            clock.start();
+            advance(Duration.ofMinutes(20));
+
+            assertThrows(IllegalStateException.class, clock::start);
+
+            assertReading(Duration.ofMinutes(25), Signal.GREEN);
+        }
+
+        private void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        private void assertReading(Duration left, Signal signal) {
+            Reading reading = clock.read();
+            assertEquals(left, reading.timeLeft());
+            assertEquals(signal, reading.signal());
+        }
+    }
+
+USAGE
+
+    StageClock clock = new StageClock(InstantSource.system());
+    clock.start();
+    Reading reading = clock.read();   // the display polls this
+
+The parameterized test needs junit-jupiter-params, which the junit-jupiter aggregate artifact includes. I didn't use Mockito because a lambda is enough to control the time.
+
+Choices I made where the description was open:
+
+- Before the start, the clock shows 45:00 in green.
+- After the end, it stays at zero and red. It does not count overtime.
+- Starting twice throws an exception, so an accidental second press can't reset a running talk. There is no pause or reset.
+- The time left is exact. If the display shows whole seconds, round up; otherwise it will show 00:00 while the clock is still yellow for the last fraction of a second.
+- It uses the system wall clock, so changing the computer's time during a talk would shift the countdown.

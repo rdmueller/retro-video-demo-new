@@ -1,0 +1,242 @@
+Here is a Java 21 implementation of the stage clock along with JUnit 5 tests.
+
+Design notes:
+- `java.time.Clock` is injected so time progression is deterministic in tests without sleeps or flaky timing.
+- `StageClock.status()` returns an immutable Java `record` (`Status`) pairing the remaining `Duration` and `Color`, guaranteeing both values are read from the same instant.
+- Remaining time is clamped to `Duration.ZERO` once the 45 minutes expire.
+- No display logic is included.
+
+
+1. Implementation (`src/main/java/com/example/stageclock/StageClock.java`)
+
+```java
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Status(Duration remainingTime, Color color) {
+        public Status {
+            Objects.requireNonNull(remainingTime, "remainingTime must not be null");
+            Objects.requireNonNull(color, "color must not be null");
+        }
+    }
+
+    private final Clock clock;
+    private volatile Instant startedAt;
+
+    public StageClock() {
+        this(Clock.systemUTC());
+    }
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("StageClock has already been started");
+        }
+        startedAt = clock.instant();
+    }
+
+    public Status status() {
+        Duration remaining = remainingTime();
+        return new Status(remaining, colorFor(remaining));
+    }
+
+    private Duration remainingTime() {
+        Instant start = startedAt;
+        if (start == null) {
+            return TALK_DURATION;
+        }
+        Duration elapsed = Duration.between(start, clock.instant());
+        if (elapsed.isNegative()) {
+            return TALK_DURATION;
+        }
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+
+2. Tests (`src/test/java/com/example/stageclock/StageClockTest.java`)
+
+Testing best practices applied:
+- Uses a simple fake `AdjustableClock` instead of mocking `java.time.Clock` or calling `Thread.sleep`.
+- Uses `@Nested` classes to group behavior by lifecycle state.
+- Uses `@ParameterizedTest` to cover exact boundary transitions (`5m00.001s` vs `5m00.000s`, `0m00.001s` vs `0m00.000s`, and overtime clamping).
+
+```java
+package com.example.stageclock;
+
+import com.example.stageclock.StageClock.Color;
+import com.example.stageclock.StageClock.Status;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class StageClockTest {
+
+    private AdjustableClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new AdjustableClock(Instant.parse("2025-01-01T10:00:00Z"));
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    @DisplayName("Rejects a null clock")
+    void rejectsNullClock() {
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+
+    @Test
+    @DisplayName("Default constructor initializes a ready 45-minute green clock")
+    void defaultConstructorInitialState() {
+        StageClock defaultClock = new StageClock();
+        assertEquals(new Status(Duration.ofMinutes(45), Color.GREEN), defaultClock.status());
+    }
+
+    @Nested
+    @DisplayName("Before starting")
+    class BeforeStarting {
+
+        @Test
+        @DisplayName("Shows full 45 minutes remaining and green")
+        void showsFullDurationAndGreen() {
+            assertEquals(new Status(Duration.ofMinutes(45), Color.GREEN), stageClock.status());
+        }
+
+        @Test
+        @DisplayName("Does not count down as time passes before start is called")
+        void doesNotCountDownBeforeStart() {
+            clock.advanceBy(Duration.ofMinutes(10));
+
+            assertEquals(new Status(Duration.ofMinutes(45), Color.GREEN), stageClock.status());
+        }
+    }
+
+    @Nested
+    @DisplayName("While running")
+    class WhileRunning {
+
+        @BeforeEach
+        void startClock() {
+            stageClock.start();
+        }
+
+        @Test
+        @DisplayName("Cannot be started more than once")
+        void cannotBeStartedTwice() {
+            assertThrows(IllegalStateException.class, stageClock::start);
+        }
+
+        @Test
+        @DisplayName("Counts down elapsed time accurately")
+        void countsDownElapsedTime() {
+            clock.advanceBy(Duration.ofMinutes(12).plusSeconds(30));
+
+            Status status = stageClock.status();
+            assertEquals(Duration.ofMinutes(32).plusSeconds(30), status.remainingTime());
+            assertEquals(Color.GREEN, status.color());
+        }
+
+        @ParameterizedTest(name = "elapsed={0}ms -> remaining={1}ms, color={2}")
+        @CsvSource({
+                "0,       2700000, GREEN",   // 45:00.000 left -> start
+                "2399999, 300001,  GREEN",   // 05:00.001 left -> still green
+                "2400000, 300000,  YELLOW",  // 05:00.000 left -> turns yellow
+                "2699999, 1,       YELLOW",  // 00:00.001 left -> still yellow
+                "2700000, 0,       RED",     // 00:00.000 left -> time is up, turns red
+                "3000000, 0,       RED"      // 5 minutes overtime -> clamped at zero, red
+        })
+        @DisplayName("Transitions colors at exact thresholds and clamps overtime at zero")
+        void colorTransitionsAndClamping(long elapsedMillis, long expectedRemainingMillis, Color expectedColor) {
+            clock.advanceBy(Duration.ofMillis(elapsedMillis));
+
+            Status expected = new Status(Duration.ofMillis(expectedRemainingMillis), expectedColor);
+            assertEquals(expected, stageClock.status());
+        }
+
+        @Test
+        @DisplayName("Never exceeds talk duration if clock skews backwards")
+        void handlesBackwardClockSkew() {
+            clock.advanceBy(Duration.ofSeconds(-5));
+
+            assertEquals(new Status(Duration.ofMinutes(45), Color.GREEN), stageClock.status());
+        }
+    }
+
+    private static final class AdjustableClock extends Clock {
+        private Instant current;
+        private final ZoneId zone;
+
+        AdjustableClock(Instant initial) {
+            this(initial, ZoneOffset.UTC);
+        }
+
+        private AdjustableClock(Instant initial, ZoneId zone) {
+            this.current = initial;
+            this.zone = zone;
+        }
+
+        void advanceBy(Duration duration) {
+            current = current.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new AdjustableClock(current, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return current;
+        }
+    }
+}
+```

@@ -1,0 +1,231 @@
+The stage clock should track elapsed time, calculate the remaining time, and determine the appropriate color. It should not be responsible for rendering, scheduling updates, or interacting with the display.
+
+### Behavior
+
+| Elapsed time | Remaining time | Color |
+|---|---|---|
+| 00:00 | 45:00 | GREEN |
+| 39:59 | 05:01 | GREEN |
+| 40:00 | 05:00 | YELLOW |
+| 44:59 | 00:01 | YELLOW |
+| 45:00 | 00:00 | RED |
+| 46:00 | 00:00 | RED |
+
+Assumptions:
+- The clock starts when it is created.
+- Yellow begins at exactly five minutes remaining.
+- Red begins at exactly zero remaining.
+- Remaining time never becomes negative.
+- Pausing and restarting are not required.
+
+## Production code
+
+StageClock.java
+
+```java
+import java.time.Duration;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Reading(Duration remaining, Color color) {}
+
+    private final LongSupplier nanoTime;
+    private final long startTime;
+
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+        this.startTime = nanoTime.getAsLong();
+    }
+
+    public Reading read() {
+        Duration elapsed = Duration.ofNanos(nanoTime.getAsLong() - startTime);
+        Duration remaining = TALK_DURATION.minus(elapsed);
+
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return new Reading(Duration.ZERO, Color.RED);
+        }
+
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return new Reading(remaining, Color.YELLOW);
+        }
+
+        return new Reading(remaining, Color.GREEN);
+    }
+}
+```
+
+## Tests
+
+StageClockTest.java
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Duration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+
+    private long now;
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        now = Duration.ofHours(12).toNanos();
+        clock = new StageClock(() -> now);
+    }
+
+    @Test
+    void startsGreenWithFortyFiveMinutesRemaining() {
+        assertEquals(
+                new StageClock.Reading(
+                        Duration.ofMinutes(45),
+                        StageClock.Color.GREEN
+                ),
+                clock.read()
+        );
+    }
+
+    @Test
+    void countsDownAsTimePasses() {
+        advanceBy(Duration.ofMinutes(10));
+
+        assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+
+        advanceBy(Duration.ofMinutes(8));
+
+        assertEquals(Duration.ofMinutes(27), clock.read().remaining());
+    }
+
+    @ParameterizedTest(name = "After {0} seconds: {1} seconds remaining, {2}")
+    @CsvSource({
+            // Elapsed seconds, remaining seconds, color
+            "   1, 2699, GREEN",
+            "1200, 1500, GREEN",
+            "2399,  301, GREEN",
+            "2400,  300, YELLOW",
+            "2401,  299, YELLOW",
+            "2699,    1, YELLOW",
+            "2700,    0, RED",
+            "2701,    0, RED",
+            "3600,    0, RED"
+    })
+    void reportsRemainingTimeAndColor(
+            long elapsedSeconds,
+            long expectedRemainingSeconds,
+            StageClock.Color expectedColor
+    ) {
+        advanceBy(Duration.ofSeconds(elapsedSeconds));
+
+        var expected = new StageClock.Reading(
+                Duration.ofSeconds(expectedRemainingSeconds),
+                expectedColor
+        );
+
+        assertEquals(expected, clock.read());
+    }
+
+    @Test
+    void staysGreenUntilExactlyFiveMinutesRemain() {
+        advanceBy(Duration.ofMinutes(40).minusNanos(1));
+
+        assertEquals(StageClock.Color.GREEN, clock.read().color());
+
+        advanceBy(Duration.ofNanos(1));
+
+        assertEquals(StageClock.Color.YELLOW, clock.read().color());
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        advanceBy(Duration.ofMinutes(45).minusNanos(1));
+
+        assertEquals(StageClock.Color.YELLOW, clock.read().color());
+
+        advanceBy(Duration.ofNanos(1));
+
+        assertEquals(StageClock.Color.RED, clock.read().color());
+    }
+
+    @Test
+    void readingTheClockDoesNotChangeItsState() {
+        advanceBy(Duration.ofMinutes(15));
+
+        StageClock.Reading first = clock.read();
+        StageClock.Reading second = clock.read();
+
+        assertEquals(first, second);
+    }
+
+    private void advanceBy(Duration duration) {
+        now += duration.toNanos();
+    }
+}
+```
+
+## Usage
+
+```java
+StageClock clock = new StageClock();
+
+// Whenever the display needs updating:
+StageClock.Reading reading = clock.read();
+
+Duration remaining = reading.remaining();
+StageClock.Color color = reading.color();
+```
+
+The display can request a reading whenever it needs one. Formatting the duration and rendering the color are its responsibility.
+
+## Design decisions
+
+**Monotonic time**
+
+`System.nanoTime()` is designed for measuring elapsed time. Unlike wall-clock time, it is not affected by changes to the system date, time zone, or wall-clock corrections.
+
+**No background threads or timers**
+
+The remaining time is calculated on demand rather than maintained by decrementing a counter every second. This avoids accumulated scheduling drift and unnecessary concurrency.
+
+**Injectable time source**
+
+The package-private constructor accepts a `LongSupplier`, allowing tests to control the passage of time without changing the public API for normal callers.
+
+**Immutable readings**
+
+The `Reading` record provides a consistent snapshot of remaining time and color. Both values are calculated from the same time observation, so they cannot disagree because a threshold was crossed between two separate calls.
+
+**Domain-specific types**
+
+`Duration` expresses time explicitly, avoiding ambiguity about units. The `Color` enum represents the three permitted states without coupling the implementation to a UI framework.
+
+## Testing practices
+
+- **Deterministic:** No dependency on real elapsed time.
+- **Fast:** No `Thread.sleep()` or waiting.
+- **Independent:** Each test receives a fresh clock and time source.
+- **Behavior-focused:** Tests exercise observable behavior rather than private implementation details.
+- **Boundary-focused:** Both color transitions are tested immediately before, exactly at, and after their thresholds.
+- **Parameterized:** Similar scenarios share test logic without sacrificing readable failure messages.
+- **No unnecessary mocking:** Mockito is available, but a controllable time source is simpler and more expressive here.
+- **Independent expectations:** Expected values are specified directly rather than calculated using the production algorithm.
+
+The implementation deliberately avoids introducing abstractions for configurable talk lengths, pause/resume behavior, display integration, or scheduling until those features are required.

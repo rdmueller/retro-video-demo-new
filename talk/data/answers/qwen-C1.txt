@@ -1,0 +1,383 @@
+Below is a small, display‑free domain object plus its tests. Two design decisions drive everything:
+
+1. Time is an injected dependency (`java.time.Clock`), so the countdown is fully deterministic in tests — no `Thread.sleep`, no wall‑clock flakiness.
+2. The colour is a named domain concept (`Phase`), not a `java.awt.Color`. The display (not our job) maps `Phase` → pixels and polls `remaining()` / `phase()`.
+
+Spec ambiguities I resolved explicitly (and pinned down with tests): yellow starts at exactly 5:00 left (inclusive), red starts at exactly 0:00 left, and `remaining()` never goes negative (it clamps at zero, so a display can render 00:00 during overtime).
+
+---
+
+Phase.java
+
+package conference.stageclock;
+
+/** Stage signal for the speaker. The display maps this to an actual colour. */
+public enum Phase {
+    /** More than the warning threshold left. */
+    GREEN,
+    /** At most the warning threshold left, but still time on the clock. */
+    YELLOW,
+    /** Time is up (remaining == 0), including overtime. */
+    RED
+}
+
+---
+
+StageClock.java
+
+package conference.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Countdown for a talk on stage.
+ *
+ * <p>Contract:
+ * <ul>
+ *   <li>{@link #start()} starts the countdown exactly once, at the moment it is called.</li>
+ *   <li>{@link #remaining()} counts down from the talk length and clamps at {@link Duration#ZERO}.</li>
+ *   <li>{@link #phase()} is GREEN while more than {@code warning} is left, YELLOW while
+ *       {@code 0 < remaining <= warning}, RED once {@code remaining == 0}.</li>
+ *   <li>Querying before {@code start()} is a programming error: {@link IllegalStateException}.</li>
+ * </ul>
+ *
+ * <p>State is derived from the clock on every call, so no ticking thread is needed and a
+ * missed/delayed poll can never make the clock drift or skip a colour change.
+ *
+ * <p>Instances are not thread-safe: start and poll from the same thread (e.g. the UI thread).
+ */
+public final class StageClock {
+
+    public static final Duration DEFAULT_TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration DEFAULT_WARNING = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration talkLength;
+    private final Duration warning;
+
+    private Instant startedAt; // null until started
+
+    public StageClock() {
+        this(Clock.systemUTC());
+    }
+
+    public StageClock(Clock clock) {
+        this(clock, DEFAULT_TALK_LENGTH, DEFAULT_WARNING);
+    }
+
+    public StageClock(Clock clock, Duration talkLength, Duration warning) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.talkLength = requirePositive(talkLength, "talkLength");
+        this.warning = requirePositive(warning, "warning");
+        if (warning.compareTo(talkLength) >= 0) {
+            throw new IllegalArgumentException(
+                    "warning must be shorter than talkLength, but was " + warning + " vs " + talkLength);
+        }
+    }
+
+    public void start() {
+        if (isStarted()) {
+            throw new IllegalStateException("clock already started at " + startedAt);
+        }
+        startedAt = clock.instant();
+    }
+
+    public boolean isStarted() {
+        return startedAt != null;
+    }
+
+    /** Time left, never negative; ZERO once the talk time is used up. */
+    public Duration remaining() {
+        if (!isStarted()) {
+            throw new IllegalStateException("clock has not been started");
+        }
+        Duration left = talkLength.minus(Duration.between(startedAt, clock.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    public Phase phase() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return Phase.RED;
+        }
+        return left.compareTo(warning) <= 0 ? Phase.YELLOW : Phase.GREEN;
+    }
+
+    private static Duration requirePositive(Duration value, String name) {
+        Objects.requireNonNull(value, name);
+        if (value.isZero() || value.isNegative()) {
+            throw new IllegalArgumentException(name + " must be positive, but was " + value);
+        }
+        return value;
+    }
+}
+
+---
+
+Test fixture: MutableClock.java (test sources)
+
+package conference.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+/** Hand-written fake: a clock the test can move forward. Preferred over a mock (see notes). */
+final class MutableClock extends Clock {
+
+    private Instant now;
+    private final ZoneId zone;
+
+    MutableClock(Instant now) {
+        this(now, ZoneOffset.UTC);
+    }
+
+    private MutableClock(Instant now, ZoneId zone) {
+        this.now = now;
+        this.zone = zone;
+    }
+
+    void advance(Duration amount) {
+        now = now.plus(amount);
+    }
+
+    @Override
+    public Instant instant() {
+        return now;
+    }
+
+    @Override
+    public ZoneId getZone() {
+        return zone;
+    }
+
+    @Override
+    public Clock withZone(ZoneId newZone) {
+        return new MutableClock(now, newZone);
+    }
+}
+
+---
+
+StageClockTest.java (test sources)
+
+package conference.stageclock;
+
+import static conference.stageclock.Phase.GREEN;
+import static conference.stageclock.Phase.RED;
+import static conference.stageclock.Phase.YELLOW;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class StageClockTest {
+
+    private static final Instant DOORS_OPEN = Instant.parse("2024-05-17T09:00:00Z");
+
+    private MutableClock clock;
+    private StageClock talk;
+
+    @BeforeEach
+    void createClockForA45MinuteTalk() {
+        clock = new MutableClock(DOORS_OPEN);
+        talk = new StageClock(clock);
+    }
+
+    @Nested
+    @DisplayName("before the talk starts")
+    class BeforeStart {
+
+        @Test
+        void isNotStarted() {
+            assertFalse(talk.isStarted());
+        }
+
+        @Test
+        void refusesToReportRemainingTime() {
+            assertThrows(IllegalStateException.class, talk::remaining);
+        }
+
+        @Test
+        void refusesToReportAPhase() {
+            assertThrows(IllegalStateException.class, talk::phase);
+        }
+    }
+
+    @Nested
+    @DisplayName("starting")
+    class Starting {
+
+        @Test
+        void showsTheFullTalkLengthAndGreen() {
+            talk.start();
+
+            assertTrue(talk.isStarted());
+            assertEquals(Duration.ofMinutes(45), talk.remaining());
+            assertEquals(GREEN, talk.phase());
+        }
+
+        @Test
+        void countsFromTheMomentStartIsCalledNotFromConstruction() {
+            clock.advance(Duration.ofMinutes(10)); // speaker is introduced late
+
+            talk.start();
+
+            assertEquals(Duration.ofMinutes(45), talk.remaining());
+        }
+
+        @Test
+        void cannotBeStartedTwiceAndDoesNotResetTheCountdown() {
+            talk.start();
+            clock.advance(Duration.ofMinutes(20));
+
+            assertThrows(IllegalStateException.class, talk::start);
+            assertEquals(Duration.ofMinutes(25), talk.remaining());
+        }
+    }
+
+    @Nested
+    @DisplayName("while the talk runs")
+    class WhileRunning {
+
+        @ParameterizedTest(name = "after {0}s of a 45min talk, {1}s are left")
+        @CsvSource(textBlock = """
+                0,    2700
+                600,  2100
+                2399, 301
+                2699, 1
+                2700, 0
+                """)
+        void countsDownTheRemainingTime(long elapsedSeconds, long expectedRemainingSeconds) {
+            talk.start();
+            clock.advance(Duration.ofSeconds(elapsedSeconds));
+
+            assertEquals(Duration.ofSeconds(expectedRemainingSeconds), talk.remaining());
+        }
+
+        @ParameterizedTest(name = "after {0}s, remaining time never goes below zero (got {1}s)")
+        @CsvSource(textBlock = """
+                2701, 0
+                3600, 0
+                7200, 0
+                """)
+        void clampsRemainingTimeAtZeroDuringOvertime(long elapsedSeconds, long expectedRemainingSeconds) {
+            talk.start();
+            clock.advance(Duration.ofSeconds(elapsedSeconds));
+
+            assertEquals(Duration.ofSeconds(expectedRemainingSeconds), talk.remaining());
+        }
+
+        @ParameterizedTest(name = "after {0}s the signal is {1}")
+        @CsvSource(textBlock = """
+                0,    GREEN
+                2399, GREEN
+                2400, YELLOW
+                2401, YELLOW
+                2699, YELLOW
+                2700, RED
+                2701, RED
+                5400, RED
+                """)
+        void signalsGreenThenYellowAtFiveMinutesLeftThenRedAtZero(long elapsedSeconds, Phase expected) {
+            talk.start();
+            clock.advance(Duration.ofSeconds(elapsedSeconds));
+
+            assertEquals(expected, talk.phase());
+        }
+
+        @Test
+        void turnsYellowEvenIfNobodyPolledDuringTheGreenPeriod() {
+            talk.start();
+
+            clock.advance(Duration.ofMinutes(41)); // display was frozen / not polling
+
+            assertEquals(YELLOW, talk.phase());
+        }
+
+        @Test
+        void keepsCountingDownAcrossTheWholeTalk() {
+            talk.start();
+
+            for (int minute = 1; minute <= 45; minute++) {
+                clock.advance(Duration.ofMinutes(1));
+                assertEquals(Duration.ofMinutes(45 - minute), talk.remaining(),
+                        "remaining time after " + minute + " minutes");
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("configured talk length and warning threshold")
+    class Configuration {
+
+        @ParameterizedTest(name = "{0}s talk, {1}s warning: after {2}s the signal is {3}")
+        @CsvSource(textBlock = """
+                600, 60, 539, GREEN
+                600, 60, 540, YELLOW
+                600, 60, 599, YELLOW
+                600, 60, 600, RED
+                """)
+        void usesTheConfiguredValuesInsteadOfHardcoded45And5Minutes(
+                long talkSeconds, long warningSeconds, long elapsedSeconds, Phase expected) {
+            StageClock lightningTalk = new StageClock(
+                    clock, Duration.ofSeconds(talkSeconds), Duration.ofSeconds(warningSeconds));
+            lightningTalk.start();
+
+            clock.advance(Duration.ofSeconds(elapsedSeconds));
+
+            assertEquals(expected, lightningTalk.phase());
+        }
+
+        @Test
+        void rejectsANullClock() {
+            assertThrows(NullPointerException.class, () -> new StageClock(null));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PT0S", "-PT1S"})
+        void rejectsANonPositiveTalkLength(String invalid) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.parse(invalid), Duration.ofMinutes(5)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PT0S", "-PT1S"})
+        void rejectsANonPositiveWarningThreshold(String invalid) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ofMinutes(45), Duration.parse(invalid)));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"PT45M", "PT46M"})
+        void rejectsAWarningThresholdThatIsNotShorterThanTheTalk(String invalid) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new StageClock(clock, Duration.ofMinutes(45), Duration.parse(invalid)));
+        }
+    }
+}
+
+---
+
+Notes on the choices
+
+Why no Mockito here: the only collaborator is the clock, and a hand-written fake (`MutableClock`) expresses "time moves forward" far better than `when(clock.instant()).thenReturn(t1, t2, ...)` stubbing sequences. Mocks are the right tool for verifying *interactions* with collaborators you don't own; time is state, not interaction, so a fake keeps the tests readable and non-brittle. If a `StageDisplay`/`PhaseListener` port is added later, Mockito earns its place: `verify(display).show(Phase.YELLOW)` and `verifyNoMoreInteractions` for "don't repaint on every tick".
+
+Test practices applied: deterministic time (no sleeps, no `Instant.now()` in tests), behaviour-revealing names, arrange/act/assert, one asserted concept per test, `@Nested` grouping by lifecycle stage, boundary values on both sides of each transition (4:59/5:00/5:01 left and 0:01/0:00/-0:01), overtime, late start, double start, configuration validation, and a test proving the 45/5 numbers aren't hardwired.
+
+Deliberately out of scope: rendering, colours, formatting of mm:ss, pause/reset, threading. A UI can simply poll `phase()` and `remaining()` on a ~200 ms scheduled tick; because state is derived from the clock rather than accumulated, delayed or skipped ticks cannot cause drift or a missed colour change.

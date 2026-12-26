@@ -1,0 +1,193 @@
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One physical item in the library of things, e.g. a particular hammer drill.
+ *
+ * An item is always in exactly one state: Available, OnLoan or InService.
+ * Holds are a first-come, first-served queue kept alongside the state. While the
+ * queue is not empty, an available item may only go to the first member in it.
+ *
+ * Not thread-safe: callers must serialize access, e.g. by a database transaction.
+ */
+public final class Item {
+
+    public record ItemId(String value) {
+        public ItemId {
+            requireText(value, "item id");
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            requireText(value, "member id");
+        }
+    }
+
+    public sealed interface State permits Available, OnLoan, InService {}
+
+    public record Available() implements State {}
+
+    public record OnLoan(MemberId borrower, LocalDate handedOutOn, LocalDate dueOn) implements State {
+        public OnLoan {
+            Objects.requireNonNull(borrower, "borrower");
+            Objects.requireNonNull(handedOutOn, "handedOutOn");
+            Objects.requireNonNull(dueOn, "dueOn");
+            if (dueOn.isBefore(handedOutOn)) {
+                throw new IllegalArgumentException("Due date is before the hand-out date");
+            }
+        }
+
+        public boolean isOverdue(LocalDate today) {
+            return today.isAfter(dueOn);
+        }
+    }
+
+    public record InService(String reason, LocalDate since) implements State {
+        public InService {
+            requireText(reason, "service reason");
+            Objects.requireNonNull(since, "since");
+        }
+    }
+
+    /** The operation is not allowed in the item's current situation; nothing was changed. */
+    public static final class ItemRuleException extends RuntimeException {
+        public ItemRuleException(String message) {
+            super(message);
+        }
+    }
+
+    private final ItemId id;
+    private final String name;
+    private final List<MemberId> holds = new ArrayList<>();
+    private State state = new Available();
+
+    public Item(ItemId id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = requireText(name, "name");
+    }
+
+    // --- Counter -----------------------------------------------------------
+
+    /** Hands the item to a member. If that member was first in the queue, the hold is used up. */
+    public void handOut(MemberId member, LocalDate today, LocalDate dueOn) {
+        Objects.requireNonNull(member, "member");
+        requireAvailable("hand out");
+        if (!holds.isEmpty() && !holds.getFirst().equals(member)) {
+            throw new ItemRuleException(name + " is on hold for another member");
+        }
+        state = new OnLoan(member, today, dueOn);
+        holds.remove(member);
+    }
+
+    /** Takes the item back in working order. Returns the ended loan, e.g. for a late fee. */
+    public OnLoan takeBack() {
+        OnLoan loan = requireOnLoan();
+        state = new Available();
+        return loan;
+    }
+
+    /** Takes the item back and sends it straight to service, so it cannot be lent in between. */
+    public OnLoan takeBackForService(String reason, LocalDate today) {
+        OnLoan loan = requireOnLoan();
+        state = new InService(reason, today);
+        return loan;
+    }
+
+    // --- Service -----------------------------------------------------------
+
+    /** Takes an item off the shelf for service. Holds keep their place in the queue. */
+    public void startService(String reason, LocalDate today) {
+        requireAvailable("start service on");
+        state = new InService(reason, today);
+    }
+
+    /** Puts the item back on the shelf after service. */
+    public void finishService() {
+        if (!(state instanceof InService)) {
+            throw new ItemRuleException(name + " is not in service");
+        }
+        state = new Available();
+    }
+
+    // --- Holds -------------------------------------------------------------
+
+    /** Adds the member to the end of the queue. Allowed in every state. */
+    public void placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (state instanceof OnLoan loan && loan.borrower().equals(member)) {
+            throw new ItemRuleException("Member already has " + name + " on loan");
+        }
+        if (holds.contains(member)) {
+            throw new ItemRuleException("Member already has a hold on " + name);
+        }
+        holds.add(member);
+    }
+
+    /** Removes the member's hold, whether cancelled by the member or not collected in time. */
+    public void cancelHold(MemberId member) {
+        if (!holds.remove(member)) {
+            throw new ItemRuleException("Member has no hold on " + name);
+        }
+    }
+
+    /** The member to notify that the item is ready; empty if it is not available or not on hold. */
+    public Optional<MemberId> readyFor() {
+        return state instanceof Available && !holds.isEmpty()
+                ? Optional.of(holds.getFirst())
+                : Optional.empty();
+    }
+
+    // --- Queries -----------------------------------------------------------
+
+    public ItemId id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    /** Holds in queue order, as an immutable copy. */
+    public List<MemberId> holds() {
+        return List.copyOf(holds);
+    }
+
+    @Override
+    public String toString() {
+        return "Item[" + id.value() + ", " + name + ", " + state + ", holds=" + holds.size() + "]";
+    }
+
+    // --- Guards ------------------------------------------------------------
+
+    private void requireAvailable(String action) {
+        switch (state) {
+            case Available a -> { }
+            case OnLoan l -> throw new ItemRuleException(
+                    "Cannot " + action + " " + name + ": on loan until " + l.dueOn());
+            case InService s -> throw new ItemRuleException(
+                    "Cannot " + action + " " + name + ": in service (" + s.reason() + ")");
+        }
+    }
+
+    private OnLoan requireOnLoan() {
+        if (state instanceof OnLoan loan) {
+            return loan;
+        }
+        throw new ItemRuleException(name + " is not on loan");
+    }
+
+    private static String requireText(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("Missing " + what);
+        }
+        return value;
+    }
+}

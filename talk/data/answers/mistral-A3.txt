@@ -1,0 +1,156 @@
+Here is a plain‑text implementation and test suite.  
+The clock is stateful (it remembers when the talk started) but delegates “what time is it now” to a `java.time.Clock` so that tests can control time with Mockito instead of waiting 45 minutes.
+
+### `StageClock.java`
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Stage clock for a 45‑minute conference talk.
+ *
+ * Colour rules:
+ *   GREEN  – more than 5 minutes remaining
+ *   YELLOW – 5 minutes or less remaining, but time not yet up
+ *   RED    – time is up (remaining == 0)
+ */
+public class StageClock {
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    private static final Duration TALK_DURATION   = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant start;
+
+    public StageClock(Clock clock) {
+        this.clock = clock;
+        this.start = clock.instant();
+    }
+
+    /** Remaining time, never negative (clamped to zero when the talk is over). */
+    public Duration getRemainingTime() {
+        Duration elapsed  = Duration.between(start, clock.instant());
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    /** Current colour of the clock. */
+    public Color getColor() {
+        Duration remaining = getRemainingTime();
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+### `StageClockTest.java`
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+
+    private Clock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.getZone()).thenReturn(ZoneId.of("UTC"));
+        when(clock.withZone(any())).thenReturn(clock);
+    }
+
+    /** Creates a StageClock whose first instant() call returns {@code first},
+     *  and every subsequent call returns the last element of {@code rest}
+     *  (Mockito repeats the final stubbed value). */
+    private StageClock stageClockAt(Instant first, Instant... rest) {
+        when(clock.instant()).thenReturn(first, rest);
+        return new StageClock(clock);
+    }
+
+    @Test
+    void startsWithFullDurationAndGreen() {
+        StageClock stageClock = stageClockAt(START);
+
+        assertEquals(Duration.ofMinutes(45), stageClock.getRemainingTime());
+        assertEquals(StageClock.Color.GREEN, stageClock.getColor());
+    }
+
+    @ParameterizedTest(name = "elapsed {0} → remaining {1}")
+    @MethodSource("remainingTimeCases")
+    void remainingTimeIsCalculatedCorrectly(Duration elapsed, Duration expectedRemaining) {
+        StageClock stageClock = stageClockAt(START, START.plus(elapsed));
+
+        assertEquals(expectedRemaining, stageClock.getRemainingTime());
+    }
+
+    static Stream<Arguments> remainingTimeCases() {
+        return Stream.of(
+            Arguments.of(Duration.ZERO,                         Duration.ofMinutes(45)),
+            Arguments.of(Duration.ofMinutes(10),                Duration.ofMinutes(35)),
+            Arguments.of(Duration.ofMinutes(40),                Duration.ofMinutes(5)),
+            Arguments.of(Duration.ofMinutes(40).plusSeconds(1), Duration.ofMinutes(4).plusSeconds(59)),
+            Arguments.of(Duration.ofMinutes(44).plusSeconds(30),Duration.ofSeconds(30)),
+            Arguments.of(Duration.ofMinutes(45),                Duration.ZERO),
+            Arguments.of(Duration.ofMinutes(50),                Duration.ZERO)   // clamped
+        );
+    }
+
+    @ParameterizedTest(name = "elapsed {0} → colour {1}")
+    @MethodSource("colorCases")
+    void colorFollowsRemainingTime(Duration elapsed, StageClock.Color expectedColor) {
+        StageClock stageClock = stageClockAt(START, START.plus(elapsed));
+
+        assertEquals(expectedColor, stageClock.getColor());
+    }
+
+    static Stream<Arguments> colorCases() {
+        return Stream.of(
+            Arguments.of(Duration.ZERO,                         StageClock.Color.GREEN),  // 45:00 left
+            Arguments.of(Duration.ofMinutes(39).plusSeconds(59), StageClock.Color.GREEN),  //  5:01 left
+            Arguments.of(Duration.ofMinutes(40),                StageClock.Color.YELLOW), //  5:00 left
+            Arguments.of(Duration.ofMinutes(44).plusSeconds(59),StageClock.Color.YELLOW), //  0:01 left
+            Arguments.of(Duration.ofMinutes(45),                StageClock.Color.RED),    //  0:00 left
+            Arguments.of(Duration.ofMinutes(45).plusSeconds(1), StageClock.Color.RED)     // overtime
+        );
+    }
+
+    @Test
+    void remainingTimeIsNeverNegativeAndStaysRedAfterTimeIsUp() {
+        StageClock stageClock = stageClockAt(START, START.plus(Duration.ofMinutes(60)));
+
+        assertEquals(Duration.ZERO, stageClock.getRemainingTime());
+        assertEquals(StageClock.Color.RED, stageClock.getColor());
+    }
+}
+```
+
+**Key points**
+- `java.time.Clock` is injected, so tests mock it with Mockito to simulate any moment without sleeping.
+- `getRemainingTime()` clamps to `Duration.ZERO` once the 45 minutes have elapsed, so the speaker never sees a negative value.
+- Colour transitions are inclusive of the 5‑minute mark (`<= 5 min → YELLOW`) and switch to `RED` exactly when the remaining time reaches zero.

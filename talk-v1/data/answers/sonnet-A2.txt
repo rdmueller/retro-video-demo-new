@@ -1,0 +1,136 @@
+Here is a small implementation with no display code. I haven't compiled or run it.
+
+StageClock.java
+
+```java
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** Time left and color, taken at the same instant so they always agree. */
+    public record Reading(Duration timeLeft, Color color) {}
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING_AT = Duration.ofMinutes(5);
+
+    private final LongSupplier nanoTime;
+    private boolean started;
+    private long startedAt;
+
+    public StageClock() {
+        // Monotonic, so changes to the system time don't affect the talk
+        this(System::nanoTime);
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime);
+    }
+
+    public void start() {
+        if (started) {
+            throw new IllegalStateException("Clock is already running");
+        }
+        startedAt = nanoTime.getAsLong();
+        started = true;
+    }
+
+    public Reading read() {
+        Duration left = timeLeft();
+        return new Reading(left, colorFor(left));
+    }
+
+    private Duration timeLeft() {
+        if (!started) {
+            return TALK_LENGTH;
+        }
+        Duration left = TALK_LENGTH.minusNanos(nanoTime.getAsLong() - startedAt);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private static Color colorFor(Duration left) {
+        if (left.isZero()) {
+            return Color.RED;
+        }
+        return left.compareTo(WARNING_AT) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+StageClockTest.java
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private final AtomicLong now = new AtomicLong(1_000);
+    private final StageClock clock = new StageClock(now::get);
+
+    private void advance(Duration duration) {
+        now.addAndGet(duration.toNanos());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "PT0S,            PT45M,  GREEN",
+        "PT39M59.999999999S, PT5M0.000000001S, GREEN",
+        "PT40M,           PT5M,   YELLOW",
+        "PT44M59.999999999S, PT0.000000001S, YELLOW",
+        "PT45M,           PT0S,   RED",
+        "PT50M,           PT0S,   RED"
+    })
+    void showsTimeLeftAndColor(Duration elapsed, Duration left, StageClock.Color color) {
+        clock.start();
+        advance(elapsed);
+
+        assertEquals(new StageClock.Reading(left, color), clock.read());
+    }
+
+    @Test
+    void doesNotCountDownBeforeStart() {
+        advance(Duration.ofHours(1));
+
+        assertEquals(
+                new StageClock.Reading(Duration.ofMinutes(45), StageClock.Color.GREEN),
+                clock.read());
+    }
+
+    @Test
+    void refusesSecondStartAndKeepsRunning() {
+        clock.start();
+        advance(Duration.ofMinutes(10));
+
+        assertThrows(IllegalStateException.class, clock::start);
+        assertEquals(Duration.ofMinutes(35), clock.read().timeLeft());
+    }
+
+    @Test
+    void survivesNanoTimeOverflow() {
+        now.set(Long.MAX_VALUE - 10);
+        clock.start();
+        advance(Duration.ofMinutes(1));
+
+        assertEquals(Duration.ofMinutes(44), clock.read().timeLeft());
+    }
+}
+```
+
+Choices I made that you might want to change:
+
+1. After 45 minutes the time left stays at zero. If the speaker should see how far they have overrun, remove the clamp, change the red check to "zero or negative", and update the last two test cases.
+2. Yellow starts at exactly 5:00 left, and red at exactly 0:00.
+3. A second start is rejected, so an accidental press can't reset a running talk. There is no pause or reset.
+4. The display should poll read() a few times per second and round the seconds up. Otherwise it shows 00:00 while the clock is still yellow.
+
+Mockito isn't needed, since a fake time source is simpler than a mock here.

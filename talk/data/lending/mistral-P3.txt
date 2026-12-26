@@ -1,0 +1,166 @@
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * One lendable thing in the library (hammer drill, projector, chainsaw, sewing machine).
+ *
+ * Safety rule: an item may only leave the counter when it is AVAILABLE (or RESERVED
+ * for that member), has passed inspection after its last loan, and is not due for
+ * service. Anything that fails a safety check is RETIRED and never lent again.
+ */
+public final class Item {
+
+    public enum State {
+        AVAILABLE,   // on the shelf, safe to lend
+        RESERVED,    // held for one member
+        ON_LOAN,     // out with a member
+        IN_SERVICE,  // in the workshop
+        RETIRED      // failed a safety check: never goes out again
+    }
+
+    private static final int MAX_LOANS_BETWEEN_SERVICES = 10;
+
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String holder;            // member the item is currently loaned to
+    private String reservedFor;       // member holding a hold
+    private boolean inspectionNeeded; // must pass a check after every loan
+    private boolean serviceDue;
+    private int loansSinceService;
+    private LocalDate lastService = LocalDate.now();
+
+    public Item(String name) {
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    /** Counter hands the item out to a member. */
+    public void handOut(String member) {
+        Objects.requireNonNull(member, "member");
+        switch (state) {
+            case AVAILABLE -> { /* may go out */ }
+            case RESERVED -> {
+                if (!member.equals(reservedFor))
+                    throw new IllegalStateException(name + " is reserved for " + reservedFor);
+            }
+            case ON_LOAN -> throw new IllegalStateException(name + " is already on loan to " + holder);
+            case IN_SERVICE -> throw new IllegalStateException(name + " is in service");
+            case RETIRED -> throw new IllegalStateException(name + " failed a safety check and is retired");
+        }
+        if (inspectionNeeded)
+            throw new IllegalStateException(name + " needs inspection after its last loan before it can go out");
+        if (serviceDue || loansSinceService >= MAX_LOANS_BETWEEN_SERVICES)
+            throw new IllegalStateException(name + " is due for service");
+
+        reservedFor = null; // a hold is fulfilled by the hand-out
+        holder = member;
+        state = State.ON_LOAN;
+    }
+
+    /** Counter takes the item back from the member it was lent to. */
+    public void takeBack(String member) {
+        if (state != State.ON_LOAN)
+            throw new IllegalStateException(name + " is not on loan");
+        if (!member.equals(holder))
+            throw new IllegalStateException(name + " is held by " + holder + ", not by " + member);
+
+        holder = null;
+        loansSinceService++;
+        inspectionNeeded = true; // safety: check before the next hand-out
+        state = (reservedFor != null) ? State.RESERVED : State.AVAILABLE;
+    }
+
+    /** Member places a hold; it takes effect immediately or when the item is returned. */
+    public void placeHold(String member) {
+        Objects.requireNonNull(member, "member");
+        switch (state) {
+            case AVAILABLE -> {
+                state = State.RESERVED;
+                reservedFor = member;
+            }
+            case RESERVED -> {
+                if (!member.equals(reservedFor))
+                    throw new IllegalStateException(name + " is already reserved for " + reservedFor);
+            }
+            case ON_LOAN -> {
+                if (reservedFor != null && !reservedFor.equals(member))
+                    throw new IllegalStateException(name + " already has a hold from " + reservedFor);
+                reservedFor = member;
+            }
+            case IN_SERVICE, RETIRED ->
+                throw new IllegalStateException(name + " cannot be held while " + state);
+        }
+    }
+
+    /** Member releases their hold. */
+    public void releaseHold(String member) {
+        if (!member.equals(reservedFor))
+            throw new IllegalStateException(member + " has no hold on " + name);
+        reservedFor = null;
+        if (state == State.RESERVED)
+            state = State.AVAILABLE;
+    }
+
+    /** Safety check after a return; an unsafe item is retired on the spot. */
+    public boolean inspectAfterReturn(boolean passed) {
+        if (!inspectionNeeded)
+            throw new IllegalStateException(name + " does not need inspection");
+        inspectionNeeded = false;
+        if (!passed) {
+            retire();
+            return false;
+        }
+        return true;
+    }
+
+    /** Send the item to the workshop; it must be back from loan first. */
+    public void sendToService() {
+        if (state == State.ON_LOAN)
+            throw new IllegalStateException(name + " must be returned before it can be serviced");
+        if (state == State.RETIRED)
+            throw new IllegalStateException(name + " is retired");
+        state = State.IN_SERVICE;
+    }
+
+    /** Workshop finishes the service; an item that fails is retired. Returns true if safe. */
+    public boolean completeService(boolean passedSafetyCheck) {
+        if (state != State.IN_SERVICE)
+            throw new IllegalStateException(name + " is not in service");
+        lastService = LocalDate.now();
+        loansSinceService = 0;
+        inspectionNeeded = false;
+        serviceDue = false;
+        if (!passedSafetyCheck) {
+            retire();
+            return false;
+        }
+        state = (reservedFor != null) ? State.RESERVED : State.AVAILABLE;
+        return true;
+    }
+
+    /** Flag the item so it can no longer be lent until serviced. */
+    public void flagServiceDue() {
+        serviceDue = true;
+    }
+
+    private void retire() {
+        state = State.RETIRED;
+        holder = null;
+        reservedFor = null;
+        inspectionNeeded = false;
+    }
+
+    public boolean isAvailable()      { return state == State.AVAILABLE; }
+    public State getState()           { return state; }
+    public String getName()           { return name; }
+    public String getHolder()         { return holder; }
+    public String getReservedFor()    { return reservedFor; }
+    public LocalDate getLastService() { return lastService; }
+
+    @Override
+    public String toString() {
+        String s = name + " [" + state + "]";
+        if (holder != null)      s += " with " + holder;
+        if (reservedFor != null) s += " (held for " + reservedFor + ")";
+        return s;
+    }
+}

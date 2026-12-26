@@ -1,0 +1,159 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+public final class Item {
+
+    public enum State {
+        AWAITING_INSPECTION,
+        AVAILABLE,
+        ON_LOAN,
+        RECALL_REQUIRED,
+        SERVICE_REQUIRED,
+        IN_SERVICE,
+        RETIRED
+    }
+
+    public enum InspectionResult {
+        PASSED,
+        FAILED
+    }
+
+    private final UUID id;
+    private final String name;
+    private final Set<UUID> holds = new LinkedHashSet<>();
+
+    // No item is safe to lend until explicitly inspected.
+    private State state = State.AWAITING_INSPECTION;
+    private UUID borrower;
+
+    public Item(UUID id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Item name must not be blank");
+        }
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<UUID> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    // Holds establish priority, never permission to bypass safety checks.
+    public synchronized void placeHold(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item is retired");
+        }
+
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException("Member already has this item");
+        }
+
+        holds.add(memberId);
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        return holds.remove(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized Optional<UUID> nextHold() {
+        return holds.stream().findFirst();
+    }
+
+    public synchronized void handOut(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty() && !holds.iterator().next().equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+
+        holds.remove(memberId);
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        state = switch (state) {
+            case ON_LOAN -> State.AWAITING_INSPECTION;
+            case RECALL_REQUIRED -> State.SERVICE_REQUIRED;
+            default -> throw new IllegalStateException("Item is not on loan");
+        };
+
+        borrower = null;
+    }
+
+    // A reported fault or mandatory service immediately prevents lending.
+    // An outstanding loan must be recalled and physically returned.
+    public synchronized void requireService() {
+        state = switch (state) {
+            case AVAILABLE, AWAITING_INSPECTION -> State.SERVICE_REQUIRED;
+            case ON_LOAN -> State.RECALL_REQUIRED;
+            case RECALL_REQUIRED, SERVICE_REQUIRED, IN_SERVICE, RETIRED -> state;
+        };
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    // Completing repairs does not certify the item as safe.
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized void abortService() {
+        requireState(State.IN_SERVICE);
+        state = State.SERVICE_REQUIRED;
+    }
+
+    // Called by an authorized inspector after a physical safety inspection.
+    // This is the only transition into AVAILABLE.
+    public synchronized void recordInspection(InspectionResult result) {
+        Objects.requireNonNull(result, "result");
+        requireState(State.AWAITING_INSPECTION);
+
+        state = switch (result) {
+            case PASSED -> State.AVAILABLE;
+            case FAILED -> State.SERVICE_REQUIRED;
+        };
+    }
+
+    public synchronized void retire() {
+        if (borrower != null) {
+            throw new IllegalStateException(
+                "Item must be physically returned before retirement"
+            );
+        }
+
+        state = State.RETIRED;
+        holds.clear();
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                "Expected state " + expected + ", but item is " + state
+            );
+        }
+    }
+}

@@ -1,0 +1,135 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+    public enum Category {
+        HAMMER_DRILL(5),
+        PROJECTOR(4),
+        CHAINSAW(3),
+        SEWING_MACHINE(10);
+
+        public final int serviceThresholdLoans;
+
+        Category(int serviceThresholdLoans) {
+            this.serviceThresholdLoans = serviceThresholdLoans;
+        }
+    }
+
+    public enum State {
+        AVAILABLE,
+        OUT,
+        AWAITING_INSPECTION,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final Category category;
+    private final long depositCents;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private int loanCount;
+    private boolean depositHeld;
+
+    public Item(String id, Category category, long depositCents) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+        if (depositCents < 0) {
+            throw new IllegalArgumentException("depositCents must not be negative");
+        }
+        this.depositCents = depositCents;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public int loanCount() {
+        return loanCount;
+    }
+
+    public boolean serviceDue() {
+        return loanCount >= category.serviceThresholdLoans;
+    }
+
+    public boolean depositHeld() {
+        return depositHeld;
+    }
+
+    public long depositCents() {
+        return depositCents;
+    }
+
+    public int holdQueueSize() {
+        return holds.size();
+    }
+
+    public String nextHold() {
+        return holds.peek();
+    }
+
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        holds.addLast(memberId);
+    }
+
+    public void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        holds.remove(memberId);
+    }
+
+    public void handOut(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("cannot hand out while " + state);
+        }
+        if (!holds.isEmpty() && !holds.peek().equals(memberId)) {
+            throw new IllegalStateException("first hold belongs to " + holds.peek());
+        }
+        if (!holds.isEmpty()) {
+            holds.pollFirst();
+        }
+        state = State.OUT;
+        loanCount++;
+        depositHeld = true;
+    }
+
+    public void takeBack() {
+        if (state != State.OUT) {
+            throw new IllegalStateException("cannot take back while " + state);
+        }
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public void wardenInspect(boolean clean) {
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException("cannot inspect while " + state);
+        }
+        if (!clean) {
+            return;
+        }
+        depositHeld = false;
+        if (serviceDue()) {
+            state = State.IN_SERVICE;
+        } else {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("cannot complete service while " + state);
+        }
+        loanCount = 0;
+        state = State.AVAILABLE;
+    }
+}

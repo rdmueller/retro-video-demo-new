@@ -1,0 +1,207 @@
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        AWAITING_SERVICE,
+        IN_SERVICE
+    }
+
+    public enum InspectionResult {
+        CLEAN,
+        NEEDS_REPAIR
+    }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name, "name");
+            if (name.isBlank()) {
+                throw new IllegalArgumentException("Category name must not be blank");
+            }
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("Service interval must be positive");
+            }
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            Objects.requireNonNull(value, "value");
+            if (value.isBlank()) {
+                throw new IllegalArgumentException("Member ID must not be blank");
+            }
+        }
+    }
+
+    public record DepositRefund(MemberId member, long amountInCents) {
+        public DepositRefund {
+            Objects.requireNonNull(member, "member");
+            if (amountInCents < 0) {
+                throw new IllegalArgumentException("Refund must not be negative");
+            }
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final long depositInCents;
+    private final SequencedSet<MemberId> holds = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private MemberId borrower;
+    private int loansSinceService;
+
+    public Item(String id, Category category, long depositInCents) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("Item ID must not be blank");
+        }
+        if (depositInCents < 0) {
+            throw new IllegalArgumentException("Deposit must not be negative");
+        }
+
+        this.depositInCents = depositInCents;
+    }
+
+    public synchronized int placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+
+        if (member.equals(borrower)) {
+            throw new IllegalStateException("Member already has this item");
+        }
+        if (!holds.add(member)) {
+            throw new IllegalStateException("Member already has a hold");
+        }
+
+        return holds.size();
+    }
+
+    public synchronized boolean cancelHold(MemberId member) {
+        return holds.remove(Objects.requireNonNull(member, "member"));
+    }
+
+    public synchronized boolean canHandOutTo(MemberId member) {
+        Objects.requireNonNull(member, "member");
+
+        return state == State.AVAILABLE
+                && !isServiceDue()
+                && (holds.isEmpty() || holds.getFirst().equals(member));
+    }
+
+    public synchronized void handOut(MemberId member, long depositReceivedInCents) {
+        Objects.requireNonNull(member, "member");
+        requireState(State.AVAILABLE);
+
+        if (isServiceDue()) {
+            throw new IllegalStateException("Service is due");
+        }
+        if (!holds.isEmpty() && !holds.getFirst().equals(member)) {
+            throw new IllegalStateException("Another member is first in the hold queue");
+        }
+        if (depositReceivedInCents != depositInCents) {
+            throw new IllegalArgumentException("Incorrect deposit amount");
+        }
+
+        holds.remove(member);
+        borrower = member;
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+
+        // The loan and its deposit remain open until a clean inspection.
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized Optional<DepositRefund> inspectByWarden(
+            InspectionResult result) {
+        Objects.requireNonNull(result, "result");
+        requireState(State.AWAITING_INSPECTION);
+
+        if (result == InspectionResult.NEEDS_REPAIR) {
+            state = State.AWAITING_SERVICE;
+            return Optional.empty();
+        }
+
+        // A clean inspection releases the full deposit exactly once,
+        // even when routine service is due.
+        Optional<DepositRefund> refund = borrower == null
+                ? Optional.empty()
+                : Optional.of(new DepositRefund(borrower, depositInCents));
+
+        borrower = null;
+        state = isServiceDue() ? State.AWAITING_SERVICE : State.AVAILABLE;
+
+        return refund;
+    }
+
+    public synchronized void startService() {
+        requireState(State.AWAITING_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+
+        loansSinceService = 0;
+
+        // Service alone cannot clear an item for lending.
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized boolean isServiceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    public synchronized int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<MemberId> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public synchronized List<MemberId> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    public synchronized Optional<MemberId> nextInQueue() {
+        return holds.isEmpty()
+                ? Optional.empty()
+                : Optional.of(holds.getFirst());
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public long depositInCents() {
+        return depositInCents;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected state " + expected + ", but was " + state);
+        }
+    }
+}

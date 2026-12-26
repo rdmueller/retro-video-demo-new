@@ -1,0 +1,234 @@
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * A stage clock for a conference talk.
+ * The talk length is configurable (default 45 min).
+ * It exposes the remaining time and a traffic‑light colour,
+ * but does not render anything itself.
+ */
+public final class StageClock {
+
+    /** Traffic‑light colour shown to the speaker. */
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    /** Immutable snapshot of the clock state. */
+    public record State(Duration remaining, Color color) {}
+
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+    public static final Duration DEFAULT_TALK_DURATION = Duration.ofMinutes(45);
+
+    private final Instant start;
+    private final Duration totalDuration;
+    private final Clock clock;
+
+    /**
+     * @param start         instant when the talk started
+     * @param totalDuration total length of the talk (must be positive)
+     * @param clock         source of the current time (injectable for testing)
+     */
+    public StageClock(Instant start, Duration totalDuration, Clock clock) {
+        if (start == null || totalDuration == null || clock == null) {
+            throw new IllegalArgumentException("start, totalDuration and clock must not be null");
+        }
+        if (!totalDuration.isPositive()) {
+            throw new IllegalArgumentException("totalDuration must be positive");
+        }
+        this.start = start;
+        this.totalDuration = totalDuration;
+        this.clock = clock;
+    }
+
+    /** Creates a clock that started “now” using the supplied {@link Clock}. */
+    public static StageClock startNow(Clock clock) {
+        return startNow(DEFAULT_TALK_DURATION, clock);
+    }
+
+    /** Creates a clock that started “now” with a custom talk length. */
+    public static StageClock startNow(Duration totalDuration, Clock clock) {
+        return new StageClock(clock.instant(), totalDuration, clock);
+    }
+
+    /**
+     * Returns the current state: remaining time (never negative) and colour.
+     * The colour logic is:
+     * <ul>
+     *   <li>RED – time is up (remaining ≤ 0)</li>
+     *   <li>YELLOW – 0 < remaining ≤ 5 min</li>
+     *   <li>GREEN – remaining &gt 5 min</li>
+     * </ul>
+     */
+    public State currentState() {
+        Duration elapsed = Duration.between(start, clock.instant());
+        Duration remaining = totalDuration.minus(elapsed);
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+        return new State(remaining, colorFor(remaining));
+    }
+
+    /** Convenience accessor for the remaining time. */
+    public Duration timeRemaining() {
+        return currentState().remaining();
+    }
+
+    /** Convenience accessor for the current colour. */
+    public Color color() {
+        return currentState().color();
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (!remaining.isPositive()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+```java
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+/**
+ * Tests for {@link StageClock}.
+ * Time is controlled by mocking {@link Clock}, so the tests are deterministic.
+ */
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+
+    /** Helper: returns a mocked Clock that always reports the given instant. */
+    private static Clock clockAt(Instant instant) {
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(instant);
+        return clock;
+    }
+
+    @Test
+    @DisplayName("startNow captures the current instant from the supplied clock")
+    void startNow_capturesCurrentTime() {
+        Clock clock = clockAt(START);
+        StageClock stageClock = StageClock.startNow(TALK_DURATION, clock);
+
+        StageClock.State state = stageClock.currentState();
+        assertEquals(TALK_DURATION, state.remaining());
+        assertEquals(StageClock.Color.GREEN, state.color());
+    }
+
+    @ParameterizedTest(name = "elapsed={0} → remaining={1}, color={2}")
+    @MethodSource("timeScenarios")
+    @DisplayName("currentState computes correct remaining time and colour for various elapsed times")
+    void currentState_matchesExpectedScenarios(Duration elapsed,
+                                                Duration expectedRemaining,
+                                                StageClock.Color expectedColor) {
+        Instant now = START.plus(elapsed);
+        StageClock stageClock = new StageClock(START, TALK_DURATION, clockAt(now));
+
+        StageClock.State state = stageClock.currentState();
+
+        assertEquals(expectedRemaining, state.remaining(), "Remaining time mismatch");
+        assertEquals(expectedColor, state.color(), "Colour mismatch");
+    }
+
+    static Stream<Arguments> timeScenarios() {
+        return Stream.of(
+            // At the very start: full 45 min left, green
+            Arguments.of(Duration.ZERO,
+                         Duration.ofMinutes(45),
+                         StageClock.Color.GREEN),
+            // 39:59 elapsed → 5:01 remaining → still green (strictly more than 5 min)
+            Arguments.of(Duration.ofMinutes(39).plusSeconds(59),
+                         Duration.ofMinutes(5).plusSeconds(1),
+                         StageClock.Color.GREEN),
+            // Exactly 40:00 elapsed → exactly 5:00 remaining → yellow (boundary)
+            Arguments.of(Duration.ofMinutes(40),
+                         Duration.ofMinutes(5),
+                         StageClock.Color.YELLOW),
+            // 40:01 elapsed → 4:59 remaining → yellow
+            Arguments.of(Duration.ofMinutes(40).plusSeconds(1),
+                         Duration.ofMinutes(4).plusSeconds(59),
+                         StageClock.Color.YELLOW),
+            // 44:59 elapsed → 0:01 remaining → yellow
+            Arguments.of(Duration.ofMinutes(44).plusSeconds(59),
+                         Duration.ofSeconds(1),
+                         StageClock.Color.YELLOW),
+            // Exactly 45:00 elapsed → 0:00 remaining → red
+            Arguments.of(Duration.ofMinutes(45),
+                         Duration.ZERO,
+                         StageClock.Color.RED),
+            // Overtime (46:00 elapsed) → capped at 0, red
+            Arguments.of(Duration.ofMinutes(46),
+                         Duration.ZERO,
+                         StageClock.Color.RED)
+        );
+    }
+
+    @Test
+    @DisplayName("timeRemaining never returns a negative duration")
+    void timeRemaining_isNeverNegative() {
+        Instant now = START.plus(Duration.ofHours(2)); // way past the end
+        StageClock stageClock = new StageClock(START, TALK_DURATION, clockAt(now));
+
+        assertEquals(Duration.ZERO, stageClock.timeRemaining());
+    }
+
+    @Test
+    @DisplayName("color is RED exactly when the talk is over")
+    void color_isRedWhenTimeIsUp() {
+        Instant now = START.plus(TALK_DURATION);
+        StageClock stageClock = new StageClock(START, TALK_DURATION, clockAt(now));
+
+        assertEquals(StageClock.Color.RED, stageClock.color());
+    }
+
+    @Test
+    @DisplayName("constructor rejects null arguments")
+    void constructor_rejectsNulls() {
+        Clock clock = clockAt(START);
+        assertThrows(IllegalArgumentException.class,
+                     () -> new StageClock(null, TALK_DURATION, clock));
+        assertThrows(IllegalArgumentException.class,
+                     () -> new StageClock(START, null, clock));
+        assertThrows(IllegalArgumentException.class,
+                     () -> new StageClock(START, TALK_DURATION, null));
+    }
+
+    @Test
+    @DisplayName("constructor rejects non‑positive talk duration")
+    void constructor_rejectsNonPositiveDuration() {
+        Clock clock = clockAt(START);
+        assertThrows(IllegalArgumentException.class,
+                     () -> new StageClock(START, Duration.ZERO, clock));
+        assertThrows(IllegalArgumentException.class,
+                     () -> new StageClock(START, Duration.ofSeconds(-1), clock));
+    }
+
+    @Test
+    @DisplayName("default talk duration is 45 minutes")
+    void defaultDuration_is45Minutes() {
+        assertEquals(Duration.ofMinutes(45), StageClock.DEFAULT_TALK_DURATION);
+    }
+}
+```

@@ -1,0 +1,184 @@
+Contract: exactly five minutes remaining is yellow; zero and overtime are red. Remaining time never becomes negative. Calling start() again restarts the clock.
+
+StageClock.java
+```java
+package conference;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    /** A consistent point-in-time reading for a display or other consumer. */
+    public record State(Duration timeRemaining, Color color) {
+        public State {
+            Objects.requireNonNull(timeRemaining, "timeRemaining");
+            Objects.requireNonNull(color, "color");
+
+            if (timeRemaining.isNegative()) {
+                throw new IllegalArgumentException("timeRemaining must not be negative");
+            }
+        }
+    }
+
+    private final Clock clock;
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** Starts the clock, or restarts it if it has already been started. */
+    public void start() {
+        startedAt = clock.instant();
+    }
+
+    public State snapshot() {
+        if (startedAt == null) {
+            throw new IllegalStateException("Clock has not been started");
+        }
+
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration remaining = TALK_DURATION.minus(elapsed);
+
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        return new State(remaining, colorFor(remaining));
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+StageClockTest.java
+```java
+package conference;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+
+    // A fresh mock and test instance are used for each test by default.
+    private final Clock clock = mock(Clock.class);
+
+    @Test
+    void snapshotBeforeStartIsRejected() {
+        StageClock stageClock = new StageClock(clock);
+
+        assertThrows(IllegalStateException.class, stageClock::snapshot);
+    }
+
+    @Test
+    void startsGreenWithTheFullTalkDuration() {
+        assertState(
+                snapshotAfter(Duration.ZERO),
+                Duration.ofMinutes(45),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void reportsRemainingTimeAsTheTalkProgresses() {
+        assertState(
+                snapshotAfter(Duration.ofMinutes(10)),
+                Duration.ofMinutes(35),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void staysGreenJustAboveTheYellowThreshold() {
+        Duration elapsed = Duration.ofMinutes(40).minusSeconds(1);
+
+        assertState(
+                snapshotAfter(elapsed),
+                Duration.ofMinutes(5).plusSeconds(1),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        assertState(
+                snapshotAfter(Duration.ofMinutes(40)),
+                Duration.ofMinutes(5),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowJustBeforeTimeIsUp() {
+        Duration elapsed = Duration.ofMinutes(45).minusSeconds(1);
+
+        assertState(
+                snapshotAfter(elapsed),
+                Duration.ofSeconds(1),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedAtExactlyZero() {
+        assertState(
+                snapshotAfter(Duration.ofMinutes(45)),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    @Test
+    void clampsRemainingTimeAndStaysRedAfterTimeIsUp() {
+        assertState(
+                snapshotAfter(Duration.ofMinutes(50)),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    private StageClock.State snapshotAfter(Duration elapsed) {
+        when(clock.instant()).thenReturn(START);
+
+        StageClock stageClock = new StageClock(clock);
+        stageClock.start();
+
+        when(clock.instant()).thenReturn(START.plus(elapsed));
+        return stageClock.snapshot();
+    }
+
+    private static void assertState(
+            StageClock.State actual,
+            Duration expectedRemaining,
+            StageClock.Color expectedColor) {
+
+        assertAll(
+                () -> assertEquals(expectedRemaining, actual.timeRemaining()),
+                () -> assertEquals(expectedColor, actual.color()));
+    }
+}
+```
+
+Production usage is `new StageClock(Clock.systemUTC())`, followed by `start()`. A display can periodically consume `snapshot()`; formatting and rendering remain outside this class.

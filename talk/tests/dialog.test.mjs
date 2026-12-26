@@ -2,13 +2,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { LINES, SCRIPT, parseTake } from '../js/script.js';
+import { LINES, parseTake } from '../js/script.js';
 import { TIMING } from '../js/timing.js';
-import { buildTimeline } from '../js/engine.js';
+import { buildTimeline, ROWS } from '../js/engine.js';
 import { score, soundsOf } from '../js/score.js';
 import { SETS, EXTRA } from '../js/sets.js';
 
-const LANGS = ['de', 'en'], cues = (id, lang) => { const s = SCRIPT.find((x) => x.id === id); return s ? parseTake(s[lang]) : { marks: Object.fromEntries(EXTRA[id].cues.map((c) => [c, 0])), auto: EXTRA[id].auto || [] }; };
+const LANGS = ['de', 'en'], cues = (id, lang) => { const s = ROWS[id]; return s ? parseTake(s[lang]) : { marks: Object.fromEntries(EXTRA[id].cues.map((c) => [c, 0])), auto: EXTRA[id].auto || [] }; };
 
 test('every line hangs on one cue of its scene, in both languages', () => {
   assert.equal(new Set(LINES.map((l) => l.id)).size, LINES.length);
@@ -26,14 +26,16 @@ test('every line is recorded, short, and has a sentence that leads to it', () =>
   }
 });
 
-test('the long version has every line, the short one all but the one on the map', () => { assert.ok(LINES.every((l) => SETS.long.includes(l.scene))); assert.deepEqual(LINES.filter((l) => !SETS.short.includes(l.scene)).map((l) => l.id), ['map-1']); });
+test('every line is heard with or without the clock, and the machine talks in every version', () => {
+  assert.ok(LINES.every((l) => SETS.long.includes(l.scene) || SETS['long-clock'].includes(l.scene)));
+  for (const set of ['long', 'short', 'long-clock', 'short-clock']) assert.ok(LINES.filter((l) => SETS[set].includes(l.scene)).length >= 15, set);
+});
 
 test('the sounds of a cue come at once and do not go on under the speaker', () => {
   for (const lang of LANGS) {
     const tl = buildTimeline(lang), all = score(tl); let n = 0;
     for (const s of tl.scenes) for (const [c, d] of Object.entries(s.cues)) { const ev = soundsOf(tl, all, s.id, c); if (ev.length) n++; for (const e of ev) { assert.ok(e.t - (s.start + d) < 4, `${s.id}:${c} waits`); assert.ok((e.z ?? e.t) - (s.start + d) < 5, `${s.id}:${c} goes on`); assert.notEqual(e.k, 'pad'); } }
-    assert.ok(n > 30 && n < 50, `${lang}: ${n} cues with a sound`);
-    for (const [id, c] of [['open', 'cut'], ['adr', 'dead'], ['wrong', 'door'], ['run', 'red']]) assert.ok(soundsOf(tl, all, id, c).length, `${id}:${c} is silent`);
-    assert.equal(soundsOf(tl, all, 'ask', 'soc').length, 0);
+    const rate = n / (tl.duration / 60); assert.ok(rate > 2 && rate < 3.5, `${lang}: ${n} cues with a sound, ${rate.toFixed(1)} a minute`);
+    for (const [id, c] of [['open', 'cut'], ['sea', 'dive'], ['lib', 'back'], ['wrong', 'never']]) assert.ok(soundsOf(tl, all, id, c).length, `${id}:${c} is silent`);
   }
 });

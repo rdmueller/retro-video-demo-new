@@ -1,0 +1,162 @@
+I haven't compiled this or run the tests, as I had no tools here.
+
+**src/main/java/stageclock/Signal.java**
+
+    package stageclock;
+
+    public enum Signal { GREEN, YELLOW, RED }
+
+**src/main/java/stageclock/Reading.java**
+
+    package stageclock;
+
+    import java.time.Duration;
+
+    // What the display shows at one moment: time left and its matching colour.
+    public record Reading(Duration timeLeft, Signal signal) { }
+
+**src/main/java/stageclock/StageClock.java**
+
+    package stageclock;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    // Not thread-safe: call it from one thread, e.g. the UI thread.
+    public final class StageClock {
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+        private final InstantSource time;
+        private Instant startedAt;
+
+        public StageClock(InstantSource time) {
+            this.time = Objects.requireNonNull(time, "time");
+        }
+
+        public void start() {
+            if (startedAt != null) {
+                throw new IllegalStateException("The talk has already started");
+            }
+            startedAt = time.instant();
+        }
+
+        public Reading read() {
+            Duration timeLeft = timeLeft();
+            return new Reading(timeLeft, signalFor(timeLeft));
+        }
+
+        private Duration timeLeft() {
+            if (startedAt == null) {
+                return TALK_LENGTH;
+            }
+            Duration elapsed = Duration.between(startedAt, time.instant());
+            Duration left = TALK_LENGTH.minus(elapsed);
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        private static Signal signalFor(Duration timeLeft) {
+            if (timeLeft.isZero()) {
+                return Signal.RED;
+            }
+            return timeLeft.compareTo(WARNING_THRESHOLD) <= 0
+                    ? Signal.YELLOW
+                    : Signal.GREEN;
+        }
+    }
+
+**src/test/java/stageclock/StageClockTest.java**
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    class StageClockTest {
+
+        private final FakeTime time = new FakeTime();
+        private final StageClock clock = new StageClock(time);
+
+        @Test
+        void showsFullTalkLengthInGreenUntilStarted() {
+            time.advance(Duration.ofMinutes(10));
+
+            assertEquals(new Reading(Duration.ofMinutes(45), Signal.GREEN), clock.read());
+        }
+
+        @Test
+        void countsFromTheStartOfTheTalkNotFromCreation() {
+            time.advance(Duration.ofMinutes(10));
+            clock.start();
+            time.advance(Duration.ofMinutes(1));
+
+            assertEquals(Duration.ofMinutes(44), clock.read().timeLeft());
+        }
+
+        // Durations are ISO-8601: PT39M59.999S = 39 min 59.999 s
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT0S,         PT45M,      GREEN",
+            "PT20M,        PT25M,      GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,       YELLOW",
+            "PT44M59.999S, PT0.001S,   YELLOW",
+            "PT45M,        PT0S,       RED",
+            "PT50M,        PT0S,       RED"
+        })
+        void showsTimeLeftAndSignal(Duration elapsed, Duration timeLeft, Signal signal) {
+            clock.start();
+
+            time.advance(elapsed);
+
+            assertEquals(new Reading(timeLeft, signal), clock.read());
+        }
+
+        @Test
+        void rejectsSecondStartAndKeepsCounting() {
+            clock.start();
+            time.advance(Duration.ofMinutes(10));
+
+            assertThrows(IllegalStateException.class, clock::start);
+
+            assertEquals(Duration.ofMinutes(35), clock.read().timeLeft());
+        }
+
+        private static final class FakeTime implements InstantSource {
+            private Instant now = Instant.parse("2025-01-01T10:00:00Z");
+
+            void advance(Duration duration) {
+                now = now.plus(duration);
+            }
+
+            @Override
+            public Instant instant() {
+                return now;
+            }
+        }
+    }
+
+**Using it:** create it with `new StageClock(InstantSource.system())`, call `start()` when the talk begins, and have the display poll `read()`.
+
+**Behaviour I chose where the spec was silent:**
+- Before the start, the clock shows 45 minutes in green.
+- After the end, it stays at zero and red rather than counting overtime.
+- A second `start()` throws, so an accidental press can't reset a running talk.
+
+**Test design:**
+- The tests control time through a small fake, so they need no sleeping and give the same result every run. I left Mockito out because a fake that moves forward reads more clearly than stubbed return values.
+- The table checks each colour change at the exact boundary and one millisecond before it.
+
+**Things to know when connecting the display:**
+- **Rounding:** round the time up to whole seconds. If you round down, it shows 0:00 while still yellow during the last second.
+- **System clock changes:** `InstantSource.system()` follows the system clock, so a clock correction mid-talk would shift the countdown. If that matters, pass in an `InstantSource` based on `System.nanoTime()`; `StageClock` doesn't need to change.

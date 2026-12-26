@@ -1,0 +1,253 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One physical thing that is lent to members.
+ *
+ * AVAILABLE is reached from exactly one place: a clean inspection by the warden.
+ * Neither a return nor a finished service puts an item back on the shelf.
+ *
+ * Not thread-safe; callers serialize access per item.
+ */
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        IN_INSPECTION,
+        IN_SERVICE,
+        RETIRED
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            requireText(value, "member id");
+        }
+    }
+
+    public record WardenId(String value) {
+        public WardenId {
+            requireText(value, "warden id");
+        }
+    }
+
+    /** Service falls due after this many loans. Elapsed time plays no part. */
+    public record Category(String name, int loansPerService) {
+        public Category {
+            requireText(name, "category name");
+            if (loansPerService < 1) {
+                throw new IllegalArgumentException("loansPerService must be at least 1");
+            }
+        }
+    }
+
+    public record Loan(MemberId member, long depositCents) {
+        public Loan {
+            Objects.requireNonNull(member, "member");
+            if (depositCents < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    /** What an inspection means for the deposit of the loan that preceded it. */
+    public sealed interface DepositOutcome {
+
+        /** No loan was awaiting inspection, e.g. after service. */
+        record NoDeposit() implements DepositOutcome {}
+
+        /** Pay back the whole deposit. There is no partial refund. */
+        record RefundInFull(Loan loan) implements DepositOutcome {}
+
+        /** Not clean: the deposit stays held until people decide. It is not forfeited here. */
+        record StillHeld(Loan loan, String defect) implements DepositOutcome {}
+    }
+
+    private final String id;
+    private final Category category;
+    private final long depositCents;
+    private final Deque<MemberId> holds = new ArrayDeque<>();
+
+    private State state = State.IN_INSPECTION; // new items are inspected before their first loan
+    private int loansSinceService = 0;
+    private Loan loan;      // set from hand-out until the inspection after the return
+    private String concern; // known problem; stays until a clean inspection clears it
+
+    public Item(String id, Category category, long depositCents) {
+        this.id = requireText(id, "item id");
+        this.category = Objects.requireNonNull(category, "category");
+        if (depositCents < 0) {
+            throw new IllegalArgumentException("deposit must not be negative");
+        }
+        this.depositCents = depositCents;
+    }
+
+    // --- Counter -----------------------------------------------------------
+
+    /** Hands the item out. If there are holds, only the first in the queue may take it. */
+    public Loan handOut(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        requireState("hand out", State.AVAILABLE);
+        if (!holds.isEmpty() && !holds.peekFirst().equals(member)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+        holds.pollFirst();
+        loan = new Loan(member, depositCents);
+        loansSinceService++;
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    /** Takes the item back into inspection. The deposit stays held. */
+    public void takeBack() {
+        requireState("take back", State.ON_LOAN);
+        state = State.IN_INSPECTION;
+    }
+
+    /** Takes the item back and passes on a problem the borrower reported. */
+    public void takeBack(String reportedProblem) {
+        requireText(reportedProblem, "reported problem");
+        takeBack();
+        concern = reportedProblem;
+    }
+
+    /** Anyone who doubts an item on the shelf can stop it from being lent. */
+    public void pullFromShelf(String reason) {
+        requireText(reason, "reason");
+        requireState("pull from shelf", State.AVAILABLE);
+        concern = reason;
+        state = State.IN_INSPECTION;
+    }
+
+    // --- Warden ------------------------------------------------------------
+
+    /**
+     * Clean inspection: the deposit goes back in full. The item becomes available,
+     * unless service is due, in which case it goes to service first.
+     */
+    public DepositOutcome passInspection(WardenId warden) {
+        Objects.requireNonNull(warden, "warden");
+        requireState("pass inspection", State.IN_INSPECTION);
+        DepositOutcome outcome = loan == null
+                ? new DepositOutcome.NoDeposit()
+                : new DepositOutcome.RefundInFull(loan);
+        loan = null;
+        concern = null;
+        state = isServiceDue() ? State.IN_SERVICE : State.AVAILABLE;
+        return outcome;
+    }
+
+    /** Defect found: the item goes to service, whatever its loan count. */
+    public DepositOutcome failInspection(WardenId warden, String defect) {
+        Objects.requireNonNull(warden, "warden");
+        requireText(defect, "defect");
+        requireState("fail inspection", State.IN_INSPECTION);
+        DepositOutcome outcome = loan == null
+                ? new DepositOutcome.NoDeposit()
+                : new DepositOutcome.StillHeld(loan, defect);
+        loan = null;
+        concern = defect;
+        state = State.IN_SERVICE;
+        return outcome;
+    }
+
+    /** Takes the item out of use for good. Returns the members whose holds end with it. */
+    public List<MemberId> retire(WardenId warden) {
+        Objects.requireNonNull(warden, "warden");
+        requireState("retire", State.IN_SERVICE);
+        List<MemberId> waiting = List.copyOf(holds);
+        holds.clear();
+        state = State.RETIRED;
+        return waiting;
+    }
+
+    // --- Service -----------------------------------------------------------
+
+    /** Full service done: the loan count restarts, and the warden inspects the item. */
+    public void completeService() {
+        requireState("complete service", State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    /** Only a defect was repaired: the loan count keeps running towards the next service. */
+    public void completeRepair() {
+        requireState("complete repair", State.IN_SERVICE);
+        state = State.IN_INSPECTION;
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansPerService();
+    }
+
+    // --- Holds -------------------------------------------------------------
+
+    /** Joins the queue and returns the place in it, starting at 1. Promises no date. */
+    public int placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("Item " + id + " is retired");
+        }
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold on item " + id);
+        }
+        holds.addLast(member);
+        return holds.size();
+    }
+
+    /** Leaves the queue; everyone behind moves up. Returns false if there was no hold. */
+    public boolean cancelHold(MemberId member) {
+        return holds.remove(Objects.requireNonNull(member, "member"));
+    }
+
+    // --- Queries -----------------------------------------------------------
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public int loansSinceService() {
+        return loansSinceService;
+    }
+
+    /** The current loan, or the returned one still awaiting inspection. */
+    public Optional<Loan> openLoan() {
+        return Optional.ofNullable(loan);
+    }
+
+    public Optional<String> concern() {
+        return Optional.ofNullable(concern);
+    }
+
+    /** Members waiting, first in line first. */
+    public List<MemberId> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    // --- Guards ------------------------------------------------------------
+
+    private void requireState(String action, State required) {
+        if (state != required) {
+            throw new IllegalStateException(
+                    "Cannot " + action + " item " + id + ": it is " + state + ", not " + required);
+        }
+    }
+
+    private static String requireText(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(what + " must not be blank");
+        }
+        return value;
+    }
+}

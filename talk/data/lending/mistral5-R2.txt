@@ -1,0 +1,159 @@
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Queue;
+
+public final class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        IN_INSPECTION,
+        SERVICE_DUE,
+        IN_SERVICE
+    }
+
+    public record Category(String name, int loansUntilService) {
+        public Category {
+            Objects.requireNonNull(name, "name");
+            if (name.isBlank()) {
+                throw new IllegalArgumentException("Category name is blank");
+            }
+            if (loansUntilService <= 0) {
+                throw new IllegalArgumentException("loansUntilService must be positive");
+            }
+        }
+    }
+
+    public record Member(String id) {
+        public Member {
+            Objects.requireNonNull(id, "id");
+        }
+    }
+
+    public record Warden(String id) {
+        public Warden {
+            Objects.requireNonNull(id, "id");
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final BigDecimal deposit;
+    private final Queue<Member> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private Member borrower;
+    private int loansSinceService;
+    private BigDecimal depositHeld = BigDecimal.ZERO;
+
+    public Item(String id, Category category, BigDecimal deposit) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+        this.deposit = Objects.requireNonNull(deposit, "deposit");
+        if (deposit.signum() < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+    }
+
+    public synchronized void placeHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold");
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized void handOut(Member member) {
+        Objects.requireNonNull(member, "member");
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty()) {
+            if (!holds.peek().equals(member)) {
+                throw new IllegalStateException("Only the first member in the hold queue may borrow");
+            }
+            holds.removeFirst();
+        }
+
+        borrower = member;
+        depositHeld = deposit;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+
+        borrower = null;
+        loansSinceService++;
+        state = State.IN_INSPECTION;
+    }
+
+    /**
+     * Returns the deposit amount to refund. A clean inspection always refunds
+     * the full deposit still held, including when routine service is due.
+     */
+    public synchronized BigDecimal inspect(Warden warden, boolean clean) {
+        Objects.requireNonNull(warden, "warden");
+        requireState(State.IN_INSPECTION);
+
+        if (!clean) {
+            state = State.SERVICE_DUE;
+            return BigDecimal.ZERO;
+        }
+
+        BigDecimal refund = depositHeld;
+        depositHeld = BigDecimal.ZERO;
+
+        state = loansSinceService >= category.loansUntilService()
+                ? State.SERVICE_DUE
+                : State.AVAILABLE;
+
+        return refund;
+    }
+
+    public synchronized void beginService() {
+        requireState(State.SERVICE_DUE);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Member borrower() {
+        return borrower;
+    }
+
+    public synchronized int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized BigDecimal depositHeld() {
+        return depositHeld;
+    }
+
+    public synchronized List<Member> holds() {
+        return List.copyOf(holds);
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected state " + expected + " but was " + state);
+        }
+    }
+}

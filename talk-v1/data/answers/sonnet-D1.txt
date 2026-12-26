@@ -1,0 +1,774 @@
+I couldn't run anything here, so none of this has been compiled or tested. The tests are written ahead of the code in outside-in order, but I have not seen them go red or green.
+
+You wrote that the display is not part of the job, but BR-14 and BR-15 specify screen behaviour. I included a thin Swing adapter for them. If you meant the whole UI is out of scope, drop ClockPanel, Screens, Main and their tests.
+
+**Design**
+
+StageClock holds all the behaviour and talks to four roles that the tests mock: TimeSource, StartStore, Display and Exit. The adapters are tested against the real thing (a temporary directory, an off-screen image). Tests need mockito-junit-jupiter and junit-jupiter-params.
+
+**Step 1: the clock's behaviour, driven with mocks**
+
+=== src/test/java/stageclock/StageClockTest.java ===
+
+    package stageclock;
+
+    import static org.mockito.Mockito.*;
+
+    import java.io.IOException;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.LocalTime;
+    import java.util.Optional;
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import org.junit.jupiter.params.provider.EnumSource;
+    import org.mockito.InOrder;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+        static final Instant START = Instant.parse("2026-05-01T10:00:00Z");
+        static final Face READY = new Face("45:00", Background.GREEN, false);
+
+        @Mock TimeSource time;
+        @Mock StartStore store;
+        @Mock Display display;
+        @Mock Exit exit;
+
+        Instant now = START;
+        Duration uptime = Duration.ZERO;
+        StageClock clock;
+
+        @BeforeEach
+        void setUp() {
+            lenient().when(time.now()).thenAnswer(i -> now);
+            lenient().when(time.uptime()).thenAnswer(i -> uptime);
+            clock = new StageClock(time, store, display, exit);
+        }
+
+        void advance(long millis) {
+            now = now.plusMillis(millis);
+            uptime = uptime.plusMillis(millis);
+            clock.tick();
+        }
+
+        void launchRunning(Duration elapsed) {
+            when(store.load()).thenReturn(Optional.of(START));
+            now = START.plus(elapsed);
+            clock.launch();
+        }
+
+        void hold(Key key, long millis) {
+            clock.pressed(key);
+            advance(millis);
+            clock.released(key);
+            advance(100);
+        }
+
+        @Test // BR-1
+        void readyClockStaysAt45() {
+            clock.launch();
+            advance(10_000);
+
+            verify(display).show(READY);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test // BR-2
+        void spaceSavesStartAndRuns() throws IOException {
+            clock.launch();
+            clock.pressed(Key.START);
+            advance(1_000);
+
+            verify(store).save(START);
+            verify(display).show(new Face("44:59", Background.GREEN, false));
+        }
+
+        @ParameterizedTest // BR-3, BR-5, BR-6, BR-7
+        @CsvSource({
+            "00:00:00, 45:00,   GREEN",
+            "00:00:01, 44:59,   GREEN",
+            "00:39:59, 05:01,   GREEN",
+            "00:40:00, 05:00,   YELLOW",
+            "00:44:59, 00:01,   YELLOW",
+            "00:45:00, 00:00,   RED",
+            "00:45:01, -00:01,  RED",
+            "00:46:30, -01:30,  RED",
+            "02:25:00, -100:00, RED"
+        })
+        void showsTimeAndColor(String elapsed, String digits, Background color) {
+            launchRunning(Duration.ofSeconds(LocalTime.parse(elapsed).toSecondOfDay()));
+
+            verify(display).show(new Face(digits, color, false));
+        }
+
+        @Test // BR-4
+        void spaceIsIgnoredWhileRunning() throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            clock.pressed(Key.START);
+            clock.tick();
+
+            verify(store, never()).save(any());
+            verify(display).show(new Face("35:00", Background.GREEN, false));
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test // BR-8
+        void holdingResetForTwoSecondsMakesReady() throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            clock.pressed(Key.RESET);
+            advance(2_000);
+
+            verify(store).delete();
+            verify(display).show(READY);
+        }
+
+        @Test // BR-9
+        void holdingEscapeDeletesThenQuits() throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            clock.pressed(Key.QUIT);
+            advance(2_000);
+
+            InOrder order = inOrder(store, exit);
+            order.verify(store).delete();
+            order.verify(exit).quit();
+        }
+
+        @Test // BR-9, while ready
+        void escapeAlsoQuitsWhenReady() throws IOException {
+            clock.launch();
+            clock.pressed(Key.QUIT);
+            advance(2_000);
+
+            verify(store).delete();
+            verify(exit).quit();
+        }
+
+        @ParameterizedTest // BR-10
+        @EnumSource(names = {"RESET", "QUIT"})
+        void shortPressIsIgnored(Key key) throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            hold(key, 1_900);
+            advance(5_000);
+
+            verify(store, never()).delete();
+            verify(exit, never()).quit();
+            verify(display).show(new Face("34:53", Background.GREEN, false));
+        }
+
+        @Test // key repeat on Linux sends release and press pairs
+        void autoRepeatDoesNotInterruptAHold() throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            clock.pressed(Key.RESET);
+            for (int i = 0; i < 70; i++) {
+                advance(30);
+                clock.released(Key.RESET);
+                clock.pressed(Key.RESET);
+            }
+
+            verify(store).delete();
+        }
+
+        @Test
+        void lostFocusEndsAHold() throws IOException {
+            launchRunning(Duration.ofMinutes(10));
+            clock.pressed(Key.QUIT);
+            advance(500);
+            clock.releaseAll();
+            advance(5_000);
+
+            verify(exit, never()).quit();
+        }
+
+        @Test // BR-8: only holding while running counts
+        void resetPressedWhileReadyDoesNotResetTheTalk() throws IOException {
+            clock.launch();
+            clock.pressed(Key.RESET);
+            clock.pressed(Key.START);
+            advance(3_000);
+            clock.pressed(Key.RESET); // key repeat
+            advance(3_000);
+
+            verify(store, never()).delete();
+        }
+
+        @Test // BR-11
+        void resumesAfterCrashIncludingTheOutage() {
+            launchRunning(Duration.ofMinutes(11));
+            advance(1_000);
+
+            verify(display).show(new Face("34:00", Background.GREEN, false));
+            verify(display).show(new Face("33:59", Background.GREEN, false));
+        }
+
+        @Test // BR-12; unreadable is covered by FileStartStoreTest
+        void startInTheFutureMeansReady() {
+            when(store.load()).thenReturn(Optional.of(START.plusSeconds(1)));
+            clock.launch();
+            advance(5_000);
+
+            verify(display).show(READY);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test // BR-13
+        void runsAndWarnsUntilResetWhenSaveFails() throws IOException {
+            doThrow(new IOException("disk full")).when(store).save(any());
+            clock.launch();
+            clock.pressed(Key.START);
+            advance(1_000);
+
+            verify(display).show(new Face("44:59", Background.GREEN, true));
+
+            clock.pressed(Key.RESET);
+            advance(2_000);
+
+            verify(display, times(2)).show(READY);
+        }
+    }
+
+**Step 2: the roles discovered by those tests, then the clock**
+
+=== src/main/java/stageclock/Ports.java ===
+
+    package stageclock;
+
+    import java.io.IOException;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Optional;
+
+    enum Key { START, RESET, QUIT }
+
+    enum Background { GREEN, YELLOW, RED }
+
+    record Face(String digits, Background background, boolean notSaved) {}
+
+    interface TimeSource {
+        Instant now();      // wall time, survives a restart
+        Duration uptime();  // monotonic, for measuring key holds
+    }
+
+    interface StartStore {
+        Optional<Instant> load();
+        void save(Instant start) throws IOException;
+        void delete() throws IOException;
+    }
+
+    interface Display { void show(Face face); }
+
+    interface Exit { void quit(); }
+
+=== src/main/java/stageclock/StageClock.java ===
+
+    package stageclock;
+
+    import java.io.IOException;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.EnumMap;
+    import java.util.Locale;
+    import java.util.Map;
+
+    final class StageClock {
+        private static final Duration TALK = Duration.ofMinutes(45);
+        private static final Duration WARNING = Duration.ofMinutes(5);
+        private static final Duration HOLD = Duration.ofSeconds(2);
+        private static final Duration REPEAT_GAP = Duration.ofMillis(50);
+
+        private static final class Hold {
+            final Duration pressedAt;
+            Duration releasedAt;
+            boolean spent;
+
+            Hold(Duration pressedAt) { this.pressedAt = pressedAt; }
+        }
+
+        private final TimeSource time;
+        private final StartStore store;
+        private final Display display;
+        private final Exit exit;
+        private final Map<Key, Hold> holds = new EnumMap<>(Key.class);
+
+        private Instant start; // null means ready
+        private boolean notSaved;
+        private boolean quitting;
+        private Face shown;
+
+        StageClock(TimeSource time, StartStore store, Display display, Exit exit) {
+            this.time = time;
+            this.store = store;
+            this.display = display;
+            this.exit = exit;
+        }
+
+        void launch() {
+            start = store.load().filter(s -> !s.isAfter(time.now())).orElse(null);
+            render();
+        }
+
+        void pressed(Key key) {
+            settleHolds();
+            if (quitting) return;
+            if (key == Key.START) {
+                startTalk();
+                return;
+            }
+            Hold hold = holds.get(key);
+            if (hold != null) {
+                hold.releasedAt = null; // key repeat, same hold
+                return;
+            }
+            hold = new Hold(time.uptime());
+            hold.spent = key == Key.RESET && start == null;
+            holds.put(key, hold);
+        }
+
+        void released(Key key) {
+            Hold hold = holds.get(key);
+            if (hold != null && hold.releasedAt == null) hold.releasedAt = time.uptime();
+            settleHolds();
+        }
+
+        void releaseAll() {
+            settleHolds();
+            holds.clear();
+        }
+
+        void tick() {
+            settleHolds();
+            if (!quitting) render();
+        }
+
+        private void startTalk() {
+            if (start != null) return;
+            start = time.now();
+            try {
+                store.save(start);
+            } catch (IOException e) {
+                notSaved = true;
+            }
+            render();
+        }
+
+        private void settleHolds() {
+            Duration now = time.uptime();
+            for (Key key : Key.values()) {
+                Hold hold = holds.get(key);
+                if (hold == null || quitting) continue;
+                Duration end = hold.releasedAt != null ? hold.releasedAt : now;
+                if (!hold.spent && end.minus(hold.pressedAt).compareTo(HOLD) >= 0) {
+                    hold.spent = true;
+                    act(key);
+                }
+                if (hold.releasedAt != null
+                        && now.minus(hold.releasedAt).compareTo(REPEAT_GAP) >= 0) {
+                    holds.remove(key);
+                }
+            }
+        }
+
+        private void act(Key key) {
+            if (key == Key.RESET && start != null) {
+                deleteStart();
+                start = null;
+                notSaved = false;
+                render();
+            } else if (key == Key.QUIT) {
+                deleteStart();
+                quitting = true;
+                exit.quit();
+            }
+        }
+
+        private void deleteStart() {
+            try {
+                store.delete();
+            } catch (IOException e) {
+                System.err.println("Saved start not deleted: " + e);
+            }
+        }
+
+        private void render() {
+            Face face = start == null
+                    ? new Face(format(TALK.toSeconds()), Background.GREEN, false)
+                    : runningFace();
+            if (!face.equals(shown)) {
+                shown = face;
+                display.show(face);
+            }
+        }
+
+        private Face runningFace() {
+            long elapsed = Math.max(0, Duration.between(start, time.now()).toSeconds());
+            long left = TALK.toSeconds() - elapsed;
+            Background color = left > WARNING.toSeconds() ? Background.GREEN
+                    : left > 0 ? Background.YELLOW
+                    : Background.RED;
+            return new Face(format(left), color, notSaved);
+        }
+
+        private static String format(long seconds) {
+            long abs = Math.abs(seconds);
+            return String.format(Locale.ROOT, "%s%02d:%02d",
+                    seconds < 0 ? "-" : "", abs / 60, abs % 60);
+        }
+    }
+
+**Step 3: the adapters, tests first**
+
+=== src/test/java/stageclock/FileStartStoreTest.java ===
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.*;
+
+    import java.io.IOException;
+    import java.nio.file.Files;
+    import java.nio.file.Path;
+    import java.time.Instant;
+    import java.util.Optional;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.io.TempDir;
+
+    class FileStartStoreTest {
+        @TempDir Path dir;
+        final Instant start = Instant.parse("2026-05-01T10:00:00.250Z");
+
+        @Test
+        void savedStartSurvivesANewInstanceUntilDeleted() throws IOException {
+            Path file = dir.resolve("sub/start");
+            new FileStartStore(file).save(start);
+            assertEquals(Optional.of(start), new FileStartStore(file).load());
+
+            new FileStartStore(file).delete();
+            assertEquals(Optional.empty(), new FileStartStore(file).load());
+        }
+
+        @Test
+        void garbageIsUnreadable() throws IOException {
+            Path file = Files.writeString(dir.resolve("start"), "2026-05-0");
+            assertEquals(Optional.empty(), new FileStartStore(file).load());
+        }
+
+        @Test
+        void refusedWriteIsReported() throws IOException {
+            Path blocker = Files.writeString(dir.resolve("blocker"), "");
+            var store = new FileStartStore(blocker.resolve("start"));
+            assertThrows(IOException.class, () -> store.save(start));
+        }
+    }
+
+=== src/test/java/stageclock/ClockPanelTest.java ===
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.*;
+
+    import java.awt.Color;
+    import java.awt.Graphics2D;
+    import java.awt.image.BufferedImage;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import org.junit.jupiter.params.provider.EnumSource;
+
+    class ClockPanelTest {
+
+        @ParameterizedTest // BR-15 size
+        @CsvSource({
+            "45:00,  GREEN,  1920, 1080",
+            "05:00,  YELLOW, 1920, 1080",
+            "-01:30, RED,    1920, 1080",
+            "45:00,  GREEN,  3440, 800"
+        })
+        void digitsFillTheScreenAndFit(String digits, Background color, int w, int h) {
+            var panel = new ClockPanel();
+            panel.setSize(w, h);
+            panel.show(new Face(digits, color, false));
+            var image = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+            Graphics2D g = image.createGraphics();
+            panel.paint(g);
+            g.dispose();
+
+            int background = ClockPanel.background(color).getRGB();
+            int minX = w, minY = h, maxX = -1, maxY = -1;
+            for (int y = 0; y < h; y++) {
+                for (int x = 0; x < w; x++) {
+                    if (image.getRGB(x, y) != background) {
+                        minX = Math.min(minX, x);
+                        maxX = Math.max(maxX, x);
+                        minY = Math.min(minY, y);
+                        maxY = Math.max(maxY, y);
+                    }
+                }
+            }
+            assertTrue(minX > 0 && minY > 0 && maxX < w - 1 && maxY < h - 1);
+            assertTrue(maxX - minX + 1 >= 0.9 * w || maxY - minY + 1 >= 0.9 * h);
+        }
+
+        @ParameterizedTest // BR-15 contrast
+        @EnumSource
+        void contrastIsSufficient(Background color) {
+            double a = luminance(ClockPanel.background(color));
+            double b = luminance(ClockPanel.foreground(color));
+            assertTrue((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5);
+        }
+
+        private static double luminance(Color c) {
+            return 0.2126 * linear(c.getRed())
+                    + 0.7152 * linear(c.getGreen())
+                    + 0.0722 * linear(c.getBlue());
+        }
+
+        private static double linear(int channel) {
+            double s = channel / 255.0;
+            return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        }
+    }
+
+=== src/test/java/stageclock/ScreensTest.java ===
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    import java.util.List;
+    import org.junit.jupiter.api.Test;
+
+    class ScreensTest { // BR-14
+        @Test
+        void prefersTheExternalMonitor() {
+            assertEquals("external", Screens.choose(List.of("main", "external"), "main"));
+        }
+
+        @Test
+        void fallsBackToTheMainScreen() {
+            assertEquals("main", Screens.choose(List.of("main"), "main"));
+        }
+    }
+
+=== src/main/java/stageclock/FileStartStore.java ===
+
+    package stageclock;
+
+    import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+    import static java.nio.file.StandardOpenOption.*;
+
+    import java.io.IOException;
+    import java.nio.ByteBuffer;
+    import java.nio.channels.FileChannel;
+    import java.nio.charset.StandardCharsets;
+    import java.nio.file.Files;
+    import java.nio.file.Path;
+    import java.time.Instant;
+    import java.time.format.DateTimeParseException;
+    import java.util.Optional;
+
+    final class FileStartStore implements StartStore {
+        private final Path file;
+
+        FileStartStore(Path file) { this.file = file.toAbsolutePath(); }
+
+        @Override
+        public Optional<Instant> load() {
+            try {
+                return Optional.of(Instant.parse(Files.readString(file).strip()));
+            } catch (IOException | DateTimeParseException e) {
+                return Optional.empty();
+            }
+        }
+
+        @Override
+        public void save(Instant start) throws IOException {
+            Files.createDirectories(file.getParent());
+            Path temp = file.resolveSibling(file.getFileName() + ".tmp");
+            try (FileChannel channel = FileChannel.open(temp, CREATE, WRITE, TRUNCATE_EXISTING)) {
+                ByteBuffer bytes = ByteBuffer.wrap(start.toString().getBytes(StandardCharsets.UTF_8));
+                while (bytes.hasRemaining()) channel.write(bytes);
+                channel.force(true);
+            }
+            Files.move(temp, file, ATOMIC_MOVE);
+            syncDirectory();
+        }
+
+        @Override
+        public void delete() throws IOException {
+            if (Files.deleteIfExists(file)) syncDirectory();
+        }
+
+        private void syncDirectory() {
+            try (FileChannel directory = FileChannel.open(file.getParent(), READ)) {
+                directory.force(true);
+            } catch (IOException e) {
+                // Not every platform allows this (Windows does not).
+            }
+        }
+    }
+
+=== src/main/java/stageclock/ClockPanel.java ===
+
+    package stageclock;
+
+    import java.awt.*;
+    import java.awt.font.GlyphVector;
+    import java.awt.geom.AffineTransform;
+    import java.awt.geom.Rectangle2D;
+    import javax.swing.JPanel;
+
+    final class ClockPanel extends JPanel implements Display {
+        private Face face = new Face("45:00", Background.GREEN, false);
+
+        static Color background(Background b) {
+            return switch (b) {
+                case GREEN -> new Color(0x006400);
+                case YELLOW -> new Color(0xFFD600);
+                case RED -> new Color(0xB00000);
+            };
+        }
+
+        static Color foreground(Background b) {
+            return b == Background.YELLOW ? Color.BLACK : Color.WHITE;
+        }
+
+        @Override
+        public void show(Face face) {
+            this.face = face;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D g = (Graphics2D) graphics.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(background(face.background()));
+            g.fillRect(0, 0, getWidth(), getHeight());
+            g.setColor(foreground(face.background()));
+            double w = getWidth();
+            double h = getHeight();
+            double digitsHeight = face.notSaved() ? 0.85 * h : h;
+            fill(g, face.digits(), new Rectangle2D.Double(0, 0, w, digitsHeight));
+            if (face.notSaved()) {
+                fill(g, "NOT SAVED", new Rectangle2D.Double(0, 0.85 * h, w, 0.13 * h));
+            }
+            g.dispose();
+        }
+
+        private static void fill(Graphics2D g, String text, Rectangle2D box) {
+            Font font = new Font(Font.SANS_SERIF, Font.BOLD, 500);
+            GlyphVector glyphs = font.createGlyphVector(g.getFontRenderContext(), text);
+            Rectangle2D ink = glyphs.getVisualBounds();
+            double scale = 0.95 * Math.min(
+                    box.getWidth() / ink.getWidth(), box.getHeight() / ink.getHeight());
+            var transform = AffineTransform.getTranslateInstance(box.getCenterX(), box.getCenterY());
+            transform.scale(scale, scale);
+            transform.translate(-ink.getCenterX(), -ink.getCenterY());
+            g.fill(transform.createTransformedShape(glyphs.getOutline()));
+        }
+    }
+
+=== src/main/java/stageclock/Screens.java ===
+
+    package stageclock;
+
+    import java.util.List;
+
+    final class Screens {
+        static <T> T choose(List<T> all, T main) {
+            return all.stream().filter(s -> !s.equals(main)).findFirst().orElse(main);
+        }
+    }
+
+=== src/main/java/stageclock/Main.java ===
+
+    package stageclock;
+
+    import java.awt.Desktop;
+    import java.awt.GraphicsDevice;
+    import java.awt.GraphicsEnvironment;
+    import java.awt.event.*;
+    import java.nio.file.Path;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Arrays;
+    import javax.swing.JFrame;
+    import javax.swing.SwingUtilities;
+    import javax.swing.Timer;
+
+    public final class Main {
+        public static void main(String[] args) {
+            SwingUtilities.invokeLater(Main::launch);
+        }
+
+        private static void launch() {
+            var environment = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            GraphicsDevice screen = Screens.choose(
+                    Arrays.asList(environment.getScreenDevices()),
+                    environment.getDefaultScreenDevice());
+
+            TimeSource time = new TimeSource() {
+                public Instant now() { return Instant.now(); }
+                public Duration uptime() { return Duration.ofNanos(System.nanoTime()); }
+            };
+            var panel = new ClockPanel();
+            var clock = new StageClock(time,
+                    new FileStartStore(Path.of(System.getProperty("user.home"), ".stageclock", "start")),
+                    panel,
+                    () -> System.exit(0));
+
+            var window = new JFrame(screen.getDefaultConfiguration());
+            window.setUndecorated(true);
+            window.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+            window.setFocusTraversalKeysEnabled(false);
+            window.add(panel);
+            window.addKeyListener(new KeyAdapter() {
+                @Override
+                public void keyPressed(KeyEvent e) {
+                    Key key = key(e);
+                    if (key != null) clock.pressed(key);
+                }
+
+                @Override
+                public void keyReleased(KeyEvent e) {
+                    Key key = key(e);
+                    if (key != null) clock.released(key);
+                }
+            });
+            window.addWindowFocusListener(new WindowAdapter() {
+                @Override
+                public void windowLostFocus(WindowEvent e) { clock.releaseAll(); }
+            });
+            if (Desktop.isDesktopSupported()
+                    && Desktop.getDesktop().isSupported(Desktop.Action.APP_QUIT_HANDLER)) {
+                Desktop.getDesktop().setQuitHandler((event, response) -> response.cancelQuit());
+            }
+
+            clock.launch();
+            screen.setFullScreenWindow(window);
+            window.requestFocus();
+            new Timer(100, e -> clock.tick()).start();
+        }
+
+        private static Key key(KeyEvent e) {
+            return switch (e.getKeyCode()) {
+                case KeyEvent.VK_SPACE -> Key.START;
+                case KeyEvent.VK_R -> Key.RESET;
+                case KeyEvent.VK_ESCAPE -> Key.QUIT;
+                default -> null;
+            };
+        }
+    }
+
+**What the tests don't cover**
+
+- BR-14: only the choice rule is tested. Check full screen and keyboard focus by hand with the projector connected. Java can't tell which monitor is external, so I take "not the default screen". If the projector is set as the primary display, the clock opens on the other one.
+- BR-16: nothing in the code plays a sound, but no test proves it.
+- Key repeat: try holding R and Esc on the actual machine.
+
+**Gaps in the specification**
+
+- **Failed delete:** if the saved start can't be deleted on reset or quit, the clock carries on and logs to stderr. The next launch could then resume the old talk.
+- **Old saved start:** after a crash with no relaunch, the next session opens deep in the overrun. BR-11 requires this; holding R clears it.

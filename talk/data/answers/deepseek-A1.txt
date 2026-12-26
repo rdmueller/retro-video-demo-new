@@ -1,0 +1,182 @@
+Implementation: a pure domain clock that returns a snapshot of remaining time and status. No UI/display code is included.
+
+StageClock.java
+
+```java
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Instant startedAt;
+    private final Clock clock;
+
+    public StageClock(Clock clock) {
+        this(clock.instant(), clock);
+    }
+
+    public StageClock(Instant startedAt, Clock clock) {
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public Snapshot snapshot() {
+        return snapshotAt(clock.instant());
+    }
+
+    Snapshot snapshotAt(Instant now) {
+        Duration remaining = remainingAt(now);
+        return new Snapshot(remaining, statusFor(remaining));
+    }
+
+    private Duration remainingAt(Instant now) {
+        Duration elapsed = Duration.between(startedAt, now);
+        Duration remaining = TALK_DURATION.minus(elapsed);
+
+        if (remaining.isNegative()) {
+            return Duration.ZERO;
+        }
+
+        if (remaining.compareTo(TALK_DURATION) > 0) {
+            return TALK_DURATION;
+        }
+
+        return remaining;
+    }
+
+    private static Status statusFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Status.RED;
+        }
+
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Status.YELLOW;
+        }
+
+        return Status.GREEN;
+    }
+
+    public enum Status {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Snapshot(Duration remaining, Status status) {
+    }
+}
+```
+
+StageClockTest.java
+
+```java
+package com.example.stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-01-01T09:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(START);
+        stageClock = new StageClock(START, clock);
+    }
+
+    @Test
+    void beginsGreenWithFullTalkRemaining() {
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ofMinutes(45), snapshot.remaining());
+        assertEquals(StageClock.Status.GREEN, snapshot.status());
+    }
+
+    @Test
+    void remainsGreenJustBeforeFiveMinutesRemain() {
+        at(START.plus(Duration.ofMinutes(39)).plusSeconds(59));
+
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), snapshot.remaining());
+        assertEquals(StageClock.Status.GREEN, snapshot.status());
+    }
+
+    @Test
+    void turnsYellowAtFiveMinutesRemaining() {
+        at(START.plus(Duration.ofMinutes(40)));
+
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ofMinutes(5), snapshot.remaining());
+        assertEquals(StageClock.Status.YELLOW, snapshot.status());
+    }
+
+    @Test
+    void remainsYellowUntilTimeIsUp() {
+        at(START.plus(Duration.ofMinutes(44)).plusSeconds(59));
+
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ofSeconds(1), snapshot.remaining());
+        assertEquals(StageClock.Status.YELLOW, snapshot.status());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        at(START.plus(Duration.ofMinutes(45)));
+
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ZERO, snapshot.remaining());
+        assertEquals(StageClock.Status.RED, snapshot.status());
+    }
+
+    @Test
+    void staysRedAndClampsRemainingAtZeroAfterTimeIsUp() {
+        at(START.plus(Duration.ofMinutes(46)));
+
+        StageClock.Snapshot snapshot = stageClock.snapshot();
+
+        assertEquals(Duration.ZERO, snapshot.remaining());
+        assertEquals(StageClock.Status.RED, snapshot.status());
+    }
+
+    @Test
+    void startsFromCurrentClockInstantWhenConvenienceConstructorIsUsed() {
+        Clock localClock = mock(Clock.class);
+        when(localClock.instant()).thenReturn(START);
+
+        StageClock localStageClock = new StageClock(localClock);
+
+        assertEquals(Duration.ofMinutes(45), localStageClock.snapshot().remaining());
+        assertEquals(StageClock.Status.GREEN, localStageClock.snapshot().status());
+    }
+
+    private void at(Instant instant) {
+        when(clock.instant()).thenReturn(instant);
+    }
+}
+```
+
+Production usage would be `new StageClock(Clock.systemUTC())`; the display layer can call `snapshot()` and render `remaining()` and `status()`.

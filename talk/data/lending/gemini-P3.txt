@@ -1,0 +1,256 @@
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL(true, 1),
+        PROJECTOR(false, 10),
+        CHAINSAW(true, 1),
+        SEWING_MACHINE(true, 3);
+
+        private final boolean hazardous;
+        private final int serviceIntervalUses;
+
+        ToolType(boolean hazardous, int serviceIntervalUses) {
+            this.hazardous = hazardous;
+            this.serviceIntervalUses = serviceIntervalUses;
+        }
+
+        public boolean isHazardous() {
+            return hazardous;
+        }
+
+        public int serviceIntervalUses() {
+            return serviceIntervalUses;
+        }
+    }
+
+    public sealed interface State permits
+            State.Available,
+            State.OnHold,
+            State.LentOut,
+            State.NeedsService,
+            State.InService,
+            State.Retired {
+
+        record Available() implements State {}
+
+        record OnHold(String memberId) implements State {}
+
+        record LentOut(String memberId, Instant lentAt) implements State {}
+
+        record NeedsService(String reason) implements State {}
+
+        record InService(String technicianId, Instant startedAt) implements State {}
+
+        record Retired(String reason) implements State {}
+    }
+
+    private final String id;
+    private final ToolType type;
+    private final Deque<String> holdQueue = new ArrayDeque<>();
+
+    private State state;
+    private int usesSinceService;
+    private boolean lastSafetyCheckPassed;
+
+    public Item(String id, ToolType type) {
+        this.id = requireText(id, "id");
+        this.type = Objects.requireNonNull(type, "type must not be null");
+        this.state = new State.Available();
+        this.usesSinceService = 0;
+        this.lastSafetyCheckPassed = true;
+    }
+
+    public synchronized String getId() {
+        return id;
+    }
+
+    public synchronized ToolType getType() {
+        return type;
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized int getUsesSinceService() {
+        return usesSinceService;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        String member = requireText(memberId, "memberId");
+        switch (state) {
+            case State.Available ignored -> state = new State.OnHold(member);
+            case State.OnHold(var currentHolder) -> {
+                if (!currentHolder.equals(member) && !holdQueue.contains(member)) {
+                    holdQueue.addLast(member);
+                }
+            }
+            case State.LentOut(var borrower, var ignored) -> {
+                if (borrower.equals(member)) {
+                    throw new IllegalStateException("Member currently has this item on loan");
+                }
+                if (!holdQueue.contains(member)) {
+                    holdQueue.addLast(member);
+                }
+            }
+            case State.NeedsService ignored -> {
+                if (!holdQueue.contains(member)) {
+                    holdQueue.addLast(member);
+                }
+            }
+            case State.InService ignored -> {
+                if (!holdQueue.contains(member)) {
+                    holdQueue.addLast(member);
+                }
+            }
+            case State.Retired(var reason) ->
+                throw new IllegalStateException("Cannot place hold on retired item: " + reason);
+        }
+    }
+
+    public synchronized void handOut(String memberId, boolean safetyBriefingConfirmed) {
+        String member = requireText(memberId, "memberId");
+
+        if (type.isHazardous() && !safetyBriefingConfirmed) {
+            throw new IllegalStateException(
+                    "Safety briefing confirmation required before lending " + type);
+        }
+
+        if (!lastSafetyCheckPassed || usesSinceService >= type.serviceIntervalUses()) {
+            if (state instanceof State.Available || state instanceof State.OnHold) {
+                if (state instanceof State.OnHold(var holder)) {
+                    holdQueue.addFirst(holder);
+                }
+                state = new State.NeedsService("Service or safety check overdue");
+            }
+            throw new IllegalStateException("Unsafe to lend: item requires service");
+        }
+
+        switch (state) {
+            case State.Available ignored ->
+                state = new State.LentOut(member, Instant.now());
+            case State.OnHold(var holder) -> {
+                if (!holder.equals(member)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                state = new State.LentOut(member, Instant.now());
+            }
+            case State.LentOut ignored ->
+                throw new IllegalStateException("Item is already lent out");
+            case State.NeedsService(var reason) ->
+                throw new IllegalStateException("Unsafe to lend: " + reason);
+            case State.InService ignored ->
+                throw new IllegalStateException("Item is currently in service");
+            case State.Retired(var reason) ->
+                throw new IllegalStateException("Unsafe to lend: item retired (" + reason + ")");
+        }
+    }
+
+    public synchronized void takeBack(String memberId, boolean defectReported, String notes) {
+        String member = requireText(memberId, "memberId");
+
+        if (!(state instanceof State.LentOut(var borrower, var ignored)) || !borrower.equals(member)) {
+            throw new IllegalStateException("Item is not lent out to member " + member);
+        }
+
+        usesSinceService++;
+        if (defectReported) {
+            lastSafetyCheckPassed = false;
+        }
+
+        boolean needsInspection = defectReported
+                || type.isHazardous()
+                || usesSinceService >= type.serviceIntervalUses();
+
+        if (needsInspection) {
+            String reason = defectReported
+                    ? "Defect reported on return: " + safeText(notes, "unspecified defect")
+                    : (type.isHazardous()
+                            ? "Mandatory post-use safety inspection"
+                            : "Scheduled service interval reached");
+            state = new State.NeedsService(reason);
+        } else {
+            releaseToAvailableOrNextHold();
+        }
+    }
+
+    public synchronized void flagForService(String reason) {
+        String safeReason = requireText(reason, "reason");
+        switch (state) {
+            case State.Available ignored -> {
+                lastSafetyCheckPassed = false;
+                state = new State.NeedsService(safeReason);
+            }
+            case State.OnHold(var holder) -> {
+                lastSafetyCheckPassed = false;
+                holdQueue.addFirst(holder);
+                state = new State.NeedsService(safeReason);
+            }
+            case State.NeedsService ignored -> lastSafetyCheckPassed = false;
+            case State.LentOut ignored ->
+                throw new IllegalStateException("Item is out on loan; inspect upon return");
+            case State.InService ignored ->
+                throw new IllegalStateException("Item is already in service");
+            case State.Retired(var retiredReason) ->
+                throw new IllegalStateException("Item is retired: " + retiredReason);
+        }
+    }
+
+    public synchronized void startService(String technicianId) {
+        String tech = requireText(technicianId, "technicianId");
+        switch (state) {
+            case State.NeedsService ignored ->
+                state = new State.InService(tech, Instant.now());
+            case State.Available ignored ->
+                state = new State.InService(tech, Instant.now());
+            case State.OnHold(var holder) -> {
+                holdQueue.addFirst(holder);
+                state = new State.InService(tech, Instant.now());
+            }
+            case State.LentOut ignored ->
+                throw new IllegalStateException("Cannot service an item that is currently lent out");
+            case State.InService ignored ->
+                throw new IllegalStateException("Item is already in service");
+            case State.Retired(var reason) ->
+                throw new IllegalStateException("Cannot service a retired item: " + reason);
+        }
+    }
+
+    public synchronized void completeService(boolean safeForUse, String notes) {
+        if (!(state instanceof State.InService)) {
+            throw new IllegalStateException("Item is not currently in service");
+        }
+
+        if (!safeForUse) {
+            lastSafetyCheckPassed = false;
+            holdQueue.clear();
+            state = new State.Retired(safeText(notes, "Failed safety inspection"));
+            return;
+        }
+
+        usesSinceService = 0;
+        lastSafetyCheckPassed = true;
+        releaseToAvailableOrNextHold();
+    }
+
+    private void releaseToAvailableOrNextHold() {
+        String nextHolder = holdQueue.pollFirst();
+        state = (nextHolder != null) ? new State.OnHold(nextHolder) : new State.Available();
+    }
+
+    private static String requireText(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+        return value.trim();
+    }
+
+    private static String safeText(String value, String fallback) {
+        return (value == null || value.isBlank()) ? fallback : value.trim();
+    }
+}

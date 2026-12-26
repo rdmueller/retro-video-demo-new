@@ -1,0 +1,577 @@
+I built the clock's logic and file storage, but not the window, because you said the display is not part of the job. BR-14 and BR-15 are covered only as far as their calculations go. I had no tools, so none of this has been compiled or run, and I never saw a test go red or green.
+
+The design is outside-in. StageClock was specified against mocked roles (store, display, exit, wall time, monotonic time), followed by the file adapter and the small display rules. All files are in package stageclock.
+
+StageClockTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static stageclock.Background.*;
+
+import java.io.IOException;
+import java.time.*;
+import java.util.Optional;
+import java.util.function.LongSupplier;
+import org.junit.jupiter.api.*;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.*;
+import org.mockito.ArgumentCaptor;
+
+class StageClockTest {
+    static final Instant T0 = Instant.parse("2026-01-01T10:00:00Z");
+
+    final StartStore store = mock(StartStore.class);
+    final Display display = mock(Display.class);
+    final Exit exit = mock(Exit.class);
+    final InstantSource wall = mock(InstantSource.class);
+    final LongSupplier nanos = mock(LongSupplier.class);
+    final StageClock clock = new StageClock(store, display, exit, wall, nanos);
+
+    Instant now = T0;
+    long mono = 0;
+
+    @BeforeEach
+    void setUp() {
+        when(wall.instant()).thenAnswer(i -> now);
+        when(nanos.getAsLong()).thenAnswer(i -> mono);
+        when(store.load()).thenReturn(Optional.empty());
+    }
+
+    @Test // BR-1
+    void readyClockStaysAt45() {
+        clock.launch();
+        advance(Duration.ofSeconds(10));
+        clock.tick();
+        assertShows("45:00", GREEN);
+    }
+
+    @Test // BR-2
+    void spaceSavesStartAndRuns() throws IOException {
+        start();
+        verify(store).save(T0);
+        after(Duration.ofSeconds(1));
+        assertShows("44:59", GREEN);
+    }
+
+    @ParameterizedTest // BR-3, 5, 6, 7
+    @CsvSource({
+        "0, 45:00, GREEN", "1, 44:59, GREEN", "2399, 05:01, GREEN",
+        "2400, 05:00, YELLOW", "2699, 00:01, YELLOW", "2700, 00:00, RED",
+        "2701, -00:01, RED", "2790, -01:30, RED", "8700, -100:00, RED"
+    })
+    void timeAndColor(long elapsed, String digits, Background color) {
+        start();
+        after(Duration.ofSeconds(elapsed));
+        assertShows(digits, color);
+    }
+
+    @Test // BR-3: whole seconds only
+    void partialSecondDoesNotCount() {
+        start();
+        after(Duration.ofMillis(999));
+        assertShows("45:00", GREEN);
+    }
+
+    @Test // BR-4
+    void spaceIsIgnoredWhileRunning() throws IOException {
+        start();
+        after(Duration.ofMinutes(10));
+        clock.pressed(Key.SPACE);
+        clock.tick();
+        assertShows("35:00", GREEN);
+        verify(store, times(1)).save(any());
+    }
+
+    @Test // BR-8
+    void holdingRResets() throws IOException {
+        start();
+        after(Duration.ofMinutes(1));
+        hold(Key.RESET, Duration.ofSeconds(2));
+        verify(store).delete();
+        assertShows("45:00", GREEN);
+        after(Duration.ofSeconds(5));
+        assertShows("45:00", GREEN);
+    }
+
+    @Test // BR-9
+    void holdingEscQuits() throws IOException {
+        start();
+        hold(Key.QUIT, Duration.ofSeconds(2));
+        var order = inOrder(store, exit);
+        order.verify(store).delete();
+        order.verify(exit).quit();
+    }
+
+    @Test // BR-9 also applies when ready
+    void escQuitsAReadyClock() {
+        clock.launch();
+        hold(Key.QUIT, Duration.ofSeconds(2));
+        verify(exit).quit();
+    }
+
+    @ParameterizedTest // BR-10
+    @EnumSource(value = Key.class, names = {"RESET", "QUIT"})
+    void shortPressIsIgnored(Key key) throws IOException {
+        start();
+        hold(key, Duration.ofMillis(1900));
+        clock.released(key);
+        after(Duration.ofSeconds(5));
+        verify(store, never()).delete();
+        verifyNoInteractions(exit);
+        assertShows("44:54", GREEN);
+    }
+
+    @Test // auto-repeat must not restart the hold
+    void repeatedPressKeepsTheFirstPressTime() throws IOException {
+        start();
+        hold(Key.RESET, Duration.ofSeconds(1));
+        hold(Key.RESET, Duration.ofSeconds(1));
+        verify(store).delete();
+    }
+
+    @Test // BR-8: held "while the clock is running"
+    void rPressedWhileReadyDoesNotResetALaterStart() throws IOException {
+        clock.launch();
+        clock.pressed(Key.RESET);
+        clock.pressed(Key.SPACE);
+        after(Duration.ofSeconds(3));
+        verify(store, never()).delete();
+    }
+
+    @Test // BR-11
+    void resumesFromSavedStart() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        now = T0.plus(Duration.ofMinutes(11));
+        clock.launch();
+        assertShows("34:00", GREEN);
+        after(Duration.ofSeconds(1));
+        assertShows("33:59", GREEN);
+    }
+
+    @Test // BR-12 (unreadable is covered by FileStartStoreTest)
+    void futureStartMeansReady() {
+        when(store.load()).thenReturn(Optional.of(T0.plusSeconds(1)));
+        clock.launch();
+        after(Duration.ofSeconds(10));
+        assertShows("45:00", GREEN);
+    }
+
+    @Test // BR-13
+    void runsAndWarnsWhenSaveFailsUntilReset() throws IOException {
+        doThrow(new IOException("disk full")).when(store).save(any());
+        start();
+        after(Duration.ofSeconds(1));
+        assertEquals(new Reading("44:59", GREEN, true), last());
+        hold(Key.RESET, Duration.ofSeconds(2));
+        assertEquals(new Reading("45:00", GREEN, false), last());
+    }
+
+    @Test // not in the spec: a failed delete must not trap the speaker
+    void quitsEvenIfDeleteFails() throws IOException {
+        doThrow(new IOException("read only")).when(store).delete();
+        start();
+        hold(Key.QUIT, Duration.ofSeconds(2));
+        verify(exit).quit();
+    }
+
+    void start() {
+        clock.launch();
+        clock.pressed(Key.SPACE);
+        clock.released(Key.SPACE);
+    }
+
+    void advance(Duration d) {
+        now = now.plus(d);
+        mono += d.toNanos();
+    }
+
+    void after(Duration d) {
+        advance(d);
+        clock.tick();
+    }
+
+    void hold(Key key, Duration d) {
+        clock.pressed(key);
+        after(d);
+    }
+
+    Reading last() {
+        var captor = ArgumentCaptor.forClass(Reading.class);
+        verify(display, atLeastOnce()).show(captor.capture());
+        return captor.getValue();
+    }
+
+    void assertShows(String digits, Background color) {
+        assertEquals(new Reading(digits, color, false), last());
+    }
+}
+```
+
+FileStartStoreTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.*;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class FileStartStoreTest {
+    @TempDir Path dir;
+    final Instant start = Instant.parse("2026-01-01T10:00:00.123Z");
+
+    FileStartStore store() { return new FileStartStore(dir.resolve("start")); }
+
+    @Test
+    void survivesANewInstance() throws IOException {
+        store().save(start);
+        assertEquals(Optional.of(start), store().load());
+    }
+
+    @Test
+    void missingIsEmpty() {
+        assertEquals(Optional.empty(), store().load());
+    }
+
+    @Test
+    void garbageIsEmpty() throws IOException {
+        Files.write(dir.resolve("start"), new byte[] {(byte) 0xff, 0, 7});
+        assertEquals(Optional.empty(), store().load());
+    }
+
+    @Test
+    void deleteRemovesAndToleratesAbsence() throws IOException {
+        store().save(start);
+        store().delete();
+        store().delete();
+        assertEquals(Optional.empty(), store().load());
+    }
+
+    @Test
+    void refusedWriteThrows() throws IOException {
+        Path notADirectory = Files.createFile(dir.resolve("file"));
+        var store = new FileStartStore(notADirectory.resolve("start"));
+        assertThrows(IOException.class, () -> store.save(start));
+    }
+}
+```
+
+DisplayRulesTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.*;
+
+class DisplayRulesTest {
+    @Test // BR-14
+    void prefersTheExternalMonitor() {
+        assertEquals("ext", DisplayRules.chooseScreen(List.of("main", "ext"), "main"));
+        assertEquals("main", DisplayRules.chooseScreen(List.of("main"), "main"));
+    }
+
+    @ParameterizedTest // BR-15 size
+    @CsvSource({"300, 100, 1920, 1080", "100, 300, 1920, 1080", "500, 100, 800, 600"})
+    void textFitsAndFills(double w, double h, double sw, double sh) {
+        double s = DisplayRules.scale(w, h, sw, sh);
+        assertTrue(w * s <= sw && h * s <= sh);
+        assertTrue(w * s >= 0.9 * sw || h * s >= 0.9 * sh);
+    }
+
+    @ParameterizedTest // BR-15 contrast
+    @EnumSource(Background.class)
+    void contrastIsSufficient(Background b) {
+        double a = luminance(b.rgb), t = luminance(Background.TEXT_RGB);
+        assertTrue((Math.max(a, t) + 0.05) / (Math.min(a, t) + 0.05) >= 4.5);
+    }
+
+    static double luminance(int rgb) {
+        return 0.2126 * channel(rgb >> 16) + 0.7152 * channel(rgb >> 8)
+                + 0.0722 * channel(rgb);
+    }
+
+    static double channel(int v) {
+        double c = (v & 0xff) / 255.0;
+        return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    }
+}
+```
+
+Production code, one file per public type:
+
+```java
+// Key.java
+package stageclock;
+public enum Key { SPACE, RESET, QUIT }
+
+// Background.java
+package stageclock;
+public enum Background {
+    GREEN(0x00C853), YELLOW(0xFFD600), RED(0xFF1744);
+    public static final int TEXT_RGB = 0x000000;
+    public final int rgb;
+    Background(int rgb) { this.rgb = rgb; }
+}
+
+// Reading.java
+package stageclock;
+public record Reading(String digits, Background background, boolean notSaved) {
+    static Reading of(long left, boolean notSaved) {
+        long abs = Math.abs(left);
+        String digits = String.format("%s%02d:%02d", left < 0 ? "-" : "", abs / 60, abs % 60);
+        Background color = left > 300 ? Background.GREEN
+                : left > 0 ? Background.YELLOW : Background.RED;
+        return new Reading(digits, color, notSaved);
+    }
+}
+
+// Display.java
+package stageclock;
+public interface Display { void show(Reading reading); }
+
+// Exit.java
+package stageclock;
+public interface Exit { void quit(); }
+
+// StartStore.java
+package stageclock;
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Optional;
+public interface StartStore {
+    Optional<Instant> load();               // empty if missing or unreadable
+    void save(Instant start) throws IOException;
+    void delete() throws IOException;
+}
+```
+
+StageClock.java
+
+```java
+package stageclock;
+
+import java.io.IOException;
+import java.time.*;
+import java.util.*;
+import java.util.function.LongSupplier;
+
+/** Not thread-safe: call everything from one thread. */
+public final class StageClock {
+    private static final long TALK_SECONDS = 45 * 60;
+    private static final long HOLD_NANOS = Duration.ofSeconds(2).toNanos();
+
+    private static final class Hold {
+        final long since;
+        boolean armed;
+        Hold(long since, boolean armed) { this.since = since; this.armed = armed; }
+    }
+
+    private final StartStore store;
+    private final Display display;
+    private final Exit exit;
+    private final InstantSource wall;
+    private final LongSupplier nanos;
+    private final Map<Key, Hold> holds = new EnumMap<>(Key.class);
+    private Instant start; // null means ready
+    private boolean notSaved;
+    private boolean quit;
+    private Reading shown;
+
+    public StageClock(StartStore store, Display display, Exit exit,
+                      InstantSource wall, LongSupplier nanos) {
+        this.store = store;
+        this.display = display;
+        this.exit = exit;
+        this.wall = wall;
+        this.nanos = nanos;
+    }
+
+    public void launch() {
+        Instant now = wall.instant();
+        start = store.load().filter(s -> !s.isAfter(now)).orElse(null);
+        render();
+    }
+
+    public void pressed(Key key) {
+        if (quit) return;
+        if (key == Key.SPACE) {
+            if (start == null) begin();
+            return;
+        }
+        boolean armed = key == Key.QUIT || start != null;
+        holds.computeIfAbsent(key, k -> new Hold(nanos.getAsLong(), armed));
+    }
+
+    public void released(Key key) {
+        fireIfDue(key);
+        holds.remove(key);
+    }
+
+    /** For focus loss, when release events may never arrive. */
+    public void releaseAll() {
+        holds.clear();
+    }
+
+    /** Call about every 100 ms. */
+    public void tick() {
+        List.copyOf(holds.keySet()).forEach(this::fireIfDue);
+        if (!quit) render();
+    }
+
+    private void begin() {
+        start = wall.instant();
+        try {
+            store.save(start);
+        } catch (IOException e) {
+            notSaved = true;
+        }
+        render();
+    }
+
+    private void fireIfDue(Key key) {
+        Hold hold = holds.get(key);
+        if (quit || hold == null || !hold.armed
+                || nanos.getAsLong() - hold.since < HOLD_NANOS) return;
+        hold.armed = false;
+        deleteStart();
+        if (key == Key.QUIT) {
+            quit = true;
+            exit.quit();
+        } else {
+            start = null;
+            notSaved = false;
+            render();
+        }
+    }
+
+    private void deleteStart() {
+        try {
+            store.delete();
+        } catch (IOException e) {
+            System.err.println("Could not delete the saved start: " + e);
+        }
+    }
+
+    private void render() {
+        long elapsed = start == null ? 0
+                : Math.max(0, Duration.between(start, wall.instant()).getSeconds());
+        Reading reading = Reading.of(TALK_SECONDS - elapsed, notSaved);
+        if (!reading.equals(shown)) {
+            shown = reading;
+            display.show(reading);
+        }
+    }
+}
+```
+
+FileStartStore.java
+
+```java
+package stageclock;
+
+import static java.nio.file.StandardOpenOption.*;
+
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+
+public final class FileStartStore implements StartStore {
+    private final Path file;
+
+    public FileStartStore(Path file) { this.file = file.toAbsolutePath(); }
+
+    @Override
+    public Optional<Instant> load() {
+        try {
+            return Optional.of(Instant.parse(Files.readString(file).strip()));
+        } catch (IOException | DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void save(Instant start) throws IOException {
+        Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        try (var channel = FileChannel.open(tmp, CREATE, WRITE, TRUNCATE_EXISTING)) {
+            var bytes = ByteBuffer.wrap(start.toString().getBytes(StandardCharsets.UTF_8));
+            while (bytes.hasRemaining()) channel.write(bytes);
+            channel.force(true);
+        }
+        Files.move(tmp, file, StandardCopyOption.ATOMIC_MOVE);
+        syncDirectory();
+    }
+
+    @Override
+    public void delete() throws IOException {
+        Files.deleteIfExists(file);
+        syncDirectory();
+    }
+
+    // Makes the rename or delete survive a power cut.
+    private void syncDirectory() throws IOException {
+        FileChannel directory;
+        try {
+            directory = FileChannel.open(file.getParent(), READ);
+        } catch (IOException e) {
+            return; // some platforms, such as Windows, cannot open directories
+        }
+        try (directory) {
+            directory.force(true);
+        }
+    }
+}
+```
+
+DisplayRules.java
+
+```java
+package stageclock;
+
+import java.util.List;
+
+public final class DisplayRules {
+    private DisplayRules() {}
+
+    public static <T> T chooseScreen(List<T> screens, T main) {
+        return screens.stream().filter(s -> !s.equals(main)).findFirst().orElse(main);
+    }
+
+    public static double scale(double textWidth, double textHeight,
+                               double screenWidth, double screenHeight) {
+        return 0.95 * Math.min(screenWidth / textWidth, screenHeight / textHeight);
+    }
+}
+```
+
+What the display still has to do:
+
+1. Fill the screen chosen by chooseScreen, and size the measured text (including NOT SAVED below the digits) with scale.
+2. Draw in TEXT_RGB on the background color, and make no sound (BR-16 has no automated test here).
+3. Call launch() once, then tick() about every 100 ms on the same thread as the key events.
+4. Call releaseAll() on focus loss.
+5. Filter out Linux auto-repeat, which can send false release and press pairs. Without this, holding R or Esc may never reach two seconds.
+6. Pass System::nanoTime for hold timing and InstantSource.system() for talk time.
+
+Two points the spec leaves open:
+
+1. If deleting the saved start fails, I still reset or quit. The next launch may then resume the old talk.
+2. The talk time relies on the computer's wall clock, so a manual or network time correction during the talk shifts the countdown.

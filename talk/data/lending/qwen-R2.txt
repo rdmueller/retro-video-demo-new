@@ -1,0 +1,313 @@
+// Item.java — Java 21. One file, no dependencies beyond the JDK.
+//
+// The four house rules are encoded structurally, not by convention:
+//   1. takeBack() never yields AVAILABLE; it yields AWAITING_INSPECTION. Only inspect() can
+//      produce AVAILABLE (or the bench). There is no other path back to the shelf.
+//   2. Service is driven by a use counter (loansSinceService) compared to a per-category
+//      threshold. No clock is read anywhere in this class; nothing expires, nothing ages.
+//   3. The deposit is carried by the state, not consumed by it. It is refunded in full on a
+//      clean inspection, even when that inspection sends the item to the bench for routine
+//      service: wear from use is the library's cost, not the member's.
+//   4. A hold is an ordinal place in a FIFO deque. It has no date, no expiry, and it survives
+//      return, inspection and service. The head of the queue is the only member who may take
+//      the item off the shelf while the queue is non-empty.
+
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    // ---------------------------------------------------------------- category policy
+
+    public enum Category {
+        HAMMER_DRILL(6, 4_000L),
+        PROJECTOR(25, 6_000L),
+        CHAINSAW(4, 5_000L),
+        SEWING_MACHINE(12, 2_500L);
+
+        private final int loansPerService;
+        private final long depositCents;
+
+        Category(int loansPerService, long depositCents) {
+            this.loansPerService = loansPerService;
+            this.depositCents = depositCents;
+        }
+
+        /** Service becomes due after this many loans. Use, never elapsed time. */
+        public int loansPerService() { return loansPerService; }
+
+        /** Refundable security, not a rental price. */
+        public long depositCents() { return depositCents; }
+    }
+
+    /** The warden's judgement at the bench-side check. */
+    public enum Condition { CLEAN, DAMAGED }
+
+    // ---------------------------------------------------------------- states
+
+    public sealed interface State permits Available, OnLoan, AwaitingInspection, InService, Retired {}
+
+    /** On the shelf. Invariant: loansSinceService < category.loansPerService(). */
+    public record Available() implements State {}
+
+    /** With a member. The deposit is held, not earned. */
+    public record OnLoan(String memberId, long depositHeldCents) implements State {}
+
+    /** Back at the counter, awaiting the warden. Not available, deposit not yet refunded. */
+    public record AwaitingInspection(String returnedBy, long depositHeldCents) implements State {}
+
+    /** On the bench: routine service by use, or repair after damage. */
+    public record InService(String reason, long depositRetainedCents) implements State {}
+
+    /** Withdrawn from the collection. Terminal. */
+    public record Retired(String reason) implements State {}
+
+    // ---------------------------------------------------------------- counter slips
+
+    public record HandOut(String itemId, String memberId, long depositTakenCents,
+                          int loansSinceService, int loansUntilServiceDue) {}
+
+    public record ReturnSlip(String itemId, String returnedBy, long depositStillHeldCents, String note) {}
+
+    public record Inspection(String itemId, String wardenId, Condition condition,
+                             long depositRefundedCents, long depositRetainedCents,
+                             boolean serviceRequired, String serviceReason,
+                             boolean availableAgain) {}
+
+    public record ServiceSlip(String itemId, String technicianId, String workDone,
+                              String clearedReason, long depositStillRetainedCents) {}
+
+    public static final class ItemStateException extends IllegalStateException {
+        public ItemStateException(String itemId, String action, State state) {
+            super(itemId + ": cannot " + action + " from state " + state);
+        }
+        public ItemStateException(String itemId, String message) {
+            super(itemId + ": " + message);
+        }
+    }
+
+    // ---------------------------------------------------------------- fields
+
+    private final String itemId;
+    private final Category category;
+    private final Deque<String> holds = new ArrayDeque<>();   // places, not appointments
+
+    private State state = new Available();
+    private int loansSinceService;   // reset only by completed service
+    private int totalLoans;          // lifetime use, audit only
+
+    public Item(String itemId, Category category) {
+        this.itemId = requireText(itemId, "itemId");
+        this.category = Objects.requireNonNull(category, "category");
+    }
+
+    // ---------------------------------------------------------------- handing out
+
+    /**
+     * The counter hands the item to a member and takes the deposit.
+     * Fails unless the item is AVAILABLE and the member is at the head of the hold queue
+     * (or the queue is empty). Being available is not the same as being available to you.
+     */
+    public synchronized HandOut handOut(String memberId) {
+        String member = requireText(memberId, "memberId");
+        if (!(state instanceof Available)) {
+            throw new ItemStateException(itemId, "hand out", state);
+        }
+        String head = holds.peekFirst();
+        if (head != null && !head.equals(member)) {
+            throw new ItemStateException(itemId, "hand out: first place in the queue belongs to " + head);
+        }
+        if (head != null) {
+            holds.removeFirst();            // the place is spent by taking the item
+        }
+        long deposit = category.depositCents();
+        loansSinceService++;
+        totalLoans++;
+        state = new OnLoan(member, deposit);
+        return new HandOut(itemId, member, deposit, loansSinceService, loansUntilServiceDue());
+    }
+
+    // ---------------------------------------------------------------- taking back
+
+    /**
+     * The counter receives the item. This is a receipt, not a completion: the item moves to
+     * AWAITING_INSPECTION, stays unavailable, and the deposit stays held until the warden looks.
+     */
+    public synchronized ReturnSlip takeBack(String memberId) {
+        String member = requireText(memberId, "memberId");
+        if (!(state instanceof OnLoan loan)) {
+            throw new ItemStateException(itemId, "take back", state);
+        }
+        if (!loan.memberId().equals(member)) {
+            throw new ItemStateException(itemId, "take back: on loan to " + loan.memberId());
+        }
+        state = new AwaitingInspection(member, loan.depositHeldCents());
+        return new ReturnSlip(itemId, member, loan.depositHeldCents(),
+                "received for inspection; not yet available, deposit not yet refunded");
+    }
+
+    // ---------------------------------------------------------------- the warden
+
+    /**
+     * The only transition that can put an item back on the shelf.
+     * CLEAN  -> full deposit refund; AVAILABLE, unless use has made service due, then the bench.
+     * DAMAGED -> deposit retained against the damage; the bench.
+     */
+    public synchronized Inspection inspect(String wardenId, Condition condition) {
+        String warden = requireText(wardenId, "wardenId");
+        Objects.requireNonNull(condition, "condition");
+        if (!(state instanceof AwaitingInspection pending)) {
+            throw new ItemStateException(itemId, "inspect", state);
+        }
+        long held = pending.depositHeldCents();
+        boolean dueByUse = loansSinceService >= category.loansPerService();
+        long refunded = 0L;
+        long retained = 0L;
+        String reason = null;
+
+        switch (condition) {
+            case CLEAN -> {
+                refunded = held;                       // in full: the deposit is not a price
+                if (dueByUse) {
+                    reason = "service due after " + loansSinceService + " loans ("
+                            + category + " threshold " + category.loansPerService() + ")";
+                    state = new InService(reason, 0L);
+                } else {
+                    state = new Available();
+                }
+            }
+            case DAMAGED -> {
+                retained = held;
+                reason = "damage reported by warden " + warden;
+                state = new InService(reason, held);
+            }
+        }
+
+        boolean backOnShelf = state instanceof Available;
+        return new Inspection(itemId, warden, condition, refunded, retained,
+                !backOnShelf, reason, backOnShelf);
+    }
+
+    // ---------------------------------------------------------------- the bench
+
+    /**
+     * Service finished. Clears the use counter — the only thing that clears it — and returns
+     * the item to the shelf, where the hold queue still governs who may take it.
+     * A deposit retained for damage is not released here; that is the counter's ledger, not the item.
+     */
+    public synchronized ServiceSlip completeService(String technicianId, String workDone) {
+        String tech = requireText(technicianId, "technicianId");
+        String work = requireText(workDone, "workDone");
+        if (!(state instanceof InService bench)) {
+            throw new ItemStateException(itemId, "complete service", state);
+        }
+        loansSinceService = 0;
+        state = new Available();
+        return new ServiceSlip(itemId, tech, work, bench.reason(), bench.depositRetainedCents());
+    }
+
+    /** Withdrawal is only possible from the bench: never while a member holds the item. */
+    public synchronized void retire(String reason) {
+        String why = requireText(reason, "reason");
+        if (!(state instanceof InService)) {
+            throw new ItemStateException(itemId, "retire", state);
+        }
+        state = new Retired(why);
+        holds.clear();
+    }
+
+    // ---------------------------------------------------------------- holds
+
+    /**
+     * Join the queue. Idempotent: joining twice does not move you and does not cost you your place.
+     * No date is taken and none is promised.
+     */
+    public synchronized int placeHold(String memberId) {
+        String member = requireText(memberId, "memberId");
+        if (state instanceof Retired) {
+            throw new ItemStateException(itemId, "place hold", state);
+        }
+        if (state instanceof OnLoan loan && loan.memberId().equals(member)) {
+            throw new ItemStateException(itemId, "place hold: already the borrower");
+        }
+        int existing = positionOf(member);
+        if (existing > 0) {
+            return existing;
+        }
+        holds.addLast(member);
+        return holds.size();
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(requireText(memberId, "memberId"));
+    }
+
+    /** 1-based place in the queue, or 0 if not queued. */
+    public synchronized int positionOf(String memberId) {
+        int place = 1;
+        for (String m : holds) {
+            if (m.equals(memberId)) return place;
+            place++;
+        }
+        return 0;
+    }
+
+    public synchronized Optional<String> nextInLine() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    public synchronized List<String> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    // ---------------------------------------------------------------- reading the item
+
+    public String itemId() { return itemId; }
+
+    public Category category() { return category; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized int loansSinceService() { return loansSinceService; }
+
+    public synchronized int loansUntilServiceDue() {
+        return Math.max(0, category.loansPerService() - loansSinceService);
+    }
+
+    public synchronized boolean serviceDue() { return loansSinceService >= category.loansPerService(); }
+
+    public synchronized int totalLoans() { return totalLoans; }
+
+    public synchronized boolean isHandableTo(String memberId) {
+        return state instanceof Available
+                && (holds.isEmpty() || holds.peekFirst().equals(memberId));
+    }
+
+    /** Money currently in the counter's drawer against this item. */
+    public synchronized long depositHeldCents() {
+        return switch (state) {
+            case OnLoan loan -> loan.depositHeldCents();
+            case AwaitingInspection pending -> pending.depositHeldCents();
+            case InService bench -> bench.depositRetainedCents();
+            case Available shelf -> 0L;
+            case Retired gone -> 0L;
+        };
+    }
+
+    @Override
+    public synchronized String toString() {
+        return itemId + " " + category + " " + state
+                + " use=" + loansSinceService + "/" + category.loansPerService()
+                + " held=" + depositHeldCents() + "c queue=" + holds;
+    }
+
+    private static String requireText(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value;
+    }
+}

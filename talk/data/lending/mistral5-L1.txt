@@ -1,0 +1,131 @@
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+    public enum State {
+        AVAILABLE,
+        RESERVED,
+        ON_LOAN,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+
+    private State state = State.AVAILABLE;
+    private String borrowerId;
+    private String holdMemberId;
+
+    public Item(String id, String name) {
+        this.id = requireText(id, "id");
+        this.name = requireText(name, "name");
+    }
+
+    public synchronized void handOut(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (state != State.AVAILABLE && state != State.RESERVED) {
+            throw new IllegalStateException("Cannot hand out item while " + state);
+        }
+        if (state == State.RESERVED && !memberId.equals(holdMemberId)) {
+            throw new IllegalStateException("Item is reserved for another member");
+        }
+
+        borrowerId = memberId;
+        holdMemberId = null;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack(boolean needsService) {
+        requireState(State.ON_LOAN);
+        borrowerId = null;
+
+        if (needsService) {
+            state = State.NEEDS_SERVICE;
+        } else {
+            state = holdMemberId == null ? State.AVAILABLE : State.RESERVED;
+        }
+    }
+
+    public synchronized void placeHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (holdMemberId != null) {
+            throw new IllegalStateException("Item already has a hold");
+        }
+        if (memberId.equals(borrowerId)) {
+            throw new IllegalArgumentException("The current borrower cannot hold the item");
+        }
+
+        holdMemberId = memberId;
+        if (state == State.AVAILABLE) {
+            state = State.RESERVED;
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (!memberId.equals(holdMemberId)) {
+            throw new IllegalStateException("Member does not hold this item");
+        }
+
+        holdMemberId = null;
+        if (state == State.RESERVED) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized void markNeedsService() {
+        if (state != State.AVAILABLE && state != State.RESERVED) {
+            throw new IllegalStateException("Cannot mark item for service while " + state);
+        }
+        state = State.NEEDS_SERVICE;
+    }
+
+    public synchronized void startService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+        state = holdMemberId == null ? State.AVAILABLE : State.RESERVED;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized Optional<String> getBorrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public synchronized Optional<String> getHoldMemberId() {
+        return Optional.ofNullable(holdMemberId);
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected state " + expected + " but was " + state);
+        }
+    }
+
+    private static String requireText(String value, String field) {
+        Objects.requireNonNull(value, field + " must not be null");
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return value;
+    }
+}

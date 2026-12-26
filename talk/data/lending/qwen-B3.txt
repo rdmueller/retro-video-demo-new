@@ -1,0 +1,339 @@
+```java
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One physical thing on the shelf of a library of things.
+ *
+ * Safety rules encoded here, in order of importance:
+ *  1. A return is NOT a completion. takeBack() can only ever produce INSPECTION.
+ *     Only a warden's inspect() can move an item towards READY, and even then
+ *     service or a safety hold can stop it.
+ *  2. Service becomes due through USE (loans counted per category), never through
+ *     time. There is deliberately no clock, no date and no timestamp in this class.
+ *  3. An item that owes service, or carries a safety hold, cannot leave the counter.
+ *     A safety hold is cleared only by a warden's safety certificate at service
+ *     completion -- a clean-looking inspection does not talk a reported fault away.
+ *  4. The deposit is not a price. It is held during the loan and paid back IN FULL
+ *     after a clean inspection. It is never partially eaten; damage is a separate
+ *     matter for the warden, who still releases the whole deposit.
+ *  5. A hold is a place in a FIFO queue, not a date, not a reservation window.
+ *     Places survive returns, inspections and service. Nobody skips the queue.
+ *
+ * State is derived, never asserted by a caller: see settle().
+ * Methods are synchronized because one physical item must not be handed out twice.
+ */
+public final class Item {
+
+    /** Policy per category: service interval in LOANS, deposit in cents, hazard flag. */
+    public enum Category {
+        CHAINSAW(25, 15_000L, true),
+        HAMMER_DRILL(50, 8_000L, true),
+        SEWING_MACHINE(100, 5_000L, false),
+        PROJECTOR(150, 10_000L, false);
+
+        private final int serviceIntervalLoans;
+        private final long depositCents;
+        private final boolean hazardous;
+
+        Category(int serviceIntervalLoans, long depositCents, boolean hazardous) {
+            this.serviceIntervalLoans = serviceIntervalLoans;
+            this.depositCents = depositCents;
+            this.hazardous = hazardous;
+        }
+
+        public int serviceIntervalLoans() { return serviceIntervalLoans; }
+        public long depositCents() { return depositCents; }
+        /** Hazardous: member must be authorised, and service needs a warden's safety certificate. */
+        public boolean hazardous() { return hazardous; }
+    }
+
+    /** INSPECTION and SERVICE are work-owed states; READY is the only lendable one. */
+    public enum State { READY, ON_LOAN, INSPECTION, SERVICE, RETIRED }
+
+    /** What the warden actually found. */
+    public enum Condition { CLEAN, NORMAL_WEAR, DAMAGED, UNSAFE }
+
+    public record Member(String id, Set<Category> authorisations) {
+        public Member {
+            Objects.requireNonNull(id, "member id");
+            authorisations = Set.copyOf(Objects.requireNonNull(authorisations, "authorisations"));
+        }
+        public static Member of(String id, Category... authorisations) {
+            return new Member(id, Set.of(authorisations));
+        }
+        public boolean authorisedFor(Category category) { return authorisations.contains(category); }
+    }
+
+    public record Warden(String id) {
+        public Warden { Objects.requireNonNull(id, "warden id"); }
+    }
+
+    /** Result of an inspection: where the item stands and what money moved. */
+    public record Inspection(State state, long depositRefundedCents, long depositStillHeldCents,
+                             boolean safetyHold, boolean serviceOutstanding) { }
+
+    private final String id;
+    private final Category category;
+
+    private State state;
+    private Member borrower;                 // non-null only while ON_LOAN
+    private long depositHeldCents;           // the current loan's deposit, or a deposit awaiting release
+    private long depositsRefundedTotalCents; // lifetime, always in full
+
+    private int loansSinceService;           // use, not days
+    private long totalLoans;
+    private boolean serviceOrdered;          // warden asked for work beyond the use counter
+    private boolean safetyHold;              // reported fault / unsafe finding: certificate required
+    private boolean inspectionPending;       // set by every return, cleared only by inspect()
+
+    private final Deque<Member> holds = new ArrayDeque<>(); // places, not dates
+
+    /** New stock is accessioned as READY. A returned item never is. */
+    public Item(String id, Category category) {
+        this(id, category, 0);
+    }
+
+    /** Existing stock with recorded use; the state is derived from that use. */
+    public Item(String id, Category category, int loansSinceService) {
+        this.id = Objects.requireNonNull(id, "item id");
+        this.category = Objects.requireNonNull(category, "category");
+        if (loansSinceService < 0) throw new IllegalArgumentException("loansSinceService < 0");
+        this.loansSinceService = loansSinceService;
+        this.state = State.READY;
+        settle();
+    }
+
+    // ---------------------------------------------------------------- handing out
+
+    /**
+     * The counter hands the item to a member. Refuses unless the item is READY,
+     * inspected, certified, not owing service, the member is authorised for a
+     * hazardous category, the queue is honoured, and the full deposit is taken.
+     */
+    public synchronized void handOut(Member borrower, long depositPaidCents) {
+        Objects.requireNonNull(borrower, "borrower");
+        if (state == State.RETIRED) throw new IllegalStateException(id + " is retired");
+        if (state != State.READY)
+            throw new IllegalStateException(id + " is " + state + "; only READY items leave the counter");
+        if (inspectionPending)
+            throw new IllegalStateException(id + ": a return is not a completion, the warden must inspect");
+        if (safetyHold)
+            throw new IllegalStateException(id + ": safety hold, a warden's certificate is required");
+        if (serviceDueByUse() || serviceOrdered)
+            throw new IllegalStateException(id + ": service due after " + loansSinceService + " loans");
+        if (category.hazardous() && !borrower.authorisedFor(category))
+            throw new IllegalStateException(borrower.id() + " is not authorised for " + category);
+        if (!holds.isEmpty() && !holds.peekFirst().equals(borrower))
+            throw new IllegalStateException(id + ": next place belongs to " + holds.peekFirst().id());
+        if (depositPaidCents != category.depositCents())
+            throw new IllegalArgumentException("deposit for " + category + " is " + category.depositCents());
+
+        if (!holds.isEmpty()) holds.removeFirst();   // the place is used up, the rest keep their places
+        this.borrower = borrower;
+        this.depositHeldCents = depositPaidCents;
+        this.loansSinceService++;                    // use is counted when the item goes out
+        this.totalLoans++;
+        this.state = State.ON_LOAN;                  // may now owe service; that is settled on return
+        checkInvariants();
+    }
+
+    // ---------------------------------------------------------------- taking back
+
+    /**
+     * The counter takes the item back. This completes nothing: no refund, no reset
+     * of the use counter, no availability. Always INSPECTION.
+     * A fault reported by the member raises a safety hold that a clean sheet cannot erase.
+     */
+    public synchronized void takeBack(Member returner, boolean faultReported) {
+        Objects.requireNonNull(returner, "returner");
+        if (state != State.ON_LOAN)
+            throw new IllegalStateException(id + " is " + state + "; it is not out on loan");
+        if (!borrower.equals(returner))
+            throw new IllegalArgumentException(id + " is on loan to " + borrower.id());
+
+        if (faultReported) safetyHold = true;
+        borrower = null;
+        inspectionPending = true;
+        state = State.INSPECTION;
+        checkInvariants();
+    }
+
+    // ---------------------------------------------------------------- inspection
+
+    /** Only the warden inspects, and only an item that is awaiting inspection. */
+    public synchronized Inspection inspect(Warden warden, Condition condition) {
+        Objects.requireNonNull(warden, "warden");
+        Objects.requireNonNull(condition, "condition");
+        if (state != State.INSPECTION || !inspectionPending)
+            throw new IllegalStateException(id + " is " + state + "; nothing awaits inspection");
+
+        inspectionPending = false;
+        long refunded = 0L;
+        switch (condition) {
+            case CLEAN -> refunded = payBackDepositInFull();
+            case NORMAL_WEAR -> {
+                // Wear through use is what the deposit is NOT for: pay it all back.
+                refunded = payBackDepositInFull();
+                serviceOrdered = true;
+            }
+            case UNSAFE -> {
+                // Not the member's doing: deposit back in full, item locked out.
+                refunded = payBackDepositInFull();
+                serviceOrdered = true;
+                safetyHold = true;
+            }
+            case DAMAGED -> {
+                // Deposit stays held until the warden assesses; it is never partly kept.
+                serviceOrdered = true;
+                safetyHold = true;
+            }
+        }
+        settle();
+        return new Inspection(state, refunded, depositHeldCents, safetyHold, serviceOutstanding());
+    }
+
+    // ---------------------------------------------------------------- service
+
+    /**
+     * Service done. Resets the use counter, never the queue.
+     * A safety hold, or a hazardous category, demands the warden's safety certificate.
+     * If an inspection is still owed, the item goes back to INSPECTION, not to READY.
+     */
+    public synchronized void completeService(Warden warden, boolean safetyCertified) {
+        Objects.requireNonNull(warden, "warden");
+        if (state != State.SERVICE)
+            throw new IllegalStateException(id + " is " + state + "; it is not in service");
+        if ((safetyHold || category.hazardous()) && !safetyCertified)
+            throw new IllegalStateException(id + ": " + category + " needs a warden's safety certificate");
+
+        if (safetyCertified) safetyHold = false;
+        loansSinceService = 0;
+        serviceOrdered = false;
+        settle();
+    }
+
+    /** Warden pulls a shelf item for work before its counter runs out. */
+    public synchronized void orderService(Warden warden, boolean unsafe) {
+        Objects.requireNonNull(warden, "warden");
+        if (state == State.ON_LOAN) throw new IllegalStateException(id + " is out with a member");
+        if (state == State.RETIRED) throw new IllegalStateException(id + " is retired");
+        serviceOrdered = true;
+        if (unsafe) safetyHold = true;
+        settle();
+    }
+
+    /** Terminal. Returns the members whose places died with the item. */
+    public synchronized List<Member> retire(Warden warden) {
+        Objects.requireNonNull(warden, "warden");
+        if (state == State.ON_LOAN) throw new IllegalStateException(id + " is out with a member");
+        List<Member> displaced = List.copyOf(holds);
+        holds.clear();
+        inspectionPending = false;
+        serviceOrdered = false;
+        state = State.RETIRED;
+        checkInvariants();
+        return displaced;
+    }
+
+    // ---------------------------------------------------------------- deposit
+
+    /**
+     * Release of a deposit still held after a damage assessment. Always the whole
+     * sum: the deposit is not a price, a fine or a repair contribution.
+     */
+    public synchronized long releaseDeposit(Warden warden) {
+        Objects.requireNonNull(warden, "warden");
+        if (state == State.ON_LOAN) throw new IllegalStateException(id + " is still on loan");
+        if (inspectionPending) throw new IllegalStateException(id + ": inspect before releasing");
+        return payBackDepositInFull();
+    }
+
+    private long payBackDepositInFull() {
+        long amount = depositHeldCents;
+        depositHeldCents = 0L;
+        depositsRefundedTotalCents += amount;
+        return amount;
+    }
+
+    // ---------------------------------------------------------------- holds
+
+    /** A place in the queue. Placing twice does not buy two places. No dates, no expiry. */
+    public synchronized int placeHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (state == State.RETIRED) throw new IllegalStateException(id + " is retired");
+        if (state == State.ON_LOAN && borrower.equals(member))
+            throw new IllegalStateException(member.id() + " already has " + id);
+        int existing = holdPosition(member);
+        if (existing > 0) return existing;
+        holds.addLast(member);
+        return holds.size();
+    }
+
+    public synchronized boolean cancelHold(Member member) {
+        return holds.remove(member);
+    }
+
+    /** 1-based place, 0 if not in the queue. */
+    public synchronized int holdPosition(Member member) {
+        int position = 1;
+        for (Member m : holds) {
+            if (m.equals(member)) return position;
+            position++;
+        }
+        return 0;
+    }
+
+    public synchronized List<Member> holdQueue() { return List.copyOf(holds); }
+
+    public synchronized Optional<Member> nextInQueue() { return Optional.ofNullable(holds.peekFirst()); }
+
+    // ---------------------------------------------------------------- state
+
+    /** READY is derived, never granted by hand. */
+    private void settle() {
+        if (state == State.ON_LOAN || state == State.RETIRED) { checkInvariants(); return; }
+        if (inspectionPending) state = State.INSPECTION;
+        else if (safetyHold || serviceOrdered || serviceDueByUse()) state = State.SERVICE;
+        else state = State.READY;
+        checkInvariants();
+    }
+
+    private void checkInvariants() {
+        if (state == State.READY
+                && (inspectionPending || safetyHold || serviceOrdered || serviceDueByUse() || borrower != null))
+            throw new IllegalStateException("invariant: READY must be inspected, certified and serviced");
+        if (state == State.ON_LOAN && (borrower == null || depositHeldCents != category.depositCents()))
+            throw new IllegalStateException("invariant: a loan needs a borrower and the full deposit");
+        if (state != State.ON_LOAN && borrower != null)
+            throw new IllegalStateException("invariant: borrower recorded without a loan");
+        if ((state == State.INSPECTION) != inspectionPending)
+            throw new IllegalStateException("invariant: INSPECTION <=> inspection pending");
+        if (depositHeldCents < 0)
+            throw new IllegalStateException("invariant: negative deposit");
+    }
+
+    public String id() { return id; }
+    public Category category() { return category; }
+    public synchronized State state() { return state; }
+    public synchronized boolean lendable() { return state == State.READY; }
+    public synchronized Optional<Member> borrower() { return Optional.ofNullable(borrower); }
+    public synchronized int loansSinceService() { return loansSinceService; }
+    public long totalLoans() { return totalLoans; }
+    public synchronized boolean serviceDueByUse() { return loansSinceService >= category.serviceIntervalLoans(); }
+    public synchronized boolean serviceOutstanding() { return serviceDueByUse() || serviceOrdered || safetyHold; }
+    public synchronized boolean safetyHold() { return safetyHold; }
+    public synchronized long depositHeldCents() { return depositHeldCents; }
+    public long depositsRefundedTotalCents() { return depositsRefundedTotalCents; }
+
+    @Override public String toString() {
+        return id + "[" + category + " " + state + " use=" + loansSinceService + "/"
+                + category.serviceIntervalLoans() + " holds=" + holds.size() + "]";
+    }
+}
+```

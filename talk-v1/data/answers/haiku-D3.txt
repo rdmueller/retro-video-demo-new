@@ -1,0 +1,411 @@
+I can't write files or run the build in this session, so this is the implementation as text. The tests are written first and the production code follows. Nothing has been compiled or run.
+
+Choices I made where the spec was silent:
+- A hold fires at 2.0 seconds, and a key that has fired must be released before it can fire again.
+- `Space` starts the talk only when ready. `R` only resets while running. `Esc` quits from any state.
+- An unreadable or future saved start is left on disk. The clock just goes ready, and the next `Space` overwrites it.
+- The display, screen selection (BR-14), and legibility (BR-15) are outside this core and are not covered here. BR-16 holds because the core has no audio dependency.
+
+## Collaborator interfaces (main)
+
+```java
+package stageclock;
+
+import java.time.Instant;
+import java.util.Optional;
+
+public interface Time {
+    Instant now();
+}
+
+public interface StartStore {
+    /** Empty when nothing is saved. Throws when a saved value exists but is unreadable. */
+    Optional<Instant> load() throws StoreException;
+    /** Throws when the write is refused. */
+    void save(Instant start) throws StoreException;
+    void delete();
+}
+
+public class StoreException extends Exception {
+    public StoreException(String message) { super(message); }
+}
+
+public interface Screen {
+    void show(Frame frame);
+    void close();
+}
+
+public record Frame(String digits, Background background, boolean notSaved) {}
+
+public enum Background { GREEN, YELLOW, RED }
+
+public enum Key { SPACE, R, ESC }
+```
+
+## Test first: StageClockTest (test)
+
+```java
+package stageclock;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.util.Optional;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+import static stageclock.Background.*;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    static final Instant T0 = Instant.parse("2026-12-25T10:00:00Z");
+
+    @Mock Time time;
+    @Mock StartStore store;
+    @Mock Screen screen;
+
+    StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new StageClock(time, store, screen);
+    }
+
+    private void now(Instant t) {
+        when(time.now()).thenReturn(t);
+    }
+
+    private void launchReady() throws Exception {
+        now(T0);
+        when(store.load()).thenReturn(Optional.empty());
+        clock.launch();
+    }
+
+    private void startAtT0() throws Exception {
+        launchReady();
+        clock.pressed(Key.SPACE);
+    }
+
+    // BR-1
+    @Test
+    void readyClockShowsFortyFiveMinutesOnGreen() throws Exception {
+        launchReady();
+        verify(screen).show(new Frame("45:00", GREEN, false));
+    }
+
+    // BR-2
+    @Test
+    void spaceWhileReadySavesStartAndRuns() throws Exception {
+        launchReady();
+        clearInvocations(screen);
+
+        clock.pressed(Key.SPACE);
+
+        verify(store).save(T0);
+        verify(screen).show(new Frame("45:00", GREEN, false));
+    }
+
+    // BR-3, BR-5, BR-6, BR-7
+    @ParameterizedTest
+    @CsvSource({
+            "0,    45:00,  GREEN",
+            "1,    44:59,  GREEN",
+            "2399, 05:01,  GREEN",
+            "2400, 05:00,  YELLOW",
+            "2699, 00:01,  YELLOW",
+            "2700, 00:00,  RED",
+            "2701, -00:01, RED",
+            "2790, -01:30, RED",
+            "8700, -100:00, RED"
+    })
+    void showsTimeLeftAndBackground(long elapsedSeconds, String display, Background color) throws Exception {
+        startAtT0();
+        now(T0.plusSeconds(elapsedSeconds));
+        clearInvocations(screen);
+
+        clock.tick();
+
+        verify(screen).show(new Frame(display, color, false));
+    }
+
+    // BR-4
+    @Test
+    void spaceWhileRunningIsIgnored() throws Exception {
+        startAtT0();
+        now(T0.plusSeconds(600));
+
+        clock.pressed(Key.SPACE);
+        clearInvocations(screen);
+        clock.tick();
+
+        verify(store, times(1)).save(any(Instant.class));
+        verify(screen).show(new Frame("35:00", GREEN, false));
+    }
+
+    // BR-8
+    @Test
+    void holdingRForTwoSecondsResets() throws Exception {
+        startAtT0();
+        now(T0);
+        clock.pressed(Key.R);
+        now(T0.plusSeconds(2));
+        clearInvocations(screen);
+
+        clock.tick();
+
+        verify(store).delete();
+        verify(screen).show(new Frame("45:00", GREEN, false));
+    }
+
+    // BR-9
+    @Test
+    void holdingEscForTwoSecondsDeletesStartAndQuits() throws Exception {
+        startAtT0();
+        now(T0);
+        clock.pressed(Key.ESC);
+        now(T0.plusSeconds(2));
+
+        clock.tick();
+
+        verify(store).delete();
+        verify(screen).close();
+    }
+
+    // BR-10
+    @ParameterizedTest
+    @ValueSource(strings = {"R", "ESC"})
+    void shortPressIsIgnored(String keyName) throws Exception {
+        Key key = Key.valueOf(keyName);
+        startAtT0();
+        now(T0);
+        clock.pressed(key);
+        now(T0.plusMillis(1900));
+        clock.tick();
+        clock.released(key);
+        now(T0.plusSeconds(3));
+        clearInvocations(screen);
+
+        clock.tick();
+
+        verify(store, never()).delete();
+        verify(screen, never()).close();
+        verify(screen).show(new Frame("44:57", GREEN, false));
+    }
+
+    // BR-11
+    @Test
+    void restartsFromSavedStartWithoutKeyPress() throws Exception {
+        now(T0.plusSeconds(11 * 60));
+        when(store.load()).thenReturn(Optional.of(T0));
+
+        clock.launch();
+
+        verify(screen).show(new Frame("34:00", GREEN, false));
+    }
+
+    // BR-12
+    @Test
+    void unreadableSavedStartLeavesClockReady() throws Exception {
+        now(T0);
+        when(store.load()).thenThrow(new StoreException("corrupt"));
+
+        clock.launch();
+
+        verify(screen).show(new Frame("45:00", GREEN, false));
+    }
+
+    // BR-12
+    @Test
+    void futureSavedStartLeavesClockReady() throws Exception {
+        now(T0);
+        when(store.load()).thenReturn(Optional.of(T0.plusSeconds(3600)));
+
+        clock.launch();
+
+        verify(screen).show(new Frame("45:00", GREEN, false));
+    }
+
+    // BR-13
+    @Test
+    void unsavableStartRunsAndShowsNotSaved() throws Exception {
+        launchReady();
+        doThrow(new StoreException("disk refused")).when(store).save(T0);
+        clearInvocations(screen);
+
+        clock.pressed(Key.SPACE);
+        now(T0.plusSeconds(1));
+        clock.tick();
+
+        verify(screen).show(new Frame("45:00", GREEN, true));
+        verify(screen).show(new Frame("44:59", GREEN, true));
+    }
+
+    // BR-2, ready state: R does nothing
+    @Test
+    void holdingRWhileReadyDoesNothing() throws Exception {
+        launchReady();
+        now(T0);
+        clock.pressed(Key.R);
+        now(T0.plusSeconds(2));
+
+        clock.tick();
+
+        verify(store, never()).delete();
+    }
+}
+```
+
+## Production code: StageClock (main)
+
+```java
+package stageclock;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+public final class StageClock {
+
+    static final long TALK_SECONDS = 45 * 60;
+    static final long WARNING_SECONDS = 5 * 60;
+    static final Duration HOLD = Duration.ofSeconds(2);
+
+    private final Time time;
+    private final StartStore store;
+    private final Screen screen;
+
+    private final Map<Key, Instant> heldSince = new EnumMap<>(Key.class);
+    private final Set<Key> spent = EnumSet.noneOf(Key.class);
+
+    private Instant start;      // null while ready
+    private boolean notSaved;
+    private boolean quit;
+
+    public StageClock(Time time, StartStore store, Screen screen) {
+        this.time = time;
+        this.store = store;
+        this.screen = screen;
+    }
+
+    public void launch() {
+        Instant now = time.now();
+        try {
+            Optional<Instant> saved = store.load();
+            saved.filter(s -> !s.isAfter(now)).ifPresent(s -> start = s);
+        } catch (StoreException unreadable) {
+            start = null;
+        }
+        render(now);
+    }
+
+    public void pressed(Key key) {
+        if (quit) return;
+        Instant now = time.now();
+        if (key == Key.SPACE) {
+            if (start == null) {
+                startTalk(now);
+                render(now);
+            }
+            return;
+        }
+        if (!spent.contains(key)) {
+            heldSince.putIfAbsent(key, now);
+        }
+    }
+
+    public void released(Key key) {
+        heldSince.remove(key);
+        spent.remove(key);
+    }
+
+    public void tick() {
+        if (quit) return;
+        Instant now = time.now();
+        Iterator<Map.Entry<Key, Instant>> it = heldSince.entrySet().iterator();
+        while (it.hasNext() && !quit) {
+            Map.Entry<Key, Instant> held = it.next();
+            if (Duration.between(held.getValue(), now).compareTo(HOLD) >= 0) {
+                it.remove();
+                spent.add(held.getKey());
+                fire(held.getKey());
+            }
+        }
+        if (!quit) {
+            render(now);
+        }
+    }
+
+    private void fire(Key key) {
+        switch (key) {
+            case R -> { if (start != null) reset(); }
+            case ESC -> quit();
+            case SPACE -> { }
+        }
+    }
+
+    private void startTalk(Instant now) {
+        start = now;
+        notSaved = false;
+        try {
+            store.save(now);
+        } catch (StoreException cannotSave) {
+            notSaved = true;
+        }
+    }
+
+    private void reset() {
+        store.delete();
+        start = null;
+        notSaved = false;
+    }
+
+    private void quit() {
+        store.delete();
+        quit = true;
+        screen.close();
+    }
+
+    private void render(Instant now) {
+        screen.show(frame(now));
+    }
+
+    Frame frame(Instant now) {
+        if (start == null) {
+            return new Frame(mmss(TALK_SECONDS), GREEN, false);
+        }
+        long elapsed = Math.max(0, Duration.between(start, now).getSeconds());
+        long left = TALK_SECONDS - elapsed;
+        if (left > WARNING_SECONDS) return new Frame(mmss(left), GREEN, notSaved);
+        if (left > 0) return new Frame(mmss(left), YELLOW, notSaved);
+        if (left == 0) return new Frame("00:00", RED, notSaved);
+        return new Frame("-" + mmss(-left), RED, notSaved);
+    }
+
+    static String mmss(long seconds) {
+        return String.format("%02d:%02d", seconds / 60, seconds % 60);
+    }
+
+    private static final Background GREEN = Background.GREEN;
+    private static final Background YELLOW = Background.YELLOW;
+    private static final Background RED = Background.RED;
+}
+```
+
+## Next steps
+
+- Run `mvn test` or `gradle test` on Java 21. The tests were checked by reading only, so expect at least one compile fix.
+- The `Frame`, `Background`, and `Key` types are used unqualified in StageClock. Keep them in the `stageclock` package or add imports.
+- A real `Screen` implementation, a `StartStore` that writes a file, and a scheduler that calls `tick()` once per second belong in the composition root. They are outside this core.

@@ -1,0 +1,403 @@
+Below is the London‑school (mockist, outside‑in) run through this feature: the decisions I pinned down first, the test list, then the red‑green‑refactor cycles, then the code that survives. I can't execute anything here, so treat the "red" steps as the failures I'd expect, not observed output.
+
+1. WHAT THE SPEC LEAVES OPEN (decide before the first test)
+
+  - 45:00 total. Green while more than 5:00 remains.
+  - Exactly 5:00 remaining is yellow ("when five minutes are left" reads inclusive).
+  - Exactly 0:00 remaining is red.
+  - Remaining time never goes negative: it clamps at 0:00 and the clock stops. Overtime counting is not in the feature; I'm not building it.
+  - The clock updates once a second, but colour is derived from elapsed wall time, never from counting ticks. A tick that lands late (GC pause, laptop sleep, scheduler drift) must still land on the right colour.
+  - "The display is not part of the job" means the clock must push its state to something else. That collaborator is a role I get to design, and designing it is most of the work.
+
+2. ROLES (discovered from the clock's needs, not from a class diagram)
+
+  TimeSource        - "what time is it?"      (port; adapter around Instant.now())
+  Ticker            - "call me periodically"  (port; adapter around a scheduler)
+  StageClockListener- "here is the state"     (port; the display will implement it)
+  StageClock        - the only object with behaviour under test
+  Colour            - value, never mocked
+
+  Two Mockito rules I'm holding to: I mock roles I own, and I don't mock types I don't own. That's why there's a TimeSource interface instead of a mocked java.time.Clock, and a Ticker instead of a mocked ScheduledExecutorService. Duration, Instant and Colour are values; they get used directly, never mocked.
+
+  The listener protocol, chosen from the consumer's side: remaining time changes every second, colour changes twice in 45 minutes. So two methods, and colour is announced only on a change. That keeps the display from repainting or recomputing thresholds itself.
+
+3. TEST LIST (written before any production code)
+
+  start:
+   1. shows 45:00 and green immediately, then asks to be ticked every second
+   2. starting twice does not restart the talk
+  ticking:
+   3. reports the time left on each tick
+   4. derives time left from the time source, not from the number of ticks
+   5. still green at 5:01 remaining
+   6. yellow at exactly 5:00 remaining
+   7. does not re-announce a colour it already announced
+   8. red at exactly 0:00 remaining, and stops ticking
+   9. red when a tick overshoots the end; remaining clamps at 0:00
+  10. ignores ticks after the talk is over
+
+4. THE CYCLES
+
+Cycle 1 - test 1 (the walking skeleton, everything mocked)
+
+  @Test void starting_the_talk_shows_full_time_in_green_and_asks_to_be_ticked() {
+      when(timeSource.now()).thenReturn(START);
+
+      clock.start();
+
+      InOrder inOrder = inOrder(timeSource, listener, ticker);
+      inOrder.verify(timeSource).now();
+      inOrder.verify(listener).remainingTimeChanged(Duration.ofMinutes(45));
+      inOrder.verify(listener).colourChanged(Colour.GREEN);
+      inOrder.verify(ticker).start(eq(Duration.ofSeconds(1)), any(Runnable.class));
+  }
+
+Red: doesn't compile. That's the first failure, and it's the useful one - it forces me to invent TimeSource, Ticker, StageClockListener, Colour and the StageClock constructor signature. I create the three interfaces and the enum with nothing in the class body, so the failure becomes "wanted but not invoked".
+
+Green: start() reads the time source, reports 45:00/GREEN, registers this::tick with the ticker. Hard-coded 45 for now.
+
+Refactor: pull the reporting into a private report(Duration) that always sends remaining time and sends colour only when it differs from the last one sent. This is the whole state machine; every later test just probes it.
+
+Cycle 2 - test 3 (a tick reports time left). Red: tick() is a no-op lambda. Green: read now(), subtract from the start instant, subtract from 45:00, report. Now Duration arithmetic exists.
+
+Cycle 3 - test 4 (drift). Stub now() to START then START+20min and run a single tick; expect 25:00. Passes immediately - and that's the point of the test: it locks in "compute from timestamps" so a future refactor to a decrementing counter fails. London school tests are about the protocol, but the protocol carries the numbers, so this is still an interaction test.
+
+Cycle 4 - test 5 (5:01 still green). Green already, since colourFor returns GREEN by default; the test pins the boundary from below.
+
+Cycle 5 - test 6 (exactly 5:00 -> yellow). Red: no yellow anywhere. Green: add WARNING_AT = 5 minutes and the comparison. I use compareTo, not equals, so sub-second remainders like 4:59.4 still count as yellow.
+
+Cycle 6 - test 7 (no repeated announcements). Passes because of the Cycle 1 refactor; kept as a regression guard on the listener protocol, because "notify colour every tick" is the obvious wrong implementation someone will reach for.
+
+Cycle 7 - test 8 (0:00 -> red, stop ticking). Red on two counts: no RED, and ticker.stop() never called. Green: add the RED branch and the over flag; stop the ticker after reporting, so the display gets its final 0:00/RED before the clock goes quiet. InOrder pins that ordering.
+
+Cycle 8 - test 9 (overshoot). Red: remaining comes out negative. Green: clamp to ZERO. This also removes any dependence on a tick landing exactly on 45:00.
+
+Cycle 9 - test 10 (ticks after the end). Green: early return when over. Defensive, since a cancelled scheduler task may already be in flight.
+
+Cycle 10 - test 2 (double start). Red: second start re-reads the clock and re-registers. Green: guard on startedAt != null.
+
+No refactor left worth doing: one class, three tiny ports, one private pure function. I deliberately did not extract a Colour/Threshold value object or a TalkLength parameter - nothing in the feature asks for a second talk length, and colourFor is four lines.
+
+5. FINAL CODE
+
+Colour.java
+
+  package clock;
+
+  public enum Colour { GREEN, YELLOW, RED }
+
+TimeSource.java
+
+  package clock;
+
+  import java.time.Instant;
+
+  public interface TimeSource {
+      Instant now();
+  }
+
+Ticker.java
+
+  package clock;
+
+  import java.time.Duration;
+
+  public interface Ticker {
+      void start(Duration period, Runnable onTick);
+      void stop();
+  }
+
+StageClockListener.java
+
+  package clock;
+
+  import java.time.Duration;
+
+  public interface StageClockListener {
+      void remainingTimeChanged(Duration remaining);
+      void colourChanged(Colour colour);
+  }
+
+StageClock.java
+
+  package clock;
+
+  import java.time.Duration;
+  import java.time.Instant;
+
+  public final class StageClock {
+
+      static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+      static final Duration WARNING_AT = Duration.ofMinutes(5);
+      static final Duration TICK_PERIOD = Duration.ofSeconds(1);
+
+      private final TimeSource timeSource;
+      private final Ticker ticker;
+      private final StageClockListener listener;
+
+      private Instant startedAt;
+      private Colour lastAnnounced;
+      private boolean over;
+
+      public StageClock(TimeSource timeSource, Ticker ticker, StageClockListener listener) {
+          this.timeSource = timeSource;
+          this.ticker = ticker;
+          this.listener = listener;
+      }
+
+      public void start() {
+          if (startedAt != null) {
+              return;
+          }
+          startedAt = timeSource.now();
+          report(TALK_LENGTH);
+          ticker.start(TICK_PERIOD, this::tick);
+      }
+
+      private void tick() {
+          if (over) {
+              return;
+          }
+          Duration elapsed = Duration.between(startedAt, timeSource.now());
+          Duration remaining = TALK_LENGTH.minus(elapsed);
+          if (remaining.compareTo(Duration.ZERO) <= 0) {
+              remaining = Duration.ZERO;
+              over = true;
+          }
+          report(remaining);
+          if (over) {
+              ticker.stop();
+          }
+      }
+
+      private void report(Duration remaining) {
+          listener.remainingTimeChanged(remaining);
+          Colour colour = colourFor(remaining);
+          if (colour != lastAnnounced) {
+              lastAnnounced = colour;
+              listener.colourChanged(colour);
+          }
+      }
+
+      private static Colour colourFor(Duration remaining) {
+          if (remaining.compareTo(Duration.ZERO) <= 0) {
+              return Colour.RED;
+          }
+          if (remaining.compareTo(WARNING_AT) <= 0) {
+              return Colour.YELLOW;
+          }
+          return Colour.GREEN;
+      }
+  }
+
+StageClockTest.java
+
+  package clock;
+
+  import org.junit.jupiter.api.BeforeEach;
+  import org.junit.jupiter.api.Test;
+  import org.junit.jupiter.api.extension.ExtendWith;
+  import org.mockito.ArgumentCaptor;
+  import org.mockito.InOrder;
+  import org.mockito.Mock;
+  import org.mockito.junit.jupiter.MockitoExtension;
+
+  import java.time.Duration;
+  import java.time.Instant;
+
+  import static org.junit.jupiter.api.Assertions.assertNotNull;
+  import static org.mockito.ArgumentMatchers.any;
+  import static org.mockito.ArgumentMatchers.eq;
+  import static org.mockito.Mockito.*;
+
+  @ExtendWith(MockitoExtension.class)
+  class StageClockTest {
+
+      private static final Instant START = Instant.parse("2024-05-01T09:00:00Z");
+
+      @Mock private TimeSource timeSource;
+      @Mock private Ticker ticker;
+      @Mock private StageClockListener listener;
+
+      private StageClock clock;
+
+      @BeforeEach
+      void setUp() {
+          clock = new StageClock(timeSource, ticker, listener);
+      }
+
+      @Test
+      void starting_the_talk_shows_full_time_in_green_and_asks_to_be_ticked() {
+          when(timeSource.now()).thenReturn(START);
+
+          clock.start();
+
+          InOrder inOrder = inOrder(timeSource, listener, ticker);
+          inOrder.verify(timeSource).now();
+          inOrder.verify(listener).remainingTimeChanged(Duration.ofMinutes(45));
+          inOrder.verify(listener).colourChanged(Colour.GREEN);
+          inOrder.verify(ticker).start(eq(Duration.ofSeconds(1)), any(Runnable.class));
+      }
+
+      @Test
+      void starting_twice_does_not_restart_the_talk() {
+          when(timeSource.now()).thenReturn(START);
+
+          clock.start();
+          clock.start();
+
+          verify(timeSource, times(1)).now();
+          verify(ticker, times(1)).start(any(Duration.class), any(Runnable.class));
+          verify(listener, times(1)).colourChanged(Colour.GREEN);
+      }
+
+      @Test
+      void a_tick_reports_the_time_left() {
+          Runnable tick = startedClock(START, START.plusSeconds(1));
+
+          tick.run();
+
+          verify(listener).remainingTimeChanged(Duration.ofMinutes(45).minusSeconds(1));
+          verify(listener, never()).colourChanged(Colour.YELLOW);
+      }
+
+      @Test
+      void time_left_comes_from_the_time_source_not_from_counting_ticks() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(20)));
+
+          tick.run();
+
+          verify(listener).remainingTimeChanged(Duration.ofMinutes(25));
+      }
+
+      @Test
+      void still_green_with_five_minutes_and_one_second_left() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(39).plusSeconds(59)));
+
+          tick.run();
+
+          verify(listener).remainingTimeChanged(Duration.ofMinutes(5).plusSeconds(1));
+          verify(listener, never()).colourChanged(Colour.YELLOW);
+      }
+
+      @Test
+      void turns_yellow_with_exactly_five_minutes_left() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(40)));
+
+          tick.run();
+
+          InOrder inOrder = inOrder(listener, ticker);
+          inOrder.verify(listener).remainingTimeChanged(Duration.ofMinutes(5));
+          inOrder.verify(listener).colourChanged(Colour.YELLOW);
+          verify(ticker, never()).stop();
+      }
+
+      @Test
+      void does_not_announce_the_same_colour_twice() {
+          Runnable tick = startedClock(START,
+                  START.plus(Duration.ofMinutes(40)),
+                  START.plus(Duration.ofMinutes(41)));
+
+          tick.run();
+          tick.run();
+
+          verify(listener, times(1)).colourChanged(Colour.YELLOW);
+          verify(listener).remainingTimeChanged(Duration.ofMinutes(4));
+      }
+
+      @Test
+      void turns_red_and_stops_ticking_when_the_time_is_up() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(45)));
+
+          tick.run();
+
+          InOrder inOrder = inOrder(listener, ticker);
+          inOrder.verify(listener).remainingTimeChanged(Duration.ZERO);
+          inOrder.verify(listener).colourChanged(Colour.RED);
+          inOrder.verify(ticker).stop();
+      }
+
+      @Test
+      void a_late_tick_still_turns_red_and_never_shows_negative_time() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(45).plusSeconds(30)));
+
+          tick.run();
+
+          verify(listener).remainingTimeChanged(Duration.ZERO);
+          verify(listener).colourChanged(Colour.RED);
+          verify(ticker).stop();
+      }
+
+      @Test
+      void ignores_ticks_after_the_talk_is_over() {
+          Runnable tick = startedClock(START, START.plus(Duration.ofMinutes(45)));
+          tick.run();
+          clearInvocations(listener, ticker, timeSource);
+
+          tick.run();
+
+          verifyNoInteractions(listener, ticker, timeSource);
+      }
+
+      private Runnable startedClock(Instant startTime, Instant... tickTimes) {
+          when(timeSource.now()).thenReturn(startTime, tickTimes);
+          clock.start();
+          ArgumentCaptor<Runnable> onTick = ArgumentCaptor.forClass(Runnable.class);
+          verify(ticker).start(eq(Duration.ofSeconds(1)), onTick.capture());
+          assertNotNull(onTick.getValue());
+          return onTick.getValue();
+      }
+  }
+
+Note what the tests do and don't do: there is no assertion on the clock's internal state, because the clock has no getters. Its entire observable behaviour is the conversation it has with its three collaborators, and that conversation is what the tests specify. The one assertion that isn't a verify (assertNotNull on the captured callback) exists only to fail loudly if the registration protocol changes.
+
+6. THE ADAPTERS (written last, outside the TDD loop)
+
+These are the imperative shell: no branching, no decisions, so nothing to unit test with mocks. Mocking a scheduler to test that I called scheduleAtFixedRate would only restate the JDK.
+
+  package clock;
+
+  import java.time.Instant;
+
+  public final class SystemTimeSource implements TimeSource {
+      @Override public Instant now() {
+          return Instant.now();
+      }
+  }
+
+  package clock;
+
+  import java.time.Duration;
+  import java.util.concurrent.*;
+
+  public final class ScheduledTicker implements Ticker {
+
+      private final ScheduledExecutorService executor =
+              Executors.newSingleThreadScheduledExecutor(r -> {
+                  Thread t = new Thread(r, "stage-clock");
+                  t.setDaemon(true);
+                  return t;
+              });
+
+      private ScheduledFuture<?> future;
+
+      @Override public void start(Duration period, Runnable onTick) {
+          long millis = period.toMillis();
+          future = executor.scheduleAtFixedRate(onTick, millis, millis, TimeUnit.MILLISECONDS);
+      }
+
+      @Override public void stop() {
+          if (future != null) {
+              future.cancel(false);
+          }
+          executor.shutdown();
+      }
+  }
+
+Wiring, plus one integration test that runs the real StageClock with a fake TimeSource and a hand-driven Ticker (a test double that stores the Runnable) and asserts the colour sequence GREEN -> YELLOW -> RED across 45 simulated minutes. That's the classicist check that the mocks' assumed protocol matches reality; the mockist suite alone can't tell me that.
+
+Two boundary facts I'd flag rather than silently absorb: listener callbacks arrive on the scheduler thread, so a Swing/JavaFX display must marshal to its own UI thread; and scheduleAtFixedRate silently cancels the task if it throws, so the display's implementation of the listener must not throw.
+
+7. WHAT I LEFT OUT ON PURPOSE
+
+Pause/resume, overtime display, configurable talk length, per-tick colour notifications, and any rendering. Each would be a new test on the list first. The one I'd expect next is overtime: it changes the clamp at zero into a signed duration and adds a "red, counting up" state, which the current colourFor and over flag localise to about three lines.

@@ -1,0 +1,147 @@
+import java.util.Objects;
+import java.util.Optional;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_HOLD,
+        CHECKED_OUT,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final ToolType type;
+    private State state;
+    private String borrowerId;
+    private String holdMemberId;
+
+    public Item(String id, ToolType type) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Item id must not be blank");
+        }
+        this.id = id;
+        this.type = Objects.requireNonNull(type, "Tool type must not be null");
+        this.state = State.AVAILABLE;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public ToolType getType() {
+        return type;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public Optional<String> getBorrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public Optional<String> getHoldMemberId() {
+        return Optional.ofNullable(holdMemberId);
+    }
+
+    public void handOut(String memberId) {
+        requireMemberId(memberId);
+        switch (state) {
+            case AVAILABLE -> {
+                borrowerId = memberId;
+                state = State.CHECKED_OUT;
+            }
+            case ON_HOLD -> {
+                if (!memberId.equals(holdMemberId)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                holdMemberId = null;
+                borrowerId = memberId;
+                state = State.CHECKED_OUT;
+            }
+            case CHECKED_OUT, NEEDS_SERVICE, IN_SERVICE ->
+                throw new IllegalStateException("Cannot hand out item in state: " + state);
+        }
+    }
+
+    public void takeBack() {
+        takeBack(false);
+    }
+
+    public void takeBack(boolean needsService) {
+        if (state != State.CHECKED_OUT) {
+            throw new IllegalStateException("Cannot take back item in state: " + state);
+        }
+        borrowerId = null;
+        if (needsService) {
+            state = State.NEEDS_SERVICE;
+        } else {
+            state = (holdMemberId != null) ? State.ON_HOLD : State.AVAILABLE;
+        }
+    }
+
+    public void placeHold(String memberId) {
+        requireMemberId(memberId);
+        if (holdMemberId != null) {
+            throw new IllegalStateException("Item already has an active hold");
+        }
+        switch (state) {
+            case AVAILABLE -> {
+                holdMemberId = memberId;
+                state = State.ON_HOLD;
+            }
+            case CHECKED_OUT, NEEDS_SERVICE, IN_SERVICE -> holdMemberId = memberId;
+            case ON_HOLD -> throw new IllegalStateException("Item is already on hold");
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        requireMemberId(memberId);
+        if (!memberId.equals(holdMemberId)) {
+            throw new IllegalStateException("Item is not held by member: " + memberId);
+        }
+        holdMemberId = null;
+        if (state == State.ON_HOLD) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public void markNeedsService() {
+        switch (state) {
+            case AVAILABLE, ON_HOLD -> state = State.NEEDS_SERVICE;
+            case NEEDS_SERVICE -> { }
+            case CHECKED_OUT, IN_SERVICE ->
+                throw new IllegalStateException("Cannot mark item as needing service in state: " + state);
+        }
+    }
+
+    public void startService() {
+        switch (state) {
+            case AVAILABLE, ON_HOLD, NEEDS_SERVICE -> state = State.IN_SERVICE;
+            case CHECKED_OUT, IN_SERVICE ->
+                throw new IllegalStateException("Cannot start service in state: " + state);
+        }
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Cannot complete service in state: " + state);
+        }
+        state = (holdMemberId != null) ? State.ON_HOLD : State.AVAILABLE;
+    }
+
+    private static void requireMemberId(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member id must not be blank");
+        }
+    }
+}

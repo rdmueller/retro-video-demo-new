@@ -1,0 +1,188 @@
+I couldn't run anything here, so this code is uncompiled and untested, and the red/green steps below are the intended order rather than observed test runs.
+
+My assumptions: yellow starts at exactly 5:00 left, red at exactly 0:00, the clock stays at 0:00 rather than counting overtime, and someone starts it explicitly.
+
+Working outside-in, the clock needs three collaborators, all owned by us: a Display to show things, a TimeSource to measure time and a Ticker to trigger updates.
+
+1. start() shows 45:00 in green. This drives out Display and TimeSource.
+2. start() hands an update action to the Ticker, and each tick shows the new remaining time.
+3. 5:00 left turns yellow, while 5:01 is still green.
+4. 0:00 is red, and later ticks stay at 0:00.
+5. Part seconds round up, so the display never reads 0:00 while still yellow.
+6. The real Ticker gets a small integration test instead of a mocked executor.
+
+StageClockTest.java
+
+```java
+import static org.mockito.Mockito.*;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+
+class StageClockTest {
+    // nanoTime has an arbitrary origin and may be negative
+    private static final long START = -7_000_000_000L;
+
+    private final Display display = mock(Display.class);
+    private final TimeSource time = mock(TimeSource.class);
+    private final Ticker ticker = mock(Ticker.class);
+    private final StageClock clock = new StageClock(display, time, ticker);
+
+    @Test
+    void showsTheFullTalkTimeInGreenOnStart() {
+        when(time.nanos()).thenReturn(START);
+
+        clock.start();
+
+        verify(display).show(Duration.ofMinutes(45), Colour.GREEN);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "   1000, 2699, GREEN",
+        "2399000,  301, GREEN",
+        "2399001,  301, GREEN",
+        "2400000,  300, YELLOW",
+        "2699000,    1, YELLOW",
+        "2699999,    1, YELLOW",
+        "2700000,    0, RED",
+        "3000000,    0, RED"
+    })
+    void showsRemainingTimeAndColourOnEachTick(long elapsedMillis, long secondsLeft, Colour colour) {
+        when(time.nanos()).thenReturn(START);
+        clock.start();
+        ArgumentCaptor<Runnable> tick = ArgumentCaptor.forClass(Runnable.class);
+        verify(ticker).start(tick.capture());
+        clearInvocations(display);
+
+        when(time.nanos()).thenReturn(START + Duration.ofMillis(elapsedMillis).toNanos());
+        tick.getValue().run();
+
+        verify(display).show(Duration.ofSeconds(secondsLeft), colour);
+    }
+}
+```
+
+ScheduledTickerTest.java
+
+```java
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import org.junit.jupiter.api.Test;
+
+class ScheduledTickerTest {
+    @Test
+    void runsTheTickRepeatedly() throws InterruptedException {
+        var ticks = new CountDownLatch(2);
+        try (var ticker = new ScheduledTicker()) {
+            ticker.start(ticks::countDown);
+
+            assertTrue(ticks.await(2, TimeUnit.SECONDS));
+        }
+    }
+}
+```
+
+Production code, one file per type:
+
+```java
+public enum Colour { GREEN, YELLOW, RED }
+```
+
+```java
+import java.time.Duration;
+
+public interface Display {
+    void show(Duration remaining, Colour colour);
+}
+```
+
+```java
+public interface TimeSource {
+    /** Monotonic; only differences between readings are meaningful. */
+    long nanos();
+}
+```
+
+```java
+public interface Ticker {
+    void start(Runnable tick);
+}
+```
+
+```java
+import java.time.Duration;
+
+public final class StageClock {
+    private static final Duration TALK = Duration.ofMinutes(45);
+    private static final Duration WARNING = Duration.ofMinutes(5);
+
+    private final Display display;
+    private final TimeSource time;
+    private final Ticker ticker;
+    private long startedAt;
+
+    public StageClock(Display display, TimeSource time, Ticker ticker) {
+        this.display = display;
+        this.time = time;
+        this.ticker = ticker;
+    }
+
+    public void start() {
+        startedAt = time.nanos();
+        update();
+        ticker.start(this::update);
+    }
+
+    private void update() {
+        Duration remaining = remaining();
+        display.show(remaining, colourFor(remaining));
+    }
+
+    private Duration remaining() {
+        Duration left = TALK.minusNanos(time.nanos() - startedAt);
+        if (left.isNegative()) {
+            return Duration.ZERO;
+        }
+        // round up to whole seconds
+        return Duration.ofSeconds(left.plusNanos(999_999_999).getSeconds());
+    }
+
+    private static Colour colourFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Colour.RED;
+        }
+        return remaining.compareTo(WARNING) <= 0 ? Colour.YELLOW : Colour.GREEN;
+    }
+}
+```
+
+```java
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+public final class ScheduledTicker implements Ticker, AutoCloseable {
+    private final ScheduledExecutorService executor = Executors.newSingleThreadScheduledExecutor();
+
+    @Override
+    public void start(Runnable tick) {
+        // faster than once a second, so that jitter does not visibly skip seconds
+        executor.scheduleAtFixedRate(tick, 200, 200, TimeUnit.MILLISECONDS);
+    }
+
+    @Override
+    public void close() {
+        executor.shutdownNow();
+    }
+}
+```
+
+To wire it up, use `new StageClock(yourDisplay, System::nanoTime, new ScheduledTicker()).start();` and keep a reference to the ticker if you need to close it.
+
+Two limits to know about. If your Display throws an exception during a tick, the executor silently stops all further updates and the clock freezes. Also, calling start() twice would schedule a second tick, since restart and pause weren't part of the feature.

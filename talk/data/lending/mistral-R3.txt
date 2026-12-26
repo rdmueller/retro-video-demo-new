@@ -1,0 +1,153 @@
+```java
+import java.util.Objects;
+
+/**
+ * One physical thing in the library.
+ *
+ * State flow:
+ *   AVAILABLE -> LOANED -> AWAITING_INSPECTION -> AVAILABLE | IN_SERVICE -> AVAILABLE
+ *
+ * Rules encoded here:
+ * - A return is not a completion: a returned item goes to inspection, and only
+ *   the warden's inspection makes it available again.
+ * - Service becomes due through use (loans), never through time.
+ * - The deposit is not a price: it goes back in full after a clean inspection.
+ * - A hold is a place in a queue, not a date.
+ */
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        LOANED,
+        AWAITING_INSPECTION, // returned, but not complete until the warden inspects
+        IN_SERVICE
+    }
+
+    public enum Category {
+        HAMMER_DRILL(3),
+        PROJECTOR(5),
+        CHAINSAW(2),
+        SEWING_MACHINE(8);
+
+        private final int loansUntilService;
+
+        Category(int loansUntilService) {
+            this.loansUntilService = loansUntilService;
+        }
+
+        /** Service is due after this many loans; time never triggers it. */
+        public int loansUntilService() {
+            return loansUntilService;
+        }
+    }
+
+    private final String serialNumber;
+    private final Category category;
+    private final double deposit; // a deposit, not a price
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService = 0; // use, not time
+    private int totalLoans = 0;
+    private int holdQueue = 0;         // a hold is a place in a queue, not a date
+    private boolean depositRefunded = false;
+
+    public Item(String serialNumber, Category category, double deposit) {
+        this.serialNumber = Objects.requireNonNull(serialNumber);
+        this.category = Objects.requireNonNull(category);
+        if (deposit < 0) throw new IllegalArgumentException("deposit must be >= 0");
+        this.deposit = deposit;
+    }
+
+    // ---- handing out ------------------------------------------------------
+
+    /** Hands the item out. Only from AVAILABLE. Each hand-out is one loan (one use). */
+    public void handOut() {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException(serialNumber + " is " + state + ", cannot hand out");
+        }
+        state = State.LOANED;
+        loansSinceService++;
+        totalLoans++;
+    }
+
+    // ---- taking back -------------------------------------------------------
+
+    /** Takes the item back. A return is NOT a completion: it goes into inspection. */
+    public void takeBack() {
+        if (state != State.LOANED) {
+            throw new IllegalStateException(serialNumber + " is " + state + ", nothing to take back");
+        }
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // ---- warden's inspection -----------------------------------------------
+
+    /**
+     * The warden inspects a returned item. Only this makes it available again.
+     * Clean and service not due -> AVAILABLE, deposit refunded in full.
+     * Clean but service due through use -> IN_SERVICE.
+     * Not clean -> IN_SERVICE (needs work before it can be lent again).
+     */
+    public void inspect(boolean clean) {
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException(serialNumber + " is " + state + ", not awaiting inspection");
+        }
+        if (clean) {
+            depositRefunded = true; // full refund; the deposit was never a price
+            state = serviceDue() ? State.IN_SERVICE : State.AVAILABLE;
+        } else {
+            state = State.IN_SERVICE;
+        }
+    }
+
+    // ---- service -----------------------------------------------------------
+
+    /** Service is due through use only: after the category's loan count. */
+    public boolean serviceDue() {
+        return loansSinceService >= category.loansUntilService();
+    }
+
+    /** Completes service; the item becomes available again and the use counter resets. */
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException(serialNumber + " is " + state + ", not in service");
+        }
+        loansSinceService = 0;
+        state = State.AVAILABLE;
+    }
+
+    // ---- holds -------------------------------------------------------------
+
+    /** A hold is a place in a queue, not a date. */
+    public void placeHold() {
+        holdQueue++;
+    }
+
+    public void leaveHoldQueue() {
+        if (holdQueue > 0) holdQueue--;
+    }
+
+    public int holdsInQueue() {
+        return holdQueue;
+    }
+
+    // ---- deposit -----------------------------------------------------------
+
+    /** The deposit goes back in full after a clean inspection. */
+    public double refundDeposit() {
+        if (!depositRefunded) {
+            throw new IllegalStateException("no clean inspection yet; deposit not refundable");
+        }
+        return deposit;
+    }
+
+    // ---- queries -----------------------------------------------------------
+
+    public State state() { return state; }
+    public Category category() { return category; }
+    public String serialNumber() { return serialNumber; }
+    public int loansSinceService() { return loansSinceService; }
+    public int totalLoans() { return totalLoans; }
+    public boolean isAvailable() { return state == State.AVAILABLE; }
+}
+```

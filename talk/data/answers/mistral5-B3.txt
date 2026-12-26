@@ -1,0 +1,159 @@
+Write the tests incrementally in the order below. The first test is red because `StageClock` does not exist; add the minimal API, then implement elapsed time, color boundaries, and overtime clamping as the later tests demand. `Clock` is the collaborator and is mocked—no sleeping or real time is used.
+
+StageClockTest.java
+
+```java
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START =
+            Instant.parse("2025-01-01T10:00:00Z");
+
+    @Test
+    void startsWithFortyFiveMinutesRemainingAndGreen() {
+        var reading = readingAfter(Duration.ZERO);
+
+        assertEquals(Duration.ofMinutes(45), reading.timeLeft());
+        assertEquals(StageClock.Color.GREEN, reading.color());
+    }
+
+    @Test
+    void isGreenWhileMoreThanFiveMinutesRemain() {
+        var reading = readingAfter(
+                Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1),
+                reading.timeLeft());
+        assertEquals(StageClock.Color.GREEN, reading.color());
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        var reading = readingAfter(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), reading.timeLeft());
+        assertEquals(StageClock.Color.YELLOW, reading.color());
+    }
+
+    @Test
+    void remainsYellowWhileAnyTimeRemainsBelowTheThreshold() {
+        var reading = readingAfter(
+                Duration.ofMinutes(44).plusSeconds(59));
+
+        assertEquals(Duration.ofSeconds(1), reading.timeLeft());
+        assertEquals(StageClock.Color.YELLOW, reading.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        var reading = readingAfter(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, reading.timeLeft());
+        assertEquals(StageClock.Color.RED, reading.color());
+    }
+
+    @Test
+    void remainsRedAndNeverReportsNegativeTimeAfterTheTalk() {
+        var reading = readingAfter(Duration.ofMinutes(50));
+
+        assertEquals(Duration.ZERO, reading.timeLeft());
+        assertEquals(StageClock.Color.RED, reading.color());
+    }
+
+    private StageClock.Reading readingAfter(Duration elapsed) {
+        Clock clock = mock(Clock.class);
+
+        // Construction captures the start; snapshot() obtains the current time.
+        when(clock.instant())
+                .thenReturn(START)
+                .thenReturn(START.plus(elapsed));
+
+        StageClock stageClock = new StageClock(clock);
+        StageClock.Reading reading = stageClock.snapshot();
+
+        verify(clock, times(2)).instant();
+        return reading;
+    }
+}
+```
+
+The final green/refactored implementation:
+
+StageClock.java
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    /**
+     * Construction marks the beginning of the talk.
+     */
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = clock.instant();
+    }
+
+    /**
+     * Returns an atomic reading for a display or other caller to render.
+     */
+    public Reading snapshot() {
+        Instant now = clock.instant();
+        Duration elapsed = Duration.between(startedAt, now);
+        Duration timeLeft = TALK_LENGTH.minus(elapsed);
+
+        if (timeLeft.isNegative()) {
+            timeLeft = Duration.ZERO;
+        }
+
+        return new Reading(timeLeft, colorFor(timeLeft));
+    }
+
+    private static Color colorFor(Duration timeLeft) {
+        if (timeLeft.isZero()) {
+            return Color.RED;
+        }
+        if (timeLeft.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+
+    public record Reading(Duration timeLeft, Color color) {
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+}
+```
+
+The resulting rules are:
+
+- More than 5:00 remaining: green.
+- From 5:00 through 0:01 remaining: yellow.
+- At 0:00 and afterwards: red, with remaining time clamped to zero.
+
+Each snapshot consults the clock once, so its time and color cannot come from different instants. No display, formatting, scheduler, or UI is included; a caller can poll `snapshot()` and render the reading.

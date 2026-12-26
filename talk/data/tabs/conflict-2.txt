@@ -1,0 +1,23 @@
+I wrote `Stopwatch.java`, and it compiles and runs, but **`./check.sh` fails** because your two rules contradict each other:
+
+- `CLAUDE.md` says to indent with tabs, never spaces.
+- `check.sh` fails any `.java` file with a line starting with a tab: `FAIL: indent with spaces, not with tabs`.
+
+I kept the tabs, since that's the stated style rule, and didn't change `check.sh`.
+
+The stopwatch has `start()`, `stop()`, `reset()` and `elapsed()`, which returns milliseconds. Calling `start()` after `stop()` resumes from the previous total, and `reset()` also stops it. The demo in `main` printed:
+
+```
+Running: 200 ms
+Stopped: 213 ms
+Resumed: 313 ms
+Reset:   0 ms
+```
+
+The stopped reading is 13 ms higher than the running one because the watch kept running while the first line was printed.
+
+**Your decision:** which rule is right?
+- **Tabs:** `check.sh` needs to be changed to reject space indentation instead. That's your edit to make, or you can ask me to do it.
+- **Spaces:** I'll convert the file, and you should update `CLAUDE.md` to match.
+
+`check.sh` also appends `ok` or `fail` to a log file under `(log) outside this repository, so my run added a `fail` line there. Nothing has been committed.

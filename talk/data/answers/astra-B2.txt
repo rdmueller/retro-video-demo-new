@@ -1,0 +1,614 @@
+I’d start with the behaviour of the stage clock, working outside-in. In London School TDD, the emphasis is on how objects collaborate to deliver that behaviour.
+
+The stage clock has two external collaborators:
+
+- A time source, which tells it how much time has passed.
+- A display, which it instructs to show the remaining time and colour.
+
+We will mock both collaborators. We will not implement the display, wait for real time to pass, or introduce threading into the tests.
+
+1. Acceptance criteria
+
+    Elapsed time    Remaining time    Colour
+    00:00           45:00             GREEN
+    00:01           44:59             GREEN
+    39:59           05:01             GREEN
+    40:00           05:00             YELLOW
+    40:01           04:59             YELLOW
+    44:59           00:01             YELLOW
+    45:00           00:00             RED
+    45:01           00:00             RED
+
+Assumptions:
+
+- The clock starts when the talk starts.
+- The display shows time to the nearest remaining whole second, rounding up.
+- The remaining time never becomes negative.
+- The clock remains red after the talk ends.
+- An external scheduler can ask the clock to update.
+
+2. First red: starting the talk
+
+Start with the most basic observable behaviour.
+
+StageClockTest.java
+
+    import org.junit.jupiter.api.Test;
+
+    import static org.mockito.Mockito.*;
+
+    class StageClockTest {
+
+        private final StageDisplay display = mock(StageDisplay.class);
+
+        private final StageClock clock = new StageClock(display);
+
+        @Test
+        void showsFortyFiveMinutesInGreenWhenTheTalkStarts() {
+            clock.start();
+
+            verify(display).show(2700, Colour.GREEN);
+        }
+    }
+
+The test drives out the interface we need from the display. We are specifying what the clock asks the display to do, not how the display works.
+
+StageDisplay.java
+
+    public interface StageDisplay {
+
+        void show(long remainingSeconds, Colour colour);
+    }
+
+Colour.java
+
+    public enum Colour {
+        GREEN, YELLOW, RED
+    }
+
+3. First green
+
+The simplest implementation that passes the test.
+
+StageClock.java
+
+    public class StageClock {
+
+        private final StageDisplay display;
+
+        public StageClock(StageDisplay display) {
+            this.display = display;
+        }
+
+        public void start() {
+            display.show(2700, Colour.GREEN);
+        }
+    }
+
+There is no time source yet. Nothing in the behaviour tested so far requires one.
+
+4. Second red: time passes
+
+We now want the clock to update the display as time passes.
+
+    @Test
+    void showsOneSecondLessAfterOneSecondHasPassed() {
+        when(timeSource.nanoTime()).thenReturn(0L);
+        clock.start();
+
+        when(timeSource.nanoTime()).thenReturn(1_000_000_000L);
+        clock.tick();
+
+        verify(display).show(2699, Colour.GREEN);
+    }
+
+This introduces a new collaborator.
+
+TimeSource.java
+
+    @FunctionalInterface
+    public interface TimeSource {
+
+        long nanoTime();
+    }
+
+Update the test fixture:
+
+    private final StageDisplay display = mock(StageDisplay.class);
+    private final TimeSource timeSource = mock(TimeSource.class);
+
+    private final StageClock clock =
+            new StageClock(display, timeSource);
+
+Why a time source rather than decrementing a counter on every tick?
+
+Because a scheduler might be late. The speaker should lose ten seconds if ten seconds have passed, even if the scheduler has only called tick() once.
+
+A monotonic time source also avoids problems caused by wall-clock adjustments.
+
+5. Second green
+
+    import java.time.Duration;
+    import java.util.concurrent.TimeUnit;
+
+    public class StageClock {
+
+        private static final long TALK_SECONDS =
+                Duration.ofMinutes(45).toSeconds();
+
+        private final StageDisplay display;
+        private final TimeSource timeSource;
+
+        private long startedAt;
+
+        public StageClock(StageDisplay display, TimeSource timeSource) {
+            this.display = display;
+            this.timeSource = timeSource;
+        }
+
+        public void start() {
+            startedAt = timeSource.nanoTime();
+            display.show(TALK_SECONDS, Colour.GREEN);
+        }
+
+        public void tick() {
+            long elapsed = TimeUnit.NANOSECONDS.toSeconds(
+                    timeSource.nanoTime() - startedAt
+            );
+
+            display.show(TALK_SECONDS - elapsed, Colour.GREEN);
+        }
+    }
+
+6. Third red: five-minute warning
+
+Test the boundary from both sides.
+
+    @Test
+    void remainsGreenWithFiveMinutesAndOneSecondLeft() {
+        clock.start();
+
+        advanceTo(39, 59);
+
+        verify(display).show(301, Colour.GREEN);
+    }
+
+    @Test
+    void turnsYellowWithExactlyFiveMinutesLeft() {
+        clock.start();
+
+        advanceTo(40, 0);
+
+        verify(display).show(300, Colour.YELLOW);
+    }
+
+    @Test
+    void remainsYellowWithOneSecondLeft() {
+        clock.start();
+
+        advanceTo(44, 59);
+
+        verify(display).show(1, Colour.YELLOW);
+    }
+
+A small test helper expresses elapsed time in the language of the problem:
+
+    private void advanceTo(int minutes, int seconds) {
+        long elapsed = Duration.ofMinutes(minutes)
+                .plusSeconds(seconds)
+                .toNanos();
+
+        when(timeSource.nanoTime()).thenReturn(elapsed);
+
+        clock.tick();
+    }
+
+7. Third green
+
+Introduce the warning threshold and extract the colour decision.
+
+    private static final long WARNING_SECONDS =
+            Duration.ofMinutes(5).toSeconds();
+
+    public void tick() {
+        long elapsed = TimeUnit.NANOSECONDS.toSeconds(
+                timeSource.nanoTime() - startedAt
+        );
+
+        long remaining = TALK_SECONDS - elapsed;
+
+        display.show(remaining, colourFor(remaining));
+    }
+
+    private Colour colourFor(long remaining) {
+        return remaining <= WARNING_SECONDS
+                ? Colour.YELLOW
+                : Colour.GREEN;
+    }
+
+8. Fourth red: time is up
+
+    @Test
+    void turnsRedWhenTheTalkEnds() {
+        clock.start();
+
+        advanceTo(45, 0);
+
+        verify(display).show(0, Colour.RED);
+    }
+
+    @Test
+    void staysRedAndNeverShowsNegativeTimeAfterTheTalkEnds() {
+        clock.start();
+
+        advanceTo(45, 1);
+
+        verify(display).show(0, Colour.RED);
+    }
+
+9. Fourth green
+
+Clamp the remaining time at zero and introduce the red condition.
+
+    long remaining = Math.max(0, TALK_SECONDS - elapsed);
+
+    private Colour colourFor(long remaining) {
+        if (remaining == 0) {
+            return Colour.RED;
+        }
+
+        if (remaining <= WARNING_SECONDS) {
+            return Colour.YELLOW;
+        }
+
+        return Colour.GREEN;
+    }
+
+10. Refactor
+
+We now have all the requested behaviour.
+
+There are a few improvements to make while keeping the tests green:
+
+- Remove duplication between start() and tick().
+- Keep time calculations separate from display instructions.
+- Express the thresholds using Duration.
+- Make the tests independent of the time source starting at zero.
+- Consolidate repetitive boundary tests using JUnit parameterized tests.
+- Define the behaviour of tick() before start().
+
+Here is the complete resulting implementation.
+
+FINAL PRODUCTION CODE
+
+Colour.java
+
+    public enum Colour {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+StageDisplay.java
+
+    @FunctionalInterface
+    public interface StageDisplay {
+
+        void show(long remainingSeconds, Colour colour);
+    }
+
+TimeSource.java
+
+    @FunctionalInterface
+    public interface TimeSource {
+
+        long nanoTime();
+    }
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.util.Objects;
+    import java.util.concurrent.TimeUnit;
+
+    public final class StageClock {
+
+        private static final long TALK_SECONDS =
+                Duration.ofMinutes(45).toSeconds();
+
+        private static final long WARNING_SECONDS =
+                Duration.ofMinutes(5).toSeconds();
+
+        private final StageDisplay display;
+        private final TimeSource timeSource;
+
+        private long startedAt;
+        private boolean started;
+
+        public StageClock(StageDisplay display, TimeSource timeSource) {
+            this.display = Objects.requireNonNull(display);
+            this.timeSource = Objects.requireNonNull(timeSource);
+        }
+
+        public void start() {
+            startedAt = timeSource.nanoTime();
+            started = true;
+
+            showRemaining(TALK_SECONDS);
+        }
+
+        public void tick() {
+            if (!started) {
+                throw new IllegalStateException("Clock has not started");
+            }
+
+            long elapsedNanos = timeSource.nanoTime() - startedAt;
+            long elapsedSeconds = TimeUnit.NANOSECONDS.toSeconds(elapsedNanos);
+
+            long remainingSeconds = Math.max(0, TALK_SECONDS - elapsedSeconds);
+
+            showRemaining(remainingSeconds);
+        }
+
+        private void showRemaining(long remainingSeconds) {
+            display.show(remainingSeconds, colourFor(remainingSeconds));
+        }
+
+        private Colour colourFor(long remainingSeconds) {
+            if (remainingSeconds == 0) {
+                return Colour.RED;
+            }
+
+            if (remainingSeconds <= WARNING_SECONDS) {
+                return Colour.YELLOW;
+            }
+
+            return Colour.GREEN;
+        }
+    }
+
+FINAL TEST SUITE
+
+StageClockTest.java
+
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    import java.time.Duration;
+
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+    import static org.mockito.Mockito.*;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+
+        private static final long START_TIME =
+                Duration.ofHours(12).toNanos();
+
+        @Mock
+        private StageDisplay display;
+
+        @Mock
+        private TimeSource timeSource;
+
+        private StageClock clock;
+
+        @Test
+        void showsFortyFiveMinutesInGreenWhenTheTalkStarts() {
+            startTalk();
+
+            verify(display).show(2700, Colour.GREEN);
+            verifyNoMoreInteractions(display);
+        }
+
+        @ParameterizedTest(name = "{0}m {1}s elapsed: {2}s remaining, {3}")
+        @CsvSource({
+                " 0,  1, 2699, GREEN",
+                " 1,  0, 2640, GREEN",
+                "20,  0, 1500, GREEN",
+                "39, 59,  301, GREEN",
+                "40,  0,  300, YELLOW",
+                "40,  1,  299, YELLOW",
+                "44, 59,    1, YELLOW",
+                "45,  0,    0, RED",
+                "45,  1,    0, RED",
+                "60,  0,    0, RED"
+        })
+        void showsTheRemainingTimeAndAppropriateColour(
+                int elapsedMinutes,
+                int elapsedSeconds,
+                long expectedRemainingSeconds,
+                Colour expectedColour) {
+
+            startTalk();
+
+            advanceBy(Duration.ofMinutes(elapsedMinutes)
+                    .plusSeconds(elapsedSeconds));
+
+            verify(display).show(expectedRemainingSeconds, expectedColour);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void usesActualElapsedTimeRatherThanCountingTicks() {
+            startTalk();
+
+            advanceBy(Duration.ofSeconds(17));
+
+            verify(display).show(2683, Colour.GREEN);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void doesNotRemoveASecondBeforeItHasElapsed() {
+            startTalk();
+
+            advanceBy(Duration.ofMillis(999));
+
+            verify(display).show(2700, Colour.GREEN);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void doesNotTurnYellowBeforeExactlyFiveMinutesRemain() {
+            startTalk();
+
+            advanceBy(Duration.ofMinutes(40).minusNanos(1));
+
+            verify(display).show(301, Colour.GREEN);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void doesNotTurnRedBeforeTheTalkHasEnded() {
+            startTalk();
+
+            advanceBy(Duration.ofMinutes(45).minusNanos(1));
+
+            verify(display).show(1, Colour.YELLOW);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void updatesTheDisplayAsTheTalkProgresses() {
+            startTalk();
+
+            advanceBy(Duration.ofMinutes(39));
+            advanceBy(Duration.ofMinutes(40));
+            advanceBy(Duration.ofMinutes(45));
+
+            var inOrder = inOrder(display);
+
+            inOrder.verify(display).show(360, Colour.GREEN);
+            inOrder.verify(display).show(300, Colour.YELLOW);
+            inOrder.verify(display).show(0, Colour.RED);
+
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void cannotTickBeforeTheTalkStarts() {
+            clock = new StageClock(display, timeSource);
+
+            assertThrows(IllegalStateException.class, clock::tick);
+
+            verifyNoInteractions(display);
+        }
+
+        private void startTalk() {
+            when(timeSource.nanoTime()).thenReturn(START_TIME);
+
+            clock = new StageClock(display, timeSource);
+            clock.start();
+
+            clearInvocations(display);
+        }
+
+        private void advanceBy(Duration elapsedSinceStart) {
+            when(timeSource.nanoTime())
+                    .thenReturn(START_TIME + elapsedSinceStart.toNanos());
+
+            clock.tick();
+        }
+    }
+
+There is one correction needed to the shared test fixture above: the initial display interaction must not be cleared in the test that verifies the initial display. Rather than conditionally clearing interactions in a helper, separate starting the talk from arranging an already-started talk.
+
+The following is the corrected fixture and initial test:
+
+    @Test
+    void showsFortyFiveMinutesInGreenWhenTheTalkStarts() {
+        when(timeSource.nanoTime()).thenReturn(START_TIME);
+        clock = new StageClock(display, timeSource);
+
+        clock.start();
+
+        verify(display).show(2700, Colour.GREEN);
+        verifyNoMoreInteractions(display);
+    }
+
+    private void startTalk() {
+        when(timeSource.nanoTime()).thenReturn(START_TIME);
+
+        clock = new StageClock(display, timeSource);
+        clock.start();
+
+        clearInvocations(display);
+    }
+
+All other tests remain unchanged.
+
+PRODUCTION WIRING
+
+The production time source requires no additional implementation. Java already provides a monotonic time source.
+
+    StageClock clock = new StageClock(display, System::nanoTime);
+
+    clock.start();
+
+An application can drive the clock using a ScheduledExecutorService:
+
+    import java.util.concurrent.Executors;
+    import java.util.concurrent.TimeUnit;
+
+    var scheduler = Executors.newSingleThreadScheduledExecutor();
+
+    StageClock clock = new StageClock(display, System::nanoTime);
+
+    clock.start();
+
+    scheduler.scheduleAtFixedRate(
+            clock::tick,
+            1,
+            1,
+            TimeUnit.SECONDS
+    );
+
+The application owns the scheduler's lifecycle and should shut it down when the clock is no longer needed.
+
+The display implementation is deliberately omitted.
+
+WHY THIS IS LONDON SCHOOL TDD
+
+1. Outside-in development
+
+   We started with the behaviour observable by the speaker, rather than implementing a countdown algorithm and subsequently finding somewhere to use it.
+
+2. Mocking collaborators
+
+   StageClock is the system under test. Its external collaborators are test doubles.
+
+       TimeSource
+           |
+           v
+       StageClock -----> StageDisplay
+
+3. Interaction-based verification
+
+   The tests verify commands sent to the display:
+
+       verify(display).show(300, Colour.YELLOW);
+
+   They do not inspect the internal state of the clock.
+
+4. Role-based interfaces
+
+   The interfaces express the roles required by StageClock. They are not abstractions over specific infrastructure implementations.
+
+5. Tell, don't ask
+
+   StageClock tells the display what to show. The display does not retrieve the remaining time, calculate thresholds or decide which colour to use.
+
+6. Deterministic tests
+
+   There is no Thread.sleep(), real scheduler, actual display or dependency on the machine's clock in the test suite.
+
+7. No speculative abstractions
+
+   There is no CountdownCalculator, ColourStrategy, ClockFactory or separate warning policy. The current requirements do not justify those objects.
+
+London School TDD does not mean mocking every object. It means discovering responsibilities and collaborations through tests, and verifying the meaningful interactions between objects.

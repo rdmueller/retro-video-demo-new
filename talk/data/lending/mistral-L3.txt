@@ -1,0 +1,134 @@
+import java.time.Instant;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_HOLD,
+        ON_LOAN,
+        IN_SERVICE
+    }
+
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String borrower;
+    private String holder;
+    private boolean needsService;
+    private Instant lastServiced;
+
+    public Item(String name) {
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    public synchronized void handOut(String member) {
+        Objects.requireNonNull(member, "member");
+        switch (state) {
+            case AVAILABLE -> {
+                state = State.ON_LOAN;
+                borrower = member;
+                holder = null;
+            }
+            case ON_HOLD -> {
+                if (!member.equals(holder)) {
+                    throw new IllegalStateException("Held by " + holder);
+                }
+                state = State.ON_LOAN;
+                borrower = member;
+                holder = null;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Already on loan to " + borrower);
+            case IN_SERVICE -> throw new IllegalStateException("In service");
+        }
+    }
+
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Not on loan");
+        }
+        borrower = null;
+        state = needsService ? State.IN_SERVICE : State.AVAILABLE;
+    }
+
+    public synchronized void placeHold(String member) {
+        Objects.requireNonNull(member, "member");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Cannot place hold while " + state);
+        }
+        state = State.ON_HOLD;
+        holder = member;
+    }
+
+    public synchronized void releaseHold() {
+        if (state != State.ON_HOLD) {
+            throw new IllegalStateException("Not on hold");
+        }
+        holder = null;
+        state = State.AVAILABLE;
+    }
+
+    public synchronized void cancelHold(String member) {
+        Objects.requireNonNull(member, "member");
+        if (state != State.ON_HOLD || !member.equals(holder)) {
+            throw new IllegalStateException("No hold for " + member);
+        }
+        releaseHold();
+    }
+
+    public synchronized void startService() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Cannot service while on loan");
+        }
+        if (state == State.ON_HOLD) {
+            throw new IllegalStateException("Release hold before service");
+        }
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Already in service");
+        }
+        needsService = true;
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Not in service");
+        }
+        needsService = false;
+        lastServiced = Instant.now();
+        state = State.AVAILABLE;
+    }
+
+    public synchronized void markNeedsService() {
+        needsService = true;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized Optional<String> getBorrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public synchronized Optional<String> getHolder() {
+        return Optional.ofNullable(holder);
+    }
+
+    public synchronized boolean isNeedsService() {
+        return needsService;
+    }
+
+    public synchronized Optional<Instant> getLastServiced() {
+        return Optional.ofNullable(lastServiced);
+    }
+
+    @Override
+    public synchronized String toString() {
+        return name + " [" + state + "]";
+    }
+}

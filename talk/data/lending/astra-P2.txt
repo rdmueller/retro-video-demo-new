@@ -1,0 +1,297 @@
+import java.time.Clock;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class Item {
+
+    public enum State {
+        AWAITING_INSPECTION,
+        AVAILABLE,
+        ON_LOAN,
+        RECALL_REQUIRED,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    public enum ReturnCondition {
+        NO_KNOWN_ISSUES,
+        DAMAGED,
+        UNSAFE,
+        UNKNOWN
+    }
+
+    public enum InspectionResult {
+        PASSED,
+        FAILED
+    }
+
+    public record Loan(
+            UUID loanId,
+            UUID itemId,
+            UUID memberId,
+            Instant handedOutAt,
+            Instant dueAt
+    ) {}
+
+    public record ServiceJob(
+            UUID jobId,
+            UUID itemId,
+            UUID technicianId,
+            Instant startedAt
+    ) {}
+
+    // Implementations must verify current authorization, training,
+    // age restrictions and item-specific safety requirements.
+    public interface SafetyPolicy {
+        boolean mayBorrow(UUID memberId, UUID itemId);
+        boolean mayInspect(UUID inspectorId, UUID itemId);
+        boolean mayService(UUID technicianId, UUID itemId);
+    }
+
+    private final UUID id;
+    private final String name;
+    private final SafetyPolicy safetyPolicy;
+    private final Clock clock;
+    private final LinkedHashSet<UUID> holds = new LinkedHashSet<>();
+
+    // An item is never assumed safe merely because it is new or returned.
+    private State state = State.AWAITING_INSPECTION;
+    private Loan currentLoan;
+    private ServiceJob currentService;
+    private Instant inspectionValidUntil;
+
+    public Item(UUID id, String name, SafetyPolicy safetyPolicy) {
+        this(id, name, safetyPolicy, Clock.systemUTC());
+    }
+
+    public Item(UUID id, String name, SafetyPolicy safetyPolicy, Clock clock) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        this.safetyPolicy = Objects.requireNonNull(safetyPolicy);
+        this.clock = Objects.requireNonNull(clock);
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Item name must not be blank");
+        }
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized State state() {
+        checkInspectionExpiry(clock.instant());
+        return state;
+    }
+
+    public synchronized Optional<Loan> currentLoan() {
+        return Optional.ofNullable(currentLoan);
+    }
+
+    public synchronized Optional<ServiceJob> currentService() {
+        return Optional.ofNullable(currentService);
+    }
+
+    // Holds determine lending priority, never safety or availability.
+    public synchronized void placeHold(UUID memberId) {
+        Objects.requireNonNull(memberId);
+
+        if (currentLoan != null && currentLoan.memberId().equals(memberId)) {
+            throw new IllegalStateException("Member already has this item");
+        }
+
+        holds.add(memberId);
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        return holds.remove(Objects.requireNonNull(memberId));
+    }
+
+    public synchronized Optional<UUID> nextHold() {
+        return holds.isEmpty()
+                ? Optional.empty()
+                : Optional.of(holds.getFirst());
+    }
+
+    public synchronized Loan handOut(UUID memberId, Instant dueAt) {
+        Objects.requireNonNull(memberId);
+        Objects.requireNonNull(dueAt);
+
+        Instant now = clock.instant();
+        checkInspectionExpiry(now);
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("Another member has priority");
+        }
+
+        if (!safetyPolicy.mayBorrow(memberId, id)) {
+            throw new SecurityException("Member is not cleared to use this item");
+        }
+
+        if (!dueAt.isAfter(now)) {
+            throw new IllegalArgumentException("Due date must be in the future");
+        }
+
+        if (inspectionValidUntil == null
+                || !dueAt.isBefore(inspectionValidUntil)) {
+            throw new IllegalStateException(
+                    "Loan must end before safety clearance expires");
+        }
+
+        currentLoan = new Loan(UUID.randomUUID(), id, memberId, now, dueAt);
+        holds.remove(memberId);
+        state = State.ON_LOAN;
+
+        return currentLoan;
+    }
+
+    public synchronized void takeBack(UUID loanId, ReturnCondition condition) {
+        Objects.requireNonNull(loanId);
+        Objects.requireNonNull(condition);
+
+        checkInspectionExpiry(clock.instant());
+
+        if (state != State.ON_LOAN && state != State.RECALL_REQUIRED) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+
+        if (!currentLoan.loanId().equals(loanId)) {
+            throw new IllegalArgumentException("Loan does not match this item");
+        }
+
+        boolean requiresService =
+                state == State.RECALL_REQUIRED
+                || condition != ReturnCondition.NO_KNOWN_ISSUES;
+
+        currentLoan = null;
+        inspectionValidUntil = null;
+
+        // A borrower's report is not a safety inspection.
+        state = requiresService
+                ? State.NEEDS_SERVICE
+                : State.AWAITING_INSPECTION;
+    }
+
+    // Anyone may flag a hazard. Only authorized personnel may clear it.
+    public synchronized void reportUnsafe() {
+        inspectionValidUntil = null;
+
+        state = switch (state) {
+            case ON_LOAN, RECALL_REQUIRED -> State.RECALL_REQUIRED;
+            case IN_SERVICE -> State.IN_SERVICE;
+            case AVAILABLE, AWAITING_INSPECTION, NEEDS_SERVICE ->
+                    State.NEEDS_SERVICE;
+        };
+    }
+
+    public synchronized ServiceJob startService(UUID technicianId) {
+        Objects.requireNonNull(technicianId);
+
+        if (state != State.NEEDS_SERVICE
+                && state != State.AWAITING_INSPECTION
+                && state != State.AVAILABLE) {
+            throw new IllegalStateException("Cannot start service in " + state);
+        }
+
+        if (!safetyPolicy.mayService(technicianId, id)) {
+            throw new SecurityException("Unauthorized technician");
+        }
+
+        currentService = new ServiceJob(
+                UUID.randomUUID(), id, technicianId, clock.instant());
+
+        inspectionValidUntil = null;
+        state = State.IN_SERVICE;
+
+        return currentService;
+    }
+
+    public synchronized void finishService(
+            UUID jobId, UUID technicianId, boolean workCompleted) {
+
+        Objects.requireNonNull(jobId);
+        Objects.requireNonNull(technicianId);
+        requireState(State.IN_SERVICE);
+
+        if (!currentService.jobId().equals(jobId)) {
+            throw new IllegalArgumentException("Service job does not match");
+        }
+
+        if (!currentService.technicianId().equals(technicianId)
+                || !safetyPolicy.mayService(technicianId, id)) {
+            throw new SecurityException("Unauthorized technician");
+        }
+
+        currentService = null;
+        inspectionValidUntil = null;
+
+        // Completing repairs never authorizes lending.
+        state = workCompleted
+                ? State.AWAITING_INSPECTION
+                : State.NEEDS_SERVICE;
+    }
+
+    public synchronized void recordInspection(
+            UUID inspectorId,
+            InspectionResult result,
+            Instant validUntil) {
+
+        Objects.requireNonNull(inspectorId);
+        Objects.requireNonNull(result);
+        requireState(State.AWAITING_INSPECTION);
+
+        if (!safetyPolicy.mayInspect(inspectorId, id)) {
+            throw new SecurityException("Unauthorized inspector");
+        }
+
+        switch (result) {
+            case FAILED -> {
+                inspectionValidUntil = null;
+                state = State.NEEDS_SERVICE;
+            }
+
+            case PASSED -> {
+                Objects.requireNonNull(validUntil);
+
+                if (!validUntil.isAfter(clock.instant())) {
+                    throw new IllegalArgumentException(
+                            "Safety clearance must expire in the future");
+                }
+
+                inspectionValidUntil = validUntil;
+
+                // The only transition into AVAILABLE.
+                state = State.AVAILABLE;
+            }
+        }
+    }
+
+    private void checkInspectionExpiry(Instant now) {
+        if (inspectionValidUntil != null
+                && !now.isBefore(inspectionValidUntil)) {
+
+            inspectionValidUntil = null;
+
+            state = switch (state) {
+                case AVAILABLE -> State.AWAITING_INSPECTION;
+                case ON_LOAN -> State.RECALL_REQUIRED;
+                default -> state;
+            };
+        }
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected " + expected + " but item is " + state);
+        }
+    }
+}

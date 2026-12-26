@@ -1,0 +1,129 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+
+public class Item {
+
+    public enum State {
+        AVAILABLE,  // on the shelf, can be lent
+        ON_LOAN,    // out with a member
+        RESERVED,   // back on the shelf, held for the next member in the queue
+        IN_SERVICE  // being serviced, cannot be lent
+    }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String borrower;                       // member id while ON_LOAN
+    private String reservedFor;                    // member id while RESERVED
+    private final Deque<String> holds = new ArrayDeque<>(); // FIFO queue of member ids
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public String getBorrower() {
+        return borrower;
+    }
+
+    public String getReservedFor() {
+        return reservedFor;
+    }
+
+    public List<String> getHolds() {
+        return List.copyOf(holds);
+    }
+
+    /** Counter hands the item to a member. */
+    public void checkOut(String memberId) {
+        requireMember(memberId);
+        if (state == State.RESERVED) {
+            if (!memberId.equals(reservedFor)) {
+                throw new IllegalStateException(id + " is reserved for " + reservedFor);
+            }
+            reservedFor = null;
+        } else if (state != State.AVAILABLE) {
+            throw new IllegalStateException(id + " cannot be lent while " + state);
+        }
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    /** Counter takes the item back from the borrower. */
+    public void checkIn() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException(id + " is not on loan (" + state + ")");
+        }
+        borrower = null;
+        updateFreeState();
+    }
+
+    /** Item is taken off the shelf for service. */
+    public void startService() {
+        if (state != State.AVAILABLE && state != State.RESERVED) {
+            throw new IllegalStateException(id + " cannot go to service while " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /** Service is complete; item returns to the shelf (or to the reserved member). */
+    public void finishService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException(id + " is not in service (" + state + ")");
+        }
+        updateFreeState();
+    }
+
+    /** A member places a hold on an item that is currently unavailable to them. */
+    public void placeHold(String memberId) {
+        requireMember(memberId);
+        if (state == State.AVAILABLE) {
+            throw new IllegalStateException(id + " is available; check it out instead");
+        }
+        if (memberId.equals(borrower)
+                || memberId.equals(reservedFor)
+                || holds.contains(memberId)) {
+            throw new IllegalStateException(memberId + " already has a claim on " + id);
+        }
+        holds.add(memberId);
+    }
+
+    /**
+     * Called when the item is physically free (returned or serviced).
+     * Keeps an existing reservation; otherwise promotes the next hold in the queue.
+     */
+    private void updateFreeState() {
+        if (reservedFor == null && !holds.isEmpty()) {
+            reservedFor = holds.poll();
+        }
+        state = (reservedFor != null) ? State.RESERVED : State.AVAILABLE;
+    }
+
+    private static void requireMember(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.isBlank()) {
+            throw new IllegalArgumentException("memberId must not be blank");
+        }
+    }
+
+    @Override
+    public String toString() {
+        return "Item[" + id + ", " + name + ", " + state + "]";
+    }
+}
+```

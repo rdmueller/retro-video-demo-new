@@ -1,0 +1,583 @@
+I've implemented the clock's logic and the saving of the start. Your code for the window plugs in through the `Display` interface. **I haven't compiled this or run the tests**, because I had no tools here.
+
+The tests are listed in the order I'd write them: `StageClock` first, with its collaborators mocked, then the parts it needs. `Face` is a plain value, so it isn't mocked. `FileSavedStart` is tested against a real disk.
+
+## Tests
+
+`src/test/java/stageclock/StageClockTest.java`
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    static final Instant START = Instant.parse("2025-03-01T10:00:00Z");
+    static final Face READY = new Face("45:00", Color.GREEN, false);
+
+    @Mock SavedStart savedStart;
+    @Mock Display display;
+    @Mock Shutdown shutdown;
+
+    Instant now = START;
+    StageClock clock;
+
+    @BeforeEach
+    void createClock() {
+        clock = new StageClock(() -> now, savedStart, display, shutdown);
+    }
+
+    @Test
+    void br1_ready_clock_stands_still() {
+        clock.launch();
+        assertShows(READY);
+
+        pass(Duration.ofSeconds(10));
+        assertShows(READY);
+    }
+
+    @Test
+    void br2_space_saves_the_start_and_begins_the_countdown() throws IOException {
+        clock.launch();
+        clock.press(Key.SPACE);
+        verify(savedStart).save(START);
+
+        pass(Duration.ofSeconds(1));
+        assertShows(new Face("44:59", Color.GREEN, false));
+    }
+
+    @Test
+    void br4_space_is_ignored_while_running() throws IOException {
+        startTalk();
+        pass(Duration.ofMinutes(10));
+
+        clock.press(Key.SPACE);
+        clock.tick();
+
+        assertShows(new Face("35:00", Color.GREEN, false));
+        verify(savedStart, times(1)).save(any());
+    }
+
+    @Test
+    void br8_holding_r_for_two_seconds_resets() {
+        startTalk();
+        clock.press(Key.R);
+        pass(Duration.ofSeconds(2));
+
+        verify(savedStart).delete();
+        assertShows(READY);
+        pass(Duration.ofSeconds(10));
+        assertShows(READY);
+    }
+
+    @Test
+    void br8_r_does_nothing_while_ready() {
+        clock.launch();
+        clock.press(Key.R);
+        pass(Duration.ofSeconds(3));
+
+        verify(savedStart, never()).delete();
+    }
+
+    @Test
+    void br9_holding_esc_for_two_seconds_deletes_the_start_and_quits() {
+        startTalk();
+        clock.press(Key.ESC);
+        pass(Duration.ofSeconds(2));
+
+        var inOrder = inOrder(savedStart, shutdown);
+        inOrder.verify(savedStart).delete();
+        inOrder.verify(shutdown).quit();
+    }
+
+    @Test
+    void br9_esc_also_quits_while_ready() {
+        clock.launch();
+        clock.press(Key.ESC);
+        pass(Duration.ofSeconds(2));
+
+        verify(savedStart).delete();
+        verify(shutdown).quit();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"R", "ESC"})
+    void br10_a_short_press_is_ignored(Key key) {
+        startTalk();
+        clock.press(key);
+        pass(Duration.ofMillis(1900));
+        clock.release(key);
+        pass(Duration.ofMillis(1100));
+
+        verify(savedStart, never()).delete();
+        verify(shutdown, never()).quit();
+        assertShows(new Face("44:57", Color.GREEN, false));
+    }
+
+    @Test
+    void br10_two_short_presses_do_not_add_up() {
+        startTalk();
+        clock.press(Key.R);
+        pass(Duration.ofMillis(1500));
+        clock.release(Key.R);
+        clock.press(Key.R);
+        pass(Duration.ofMillis(1500));
+
+        verify(savedStart, never()).delete();
+    }
+
+    @Test
+    void keyboard_auto_repeat_does_not_restart_the_hold() {
+        startTalk();
+        clock.press(Key.R);
+        pass(Duration.ofSeconds(1));
+        clock.press(Key.R);
+        pass(Duration.ofSeconds(1));
+
+        verify(savedStart).delete();
+    }
+
+    @Test
+    void a_full_hold_counts_even_if_released_before_the_next_tick() {
+        startTalk();
+        clock.press(Key.R);
+        now = now.plusSeconds(2);
+        clock.release(Key.R);
+
+        verify(savedStart).delete();
+        assertShows(READY);
+    }
+
+    @Test
+    void br11_goes_on_from_the_saved_start() {
+        when(savedStart.load()).thenReturn(Optional.of(START));
+        now = START.plus(Duration.ofMinutes(11));
+
+        clock.launch();
+        assertShows(new Face("34:00", Color.GREEN, false));
+
+        pass(Duration.ofSeconds(1));
+        assertShows(new Face("33:59", Color.GREEN, false));
+    }
+
+    @Test
+    void br12_a_start_in_the_future_leaves_the_clock_ready() {
+        when(savedStart.load()).thenReturn(Optional.of(START.plusSeconds(1)));
+
+        clock.launch();
+        pass(Duration.ofSeconds(10));
+
+        assertShows(READY);
+    }
+
+    @Test
+    void br13_runs_unsaved_and_says_so_until_reset() throws IOException {
+        doThrow(new IOException("disk full")).when(savedStart).save(any());
+        startTalk();
+        assertShows(new Face("45:00", Color.GREEN, true));
+
+        pass(Duration.ofMinutes(41));
+        assertShows(new Face("04:00", Color.YELLOW, true));
+
+        clock.press(Key.R);
+        pass(Duration.ofSeconds(2));
+        assertShows(READY);
+    }
+
+    private void startTalk() {
+        clock.launch();
+        clock.press(Key.SPACE);
+    }
+
+    private void pass(Duration duration) {
+        now = now.plus(duration);
+        clock.tick();
+    }
+
+    private void assertShows(Face expected) {
+        var shown = ArgumentCaptor.forClass(Face.class);
+        verify(display, atLeastOnce()).show(shown.capture());
+        assertEquals(expected, shown.getValue());
+    }
+}
+```
+
+`src/test/java/stageclock/FaceTest.java`
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class FaceTest {
+
+    @ParameterizedTest
+    @CsvSource({
+        "PT0S,       45:00,   GREEN",
+        "PT1S,       44:59,   GREEN",
+        "PT39M59S,   05:01,   GREEN",
+        "PT40M,      05:00,   YELLOW",
+        "PT44M59S,   00:01,   YELLOW",
+        "PT45M,      00:00,   RED",
+        "PT45M1S,    -00:01,  RED",
+        "PT46M30S,   -01:30,  RED",
+        "PT2H25M,    -100:00, RED"
+    })
+    void br3_br5_br6_br7_time_and_color(Duration elapsed, String digits, Color color) {
+        assertEquals(new Face(digits, color, false), Face.after(elapsed, false));
+    }
+
+    @Test
+    void br3_counts_only_whole_elapsed_seconds() {
+        assertEquals("45:00", Face.after(Duration.ofMillis(999), false).digits());
+    }
+}
+```
+
+`src/test/java/stageclock/FileSavedStartTest.java`
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class FileSavedStartTest {
+
+    static final Instant START = Instant.parse("2025-03-01T10:00:00.123456789Z");
+
+    @TempDir Path dir;
+
+    @Test
+    void a_saved_start_survives_a_new_launch() throws IOException {
+        Path file = dir.resolve("new-folder/start");
+        new FileSavedStart(file).save(START);
+
+        assertEquals(Optional.of(START), new FileSavedStart(file).load());
+    }
+
+    @Test
+    void no_file_means_no_start() {
+        assertEquals(Optional.empty(), new FileSavedStart(dir.resolve("start")).load());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "garbage", "2025-03-01T10:00:0"})
+    void br12_unreadable_content_means_no_start(String content) throws IOException {
+        Path file = Files.writeString(dir.resolve("start"), content);
+
+        assertEquals(Optional.empty(), new FileSavedStart(file).load());
+    }
+
+    @Test
+    void save_replaces_an_unusable_start() throws IOException {
+        Path file = Files.writeString(dir.resolve("start"), "garbage ".repeat(20));
+        var savedStart = new FileSavedStart(file);
+
+        savedStart.save(START);
+
+        assertEquals(Optional.of(START), savedStart.load());
+    }
+
+    @Test
+    void br13_a_refused_write_is_reported() throws IOException {
+        Path notAFolder = Files.writeString(dir.resolve("blocker"), "");
+
+        assertThrows(IOException.class,
+            () -> new FileSavedStart(notAFolder.resolve("start")).save(START));
+    }
+
+    @Test
+    void delete_removes_the_start_and_may_be_repeated() throws IOException {
+        var savedStart = new FileSavedStart(dir.resolve("start"));
+        savedStart.save(START);
+
+        savedStart.delete();
+        savedStart.delete();
+
+        assertEquals(Optional.empty(), savedStart.load());
+    }
+
+    @Test
+    void a_failed_delete_does_not_stop_the_clock() throws IOException {
+        Path undeletable = Files.createDirectories(dir.resolve("start/child")).getParent();
+
+        assertDoesNotThrow(() -> new FileSavedStart(undeletable).delete());
+    }
+}
+```
+
+## Production code
+
+One file per type in `src/main/java/stageclock/`, each beginning with `package stageclock;`.
+
+```java
+// Key.java
+public enum Key { SPACE, R, ESC }
+```
+
+```java
+// Color.java
+public enum Color { GREEN, YELLOW, RED }
+```
+
+```java
+// Display.java
+public interface Display {
+    void show(Face face);
+}
+```
+
+```java
+// Shutdown.java
+public interface Shutdown {
+    void quit();
+}
+```
+
+```java
+// SavedStart.java
+import java.io.IOException;
+import java.time.Instant;
+import java.util.Optional;
+
+public interface SavedStart {
+    /** Empty if there is no saved start or it is unreadable. */
+    Optional<Instant> load();
+
+    void save(Instant start) throws IOException;
+
+    /** Never throws: a disk problem must not block reset or quit. */
+    void delete();
+}
+```
+
+```java
+// Face.java
+import java.time.Duration;
+import java.util.Locale;
+
+/** What the speaker sees. */
+public record Face(String digits, Color color, boolean notSaved) {
+
+    private static final long TALK_SECONDS = Duration.ofMinutes(45).toSeconds();
+    private static final long YELLOW_SECONDS = Duration.ofMinutes(5).toSeconds();
+
+    static Face ready() {
+        return after(Duration.ZERO, false);
+    }
+
+    static Face after(Duration elapsed, boolean notSaved) {
+        long left = TALK_SECONDS - elapsed.toSeconds();
+        return new Face(format(left), colorFor(left), notSaved);
+    }
+
+    private static String format(long left) {
+        long seconds = Math.abs(left);
+        return String.format(Locale.ROOT, "%s%02d:%02d",
+            left < 0 ? "-" : "", seconds / 60, seconds % 60);
+    }
+
+    private static Color colorFor(long left) {
+        if (left > YELLOW_SECONDS) return Color.GREEN;
+        if (left > 0) return Color.YELLOW;
+        return Color.RED;
+    }
+}
+```
+
+```java
+// StageClock.java
+import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.EnumMap;
+import java.util.Map;
+
+/** Not thread-safe: call all methods from the same thread. */
+public final class StageClock {
+
+    private static final Duration HOLD = Duration.ofSeconds(2);
+
+    private final InstantSource time;
+    private final SavedStart savedStart;
+    private final Display display;
+    private final Shutdown shutdown;
+
+    private final Map<Key, Instant> heldSince = new EnumMap<>(Key.class);
+    private Instant start; // null while ready
+    private boolean notSaved;
+
+    public StageClock(InstantSource time, SavedStart savedStart, Display display, Shutdown shutdown) {
+        this.time = time;
+        this.savedStart = savedStart;
+        this.display = display;
+        this.shutdown = shutdown;
+    }
+
+    public void launch() {
+        Instant now = time.instant();
+        start = savedStart.load().filter(saved -> !saved.isAfter(now)).orElse(null);
+        show();
+    }
+
+    public void press(Key key) {
+        switch (key) {
+            case SPACE -> { if (!isRunning()) begin(); }
+            case R -> { if (isRunning()) hold(key); }
+            case ESC -> hold(key);
+        }
+    }
+
+    public void release(Key key) {
+        obeyCompletedHolds();
+        heldSince.remove(key);
+    }
+
+    /** Call several times per second, for example every 100 ms. */
+    public void tick() {
+        obeyCompletedHolds();
+        show();
+    }
+
+    private boolean isRunning() {
+        return start != null;
+    }
+
+    private void begin() {
+        start = time.instant();
+        try {
+            savedStart.save(start);
+        } catch (IOException e) {
+            notSaved = true;
+        }
+        show();
+    }
+
+    private void hold(Key key) {
+        heldSince.putIfAbsent(key, time.instant()); // auto-repeat keeps the first press
+    }
+
+    private void obeyCompletedHolds() {
+        if (completedHold(Key.R)) reset();
+        if (completedHold(Key.ESC)) quit();
+    }
+
+    private boolean completedHold(Key key) {
+        Instant since = heldSince.get(key);
+        if (since == null || time.instant().isBefore(since.plus(HOLD))) return false;
+        heldSince.remove(key);
+        return true;
+    }
+
+    private void reset() {
+        savedStart.delete();
+        start = null;
+        notSaved = false;
+        show();
+    }
+
+    private void quit() {
+        savedStart.delete();
+        shutdown.quit();
+    }
+
+    private void show() {
+        display.show(isRunning()
+            ? Face.after(Duration.between(start, time.instant()), notSaved)
+            : Face.ready());
+    }
+}
+```
+
+```java
+// FileSavedStart.java
+import static java.nio.file.StandardOpenOption.*;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+
+public final class FileSavedStart implements SavedStart {
+
+    private static final System.Logger LOG = System.getLogger(FileSavedStart.class.getName());
+
+    private final Path file;
+
+    public FileSavedStart(Path file) {
+        this.file = file.toAbsolutePath();
+    }
+
+    @Override
+    public Optional<Instant> load() {
+        try {
+            return Optional.of(Instant.parse(Files.readString(file)));
+        } catch (IOException | DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void save(Instant start) throws IOException {
+        Files.createDirectories(file.getParent());
+        // SYNC: the start must reach the disk before a possible power failure.
+        // A half-written instant lacks its final "Z" and is therefore unreadable.
+        Files.writeString(file, start.toString(), CREATE, TRUNCATE_EXISTING, WRITE, SYNC);
+    }
+
+    @Override
+    public void delete() {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Cannot delete saved start " + file, e);
+        }
+    }
+}
+```
+
+## What's left for the window
+
+- **Rules not covered:** BR-14 (choice of screen) and BR-15 (size and contrast) belong to the display. The logic makes no sound, so BR-16 only needs the window to stay silent too.
+- **Wiring:** create `new StageClock(InstantSource.system(), new FileSavedStart(path), display, () -> System.exit(0))`. Call `launch()` once, then `tick()` about every 100 ms. Pass on key presses and releases from that same thread.
+- **Lost focus:** call `release` for `R` and `Esc` when the window loses focus. Otherwise a missed key release counts as a hold and could reset the talk.
+- **Auto-repeat on Linux/X11:** some toolkits report a held key as repeated release and press pairs. Filter those out, or a hold will never reach two seconds.
+
+## Where the spec is silent
+
+If the saved start can't be deleted, reset and quit still go ahead and a warning is logged. The next launch would then resume the old talk, and holding `R` returns the clock to ready.

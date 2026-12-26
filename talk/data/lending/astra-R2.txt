@@ -1,0 +1,230 @@
+import java.math.BigDecimal;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        SERVICE_REQUIRED,
+        IN_SERVICE
+    }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name, "name");
+            if (name.isBlank()) {
+                throw new IllegalArgumentException("Category name is required");
+            }
+            if (loansBetweenServices <= 0) {
+                throw new IllegalArgumentException(
+                    "Loans between services must be positive"
+                );
+            }
+        }
+    }
+
+    public record Deposit(UUID memberId, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(memberId, "memberId");
+            Objects.requireNonNull(amount, "amount");
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("Deposit cannot be negative");
+            }
+        }
+    }
+
+    public enum Inspection {
+        CLEAN,
+        NEEDS_SERVICE
+    }
+
+    private final UUID id;
+    private final String name;
+    private final Category category;
+    private final BigDecimal requiredDeposit;
+    private final LinkedHashSet<UUID> holds = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private Deposit outstandingDeposit;
+
+    public Item(UUID id, String name, Category category,
+                BigDecimal requiredDeposit) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        this.category = Objects.requireNonNull(category, "category");
+        this.requiredDeposit = Objects.requireNonNull(
+            requiredDeposit, "requiredDeposit"
+        );
+
+        if (name.isBlank()) {
+            throw new IllegalArgumentException("Item name is required");
+        }
+        if (requiredDeposit.signum() < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+    }
+
+    public synchronized void placeHold(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        if (state == State.ON_LOAN
+                && outstandingDeposit.memberId().equals(memberId)) {
+            throw new IllegalStateException(
+                "The current borrower cannot place a hold"
+            );
+        }
+
+        if (!holds.add(memberId)) {
+            throw new IllegalStateException("Member already has a hold");
+        }
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        return holds.remove(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized Optional<UUID> nextInQueue() {
+        return holds.isEmpty()
+            ? Optional.empty()
+            : Optional.of(holds.getFirst());
+    }
+
+    public synchronized boolean canHandOutTo(UUID memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        return state == State.AVAILABLE
+            && !isServiceDue()
+            && (holds.isEmpty() || holds.getFirst().equals(memberId));
+    }
+
+    public synchronized void handOut(UUID memberId, BigDecimal depositReceived) {
+        Objects.requireNonNull(memberId, "memberId");
+        Objects.requireNonNull(depositReceived, "depositReceived");
+
+        requireState(State.AVAILABLE);
+
+        if (isServiceDue()) {
+            throw new IllegalStateException("Service is due");
+        }
+
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException(
+                "Another member is first in the hold queue"
+            );
+        }
+
+        if (depositReceived.compareTo(requiredDeposit) != 0) {
+            throw new IllegalArgumentException(
+                "The full deposit must be received"
+            );
+        }
+
+        outstandingDeposit = new Deposit(memberId, depositReceived);
+        holds.remove(memberId);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+
+        // Physical return does not release the deposit or the item.
+        state = State.AWAITING_INSPECTION;
+    }
+
+    /**
+     * Records the warden's inspection.
+     * Returns the full deposit to refund, if one is outstanding and
+     * the inspection is clean. No deposit is released twice.
+     */
+    public synchronized Optional<Deposit> inspect(Inspection result) {
+        Objects.requireNonNull(result, "result");
+        requireState(State.AWAITING_INSPECTION);
+
+        if (result == Inspection.NEEDS_SERVICE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        Deposit refund = outstandingDeposit;
+        outstandingDeposit = null;
+
+        // A clean return earns a full refund even when routine service is due.
+        state = isServiceDue()
+            ? State.SERVICE_REQUIRED
+            : State.AVAILABLE;
+
+        return Optional.ofNullable(refund);
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+
+        loansSinceService = 0;
+
+        // Only the warden's inspection can release a serviced item.
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized boolean isServiceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public BigDecimal requiredDeposit() {
+        return requiredDeposit;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized Optional<UUID> currentBorrower() {
+        return state == State.ON_LOAN
+            ? Optional.of(outstandingDeposit.memberId())
+            : Optional.empty();
+    }
+
+    public synchronized Optional<Deposit> outstandingDeposit() {
+        return Optional.ofNullable(outstandingDeposit);
+    }
+
+    public synchronized java.util.List<UUID> holdQueue() {
+        return java.util.List.copyOf(holds);
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                "Expected state " + expected + ", but item is " + state
+            );
+        }
+    }
+}

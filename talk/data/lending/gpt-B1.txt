@@ -1,0 +1,151 @@
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AWAITING_INSPECTION,
+        AVAILABLE,
+        ON_LOAN,
+        SERVICE_REQUIRED,
+        IN_SERVICE
+    }
+
+    public enum InspectionResult {
+        CLEAN, NEEDS_SERVICE
+    }
+
+    // The application keeps this credential with the authorized warden.
+    public static final class WardenCredential {}
+
+    public record Loan(UUID id, UUID memberId, long depositCents) {}
+
+    // A refund instruction for the counter, not a payment.
+    public record DepositRefund(UUID loanId, UUID memberId, long amountCents) {}
+
+    private final Category category;
+    private final int serviceAfterLoans;
+    private final long requiredDepositCents;
+    private final WardenCredential warden;
+    private final LinkedHashSet<UUID> holds = new LinkedHashSet<>();
+
+    // Inspect new items before putting them into circulation, too.
+    private State state = State.AWAITING_INSPECTION;
+    private int loansSinceService;
+    private Loan outstandingLoan;
+
+    public Item(
+            Category category,
+            Map<Category, Integer> serviceLimits,
+            long requiredDepositCents,
+            WardenCredential warden) {
+        this.category = Objects.requireNonNull(category, "category");
+        this.warden = Objects.requireNonNull(warden, "warden");
+        Integer limit = Objects.requireNonNull(serviceLimits, "serviceLimits").get(category);
+        if (limit == null || limit <= 0) {
+            throw new IllegalArgumentException("Category needs a positive service limit");
+        }
+        if (requiredDepositCents < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+        this.serviceAfterLoans = limit;
+        this.requiredDepositCents = requiredDepositCents;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean placeHold(UUID memberId) {
+        return holds.add(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized boolean cancelHold(UUID memberId) {
+        return holds.remove(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized List<UUID> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    public synchronized Loan handOut(UUID memberId, long depositReceivedCents) {
+        Objects.requireNonNull(memberId, "memberId");
+        requireState(State.AVAILABLE);
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("The first member in the hold queue has priority");
+        }
+        if (depositReceivedCents != requiredDepositCents) {
+            throw new IllegalArgumentException("The exact deposit is required");
+        }
+
+        Loan loan = new Loan(UUID.randomUUID(), memberId, depositReceivedCents);
+        holds.remove(memberId);
+        outstandingLoan = loan;
+        loansSinceService++;
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    public synchronized void takeBack(UUID loanId) {
+        requireState(State.ON_LOAN);
+        if (!outstandingLoan.id().equals(loanId)) {
+            throw new IllegalArgumentException("Return does not match the active loan");
+        }
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized Optional<DepositRefund> inspect(
+            WardenCredential credential, InspectionResult result) {
+        if (credential != warden) {
+            throw new SecurityException("Only the designated warden may inspect this item");
+        }
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result, "result");
+
+        if (result == InspectionResult.NEEDS_SERVICE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        // A clean return releases the full deposit even if routine service is due.
+        Loan inspectedLoan = outstandingLoan;
+        outstandingLoan = null;
+        state = loansSinceService >= serviceAfterLoans
+                ? State.SERVICE_REQUIRED
+                : State.AVAILABLE;
+
+        if (inspectedLoan == null || inspectedLoan.depositCents() == 0) {
+            return Optional.empty();
+        }
+        return Optional.of(new DepositRefund(
+                inspectedLoan.id(), inspectedLoan.memberId(), inspectedLoan.depositCents()));
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void finishService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", but item is " + state);
+        }
+    }
+}

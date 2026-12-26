@@ -1,0 +1,32 @@
+= ADR 3: System Clock as Time Source
+
+== Status
+
+Accepted
+
+== Context
+
+The time left depends on the time elapsed since the start (BR-3), also across a restart (BR-11). Java's monotonic timer, `System.nanoTime()`, has no meaning in another process, so a restart needs the system clock in any case. The question is whether to use the monotonic timer between launches.
+
+Pugh matrix, compared with the combination (-1 worse, 0 same, +1 better):
+
+[cols="3,2,2",options="header"]
+|===
+| Criterion | System clock at launch, then monotonic timer (baseline) | System clock only
+| Correct after the computer was suspended | 0 | +1
+| Simplicity: one source, same path before and after a crash | 0 | +1
+| Immune to corrections of the system clock | 0 | -1
+| *Total* | *0* | *+1*
+|===
+
+== Decision
+
+We will use only the system clock, through `java.time.Clock`, for the time left. Every update calculates it from the saved start.
+
+Holds (BR-8 to BR-10, BR-18) never span two processes, so we will time them with the monotonic timer.
+
+== Consequences
+
+* Late or missed screen updates cannot make the clock drift.
+* Tests control time by replacing the `Clock` and the timer.
+* If the system clock is corrected during the talk, the time left jumps by the same amount, but holds are unaffected. Time zone changes have no effect, because the start is in UTC.

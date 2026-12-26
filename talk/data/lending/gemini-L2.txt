@@ -1,0 +1,145 @@
+import java.util.Objects;
+import java.util.Optional;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_HOLD,
+        LENT_OUT,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final ToolType type;
+    private State state;
+    private String lentToMemberId;
+    private String heldByMemberId;
+
+    public Item(String id, ToolType type) {
+        this.id = requireNonBlank(id, "id");
+        this.type = Objects.requireNonNull(type, "type must not be null");
+        this.state = State.AVAILABLE;
+    }
+
+    public void handOut(String memberId) {
+        String member = requireNonBlank(memberId, "memberId");
+        switch (state) {
+            case AVAILABLE -> {
+                lentToMemberId = member;
+                state = State.LENT_OUT;
+            }
+            case ON_HOLD -> {
+                if (!Objects.equals(heldByMemberId, member)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                heldByMemberId = null;
+                lentToMemberId = member;
+                state = State.LENT_OUT;
+            }
+            case LENT_OUT, NEEDS_SERVICE, IN_SERVICE ->
+                    throw new IllegalStateException("Item cannot be handed out in state " + state);
+        }
+    }
+
+    public void takeBack() {
+        takeBack(false);
+    }
+
+    public void takeBack(boolean needsService) {
+        if (state != State.LENT_OUT) {
+            throw new IllegalStateException("Item cannot be taken back in state " + state);
+        }
+        lentToMemberId = null;
+        if (needsService) {
+            state = State.NEEDS_SERVICE;
+        } else {
+            state = (heldByMemberId != null) ? State.ON_HOLD : State.AVAILABLE;
+        }
+    }
+
+    public void markNeedsService() {
+        switch (state) {
+            case AVAILABLE, ON_HOLD -> state = State.NEEDS_SERVICE;
+            case NEEDS_SERVICE -> {
+            }
+            case LENT_OUT, IN_SERVICE ->
+                    throw new IllegalStateException("Cannot mark item as needing service in state " + state);
+        }
+    }
+
+    public void startService() {
+        switch (state) {
+            case AVAILABLE, ON_HOLD, NEEDS_SERVICE -> state = State.IN_SERVICE;
+            case LENT_OUT, IN_SERVICE ->
+                    throw new IllegalStateException("Item cannot enter service in state " + state);
+        }
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+        state = (heldByMemberId != null) ? State.ON_HOLD : State.AVAILABLE;
+    }
+
+    public void placeHold(String memberId) {
+        String member = requireNonBlank(memberId, "memberId");
+        if (heldByMemberId != null) {
+            throw new IllegalStateException("Item already has a hold");
+        }
+        if (Objects.equals(lentToMemberId, member)) {
+            throw new IllegalStateException("Member already has this item");
+        }
+        heldByMemberId = member;
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        String member = requireNonBlank(memberId, "memberId");
+        if (!Objects.equals(heldByMemberId, member)) {
+            throw new IllegalStateException("No hold found for member " + member);
+        }
+        heldByMemberId = null;
+        if (state == State.ON_HOLD) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public ToolType getType() {
+        return type;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public Optional<String> getLentToMemberId() {
+        return Optional.ofNullable(lentToMemberId);
+    }
+
+    public Optional<String> getHeldByMemberId() {
+        return Optional.ofNullable(heldByMemberId);
+    }
+
+    private static String requireNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be null or blank");
+        }
+        return value;
+    }
+}
