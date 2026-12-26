@@ -1,0 +1,110 @@
+Implementation of #17 (UC-3 "take an item back") — Java 21, JUnit 5 + jqwik for property-based tests.
+
+### `src/main/java/library/Loan.java`
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": 50c per begun day after the due date, max 20 EUR. */
+public record Loan(LocalDate dueDate) {
+
+    public static final int FEE_PER_DAY_CENTS = 50;
+    public static final int MAX_FEE_CENTS = 2000; // 20 EUR
+
+    public int lateFeeCents(LocalDate returnedOn) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnedOn);
+        return daysLate <= 0 ? 0 : (int) Math.min(daysLate * FEE_PER_DAY_CENTS, MAX_FEE_CENTS);
+    }
+}
+```
+
+### `src/test/java/library/LoanTest.java`
+```java
+package library;
+
+import net.jqwik.api.Arbitrary;
+import net.jqwik.api.Arbitraries;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.IntRange;
+import net.jqwik.api.Property;
+import net.jqwik.api.Provide;
+import org.junit.jupiter.api.Test;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LoanTest {
+
+    private static final LocalDate DUE = LocalDate.of(2024, 5, 10);
+
+    @Test // example-based (return-value) tests
+    void onTimeOrEarlyCostsNothing() {
+        assertEquals(0, new Loan(DUE).lateFeeCents(DUE));
+        assertEquals(0, new Loan(DUE).lateFeeCents(DUE.minusDays(3)));
+    }
+
+    @Test
+    void fiftyCentsPerBegunDayAfterDueDate() {
+        assertEquals(50, new Loan(DUE).lateFeeCents(DUE.plusDays(1)));
+        assertEquals(150, new Loan(DUE).lateFeeCents(DUE.plusDays(3)));
+    }
+
+    @Test
+    void cappedAt20Euros() {
+        assertEquals(2000, new Loan(DUE).lateFeeCents(DUE.plusDays(40))); // exactly at cap
+        assertEquals(2000, new Loan(DUE).lateFeeCents(DUE.plusDays(365)));
+    }
+
+    @Provide
+    Arbitrary<LocalDate> dueDates() {
+        return Arbitraries.localDates().between(LocalDate.of(2000, 1, 1), LocalDate.of(2100, 1, 1));
+    }
+
+    @Property // invariant: 0 when on time, else min(daysLate * 50c, 2000c)
+    void feeAlwaysFollowsTheRule(@ForAll("dueDates") LocalDate due,
+                                 @ForAll @IntRange(min = -30, max = 400) int offsetDays) {
+        int fee = new Loan(due).lateFeeCents(due.plusDays(offsetDays));
+        long expected = offsetDays <= 0 ? 0 : Math.min(offsetDays * 50L, 2000);
+        assertEquals(expected, fee);
+        assertTrue(fee >= 0 && fee <= 2000 && fee % 50 == 0);
+    }
+}
+```
+
+### Commit messages (Conventional Commits)
+```
+git commit -m "test(loan): failing examples for UC-3 late fee (red)"
+git commit -m "feat(loan): charge 50c per begun day after due date, capped at 20 EUR (green)"
+git commit -m "test(loan): jqwik property test for the late-fee invariant"
+```
+
+### Pull request
+
+**Title:** `feat(loan): late fee for UC-3 "take an item back" (closes #17)`
+
+**Description:**
+
+Implements the late fee for returning an item (issue #17, UC-3):
+- 50 cents for every day that has begun after the due date (whole calendar days; returning on the due date = 0 days late = free).
+- Capped at 20 EUR (2000 cents).
+- Returned on time or early → 0.
+
+**TDD approach**
+- Red: example tests for on-time, 1 day, 3 days, cap boundary (40 and 365 days late).
+- Green: `Loan.lateFeeCents` implementation.
+- Property-based (jqwik): for arbitrary due dates/offsets the fee is within [0, 2000], a multiple of 50, and equals `min(daysLate * 50, 2000)`.
+- The calculation is pure, so we assert return values (classical style); mocks (London style) arrive with the UC-3 orchestration (repository, receipt) in a follow-up.
+
+**Definition of Done**
+- [x] Java 21, JUnit 5 tests green (`./mvnw test`); adds test-only dep `net.jqwik:jqwik`
+- [x] Conventional Commits (3 commits above)
+- [x] Property-based test included
+- [x] No existing code modified
+
+**Decision: Two-Way Door** — the rule lives in two constants on `Loan`; changing 50c/day or the 20 EUR cap later is a one-line, reversible change, no migration.
+
+**Blast radius** — new method, nothing else calls it yet; only the UC-3 return flow is affected. No persistence/API/UI changes. Low risk, easy rollback.

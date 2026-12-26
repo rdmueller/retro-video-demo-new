@@ -1,0 +1,47 @@
+# Let Your Agent Read the Logs
+
+Most debugging starts with a log file and a question: what went wrong? You scroll, grep, and piece together a timeline in your head. An AI agent can do the same reading, and it doesn't tire at line 4,000.
+
+## Logs Are Written for Readers Who Weren't There
+
+Code writes logs for a reader who wasn't present when the event happened. A stack trace shows where an exception was thrown, but not what the user was trying to do. The clues you need often sit across several services and several minutes. Think of a detective with a stack of witness statements. Each statement is short, and the story only emerges when you read them together.
+
+## An Agent Can Read the Whole Stack at Once
+
+An agent can scan thousands of lines in one pass and track which request ID appears where. Give it the failing window and the relevant files, and it can correlate events the way you would, only faster. Here is a prompt that does this:
+
+```text
+The checkout API returned 500 errors between 14:02 and 14:09 UTC.
+Read logs/api.log and logs/worker.log.
+Group the errors by request_id, find the first error in each group,
+and name the upstream call that failed just before it.
+Do not guess. If a log line is missing, say so.
+```
+
+The last two sentences matter. They tell the agent to separate what the logs show from what it infers.
+
+## Ask for Quoted Evidence, Not Just a Diagnosis
+
+An answer is only as useful as the evidence behind it. A diagnosis without quoted lines gives you a plausible story that you must verify from scratch. A diagnosis with the matching lines lets you check each step in a minute. A good report looks like this:
+
+```text
+Probable cause: payment-service timed out after 5000 ms.
+Evidence:
+  14:03:12 WARN   payment-service  timeout calling psp.example.com  request_id=a81f
+  14:03:12 ERROR  checkout         500 returned                      request_id=a81f
+Not explained: no log lines between 14:03:00 and 14:03:12 from the PSP client.
+```
+
+The "Not explained" line is the one that keeps the agent honest. It shows where the evidence runs out.
+
+## Limit What the Agent Can See
+
+Logs contain secrets, personal data, and tokens more often than teams expect. Redact what you can at the source, and give the agent read access only to the directories it needs. Treat its output as a draft. A person should review it before it reaches an incident channel.
+
+## You Still Make the Call
+
+The agent finds candidates, and you decide what to fix. Ask it to propose a hypothesis, cite the lines, and list what it could not explain. Then confirm the hypothesis with a test or a reproduction. This split resembles how a senior engineer works with a capable junior colleague: the junior brings findings with proof, and the senior decides.
+
+## Start With One Incident
+
+Pick a recent outage, give the agent the logs and the prompt above, and compare its answer with what your team found by hand. If the quoted lines hold up, widen the scope. The agent saves you the search, but the judgment stays with you.

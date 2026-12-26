@@ -1,0 +1,51 @@
+# Plan: first five increments
+
+**The main risk** is whether the counter can work offline, so settle that first.
+**Assumption:** the server is hosted outside the library. If it is in the building, the counter needs only the local network during an internet outage, and increment 1 becomes much simpler. Check this before starting.
+
+## 1. Offline proof on the real tablet
+- Build one thin path: scan or pick an item, check it out, check it in, store it in PostgreSQL.
+- Offline: the app opens after a tablet restart, records actions locally and syncs them later.
+- Test a long outage, a lost response, a duplicate send, and a browser or OS clearing local storage.
+- Each action gets a unique ID, so sending it twice has no effect.
+- **Done when:** volunteers run it in airplane mode and nothing is lost or doubled.
+- **Decision:** offline sync works, or choose another route:
+  - host the server in the library (members then cannot reserve during an outage), or
+  - use a printed or exported loan list plus later entry (ask if this counts as "working").
+
+## 2. The counter replaces the current process
+- Import the 900 items and 400 members. Volunteer login.
+- Check-out and check-in with loan history, item condition and due date.
+- Offline copy of items, members and open loans. Visible "not yet synced" count.
+- A screen for sync conflicts that a volunteer can resolve.
+- Automated backups and one tested restore. Minimum personal data on the tablet, with device lock.
+- **Done when:** a real opening session runs on it, including a deliberately disconnected period.
+
+## 3. Members reserve online
+- Member login, catalogue search, availability, reserve and cancel.
+- The counter shows reservations and keeps the last synced ones when offline.
+- Conflict rule: what physically happened at the counter wins. A clashing reservation is flagged for follow-up.
+- Decide how far ahead members can reserve, how long an item is held and the limit per member.
+- **Done when:** a pilot group of members reserves and collects items.
+
+## 4. E-mails
+- Reservation confirmation, ready for pickup, due soon, overdue, reservation conflict.
+- Write each e-mail to an outbox table in the same transaction as the change, then send it with retries.
+- Handle provider outages and bounces. Prevent duplicate sends.
+- E-mails triggered at an offline counter go out after sync. Drop any that are outdated by then.
+- **Done when:** a provider outage in a test loses no e-mail and duplicates none.
+
+## 5. Running it without the developer
+- Staff screens: add and retire items, manage members, block for repair, correct wrong loans.
+- Overdue list and simple usage figures.
+- Monitoring for failed syncs, failed e-mails and failed backups.
+- Data retention and deletion, and a one-page outage guide for volunteers.
+- Open the web app to all members.
+- **Done when:** a volunteer handles a normal week, including one fault, without developer help.
+
+## Questions to answer before or during increment 1
+1. Where will the server run?
+2. Which tablet and operating system, and how are items identified (barcode, QR, number)?
+3. How long can an outage last, and is there ever more than one counter tablet?
+4. How are loans and members recorded today?
+5. Are fees, deposits or memberships involved? This plan leaves payments out.

@@ -1,0 +1,42 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+It's 2 a.m., something is broken, and you're scrolling through thousands of lines of stack traces, retries and health checks. Finding the one line that matters is tedious work, and it's a good job to hand to an AI agent.
+
+## It reads all of it
+
+People skim. We search for `ERROR`, jump to the last exception and start guessing. An agent can work through a much larger slice of the output, including the warning 400 lines earlier that says a connection pool was running low. The loudest error is often just a symptom, and the cause tends to be quieter and earlier.
+
+## It connects logs to code
+
+A chatbot can explain a pasted stack trace. An agent with repository access can go further: open the file named in the trace, check recent commits, and find the change that removed a null check. You start with a hypothesis tied to specific lines instead of a blank page.
+
+## It handles the boring parts
+
+Much of debugging is clerical:
+
+- grouping 3,000 errors into the few distinct failures behind them
+- lining up timestamps across services
+- separating new errors from the noise you've ignored for months
+
+Delegate this and keep your attention for the decisions.
+
+## It's useful before anything breaks
+
+Don't wait for an incident. Have an agent review yesterday's logs each morning and report what's new or growing. Deprecation warnings, slow queries and silently succeeding retries are cheap to fix early. It will also show you where your logging is poor: if the agent can't tell what happened, your on-call colleague probably can't either.
+
+## Set it up safely
+
+Logs often contain things that shouldn't leave your systems, so take a few precautions:
+
+- **Redact first.** Strip tokens, passwords and personal data before the agent sees them, and check that your provider's data handling meets your obligations.
+- **Start read-only.** Let it investigate and propose. Keep restarts, deployments and data changes behind human approval.
+- **Treat log content as untrusted.** Logs record user input, so an attacker can plant text that looks like instructions. An agent with limited permissions can do limited damage.
+- **Ask for evidence.** Require the log lines and code references behind every conclusion. Agents can be confidently wrong, and citations make that easier to catch.
+
+## Try it on your last bug
+
+Pick a problem you've already solved. Give an agent the logs from that time and the code as it was before the fix, without telling it the answer. Then compare its diagnosis with yours.
+
+If it finds the cause, you've gained a useful first responder. If it misses, look at what information it lacked. A missing request ID or a swallowed exception is worth fixing for your own sake too.
+
+You'll still make the call on what's wrong and what to do about it. You just won't have to read line 8,412 to get there.

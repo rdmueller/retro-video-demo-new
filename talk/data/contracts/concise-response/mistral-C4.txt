@@ -1,0 +1,12 @@
+Store the photos on the file system. Keep only paths and metadata in PostgreSQL.
+
+Why: 900 photos is small, but BLOBs still bloat Postgres, slow backups/restores, and make serving/querying harder. Files let your app or nginx stream them directly, add cache headers, and keep the nightly DB backup small.
+
+Use this layout:
+
+- Files: `/var/lib/tool-photos/<tool_id>/<uuid>.jpg`
+- Postgres columns: `photo_path`, `mime_type`, `bytes`, `sha256`, `created_at`
+
+Write order: write file to a temp path, fsync, atomically rename, then insert/update the DB row. Nightly backup should cover both the database and the photo directory in one consistent window; verify checksums and clean orphan files.
+
+Choose BLOBs only if you need strict row/photo transactional consistency or DB-only access control. If you later outgrow one server, move to object storage and keep the same schema.

@@ -1,0 +1,85 @@
+## 8 Crosscutting Concepts
+
+Values marked ° are proposed defaults, and the business rules are assumed. Please confirm both.
+
+**Business rules**
+- **BR-1:** An item has at most one active loan.
+- **BR-2:** An item cannot be reserved by two members for overlapping periods.
+- **BR-3:** An item reserved for one member is not lent to another during that period.
+- **BR-4:** A check-out or check-in recorded at the counter reflects a physical fact and is never discarded.
+
+### 8.1 Threat Model (STRIDE)
+
+| ID | STRIDE | Threat |
+|---|---|---|
+| T-001 | Spoofing | Someone logs in as another member or as a volunteer. |
+| T-002 | Tampering | Requests or queued tablet events are altered or replayed. |
+| T-003 | Repudiation | A member or volunteer disputes a check-out, check-in or damage note. |
+| T-004 | Information disclosure | A lost or stolen tablet exposes member data. |
+| T-005 | Information disclosure | Traffic, backups or logs leak personal data. |
+| T-006 | Denial of service | Automated requests block the web app or mass-reserve items. |
+| T-007 | Elevation of privilege | A member calls counter or administration functions. |
+
+### 8.2 Security
+
+| Mitigation | Closes |
+|---|---|
+| Individual accounts, salted password hashing (Argon2id), login rate limit. No shared volunteer login. | T-001, T-006 |
+| Tablets are enrolled individually and can be revoked. Volunteers unlock them with a personal PIN, with lockout after failed attempts. | T-001, T-004 |
+| TLS for all traffic. The server validates every event and deduplicates it by event ID. | T-002, T-005 |
+| Append-only audit trail with actor, device and time (see 8.4). | T-002, T-003 |
+| The tablet stores only the data the counter needs (name, member number, loans, reservations), encrypted, with device screen lock and remote wipe. | T-004 |
+| Encrypted backups. Logs carry IDs instead of names or e-mail addresses. | T-005 |
+| Request rate limits and a maximum number of open reservations per member°. | T-006 |
+| Role checks on the server for every request (member, volunteer, administrator). | T-007 |
+
+Residual risk: a revoked or wiped tablet only reacts once it is online again. Until then, encryption and the PIN protect it.
+
+### 8.3 Test
+
+**Pyramid:** many unit tests for the business rules and conflict resolution, fewer integration tests against a real PostgreSQL and a fake e-mail provider, and a few end-to-end tests in the browser and on a tablet.
+
+| Test subject | Level | Traces to |
+|---|---|---|
+| Two members reserve the same item concurrently | Integration | UC-1, BR-2 |
+| Reserve an item and receive a confirmation | End-to-end | UC-1 |
+| Check out an item already on loan | Unit, integration | UC-2, BR-1 |
+| Check out an item reserved by someone else | Unit | UC-2, BR-3 |
+| Check out offline, then synchronise, including a conflict | End-to-end | UC-2, BR-3, BR-4 |
+| Check in offline, send the same event twice | Integration | UC-3, BR-4 |
+
+Restoring a backup and revoking a tablet are tested at least twice a year°.
+
+### 8.4 Observability
+
+- **Logs:** structured, with timestamp, level, correlation ID and device ID. Kept 30 days°.
+- **Metrics:** request rate, errors and latency, unsent e-mails and age of the oldest, time since each tablet's last sync, open sync conflicts, disk space, age of the last backup.
+- **Traces:** one correlation ID follows a request or counter event from the client through the database to the e-mail. A separate tracing system is not needed for one server.
+- **Audit trail:** every reservation, check-out, check-in, override and role change, with both device time and server time. Kept 2 years°.
+- **Alerts:** an external check reports an unreachable server, since the server cannot report its own outage.
+
+### 8.5 Error Handling
+
+- **Retry:** tablet sync and e-mail sending use exponential backoff with jitter. Events keep their ID, so repeating them is safe. An e-mail may arrive twice if the provider accepts it but the reply is lost.
+- **Circuit breaker:** after repeated failures of the e-mail provider, sending pauses and a single probe tests for recovery.
+- **Fallback:** e-mails wait in an outbox table, so reservations and loans never fail because of e-mail. The counter falls back to offline operation (8.6).
+- **Rejected events:** an event the server cannot apply goes to a conflict list for a person to resolve. It does not block later events.
+- **User messages:** say what happened and what to do next. Technical details go to the log.
+- **Recovery:** nightly backup° plus continuous WAL archiving, both stored off the server. Targets°: lose at most 15 minutes of data, restore within one day. The counter keeps working during the restore.
+- **Recovery gap:** tablets keep synchronised events for 7 days° and can resend them after a restore.
+
+### 8.6 Offline Operation and Synchronisation
+
+- The counter app is installable and runs from local storage. It holds the item list, members, loans and upcoming reservations.
+- Check-out and check-in are always written locally first as events (UUID, device sequence number, volunteer, time), then sent in order when the server is reachable.
+- The server is authoritative for reservations. The counter is authoritative for where an item physically is (BR-4).
+- Offline, BR-3 can only be checked against the last synchronised data. The tablet shows the time of that sync.
+- If a reservation made online collides with an offline check-out, the loan stands. The reservation is flagged, the affected member is notified, and a volunteer resolves it.
+- With several tablets offline, they do not see each other's events. Conflicting events also go to the conflict list.
+
+### 8.7 Persistence
+
+- PostgreSQL is the single system of record. The tablet store is a cache plus a queue of unsent events.
+- Database constraints enforce BR-2 (exclusion constraint on item and period) and BR-1 (unique open loan per item) for online operations.
+- An offline event that violates a constraint is stored in the event table and listed as a conflict, so that BR-4 holds.
+- A state change, its audit entry and its outbox e-mail are written in one transaction.

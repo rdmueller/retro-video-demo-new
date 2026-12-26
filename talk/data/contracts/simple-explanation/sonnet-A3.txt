@@ -1,0 +1,30 @@
+A **database index** is a separate, sorted data structure that helps the database find rows without reading the whole table. It works like the index at the back of a book: you look up a term, get the page numbers, and jump straight there.
+
+Without an index on `email`, this query must check every row (a *sequential scan*):
+
+```sql
+SELECT * FROM users WHERE email = 'a@example.com';
+```
+
+With `CREATE INDEX ON users (email);`, the database typically walks a **B-tree**. Even with millions of rows, that takes only a few steps, followed by fetching the matching row.
+
+**Why an index can make things slower**
+
+1. **Writes cost more.** An `INSERT` or `DELETE` generally has to maintain the table's indexes as well as the table (some databases defer the cleanup). An `UPDATE` may have to as well. Ten indexes mean much extra work per write.
+
+2. **Reads can lose too.** An index gives you row locations, and fetching those rows can mean jumping around the disk. If a query matches a large share of the table, say 40% of users with `country = 'DE'`, reading the table straight through is usually cheaper.
+
+3. **The planner can choose badly.** The database estimates which approach is cheapest from statistics. If these are stale or misleading, it may use an index when a scan would be faster, or pick the wrong index.
+
+4. **They take up space.** Indexes use disk and compete with table data for memory cache. They also make backups and maintenance heavier.
+
+5. **Creating one can disrupt production.** Building an index on a large table takes time and may block writes unless you use an online option, such as `CREATE INDEX CONCURRENTLY` in PostgreSQL.
+
+**Rules of thumb**
+
+- Index columns that you often filter, join, or sort on, especially when queries return few rows.
+- In a multi-column index, order matters: `(last_name, first_name)` helps searches by `last_name`, but usually not by `first_name` alone.
+- Remove indexes that nothing uses, but keep those that enforce uniqueness or other constraints.
+- Measure instead of guessing: `EXPLAIN ANALYZE` shows what the database actually does (it really runs the query, so be careful with writes).
+
+**In short:** an index trades extra storage and write work for faster lookups. It pays off only if the time saved on reads exceeds that cost.

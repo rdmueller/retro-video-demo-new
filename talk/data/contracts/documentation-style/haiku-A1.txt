@@ -1,0 +1,57 @@
+# How a loan works
+
+This page describes the lifecycle of a loan: a member borrows an item, returns it, and the item is inspected before it goes back on the shelf.
+
+## Overview
+
+1. A member borrows an item at the counter. The item's state changes to **Borrowed** and a due date is set.
+2. Two days before the due date, the system sends the member a reminder.
+3. The member returns the item at the counter. The item goes to **Inspection**.
+4. If the item passes inspection, it returns to **Available** (on the shelf).
+5. If it fails, it goes to **Workshop** for repair.
+
+## States
+
+| State        | Meaning                                              |
+|--------------|------------------------------------------------------|
+| `Available`  | On the shelf and can be borrowed.                    |
+| `Borrowed`   | Checked out to a member. Has a due date.             |
+| `Inspection` | Returned and waiting for a condition check.          |
+| `Workshop`   | Failed inspection. Needs repair before it can lend.  |
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available
+    Available --> Borrowed: borrow at counter
+    Borrowed --> Inspection: return at counter
+    Inspection --> Available: passed
+    Inspection --> Workshop: failed
+    Workshop --> Inspection: repaired and re-checked
+```
+
+The reminder is not a state change. It is triggered by the clock while an item is in `Borrowed`, two days before the due date.
+
+## Transitions
+
+| From         | To           | Trigger                          | Side effects                              |
+|--------------|--------------|----------------------------------|-------------------------------------------|
+| `Available`  | `Borrowed`   | Counter checkout                 | Set member and due date.                  |
+| `Borrowed`   | `Inspection` | Counter return                   | Clear member and due date.                |
+| `Inspection` | `Available`  | Inspection passed                | Item is shown as lendable.                |
+| `Inspection` | `Workshop`   | Inspection failed                | Item is hidden from lending.              |
+| `Workshop`   | `Inspection` | Repair finished                  | Item must be inspected again.             |
+
+## Reminders
+
+- The job runs daily and finds items in `Borrowed` whose due date is exactly two days away.
+- Each loan gets at most one reminder.
+- The reminder goes to the member on the loan.
+
+## Notes for developers
+
+- Only the counter can move an item between `Available` and `Borrowed`, or `Borrowed` and `Inspection`. Scans elsewhere do not change state.
+- An item in `Inspection` or `Workshop` cannot be borrowed.
+- Passing inspection always returns the item to `Available`. There is no partial pass.
+- Every transition should be recorded with a timestamp and the staff member who made it.

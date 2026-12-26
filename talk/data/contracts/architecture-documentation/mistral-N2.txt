@@ -1,0 +1,77 @@
+# Architecture Documentation — Tool Library Lending System
+
+Conventions: arc42 structure, C4 (L1–L3), ADRs (Nygard), Pugh Matrix, Quality Attribute Scenarios. Scope: 900 items, 400 members, one server + PostgreSQL, external e-mail, offline-capable counter.
+
+## 1. Introduction & Goals
+- **G1** Members reserve items via web app (any browser).
+- **G2** Volunteers check items in/out on a tablet at the counter, **including when the internet is down**.
+- **G3** Single source of truth: one PostgreSQL DB on one server; simple to operate/backup.
+
+## 2. Constraints
+- One server, one PostgreSQL DB (no cluster). External e-mail provider (no own SMTP). Counter tablets must function offline. Small team: prefer boring, maintainable tech.
+
+## 3. Context (C4 L1)
+- **Member** → browser → **Web App** (reserve/cancel, view loans).
+- **Volunteer** → tablet → **Counter App** (check in/out).
+- **System** → **External e-mail provider** (reminders, reservation confirmations).
+- **System** sits on **one server** with **PostgreSQL**.
+
+## 4. Solution Strategy
+- Thin web clients (browser + tablet PWA) talking to one REST API on the single server.
+- PostgreSQL as sole store; transactional item state machine (`available → reserved → lent → returned`) prevents double-lending.
+- Counter tablet is **offline-first**: local queue (outbox) + sync when connectivity returns (ADR-001).
+- E-mail is fire-and-forget via provider API, retried asynchronously; never blocks check-in/out.
+
+## 5. Building Blocks / Containers (C4 L2)
+- **Member Web App** (SPA): login, browse 900 items, reserve/cancel.
+- **Counter Tablet App** (PWA, offline-first): scan member/item, check in/out, local outbox, sync status UI.
+- **API Server** (one process): auth, reservations, loans, sync endpoint, mail dispatch queue.
+- **PostgreSQL**: members, items, reservations, loans, outbox/sync log, idempotency keys.
+- **External e-mail provider**: transactional mail API.
+
+## 6. Deployment (C4 L3)
+- Members’ browsers (internet) → HTTPS → **Server** (API + static hosting + PostgreSQL on same host).
+- Counter tablets (Wi-Fi/LTE, may drop) → same API when online; fully local when offline.
+- Server → e-mail provider (HTTPS). Nightly DB backup to off-site storage.
+
+## 7. Runtime Views
+- **Reserve (online):** Member → Web → API → transaction: create reservation, set item `reserved`, enqueue confirmation e-mail → 200.
+- **Check-out (online):** Tablet → API → validate member/item, item `available→lent`, record loan, enqueue e-mail.
+- **Check-out (offline):** Tablet writes to **local outbox** on device, marks item lent locally, prints/shows receipt. On reconnect, outbox pushed to `/sync` with **idempotency keys**; server applies in order, replies with authoritative state; tablet reconciles.
+
+## 8. Cross-cutting Concepts
+- **Offline-first counter:** local SQLite/outbox on tablet; sync = client-driven, idempotent, ordered per device.
+- **Conflict rule:** item state machine + `version` column; server wins on conflict; tablet shows “synced/conflict” badge (last-write-wins for metadata only).
+- **Auth:** session/JWT for members; counter uses device-bound token + PIN, short-lived.
+- **Observability:** structured logs, sync lag metric, mail queue depth alert.
+- **Backup/DR:** nightly pg_dump off-site; rebuild = restore DB + redeploy (stateless API).
+
+## 9. Quality Attribute Scenarios
+- **Availability (offline counter):** Stimulus: internet down at counter. Response: check-in/out succeeds locally within 2 s, syncs within 5 min of reconnect; source: tablet; environment: normal ops; measure: 100% counter ops succeed offline.
+- **Integrity:** two volunteers lend same item simultaneously → exactly one succeeds (DB transaction/row lock); loser sees conflict.
+- **Performance:** 400 members, ≤20 concurrent; reservation API p95 < 300 ms on one server.
+- **Security:** member A cannot see/modify member B’s loans (row-level authz); all external traffic TLS; secrets in env/ vault.
+
+## 10. Architecture Decisions (Nygard)
+- **ADR-001 Offline-first counter.** Status: accepted. Context: counter must work offline. Decision: local outbox + idempotent ordered sync (chosen via Pugh Matrix, below). Consequences: eventual consistency at counter; conflict UI needed; simpler than full CRDT.
+- **ADR-002 One server + PostgreSQL.** Status: accepted. Context: 900 items/400 members, small team. Decision: single host, single DB, stateless API. Consequences: simple ops/backup; vertical scaling limit; mitigated by read-light workload + nightly restore test.
+- **ADR-003 External e-mail provider.** Status: accepted. Context: no own SMTP wanted. Decision: provider API + async queue with retries. Consequences: dependency on provider; mail never blocks core flows.
+- **ADR-004 Item state machine in DB.** Status: accepted. Context: prevent double-lending. Decision: enum state + `version`, enforced in one transaction. Consequences: strong consistency for loans; conflicts surfaced to UI.
+
+### Pugh Matrix — counter offline strategy (ADR-001)
+Baseline: online-only check (score 0). Criteria (weight): works offline (5), consistency (4), simplicity (3), conflict handling (3).
+
+| Option | Offline(5) | Consistency(4) | Simple(3) | Conflict(3) | Weighted |
+|---|---|---|---|---|---|
+| Online-only (baseline) | -2 | 0 | 0 | 0 | -10 |
+| Read-only cache offline | 0 | -1 | 1 | -1 | -5 |
+| Local outbox + sync (chosen) | 2 | 1 | 0 | 1 | **17** |
+| Full CRDT replication | 2 | 2 | -2 | 2 | 12 |
+
+## 11. Risks & Technical Debt
+- Single server = single point of failure (accept for now; add hot standby if uptime SLA grows).
+- Tablet data loss if device lost → encrypted local store; re-sync from server by device re-enrollment.
+- Mail provider outage → queue grows; alert at depth > N; no impact on lending.
+
+## 12. Glossary
+- **Item:** lendable tool (900). **Member:** borrower (400). **Reservation:** hold on available item. **Loan:** checked-out item. **Outbox:** tablet-local pending operations.

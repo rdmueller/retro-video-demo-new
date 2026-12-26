@@ -1,0 +1,8 @@
+Store them in PostgreSQL as `BYTEA`.
+
+- 900 photos is tiny for Postgres (even ~5 MB each ≈ 4.5 GB). TOAST handles it; avoid Large Objects.
+- One server + one nightly backup means a single backup captures photos and tool rows in one consistent restore point. No metadata pointing to missing files, no separate file sync.
+- Serving from one app server is fine. Add nginx/filesystem caching only if traffic demands it.
+- Use `pg_basebackup`, not `pg_dump`, so the nightly backup stays fast as blobs grow.
+
+Revisit only if images get large (tens of MB), you exceed ~10–100k images, or you add app servers/CDN. Until then, keep photos with the rows that reference them.

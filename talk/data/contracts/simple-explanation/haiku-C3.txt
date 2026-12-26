@@ -1,0 +1,34 @@
+## What is a database index?
+
+Imagine a **thick cookbook with no index**. You want the recipe for "lemon cake," so you flip through every page until you find it. That's slow.
+
+A **database index** is like the index at the back of the book:
+
+- **Lemon cake ........ page 212**
+- **Pancakes ........ page 15**
+- **Soup ........ page 88**
+
+The index is a separate, sorted list that points to where things live. To find "lemon cake," you check the short sorted list, jump straight to page 212, and skip the other 500 pages.
+
+## Why it makes things faster
+
+Without an index, the database **scans everything**, like flipping every page. With an index, it **looks up** the answer, like using the back-of-book list. For a million rows, that's the difference between reading a whole library and checking a card catalog.
+
+## Why it can make things slower
+
+Keeping the index up to date costs work:
+
+1. **Every change updates the index too.** Adding a new recipe means writing it in the cookbook *and* adding a line to the index. Adding a row to a table with five indexes means updating all five.
+2. **Indexes take up space.** A second copy of part of the data, sorted differently, sits on disk and in memory.
+3. **Writes get slower.** Inserts, updates, and deletes are the usual victims. Reads are faster, but writes pay the bill.
+4. **Useless indexes still cost money.** An index on a column where most values are the same (like `is_active = true` for 99% of rows) rarely helps, yet still gets updated on every change.
+5. **Looking up the index then the book takes two trips.** If you need most of the book anyway, flipping through the index and then jumping around for each entry can be slower than just reading the book in order.
+
+## The rule of thumb
+
+Indexes are a trade-off:
+
+- **Read-heavy, search-by-column workloads** → indexes help a lot.
+- **Write-heavy workloads, or columns you rarely search on** → indexes add overhead for little gain.
+
+Good practice: index the columns you actually filter, join, or sort by, and remove indexes nobody uses.

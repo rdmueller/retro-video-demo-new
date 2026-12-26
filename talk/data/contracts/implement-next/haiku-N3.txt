@@ -1,0 +1,171 @@
+## Commit 1: failing tests (red)
+
+**`src/test/java/library/loans/LateFeeCalculatorTest.java`**
+
+```java
+package library.loans;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.IntRange;
+import net.jqwik.api.Property;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    // Chicago school: state-based examples through the public API.
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), calculator.lateFee(DUE, DUE));
+    }
+
+    @Test
+    void returnedEarlyCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), calculator.lateFee(DUE, DUE.minusDays(5)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"1,0.50", "2,1.00", "3,1.50", "39,19.50", "40,20.00", "41,20.00"})
+    void feeIsFiftyCentsPerDayLateCappedAtTwentyEuros(int daysLate, String expected) {
+        assertEquals(new BigDecimal(expected), calculator.lateFee(DUE, DUE.plusDays(daysLate)));
+    }
+
+    @Test
+    void rejectsNullDates() {
+        assertThrows(IllegalArgumentException.class, () -> calculator.lateFee(null, DUE));
+        assertThrows(IllegalArgumentException.class, () -> calculator.lateFee(DUE, null));
+    }
+
+    // Property-based: invariants over generated inputs.
+
+    @Property
+    void feeMatchesRuleForAnyReturnDate(@ForAll @IntRange(min = -2000, max = 2000) int offset) {
+        long daysLate = Math.max(0, offset);
+        BigDecimal expected = BigDecimal.valueOf(daysLate).multiply(new BigDecimal("0.50"))
+                .min(new BigDecimal("20.00"));
+        assertEquals(0, expected.compareTo(calculator.lateFee(DUE, DUE.plusDays(offset))));
+    }
+
+    @Property
+    void feeNeverDecreasesAsLatenessGrows(@ForAll @IntRange(min = 0, max = 1000) int days) {
+        BigDecimal earlier = calculator.lateFee(DUE, DUE.plusDays(days));
+        BigDecimal later = calculator.lateFee(DUE, DUE.plusDays(days + 1));
+        assertTrue(later.compareTo(earlier) >= 0);
+    }
+}
+```
+
+## Commit 1 message
+
+```
+test(late-fee): specify late fee rules for UC-3 take item back
+
+Cover zero fee for on-time and early returns, 0.50 EUR per day late,
+the 20 EUR cap, null rejection, and two properties (fee matches the
+rule for any return date; fee is monotonic in days late).
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Commit 2: implementation (green)
+
+**`src/main/java/library/loans/LateFeeCalculator.java`**
+
+```java
+package library.loans;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * UC-3 "take an item back": computes the late fee for a returned item.
+ * Fee: 0.50 EUR for each day that has begun after the due date, capped at 20 EUR.
+ */
+public final class LateFeeCalculator {
+
+    static final BigDecimal FEE_PER_DAY = new BigDecimal("0.50");
+    static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    public BigDecimal lateFee(LocalDate dueDate, LocalDate returnedOn) {
+        if (dueDate == null || returnedOn == null) {
+            throw new IllegalArgumentException("dates must not be null");
+        }
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return FEE_PER_DAY.multiply(BigDecimal.valueOf(daysLate))
+                .min(MAX_FEE)
+                .setScale(2);
+    }
+}
+```
+
+## Commit 2 message
+
+```
+feat(late-fee): calculate capped late fee on item return
+
+Charge 0.50 EUR per day begun after the due date, capped at 20 EUR.
+Returns on or before the due date cost nothing. Uses BigDecimal to
+avoid floating-point rounding in money.
+
+Closes #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Build dependencies
+
+Add to the build (Gradle shown; Maven equivalent is analogous):
+
+```
+testImplementation "org.junit.jupiter:junit-jupiter:5.10.2"
+testImplementation "net.jqwik:jqwik:1.8.4"
+```
+
+## Pull request
+
+**Title:** `feat(late-fee): calculate capped late fee on item return (#17)`
+
+**Description:**
+
+```
+Implements UC-3 "take an item back" fee calculation (#17).
+
+## Rule
+- 0.50 EUR per day that has begun after the due date
+- Maximum 20 EUR
+- On-time or early return: 0.00 EUR
+
+## Design
+- Pure, stateless `LateFeeCalculator`; no persistence or collaborators, so no mocks are needed (Chicago style).
+- `BigDecimal` for money, result scaled to 2 places.
+- Examples plus jqwik properties (fee matches the rule for any return date; monotonic in lateness).
+
+## Decisions
+- Two-way door: granularity is by calendar date (`LocalDate`). Returning on the due date is free; the next calendar day costs 0.50 EUR. Revisit if the business needs time-of-day cutoffs.
+- Two-way door: the cap is a constant. Making it configurable can happen later without changing behaviour.
+
+## Blast radius
+Low. New class with no callers yet and no changes to existing code. Wiring into the return flow is a separate change.
+
+## Definition of Done
+- [x] Tests written first and seen failing
+- [x] Unit and property tests pass
+- [x] Conventional Commits used
+- [ ] Integrated into the return flow (follow-up issue)
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```

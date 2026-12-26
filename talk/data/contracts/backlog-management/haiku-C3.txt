@@ -1,0 +1,67 @@
+I can't create GitHub issues from this session because I have no tool that runs commands or writes files. Below is the backlog, ready to file. Each item can be created with `gh issue create`.
+
+## EPICs
+
+- **E0 Foundation** (enabler, Must): items, members, loans, e-mail service
+- **E1 Holds** (UC-1, Must)
+- **E2 Checkout** (UC-2, Must)
+- **E3 Return & inspection** (UC-3, Must)
+- **E4 Due-date reminders** (UC-4, Should)
+- **E5 Unlent-items report** (UC-5, Should)
+
+## User stories
+
+Format: ID · MoSCoW · depends on · story · testable acceptance criteria
+
+**E0 Foundation**
+- **US-01** · Must · none · As staff, I record items, members and loans with due dates, so later features have data.
+  - *Accept:* a loan links one item to one member with a due date; past loans remain queryable.
+- **US-02** · Must · none · As the system, I send e-mails through a configured provider, so reminders can be delivered.
+  - *Accept:* a test message is delivered; failed sends are logged and retried.
+
+**E1 Holds**
+- **US-03** · Must · US-01 · As a member, I place a hold on an item, so I am queued for it.
+  - *Accept:* the hold gets a queue position; a second hold by the same member on the same item is rejected.
+- **US-04** · Could · US-03 · As a member, I see and cancel my holds.
+  - *Accept:* cancelling removes the hold and shifts later positions up.
+
+**E2 Checkout**
+- **US-05** · Must · US-01 · As counter staff, I hand an item out and the system sets the due date.
+  - *Accept:* the item shows as on loan; the due date is stored.
+- **US-06** · Must · US-05 · As counter staff, checkout is refused if the member has an overdue item.
+  - *Accept:* a member with an overdue loan is refused and the message names that item; a member without one succeeds.
+
+**E3 Return & inspection**
+- **US-07** · Must · US-05 · As counter staff, I take an item back, which closes the loan.
+  - *Accept:* the return date is recorded; the item moves to "awaiting inspection", not "available".
+- **US-08** · Must · US-07 · As an inspector, I mark a returned item available or unavailable, with a reason if unavailable.
+  - *Accept:* only available items can be lent (checked in US-05); the outcome and reason are stored.
+
+**E4 Due-date reminders**
+- **US-09** · Should · US-05, US-02 · As a member, I get an e-mail two days before my due date.
+  - *Accept:* exactly one e-mail per loan, sent two days before the due date; no e-mail for loans already returned.
+
+**E5 Unlent-items report**
+- **US-10** · Should · US-01 · As the board, I see the items that were never lent in a given year.
+  - *Accept:* the report lists every item with zero loans in the year, and nothing else.
+- **US-11** · Could · US-10, US-02 · As the board, the report is produced and e-mailed once a year automatically.
+  - *Accept:* the scheduled run produces the report on the configured date and sends it to the board's address.
+
+## Dependency summary
+
+- US-01 → US-03, US-05, US-10
+- US-03 → US-04
+- US-05 → US-06, US-07, US-09
+- US-07 → US-08
+- US-02 → US-09, US-11
+- US-10 → US-11
+
+## Won't (this cycle)
+
+Hold expiry, fines, renewals, self-service checkout. None of these are in the specification.
+
+## Open questions (Negotiable)
+
+1. Is there a grace period before a loan counts as overdue (US-06)?
+2. Who holds the inspector role, and is it the same person as counter staff?
+3. Should holds notify the member when the item becomes available? (Not in spec, so not in the backlog.)

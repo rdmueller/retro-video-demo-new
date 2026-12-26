@@ -1,0 +1,82 @@
+```java
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Tool library loan cycle, in the ubiquitous language of the spec:
+ * a member borrows an item, opening a loan and taking a deposit; when the
+ * item comes back the loan closes and the item goes to inspection; the warden
+ * passes or fails it; passed items return to the shelf with the deposit
+ * refunded, failed items go to the workshop.
+ */
+public final class ToolLibrary {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum LoanStatus { OPEN, CLOSED }
+    public enum InspectionResult { PASSED, FAILED }
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+
+    public static final class Item {
+        public final String id;
+        public ItemStatus status = ItemStatus.ON_SHELF;
+        public Item(String id) { this.id = id; }
+    }
+
+    public static final class Deposit {
+        public final BigDecimal amount;
+        public boolean refunded;
+        public Deposit(BigDecimal amount) { this.amount = amount; }
+    }
+
+    public static final class Loan {
+        public final Member member;
+        public final Item item;
+        public final Deposit deposit;
+        public LoanStatus status = LoanStatus.OPEN;
+        public Warden inspectedBy;
+        public InspectionResult inspection;
+        public Loan(Member member, Item item, Deposit deposit) {
+            this.member = member;
+            this.item = item;
+            this.deposit = deposit;
+        }
+    }
+
+    private final List<Loan> loans = new ArrayList<>();
+    private final List<Deposit> refundedDeposits = new ArrayList<>();
+
+    public Loan borrow(Member member, Item item, BigDecimal depositAmount) {
+        if (item.status != ItemStatus.ON_SHELF) throw new IllegalStateException("item is not on the shelf");
+        item.status = ItemStatus.ON_LOAN;
+        Loan loan = new Loan(member, item, new Deposit(depositAmount));
+        loans.add(loan);
+        return loan;
+    }
+
+    public void returnItem(Loan loan) {
+        if (loan.status != LoanStatus.OPEN) throw new IllegalStateException("loan is not open");
+        loan.status = LoanStatus.CLOSED;
+        loan.item.status = ItemStatus.IN_INSPECTION;
+    }
+
+    public void inspect(Warden warden, Loan loan, boolean passed) {
+        if (loan.status != LoanStatus.CLOSED || loan.item.status != ItemStatus.IN_INSPECTION)
+            throw new IllegalStateException("loan is not awaiting inspection");
+        loan.inspectedBy = warden;
+        loan.inspection = passed ? InspectionResult.PASSED : InspectionResult.FAILED;
+        if (passed) {
+            loan.item.status = ItemStatus.ON_SHELF;
+            loan.deposit.refunded = true;
+            refundedDeposits.add(loan.deposit);
+        } else {
+            loan.item.status = ItemStatus.IN_WORKSHOP;
+        }
+    }
+
+    public List<Loan> loans() { return List.copyOf(loans); }
+    public List<Deposit> refundedDeposits() { return List.copyOf(refundedDeposits); }
+}
+```

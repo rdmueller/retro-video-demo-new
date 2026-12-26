@@ -1,0 +1,35 @@
+**Chapter 3: System-Wide Concepts**
+
+**3.1 Context and Scope**
+The tool library manages 900 items for 400 members. The system supports three use cases: **UC-1** reserve an item (member web app), **UC-2** check out (counter tablet), and **UC-3** check in (counter tablet). It runs on a single server backed by one PostgreSQL database; e-mail notifications are sent through an external provider.
+
+**3.2 Architectural Style: Centralized Server with Offline-Resilient Counter**
+The architecture is client-server with a single application server as the authoritative node. Two client types exist: the member web app (browser-based, requires connectivity) and the counter tablet. Because the counter must keep working when the internet is down, the tablet is an **offline-first** client: it records check-in/check-out events in a local store and synchronizes them to the server once connectivity returns.
+
+**3.3 Building Blocks**
+- **Member Web App** – Thin client for UC-1; communicates over HTTPS only.
+- **Counter Tablet App** – Client for UC-2/UC-3 with local persistence (e.g., SQLite) and a durable sync queue.
+- **Application Server** – Single deployment unit hosting the REST API and all business logic.
+- **PostgreSQL** – The sole database; source of truth for members, items, loans, and an append-only audit log.
+- **E-mail Gateway** – Asynchronous integration with the external e-mail provider, implemented via a durable outbox on the server.
+
+**3.4 Domain Model: The Loan Lifecycle**
+All use cases revolve around the `Loan` entity, which transitions through states:
+- `RESERVED` — created by UC-1 (web).
+- `CHECKED_OUT` — set by UC-2 (counter).
+- `RETURNED` — set by UC-3 (counter).
+
+Every transition is written as an immutable event to the audit table. An item’s availability is derived from the latest loan state: it is available when its most recent loan is `RETURNED` or when no loan exists.
+
+**3.5 Consistency Model**
+- **Online operations** (web reservations, synchronized counter operations) use **strong consistency**: PostgreSQL ACID transactions with row-level locking on items prevent double check-outs even if several tablets sync at once.
+- **Offline operations** use **eventual consistency**: the tablet works from a local snapshot and replays queued events in timestamp order when back online. The server applies business rules to reject invalid transitions (e.g., checking out an item that is already checked out).
+
+**3.6 Communication Patterns**
+- **Client ↔ Server** – Synchronous HTTPS REST/JSON for UC-1, UC-2, and UC-3 when online.
+- **Server → E-mail Provider** – Asynchronous. Notifications (reservation confirmations, overdue reminders) are written to an outbox table and dispatched by a background worker with retry/backoff, so e-mail outages never block the core use cases.
+
+**3.7 Cross-Cutting Concepts**
+- **Security** – TLS everywhere. Members authenticate via web sessions; the tablet uses a dedicated service account stored in the device’s secure storage, restricted to UC-2/UC-3 endpoints only.
+- **Offline Queue** – The tablet’s local write-ahead queue is the key mechanism that guarantees UC-2/UC-3 availability during internet outages.
+- **Scale & Deployment** – With 400 members and 900 items, one server and one database node are sufficient; no clustering or sharding is required.

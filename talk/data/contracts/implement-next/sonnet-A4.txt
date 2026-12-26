@@ -1,0 +1,120 @@
+I had no repository access or way to run code here, so **none of this has been compiled or tested**. The package and class names are my own choice.
+
+**`src/main/java/library/returns/LateFee.java`**
+```java
+package library.returns;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** Late fee for UC-3 "take an item back". */
+public final class LateFee {
+
+    private static final long CENTS_PER_DAY = 50;
+    private static final long MAX_CENTS = 2_000;
+
+    private LateFee() {
+    }
+
+    /**
+     * Returns the fee in euro cents. Every calendar day after the due date
+     * counts as soon as it has begun, so the return day is included.
+     *
+     * @param dueDate    last day on which the item can be returned free of charge
+     * @param returnDate day on which the item came back, in the library's time zone
+     */
+    public static long inCents(LocalDate dueDate, LocalDate returnDate) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnDate, "returnDate");
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+
+**`src/test/java/library/returns/LateFeeTest.java`**
+```java
+package library.returns;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+
+    @ParameterizedTest(name = "due {0}, returned {1}: {2} cents")
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0", // early
+        "2026-03-10, 2026-03-10,    0", // on the due date
+        "2026-03-10, 2026-03-11,   50", // first day late
+        "2026-03-10, 2026-03-12,  100",
+        "2026-03-10, 2026-04-18, 1950", // 39 days
+        "2026-03-10, 2026-04-19, 2000", // 40 days, reaches the maximum
+        "2026-03-10, 2026-04-20, 2000", // 41 days, capped
+        "2026-03-10, 2036-03-10, 2000", // very late
+        "2026-12-31, 2027-01-01,   50", // across a year boundary
+        "2028-02-28, 2028-03-01,  100"  // across a leap day
+    })
+    void chargesPerDayUpToTheMaximum(LocalDate due, LocalDate returned, long cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+
+    @Test
+    void rejectsMissingDates() {
+        LocalDate date = LocalDate.of(2026, 3, 10);
+        assertThrows(NullPointerException.class, () -> LateFee.inCents(null, date));
+        assertThrows(NullPointerException.class, () -> LateFee.inCents(date, null));
+    }
+}
+```
+
+**Commit message**
+```
+Add late fee calculation for returned items (UC-3)
+
+Charge 50 cents for each calendar day begun after the due date,
+at most 20 euros. Returns on or before the due date are free.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request**
+
+**Title:** Calculate the late fee for returned items (UC-3)
+
+```
+Adds `LateFee.inCents(dueDate, returnDate)` for issue #17.
+
+Rules
+- 50 cents for every day begun after the due date, at most 20 euros
+  (reached on day 40).
+- Returns on or before the due date cost nothing.
+
+Assumptions to confirm
+- "Day" means calendar day. An item due on 10 March and returned at
+  any time on 11 March costs 50 cents. Opening hours, weekends and
+  holidays are not excluded.
+- The caller supplies the return date in the library's time zone.
+
+Not included
+- Calling the calculation from the UC-3 return flow, and storing or
+  showing the fee. The issue therefore stays open (Refs #17).
+
+Testing
+- JUnit 5 tests cover early, on-time and late returns, the maximum,
+  year and leap-day boundaries, and missing dates.
+- The code and tests have not been compiled or run.
+- The tests need `junit-jupiter-params`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```

@@ -1,0 +1,72 @@
+# Tool Library Hold Queue Specification
+
+## 1. Purpose
+Allow members to place a hold on an item that is currently lent out. When the item is returned, it is set aside for the first member in the queue for **3 days**; if not collected, the reservation automatically passes to the next member in the queue.
+
+## 2. Definitions
+- **Hold**: A member’s reservation request for a specific item.
+- **Hold Queue**: A per-item FIFO list of active holds ordered by creation time.
+- **Set-aside**: A state in which a returned item is reserved exclusively for one member with a 3-day collection deadline (`expiresAt`).
+
+## 3. Business Rules
+1. A member may have at most **one** active hold per item.
+2. Holds may only be placed on items with status `lent`. Holding an `available` item is rejected (direct the member to checkout instead).
+3. **On return** (`POST /items/{id}/return`):
+   - If the queue is empty → item becomes `available`.
+   - If the queue is non-empty → item enters `set-aside` for the queue head; `expiresAt = returnTime + 3 days`.
+4. **Expiry**: If the set-aside is not collected within 3 days, the head hold is marked `expired` and the item moves to `set-aside` for the next member (fresh 3-day window). This repeats until the queue is empty, at which point the item becomes `available`.
+5. **Collection**: If the member collects the item during set-aside, the hold becomes `fulfilled`, the item is checked out to that member (`lent`), and the queue advances.
+6. Members may cancel a hold **only** while its status is `queued`. Once `set-aside` begins, cancellation is forbidden (HTTP 409).
+
+## 4. REST API
+Base path: `/api/v1`
+
+### 4.1 Place Hold
+`POST /items/{itemId}/holds`
+- **Request**: `{ "memberId": "uuid" }`
+- **201 Created**: `{ "holdId": "uuid", "position": 3, "status": "queued", "createdAt": "ISO8601" }`
+- **Errors**: `400` item is not lent; `404` item not found; `409` member already holds this item or is currently borrowing it.
+
+### 4.2 Cancel Hold
+`DELETE /holds/{holdId}`
+- **204 No Content** on success (status must be `queued`).
+- **409 Conflict** if status is `set-aside`.
+- **404** if hold not found.
+
+### 4.3 View Queue for an Item
+`GET /items/{itemId}/holds`
+- **200 OK**:
+```json
+[
+  { "position": 1, "memberId": "uuid", "status": "set-aside", "expiresAt": "2024-01-10T12:00:00Z" },
+  { "position": 2, "memberId": "uuid", "status": "queued" }
+]
+```
+
+### 4.4 List Member’s Holds
+`GET /members/{memberId}/holds`
+- **200 OK**: Array of hold objects including nested item details and current status.
+
+### 4.5 Record Return (Librarian/System)
+`POST /items/{itemId}/return`
+- **Request**: `{ "librarianId": "uuid" }`
+- **200 OK**: `{ "itemStatus": "set-aside"|"available", "reservedFor": "uuid"|null, "expiresAt": "ISO8601"|null }`
+
+## 5. State Machine
+- **Item**: `available` → `lent` → (return) → `set-aside` → `lent` (if collected) or `available` (if queue empties)
+- **Hold**: `queued` → `set-aside` → `fulfilled` | `expired`; or `queued` → `cancelled`
+
+## 6. Data Model
+- **Item**: `id`, `status` (enum), `currentBorrowerId`, `setAsideForMemberId`, `setAsideExpiresAt`
+- **Hold**: `id`, `itemId`, `memberId`, `createdAt`, `status` (`queued|set-aside|fulfilled|expired|cancelled`), `position`, `expiresAt`
+
+## 7. Notifications & Web Integration
+- When set-aside begins, notify the member (email + in-app badge): *“Your item is ready; collect within 3 days.”*
+- When set-aside expires and transfers, notify the next member in the queue.
+- The member web page polls `GET /members/{memberId}/holds` every 30 seconds (or on focus) to refresh queue positions and countdown timers.
+
+## 8. Constraints & Edge Cases
+- The set-aside window is exactly **259,200 seconds** (3 days).
+- Queue ordering is strictly by `createdAt`; ties are broken by `holdId` to guarantee determinism.
+- Concurrent `POST /holds` calls are serialized atomically to prevent race conditions on queue positions.
+- If an item is returned damaged, it skips set-aside and moves to `maintenance`; the hold queue is preserved and resumes when the item is repaired.

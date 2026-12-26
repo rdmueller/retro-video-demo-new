@@ -1,0 +1,126 @@
+# Spec: Item Hold Queue
+
+**Assumptions** (Brief = task statement)
+- A1 Pickup window is 72 hours from set-aside time, in UTC.
+- A2 A member holds an item at most once (one active hold).
+- A3 Members may cancel their own hold.
+- A4 Holds are accepted for ON_LOAN or SET_ASIDE items; AVAILABLE items are refused.
+- A5 Every endpoint requires a signed-in member session.
+- Open: per-member hold limit (none assumed).
+
+## 1. Persona Use Cases
+
+**UC-1 Place a hold on a lent item** (user goal). Primary actor: Member. Preconditions: signed in.
+- Trigger: "Hold" pressed on an item page.
+- Main success scenario: (1) System shows item, due date, queue length. (2) Member presses Hold. (3) System appends member to queue (BR-02). (4) System shows queue position.
+- Extensions: 1a not signed in: sign-in prompt (BR-09). 3a item AVAILABLE: refuse, offer Borrow (BR-04). 3b already has active hold: show existing position (BR-03).
+- Postconditions: hold is QUEUED.
+
+**UC-2 Collect a set-aside item** (user goal). Primary actor: Member. Preconditions: hold is SET_ASIDE, deadline not passed.
+- Main success scenario: (1) Member checks out item. (2) System lends it, marks hold FULFILLED, removes member from queue (BR-08).
+- Extensions: 1a deadline passed: checkout refused, item moves on (BR-07). 1b item set aside for another member: refused (BR-06).
+- Postconditions: item is on loan to member.
+
+## 2. Rules (EARS)
+
+- BR-01 The system shall keep one first-in-first-out queue of active holds per item, with any SET_ASIDE hold at its head. [Brief]
+- BR-02 When a member places a hold on an ON_LOAN or SET_ASIDE item, the system shall append the member to its queue. [Brief, A4]
+- BR-03 If the member already has an active hold on the item, then the system shall reject the request with ALREADY_HELD and the existing position. [A2]
+- BR-04 If the item is AVAILABLE, then the system shall reject the hold request with ITEM_AVAILABLE. [A4]
+- BR-05 When an ON_LOAN item is returned and its queue is not empty, the system shall set the item aside for the head member and start a 72-hour pickup window. [Brief]
+- BR-06 While an item is SET_ASIDE, the system shall refuse checkout to anyone but its set-aside member. [Brief, derived]
+- BR-07 When a pickup window elapses without checkout, the system shall expire that hold, then set the item aside for the next queued member with a new window, or mark it AVAILABLE if none is queued. [Brief, A1]
+- BR-08 When the set-aside member checks out before the deadline, the system shall lend the item, mark the hold FULFILLED and remove the member from the queue. [Brief, derived]
+- BR-09 If the request has no valid session, then the system shall reject it with UNAUTHENTICATED. [A5]
+- BR-10 When a member cancels a hold, the system shall remove it from the queue; if it was SET_ASIDE, the system shall pass the item on as in BR-07. [A3]
+
+## 3. System Use Cases (REST, JSON, session auth)
+
+Checkout uses the existing lending interface; this spec adds only the BR-06 and BR-08 checks.
+
+**SUC-1 `POST /v1/items/{itemId}/holds`** (BR-02, BR-03, BR-04, BR-09)
+- In: path `itemId`, no body. Validate session and item; apply BR-03 and BR-04, then BR-02.
+- Out: `201 {holdId, status:"QUEUED", position}`
+- Errors: `401 UNAUTHENTICATED`; `404 ITEM_NOT_FOUND`; `409 ALREADY_HELD {position}`; `422 ITEM_AVAILABLE`
+
+**SUC-2 `GET /v1/items/{itemId}/holds/me`**
+- In: path `itemId`. Out: `200 {holdId, status: QUEUED|SET_ASIDE, position, pickupDeadline}` (UTC ISO 8601; SET_ASIDE only).
+- Errors: `401 UNAUTHENTICATED`; `404 NO_HOLD`
+
+**SUC-3 `DELETE /v1/items/{itemId}/holds/me`** (BR-10)
+- Out: `204`. Errors: `401 UNAUTHENTICATED`; `404 NO_HOLD`
+
+Error body for all: `{"error":{"code","message"}}`.
+
+## 4. Activity Diagrams
+
+```mermaid
+flowchart TD
+  A([Hold pressed]) --> B{Signed in?}
+  B -- no --> E1([401])
+  B -- yes --> C{Item exists?}
+  C -- no --> E2([404])
+  C -- yes --> D{AVAILABLE?}
+  D -- yes --> E3([422])
+  D -- no --> F{Active hold?}
+  F -- yes --> E4([409])
+  F -- no --> G([201 appended])
+```
+
+```mermaid
+flowchart LR
+  R([Item returned]) --> Q{Queue empty?}
+  Q -- yes --> AV([AVAILABLE])
+  Q -- no --> SA[SET_ASIDE for head, 72 h]
+  SA -- checkout in time --> FU([FULFILLED, lent])
+  SA -- window lapses or head cancels --> Q
+```
+Non-head cancellation only removes the entry; item state is unchanged (BR-10).
+
+## 5. Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: Item hold queue
+  Scenario: Member joins queue of a lent item  # BR-02
+    Given "B-101" is ON_LOAN with queue ["ana"]
+    When "bo" places a hold on "B-101"
+    Then the response is 201 with position 2
+  Scenario: Hold on an available item is refused  # BR-04; UC-1 3a
+    Given "B-101" is AVAILABLE
+    When "bo" places a hold on "B-101"
+    Then the response is 422 ITEM_AVAILABLE
+  Scenario: Duplicate hold shows existing position  # BR-03; UC-1 3b
+    Given "bo" is at position 2 for "B-101"
+    When "bo" places a hold on "B-101"
+    Then the response is 409 ALREADY_HELD with position 2
+  Scenario: Anonymous hold is refused  # BR-09; UC-1 1a
+    Given no session is present
+    When a hold is placed on "B-101"
+    Then the response is 401 UNAUTHENTICATED
+  Scenario: Returned item is set aside for queue head  # BR-05, BR-06; UC-2 1b
+    Given "B-101" is ON_LOAN with queue ["ana", "bo"]
+    When "B-101" is returned at 2026-12-26T09:00Z
+    Then "B-101" is SET_ASIDE for "ana" until 2026-12-29T09:00Z
+    And a checkout of "B-101" by "bo" is refused
+  Scenario: Head collects before deadline  # BR-08; UC-2 main
+    Given "B-101" is SET_ASIDE for "ana" with queue ["ana"], deadline 2026-12-29T09:00Z
+    When "ana" checks out "B-101" at 2026-12-28T10:00Z
+    Then "ana" holds "B-101" and the queue is empty
+  Scenario: Lapsed window passes item to next member  # BR-07; UC-2 1a
+    Given "B-101" is SET_ASIDE for "ana" with queue ["ana", "bo"], deadline 2026-12-29T09:00Z
+    When the clock reaches 2026-12-29T09:00Z without checkout
+    Then "ana" is EXPIRED and "B-101" is SET_ASIDE for "bo" until 2027-01-01T09:00Z
+  Scenario: Lapsed window with empty queue frees item  # BR-07
+    Given "B-101" is SET_ASIDE for "ana" with queue ["ana"], deadline 2026-12-29T09:00Z
+    When the clock reaches 2026-12-29T09:00Z without checkout
+    Then "B-101" is AVAILABLE
+  Scenario: Set-aside member cancels  # BR-10
+    Given "B-101" is SET_ASIDE for "ana" with queue ["ana", "bo"]
+    When "ana" cancels at 2026-12-27T12:00Z
+    Then "B-101" is SET_ASIDE for "bo" until 2026-12-30T12:00Z
+```
+
+## 6. Supplementary Specifications
+
+- **Entity Hold:** holdId, itemId, memberId, status {QUEUED, SET_ASIDE, FULFILLED, EXPIRED, CANCELLED}, enqueuedAt, setAsideAt, pickupDeadline = setAsideAt + 72 h (UTC). Checkout is allowed only while now < pickupDeadline.
+- **State machine:** QUEUED → SET_ASIDE (on return, when head) → FULFILLED (checkout) | EXPIRED (deadline) | CANCELLED (member cancels). QUEUED → CANCELLED.

@@ -1,0 +1,22 @@
+**Store the photos on the file system and keep the metadata in PostgreSQL.** For 900 tools and a single server, this is the simpler and more practical choice.
+
+**Why the file system:**
+- **Database size and performance.** Image blobs make `pg_dump` files, backups, and restores larger and slower. Images in `bytea` columns also get loaded into memory with ordinary queries unless you're careful.
+- **Serving.** A web server or CDN can serve files directly with caching headers. Serving from the database means your app has to proxy every image.
+- **Tooling.** You can view, replace, or batch-process files with normal tools.
+
+**Why not `bytea`:** Its main advantage is that the image and its row change atomically. That matters with many writers or strict consistency needs. It's unlikely to matter for 900 tools on one server.
+
+**How to set it up:**
+- Store files under a structured path, e.g. `/var/lib/yourapp/photos/<tool_id>/<uuid>.jpg`. Use generated names, not user-supplied filenames.
+- In PostgreSQL, store the relative path, MIME type, size, dimensions, a checksum (e.g. SHA-256), and timestamps. Add a foreign key to the tool.
+- Write the file first, then insert the row in a transaction. If the insert fails, delete the file. This avoids dangling rows.
+- Optionally keep an original and a resized thumbnail.
+
+**Backup considerations (the part that needs the most care):**
+- **Back up both the database and the photo directory** in the nightly job. A database dump without the files, or vice versa, leaves you with broken references.
+- **Consistency gap:** if photos are uploaded during the backup run, the dump and the file copy can disagree slightly. Dumping the database first and then copying the files means the worst case is an orphaned file, which is harmless. A missing file for a row that exists is the more serious problem, so that ordering is safer. Running the backup during a quiet period also helps.
+- **Nightly backups on one server are a single point of failure.** A disk failure can lose up to a day of data. Copy backups off the machine (another server, object storage, or a backup service), and ideally keep a few days of history.
+- **Test restores** occasionally. Restore the database and photo directory to a separate location and check that the photos display.
+
+With 900 tools, the total photo volume is probably a few hundred MB to a few GB, so storage isn't a concern either way. The main decision factors are backup reliability and easy serving, and both favor files on disk.

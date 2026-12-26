@@ -1,0 +1,40 @@
+# Plan: first five increments
+
+**Increment 1: Walking skeleton (deployable, does almost nothing)**
+- Deploy one server with one PostgreSQL database through an automated pipeline, with a health check.
+- Wire every layer end to end: the member web page and the counter tablet page each call one API endpoint that reads one item row from PostgreSQL.
+- Send one test e-mail through the provider's adapter, behind a switch that logs instead of sending when disabled.
+- Done when: both pages load from the deployed environment and the test e-mail arrives.
+
+**Increment 2: Member reserves an item online**
+- Import the 400 members and 900 items.
+- Members see available items and reserve one. The database enforces that an item has at most one active reservation.
+- Send a reservation confirmation e-mail.
+- Decide how members identify themselves (e.g., member number plus a simple login). Keep this minimal.
+
+**Spike S1: Offline tablet (timeboxed, runs alongside Increment 2)**
+- Timebox: 2–3 days. Throwaway code.
+- Question: can the tablet record a checkout while offline, keep it across page reloads, and replay it to the server later without duplicates?
+- Test: a browser app with local storage and a service worker, versus a native app with a local database. Use a retry queue with client-generated operation IDs. Simulate a reservation that changed while the tablet was offline.
+- Output: a go/no-go decision and the chosen approach. Only the lesson carries forward.
+
+**Increment 3: Counter checks out a reserved item (online only)**
+- The volunteer finds a member, sees their reservation, and checks out the item on the tablet. The item moves to "on loan" with a due date.
+- Each checkout carries a client-generated operation ID from the start, so it can later be made idempotent for offline replay.
+- Send a loan confirmation e-mail.
+- Done when: a reserved item can be handed over at the counter and the database reflects it.
+
+**Increment 4: Counter checks in returns and sends reminders**
+- Volunteers check returned items back in, which sets the item to "available" and closes the loan.
+- A daily job lists overdue loans and sends a reminder e-mail through the provider.
+- Done when: a full loan cycle works online, from reservation through return.
+
+**Increment 5: Counter keeps working without internet**
+- Build on S1's outcome. Checkout and check-in are recorded locally when the connection drops and synced when it returns.
+- Show the volunteer a clear sync status and surface conflicts, such as an item already checked out elsewhere, for manual resolution.
+- Verify the server applies each queued operation exactly once.
+- Done when: a checkout and a return both succeed with the network disabled, and both appear on the server after reconnecting.
+
+**Notes**
+- If S1 says offline is infeasible on the tablet, change the approach before Increment 5 and revisit Increment 3's operation design.
+- Only Spike S1 produces throwaway code. Every increment is a tracer bullet that is kept and refined.

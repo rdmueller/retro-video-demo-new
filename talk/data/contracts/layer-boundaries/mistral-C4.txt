@@ -1,0 +1,119 @@
+```java
+// ---------- domain (innermost; defines ports, exposes only DTO records outward) ----------
+package library.domain;
+
+public record Member(String id) {}
+
+public final class Item {
+    private final String id;
+    private boolean available = true;
+    public Item(String id) { this.id = id; }
+    public String id() { return id; }
+    public boolean isAvailable() { return available; }
+    public void markUnavailable() { available = false; }
+}
+
+public record Loan(String id, String memberId, String itemId) {}
+
+public interface MemberRepository { Member findById(String id); }
+public interface ItemRepository   { Item findById(String id); }
+public interface LoanRepository   { Loan save(Loan loan); }
+
+public record DepositRequest(String memberId, long amountCents, String currency) {}
+public record DepositReceipt(String authorizationCode) {}
+
+public interface DepositGateway {           // outbound port (DIP): domain owns the contract
+    DepositReceipt reserve(DepositRequest request);
+}
+
+// ---------- application (use case; exchanges DTOs only, never entities) ----------
+package library.application;
+
+import java.util.UUID;
+import library.domain.*;
+
+public record LendItemCommand(String memberId, String itemId, long depositCents, String currency) {}
+public record LendItemResult(String loanId, String authorizationCode) {}
+
+public final class LendItemService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    public LendItemService(MemberRepository m, ItemRepository i, LoanRepository l, DepositGateway d) {
+        members = m; items = i; loans = l; deposits = d;
+    }
+
+    public LendItemResult lend(LendItemCommand cmd) {
+        Member member = members.findById(cmd.memberId());
+        Item item = items.findById(cmd.itemId());
+        if (!item.isAvailable()) throw new IllegalStateException("item unavailable");
+        item.markUnavailable();
+        Loan loan = loans.save(new Loan("loan-" + UUID.randomUUID(), member.id(), item.id()));
+        DepositReceipt receipt = deposits.reserve(
+                new DepositRequest(member.id(), cmd.depositCents(), cmd.currency()));
+        return new LendItemResult(loan.id(), receipt.authorizationCode());
+    }
+}
+
+// ---------- web (explicit mapping at the seam; request/response DTOs only) ----------
+package library.web;
+
+import library.application.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LendItemService service;
+    public LoanController(LendItemService service) { this.service = service; }
+
+    @PostMapping
+    public ResponseEntity<LendItemResponse> lend(@RequestBody LendItemRequest req) {
+        LendItemCommand cmd = new LendItemCommand(req.memberId(), req.itemId(), req.depositCents(), req.currency());
+        LendItemResult result = service.lend(cmd);
+        return ResponseEntity.ok(new LendItemResponse(result.loanId(), result.authorizationCode()));
+    }
+}
+
+public record LendItemRequest(String memberId, String itemId, long depositCents, String currency) {}
+public record LendItemResponse(String loanId, String authorizationCode) {}
+
+// ---------- infrastructure: Anti-Corruption Layer for the payment provider ----------
+package library.infrastructure.payment;
+
+import library.domain.*;
+
+interface PaymentProviderClient {                       // raw transport client, ACL-internal
+    ProviderReserveResponse reserve(ProviderReserveRequest request);
+}
+
+record ProviderReserveRequest(long amt, String cur, String cust_ref) {}   // wire format: {"amt":2500,"cur":"EUR","cust_ref":"m-17"}
+record ProviderReserveResponse(String st, String auth_cd) {}              // wire reply: {"st":"OK","auth_cd":"A81"}
+
+public final class DepositGatewayAdapter implements DepositGateway {
+    private final PaymentProviderClient client;
+    public DepositGatewayAdapter(PaymentProviderClient client) { this.client = client; }
+
+    @Override
+    public DepositReceipt reserve(DepositRequest req) {
+        ProviderReserveRequest wire = new ProviderReserveRequest(            // domain -> external
+                req.amountCents(), req.currency(), "m-" + req.memberId());
+        ProviderReserveResponse res = client.reserve(wire);
+        if (!"OK".equals(res.st())) throw new DepositDeclinedException(res.st());
+        return new DepositReceipt(res.auth_cd());                            // external -> domain
+    }
+}
+
+public final class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException(String status) { super("deposit declined: " + status); }
+}
+```
+
+How this follows AGENTS.md:
+- **DTOs only at seams:** web ↔ application ↔ domain crossings use `record`s (`LendItemRequest/Response`, `LendItemCommand/Result`, `DepositRequest/Receipt`); entities (`Member`, `Item`, `Loan`) never leave the domain/application core.
+- **Explicit mapping at every seam:** controller maps request → command → result → response; the ACL maps domain `DepositRequest` ↔ provider wire records.
+- **ACL:** `DepositGatewayAdapter` + `PaymentProviderClient` isolate the provider’s `amt/cur/cust_ref` and `st/auth_cd` format; nothing external leaks inward.
+- **DIP / inward dependencies:** domain owns `DepositGateway` and repository ports; application depends on those abstractions; infrastructure implements them.

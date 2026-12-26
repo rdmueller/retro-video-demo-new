@@ -1,0 +1,90 @@
+For **900 tools on a single server with one nightly backup**, the best choice depends mostly on the **total size** of the photos, but **PostgreSQL is usually the simpler, safer choice** unless the photos are very large.
+
+Here is a practical decision guide:
+
+### Quick Decision
+Calculate your total storage:
+`900 tools × (photos per tool) × (average photo size)`
+
+| Total Size | Recommendation | Why |
+|------------|----------------|-----|
+| **< 5–10 GB** | **Store in PostgreSQL (`bytea`)** | One backup covers everything; transactional consistency; no orphaned files. |
+| **> 20–50 GB** | **Store on the filesystem** (path in DB) | Keeps DB backups fast; avoids TOAST bloat; easier to serve large files. |
+
+At 900 tools, unless you are storing raw camera files (20MB+ each), you are likely in the first category.
+
+---
+
+### Option 1: PostgreSQL (`bytea`) — Recommended for your setup
+Store the image directly in a `bytea` column. PostgreSQL's TOAST mechanism automatically compresses and moves large values out of the main table, so you don’t need to manage `pg_largeobject` manually.
+
+**Pros for your situation:**
+*   **One backup.** Your existing nightly `pg_dump` (or `pg_basebackup`) automatically includes the photos. No need to coordinate a second backup job or worry about a file existing without its database record (or vice versa).
+*   **ACID consistency.** If you insert a tool and its photo in one transaction, you can never have a tool without a photo or a dangling file. Deleting a tool automatically deletes its photo (via `ON DELETE CASCADE` on the foreign key if you use a separate table, or just by deleting the row).
+*   **Simple permissions.** Access control stays inside SQL/Application logic; you don’t have to worry about filesystem permissions or the web server accidentally exposing the photo directory.
+
+**Cons:**
+*   Backups become larger and slower as photos grow.
+*   Serving images requires streaming through your application (slightly more CPU than `sendfile` from the filesystem), but for 900 tools this is negligible.
+
+**Example schema:**
+```sql
+CREATE TABLE tools (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    photo BYTEA  -- or use a separate tool_photos table if multiple per tool
+);
+
+-- If multiple photos per tool:
+CREATE TABLE tool_photos (
+    id SERIAL PRIMARY KEY,
+    tool_id INTEGER REFERENCES tools(id) ON DELETE CASCADE,
+    filename TEXT,
+    data BYTEA NOT NULL,
+    uploaded_at TIMESTAMP DEFAULT NOW()
+);
+```
+
+---
+
+### Option 2: Filesystem — Use if photos are large or numerous
+Store only the **path** (e.g., `/var/lib/tool-photos/uuid.jpg`) in PostgreSQL, and the actual file on disk.
+
+**Pros:**
+*   Database stays small → backups are fast, `VACUUM` is faster, queries on the tools table are snappier.
+*   Web servers (nginx/Apache) can serve the files directly using `sendfile`, which is very efficient.
+*   Easier to add storage later if you run out of disk.
+
+**Cons for your specific constraints:**
+*   **Backup coordination.** You now have *two* things to back up: the database and the photo directory. If the nightly backup runs while the app is active, you risk inconsistency (a new photo saved to disk but not yet committed to the DB, or vice versa).
+    *   *Fix:* Use a filesystem snapshot (LVM/ZFS) taken at the same moment as the DB backup, or briefly stop the app during the backup window.
+*   **Orphaned files.** If a tool is deleted, you must ensure the file is also deleted; otherwise you accumulate junk on disk.
+
+**If you choose this:**
+```sql
+CREATE TABLE tool_photos (
+    id SERIAL PRIMARY KEY,
+    tool_id INTEGER REFERENCES tools(id) ON DELETE CASCADE,
+    file_path TEXT NOT NULL,  -- e.g., '/var/lib/tool-photos/550e8400-e29b-41d4-a716-446655440000.jpg'
+    mime_type TEXT,
+    size_bytes INTEGER,
+    uploaded_at TIMESTAMP DEFAULT NOW()
+);
+```
+Store files **outside the web root** (or use `X-Accel-Redirect` in nginx) so they are not directly downloadable without going through your application’s auth checks.
+
+---
+
+### Recommendation for your case
+**Go with PostgreSQL (`bytea`) if the total photo storage is under ~10 GB.** With one server and a single nightly backup, the operational simplicity and data consistency of keeping everything in one place outweighs the minor performance overhead. 900 tools is a small dataset; don’t over-engineer.
+
+**Switch to the filesystem if:**
+*   You expect the photos to grow beyond 50–100 GB (backups become painful), **or**
+*   You plan to move to multiple application servers soon (shared filesystem or object storage like MinIO/S3 becomes necessary), **or**
+*   You are storing very high-resolution images (e.g., 10–20 MB each) where streaming from the DB is noticeably slower.
+
+### Backup strategy notes
+*   **If in PostgreSQL:** Just ensure your nightly backup is a physical backup (`pg_basebackup`) or a custom-format dump (`pg_dump -Fc`). Standard `pg_dump` in plain SQL also works but is slower for large `bytea` data.
+*   **If on filesystem:** Use a ZFS/LVM snapshot to guarantee the DB and files are consistent at the same point in time, then back up from that snapshot. Alternatively, use `rsync` for the photos and `pg_dump` for the DB, but accept that a file created during the backup window might be missing from the backup.
+
+**Bottom line:** For 900 tools on one server, put the photos in PostgreSQL. It keeps your nightly backup simple and your data consistent. Only move them to the filesystem if the total size becomes a problem.

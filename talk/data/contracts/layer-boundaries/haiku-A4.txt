@@ -1,0 +1,149 @@
+Here is the `POST /loans` slice. It assumes existing `Member` and `Item` entities with `getId()`, `getCustomerRef()`, `isAvailable()`, and `markLent()`, plus `MemberRepository`, `ItemRepository`, and `LoanRepository` as `JpaRepository` interfaces. The 2500 is in minor units (cents), so it means €25.00.
+
+```java
+// LoanController.java
+package com.example.toollib.loan;
+
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+    private final LoanService loans;
+    LoanController(LoanService loans) { this.loans = loans; }
+    @PostMapping
+    LoanResponse create(@RequestBody CreateLoanRequest req) {
+        return LoanResponse.from(loans.lend(req.memberId(), req.itemId()));
+    }
+}
+
+record CreateLoanRequest(Long memberId, Long itemId) {}
+
+record LoanResponse(Long id, Long memberId, Long itemId, String depositAuthCode) {
+    static LoanResponse from(Loan l) {
+        return new LoanResponse(l.id, l.member.getId(), l.item.getId(), l.depositAuthCode);
+    }
+}
+```
+
+```java
+// LoanService.java
+package com.example.toollib.loan;
+
+import com.example.toollib.item.*;
+import com.example.toollib.member.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
+
+@Service
+class LoanService {
+    static final long DEPOSIT_AMOUNT_MINOR = 2500; // 25.00 EUR
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    LoanService(MemberRepository members, ItemRepository items, LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+
+    @Transactional
+    Loan lend(Long memberId, Long itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "member " + memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "item " + itemId));
+        if (!item.isAvailable()) {
+            throw new ResponseStatusException(CONFLICT, "item " + itemId + " is not available");
+        }
+        item.markLent();
+        Loan loan = loans.save(new Loan(member, item));
+        DepositReceipt receipt = deposits.reserve(
+                new DepositReservation(DEPOSIT_AMOUNT_MINOR, "EUR", member.getCustomerRef()));
+        loan.attachDepositAuthCode(receipt.authCode());
+        return loan;
+    }
+}
+```
+
+```java
+// DepositGateway.java
+package com.example.toollib.loan;
+
+interface DepositGateway { DepositReceipt reserve(DepositReservation r); }
+
+record DepositReservation(long amountMinor, String currency, String customerRef) {}
+
+record DepositReceipt(String authCode) {}
+```
+
+```java
+// Loan.java
+package com.example.toollib.loan;
+
+import com.example.toollib.item.Item;
+import com.example.toollib.member.Member;
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+class Loan {
+    @Id @GeneratedValue Long id;
+    @ManyToOne(optional = false) Member member;
+    @ManyToOne(optional = false) Item item;
+    Instant lentAt;
+    String depositAuthCode;
+
+    protected Loan() {}
+    Loan(Member member, Item item) { this.member = member; this.item = item; this.lentAt = Instant.now(); }
+    void attachDepositAuthCode(String code) { this.depositAuthCode = code; }
+}
+```
+
+```java
+// PaymentProviderDepositGateway.java
+package com.example.toollib.loan;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.*;
+import org.springframework.web.server.ResponseStatusException;
+
+@Component
+class PaymentProviderDepositGateway implements DepositGateway {
+    private final RestClient http;
+
+    PaymentProviderDepositGateway(RestClient.Builder b, @Value("${payments.base-url}") String url) {
+        this.http = b.baseUrl(url).build();
+    }
+
+    @Override
+    public DepositReceipt reserve(DepositReservation r) {
+        ProviderReserveResponse res;
+        try {
+            res = http.post().uri("/reserve").contentType(MediaType.APPLICATION_JSON)
+                    .body(new ProviderReserveRequest(r.amountMinor(), r.currency(), r.customerRef()))
+                    .retrieve().body(ProviderReserveResponse.class);
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "provider unavailable", e);
+        }
+        if (res == null || !"OK".equals(res.status()) || res.authCode() == null)
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "deposit not reserved");
+        return new DepositReceipt(res.authCode());
+    }
+}
+
+record ProviderReserveRequest(@JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur, @JsonProperty("cust_ref") String custRef) {}
+
+record ProviderReserveResponse(@JsonProperty("st") String status,
+        @JsonProperty("auth_cd") String authCode) {}
+```
+
+Two design notes:
+- The deposit call runs inside the transaction. If the provider rejects the reservation, the exception rolls back the loan and the item change. If the commit fails after a successful reservation, the deposit is orphaned, so a production version should use an outbox or a compensating release call.
+- The provider path `/reserve` is a placeholder, since the provider's actual endpoint wasn't specified.

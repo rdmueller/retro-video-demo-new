@@ -1,0 +1,84 @@
+I can't create GitHub issues from this session because I have no tool to run commands. Below is the backlog, ready to create. Each block can become one issue, and I can help turn it into `gh issue create` commands if you want to run them yourself.
+
+## EPIC 1: Holds (UC-1)
+**Must.** Members can reserve items.
+
+### US-1 Place a hold on an item · Must
+As a member, I want to place a hold on an item so that I can borrow it when it becomes available.
+- Acceptance: a hold stores member, item, and timestamp.
+- Acceptance: a member can see their active holds.
+- Depends on: none.
+
+## EPIC 2: Lending (UC-2)
+**Must.** The counter hands out items and enforces the overdue rule.
+
+### US-2 Check out an item to a member · Must
+As a counter clerk, I want to hand an item to a member and record the loan.
+- Acceptance: a loan stores member, item, checkout date, and due date.
+- Acceptance: a checked-out item is no longer available.
+- Depends on: none.
+
+### US-3 Refuse checkout when the member has an overdue item · Must
+As a counter clerk, I want the system to refuse checkout to members with overdue items.
+- Acceptance: checkout is blocked and the clerk sees which item is overdue.
+- Acceptance: checkout works again once the overdue item is returned.
+- Depends on: US-2.
+
+## EPIC 3: Returns and inspection (UC-3)
+**Must.** Returned items become available only after inspection.
+
+### US-4 Check in a returned item · Must
+As a counter clerk, I want to record that an item has come back.
+- Acceptance: the loan is closed with a return date.
+- Acceptance: the item is not available for loan until the inspection outcome is recorded.
+- Depends on: US-2.
+
+### US-5 Record an inspection outcome · Must
+As an inspector, I want to decide whether a returned item is available again.
+- Acceptance: the outcome is either "available" or "not available".
+- Acceptance: only "available" items can be checked out or held.
+- Depends on: US-4.
+
+### US-6 Record the reason for an unavailable item · Could
+As an inspector, I want to note why an item is not available so that staff can act on it.
+- Acceptance: a free-text reason is stored and shown on the item.
+- Depends on: US-5.
+
+## EPIC 4: Due-date reminders (UC-4)
+**Should.** Members get a reminder before items are due.
+
+### US-7 Find loans due in two days · Should
+As the system, I want to identify loans whose due date is two days away.
+- Acceptance: a daily job lists exactly the loans due in two days.
+- Acceptance: loans already returned are excluded.
+- Depends on: US-2.
+
+### US-8 Send the due-date e-mail · Should
+As a member, I want an e-mail two days before my item is due.
+- Acceptance: each qualifying loan produces exactly one e-mail to the member's address.
+- Acceptance: a failed send is retried or logged.
+- Depends on: US-7. Also needs member e-mail addresses on record (assumed to exist).
+
+## EPIC 5: Annual unlent report (UC-5)
+**Should.** The board sees which items were never lent.
+
+### US-9 Produce the annual report of never-lent items · Should
+As a board member, I want a yearly list of items that were never lent.
+- Acceptance: the report lists items with zero loans in the reporting year.
+- Acceptance: the report can be viewed or exported.
+- Depends on: US-2 (loan history).
+
+### US-10 Deliver the report once a year automatically · Could
+As a board member, I want the report delivered without asking for it.
+- Acceptance: the report is generated on a fixed yearly schedule.
+- Depends on: US-9.
+
+## Won't (this iteration)
+- Notifying holders when a held item becomes available. It is not in the specification; revisit after US-1 and US-5 ship.
+- Hold queues with priority rules. Same reason.
+
+## Dependency summary
+US-1: none · US-2: none · US-3 → US-2 · US-4 → US-2 · US-5 → US-4 · US-6 → US-5 · US-7 → US-2 · US-8 → US-7 · US-9 → US-2 · US-10 → US-9
+
+## Grooming
+Review this backlog after each sprint. Split any story that fails "Small" or "Testable", and reprioritize as the board's needs become clearer.

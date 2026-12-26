@@ -1,0 +1,101 @@
+```java
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.HashMap;
+import java.util.Map;
+
+/** Tool lending: borrow opens a loan + takes a deposit; return closes loan -> inspection;
+ *  warden passes (shelf + refund) or fails (workshop). */
+public class ToolLibrary {
+
+    public enum ItemState { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum LoanStatus { OPEN, CLOSED }
+
+    public record Member(String id, String name, BigDecimal balance) {
+        Member debit(BigDecimal amount) {
+            if (balance.compareTo(amount) < 0) throw new IllegalStateException("insufficient balance");
+            return new Member(id, name, balance.subtract(amount));
+        }
+        Member credit(BigDecimal amount) { return new Member(id, name, balance.add(amount)); }
+    }
+
+    public static final class Item {
+        public final String barcode;
+        ItemState state = ItemState.ON_SHELF;
+        Item(String barcode) { this.barcode = barcode; }
+    }
+
+    public static final class Loan {
+        public final String id;
+        public final Member member;
+        public final Item item;
+        public final BigDecimal deposit;
+        public final LocalDate opened;
+        public LoanStatus status = LoanStatus.OPEN;
+        public LocalDate closed;
+        Loan(String id, Member member, Item item, BigDecimal deposit) {
+            this.id = id; this.member = member; this.item = item;
+            this.deposit = deposit; this.opened = LocalDate.now();
+        }
+    }
+
+    private final Map<String, Member> members = new HashMap<>();
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>(); // latest loan per barcode
+    private final BigDecimal depositAmount;
+    private int seq;
+
+    public ToolLibrary(BigDecimal depositAmount) { this.depositAmount = depositAmount; }
+
+    public void registerMember(String id, String name, BigDecimal balance) {
+        members.put(id, new Member(id, name, balance));
+    }
+
+    public void addItem(String barcode) { items.put(barcode, new Item(barcode)); }
+
+    public Loan borrow(String memberId, String barcode) {
+        Member m = members.get(memberId);
+        Item item = items.get(barcode);
+        if (m == null || item == null) throw new IllegalArgumentException("unknown member or item");
+        Loan prev = loans.get(barcode);
+        if (item.state != ItemState.ON_SHELF || (prev != null && prev.status == LoanStatus.OPEN))
+            throw new IllegalStateException("item not available: " + item.state);
+        Member debited = m.debit(depositAmount);          // take deposit
+        members.put(memberId, debited);
+        item.state = ItemState.ON_LOAN;
+        Loan loan = new Loan("L" + (++seq), debited, item, depositAmount);
+        loans.put(barcode, loan);
+        return loan;
+    }
+
+    public Loan returnItem(String barcode) {
+        Loan loan = loans.get(barcode);
+        Item item = items.get(barcode);
+        if (loan == null || loan.status != LoanStatus.OPEN || item == null)
+            throw new IllegalStateException("no open loan for " + barcode);
+        loan.status = LoanStatus.CLOSED;                  // close loan
+        loan.closed = LocalDate.now();
+        item.state = ItemState.IN_INSPECTION;             // to inspection
+        return loan;
+    }
+
+    public void inspect(String barcode, boolean passed) { // warden verdict
+        Item item = items.get(barcode);
+        Loan loan = loans.get(barcode);
+        if (item == null || item.state != ItemState.IN_INSPECTION)
+            throw new IllegalStateException("not in inspection: " + barcode);
+        if (loan == null || loan.status != LoanStatus.CLOSED)
+            throw new IllegalStateException("loan not closed for " + barcode);
+        if (passed) {
+            item.state = ItemState.ON_SHELF;
+            members.put(loan.member.id(), loan.member.credit(loan.deposit)); // refund
+        } else {
+            item.state = ItemState.IN_WORKSHOP;           // deposit kept for repair
+        }
+    }
+
+    public ItemState itemState(String barcode) { return items.get(barcode).state; }
+    public LoanStatus loanStatus(String barcode) { return loans.get(barcode).status; }
+    public BigDecimal memberBalance(String id) { return members.get(id).balance(); }
+}
+```

@@ -1,0 +1,125 @@
+# Architecture Documentation — Tool Library Lending System
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+- 900 lendable items, 400 members.
+- Members reserve items via a web app.
+- Volunteers check items in/out on a counter tablet.
+- One server with one PostgreSQL database.
+- Notifications go through an external e-mail provider.
+- The counter must remain fully usable when the internet is down.
+
+### 1.2 Quality Goals
+| ID | Quality goal | Concrete measure |
+|----|--------------|------------------|
+| QG-1 | Counter availability (offline) | 100% of check-in/out operations succeed with no connectivity |
+| QG-2 | Lending integrity | 0 items lent to two members at once |
+| QG-3 | Operational simplicity | 1 server, 1 database, deployable by the small volunteer team |
+
+### 1.3 Stakeholders
+Members; counter volunteers; library operator (admin); external e-mail provider.
+
+## 2. Constraints
+- Single server + single PostgreSQL instance; no cluster required.
+- Counter tablets may be offline; counter workflow must not depend on connectivity.
+- E-mail only via the external provider (no own SMTP server).
+- Low operational complexity (volunteer-operated).
+
+## 3. Context and Scope
+Members interact with the web app; volunteers with the counter tablet. The system owns all lending state and sends e-mails via the provider. Reservation, loan, and item data are in scope; item catalogue maintenance is via the same server app.
+
+## 4. Solution Strategy
+- Thin clients (member web app, counter tablet PWA) over HTTPS/JSON; all authoritative state in PostgreSQL on the single server.
+- **Offline-first counter** (ADR-01): the tablet caches item/member data and queues every check-in/out locally (IndexedDB), syncing idempotently when online.
+- E-mails are sent asynchronously from a DB outbox via the external provider.
+
+## 5. Building Block View
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member", "Reserves items via web app")
+Person(volunteer, "Counter volunteer", "Checks items in/out on tablet")
+System_Boundary(sys, "Tool Library System") {
+  Container(web, "Web App", "Browser SPA", "Reservations for members")
+  Container(counter, "Counter App", "Tablet PWA + IndexedDB", "Check-in/out; works offline, queues ops locally")
+  Container(server, "Server Application", "REST API", "Authoritative lending/reservation logic")
+  ContainerDb(db, "Database", "PostgreSQL", "Members, items, loans, reservations, outbox, sync log")
+}
+System_Ext(mail, "E-mail Provider", "External mail service")
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses", "HTTPS / offline")
+Rel(web, server, "Calls", "HTTPS/JSON")
+Rel(counter, server, "Syncs when online", "HTTPS/JSON")
+Rel(server, db, "Reads/writes", "SQL")
+Rel(server, mail, "Sends (outbox)", "SMTP/API")
+@enduml
+```
+
+## 6. Runtime View
+1. **Reserve (member, online):** web app → server → reservation row in DB → outbox → e-mail provider.
+2. **Check-out/in (volunteer, online):** tablet → server → loan row in DB → e-mail receipt.
+3. **Check-out/in (volunteer, offline):** tablet validates against local cache, records operation in local queue → on reconnect, replays queue to server; server is authoritative and confirms or rejects each operation.
+
+## 7. Deployment View
+
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(browser, "Member browser", "Any modern browser") {
+  Container(web, "Web App", "SPA", "")
+}
+Deployment_Node(tablet, "Counter tablet", "Android/iOS") {
+  Container(counter, "Counter App", "PWA + IndexedDB", "Local cache + op queue")
+}
+Deployment_Node(srv, "Library server", "Single Linux VM") {
+  Container(app, "Server Application", "REST API", "")
+  ContainerDb(db, "PostgreSQL", "DB", "All state")
+}
+System_Ext(mail, "E-mail Provider", "External")
+Rel(web, app, "HTTPS/JSON"); Rel(counter, app, "HTTPS/JSON (sync)"); Rel(app, db, "SQL"); Rel(app, mail, "SMTP/API")
+@enduml
+```
+
+## 8. Cross-cutting Concepts
+- **Offline-first sync:** every counter operation is an idempotent command with a client-generated UUID; the tablet replays its queue in order when online. Server holds authoritative item state.
+- **Conflict policy:** server wins on item-state conflicts; conflicting local ops land in a review list shown to the volunteer (see R-01).
+- **Outbox pattern:** e-mails are rows in the DB, sent asynchronously; failures retry.
+- **Auth:** session/token login for volunteers and members; tablet token scoped to counter operations.
+
+## 9. Architecture Decisions
+
+### ADR-01: How the counter works without internet
+- **Status:** Accepted.
+- **Context:** Counter must function with no connectivity; single server; small team.
+- **Options:** A) server-only (counter useless offline); B) offline-first local queue + sync (chosen); C) full local DB replica on tablet.
+- **Pugh matrix** (scores −1 / 0 / +1 vs. option A as baseline):
+
+| Criterion | A server-only | B queue+sync | C replica |
+|---|---|---|---|
+| Offline availability | −1 | +1 | +1 |
+| Conflict/complexity handling | +1 | 0 | −1 |
+| Operational simplicity | +1 | +1 | −1 |
+| **Sum** | **+1** | **+2** | **−1** |
+
+- **Decision:** B. **Consequences:** sync conflicts possible → tracked as Risk R-01; tablet caches limited member PII → R-02.
+
+## 10. Quality Requirements
+
+### 10.1 Quality Tree
+Availability (offline counter) > Integrity (no double lending) > Simplicity; performance secondary.
+
+### 10.2 Quality Attribute Scenarios
+- **QAS-1 (offline check-out, QG-1):** Source: counter volunteer. Stimulus: scans item for check-out while internet is down. Artifact: Counter App on tablet. Environment: fully offline, normal counter workload. Response: operation accepted locally and queued for sync. **Response Measure: 100% of operations succeed offline; 100% of queued operations sync within 5 minutes of connectivity restoration.**
+- **QAS-2 (no double lending, QG-2):** Source: two volunteers/members. Stimulus: same item reserved/checked out concurrently, incl. one offline op replayed later. Artifact: server + sync log. Environment: normal operation incl. reconnect after offline period. Response: server rejects second lending of an unavailable item and flags the conflict. **Response Measure: 0 double-lending events; 100% of conflicts surfaced in the review list within 1 sync cycle.**
+- **QAS-3 (reserve responsiveness):** Source: member. Stimulus: opens reservation page. Artifact: web app + server. Environment: normal load (≤400 members). Response: page rendered from server data. **Response Measure: p95 latency < 1 s.**
+
+## 11. Risks and Technical Debt
+- **R-01 (from ADR-01):** Sync conflicts between offline queue and server. Mitigation: server-authoritative item state, idempotent ops, conflict review list (QAS-2). Accepted residual risk.
+- **R-02:** Tablet lost/stolen with cached data. Mitigation: short-lived scoped token, minimal cached PII, remote token revocation.
+- **R-03 / TD-01:** Single server + single DB is a SPOF. Accepted short-term; mitigated by nightly DB backups and a documented restore runbook.
+- **TD-02:** Last-writer-wins conflict policy may need an upgrade to per-field merge if conflict volume grows.
+
+## 12. Glossary
+- **Item:** one of the 900 lendable tools. **Member:** one of the 400 borrowers. **Reservation:** member claim on an item. **Check-out/in:** volunteer-recorded handover/return at the counter. **Sync queue:** ordered local log of offline counter operations on the tablet.

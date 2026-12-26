@@ -1,0 +1,57 @@
+Here is the page as an AsciiDoc file with an inline PlantUML state diagram, ready for docToolchain (46 lines, within the 60-line limit):
+
+```asciidoc
+= How a Loan Works
+
+A loan moves an item through a fixed set of states.
+This page describes the flow for the developers of the tool library.
+
+== The flow
+
+. A member borrows an item at the counter.
+. The item is *borrowed*.
+. Two days before the due date, the system sends the member a reminder.
+. The member returns the item.
+. Staff move the item to *inspection*.
+.. If it passes, the item goes back on the shelf.
+.. If it fails, the item goes to the workshop.
+. When the workshop finishes a repair, the item goes back on the shelf.
+
+== States of an item
+
+The diagram shows every state and every allowed transition.
+The reminder is an action, not a state, so it appears as a note on the *borrowed* state.
+
+[plantuml, item-states, svg]
+....
+@startuml
+hide empty description
+state "On the shelf" as Shelf
+state "In inspection" as Inspection
+state "In the workshop" as Workshop
+
+[*] --> Shelf : item acquired
+Shelf --> Borrowed : borrow at counter
+Borrowed --> Inspection : member returns item
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+Workshop --> Shelf : repaired
+
+note right of Borrowed
+  Reminder goes out two days
+  before the due date
+end note
+@enduml
+....
+
+== Rules for the implementation
+
+* An item only moves along the arrows in the diagram.
+* The reminder is a scheduled job that fires two days before the due date. It does not change the state.
+```
+
+Notes on the conventions followed:
+
+- **AsciiDoc + PlantUML**: `[plantuml, ..., svg]` block with `....` fences, as docToolchain expects, so the diagram renders automatically in the build.
+- **Plain English**: short sentences, active voice, positive statements — no filler.
+- **Content**: covers borrow at the counter, return → inspection → shelf/workshop split, and the reminder two days before the due date (shown as a note, since it is an action, not a state).

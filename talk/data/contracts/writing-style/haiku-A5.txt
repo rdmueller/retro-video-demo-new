@@ -1,0 +1,31 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+Most debugging follows the same pattern. An error appears, you scan the stack trace, grep for a keyword, open three files, and form a theory. Sometimes the theory is right. Often it takes an hour. An AI agent can shorten that loop, provided you give it access to the right information.
+
+## The Log Is the Best Bug Report You Will Get
+
+Error logs contain exact file names, line numbers, timestamps, request IDs, and the sequence of events that led to a failure. That is more precise than most bug reports written by humans. An agent can read a 4,000-line log, find the first error rather than the loudest one, and trace the cause back through retries and warnings that a tired developer might skip.
+
+## Agents Read Without Getting Bored
+
+A stack trace that spans forty frames is tedious for a person. For an agent, it is ordinary input. It can follow a call chain across modules, check whether a null value came from a database query or a config file, and compare the failing run against a passing one. It does not get impatient on the fifth re-read, and it does not skip the boring middle section where the real clue often sits.
+
+## Context Turns Symptoms Into Causes
+
+An error message alone rarely explains itself. `TypeError: cannot read property 'id' of undefined` could mean dozens of things. When an agent reads the log alongside the code, it can connect the error to the recent commit that changed the response shape, or to the environment variable that is missing in staging. Logs plus repository access give the agent the context a senior engineer would gather before making a guess.
+
+## Faster Feedback, Fewer Dead Ends
+
+A good agent does not just explain the error. It proposes a hypothesis, checks it against the logs, makes a targeted change, and reruns the failing case. Each step narrows the search. You still review the fix, but you spend your time judging solutions rather than hunting for clues.
+
+## Practical Tips
+
+- **Include the full log, not a screenshot of the last line.** Context before the error often matters most.
+- **Preserve request IDs and timestamps.** They let the agent correlate events across services.
+- **Scrub secrets first.** Logs often contain tokens, emails, or customer data. Redact them before sharing, or use a pipeline that does it automatically.
+- **Give the agent a way to verify.** A failing test or a reproduction script lets it confirm that a fix works instead of assuming it does.
+- **Review the diff.** An agent can be confidently wrong. Treat its explanation as a hypothesis until the tests and your own reading agree.
+
+## The Bottom Line
+
+Error logs already hold the answer to most bugs. The hard part has always been reading them fast enough, with enough context, without losing focus. An AI agent is well suited to that work. Let it read your logs, and keep yourself in the loop to decide what ships.

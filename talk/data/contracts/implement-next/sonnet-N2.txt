@@ -1,0 +1,145 @@
+**Not compiled or run:** I have no tools for that here, and I haven't seen your codebase. This covers only the fee calculation, not the rest of UC-3.
+
+**Assumption:** the due date and return date are calendar dates in the library's time zone. Returning on the due date is free, and each later date counts as a begun day.
+
+`src/main/java/com/example/library/returns/LateFee.java`
+
+```java
+package com.example.library.returns;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** Late fee for UC-3 "take an item back". All amounts are in euro cents. */
+public final class LateFee {
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAXIMUM_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static int inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
+        return Math.clamp(daysLate * CENTS_PER_DAY, 0, MAXIMUM_CENTS);
+    }
+}
+```
+
+`src/test/java/com/example/library/returns/LateFeeTest.java`
+
+```java
+package com.example.library.returns;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+    @ParameterizedTest(name = "due {0}, returned {1}: {2} cents")
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0",
+        "2026-03-10, 2026-03-10,    0",
+        "2026-03-10, 2026-03-11,   50",
+        "2026-03-10, 2026-03-12,  100",
+        "2026-03-10, 2026-04-18, 1950",
+        "2026-03-10, 2026-04-19, 2000",
+        "2026-03-10, 2026-04-20, 2000",
+        "2026-12-31, 2027-01-01,   50",
+        "2028-02-28, 2028-03-01,  100"
+    })
+    void chargesForEachBegunDayUpToTheMaximum(LocalDate due, LocalDate returned, int cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+}
+```
+
+`src/test/java/com/example/library/returns/LateFeePropertiesTest.java`
+
+```java
+package com.example.library.returns;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDate;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.IntRange;
+
+class LateFeePropertiesTest {
+    @Property
+    void itemsBackInTimeCostNothing(
+            @ForAll @IntRange(min = 0, max = 40_000) int dueDay,
+            @ForAll @IntRange(min = 0, max = 1_000) int daysEarly) {
+        LocalDate due = LocalDate.ofEpochDay(dueDay);
+        assertEquals(0, LateFee.inCents(due, due.minusDays(daysEarly)));
+    }
+
+    @Property
+    void oneMoreDayAddsFiftyCentsUntilTheMaximum(
+            @ForAll @IntRange(min = 0, max = 40_000) int dueDay,
+            @ForAll @IntRange(min = 0, max = 1_000) int daysLate) {
+        LocalDate due = LocalDate.ofEpochDay(dueDay);
+        int today = LateFee.inCents(due, due.plusDays(daysLate));
+        int tomorrow = LateFee.inCents(due, due.plusDays(daysLate + 1));
+
+        assertTrue(today >= 0 && today <= 2_000);
+        assertEquals(Math.min(today + 50, 2_000), tomorrow);
+    }
+}
+```
+
+The property tests need `net.jqwik:jqwik:1.9.3` in test scope, next to `org.junit.jupiter:junit-jupiter`.
+
+**Commit messages** (add the dependency in the first)
+
+```
+build: add jqwik for property-based tests
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+```
+feat(returns): calculate late fee for returned items
+
+50 cents per begun day after the due date, at most 20 euros.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request**
+
+```markdown
+feat(returns): calculate late fee for returned items (UC-3)
+
+## What
+`LateFee.inCents(dueDate, returnDate)`: 50 cents per begun day after the due date,
+at most 2000 cents (reached on day 40), nothing if returned in time.
+
+Refs #17. The return flow does not call it yet.
+
+## Decisions
+- Calendar dates, not timestamps. The caller picks the library's time zone.
+- Closed days and holidays count, as the issue names no exception.
+- Chicago-school tests without mocks: the calculation has no collaborators.
+- Two-way door: nothing is persisted, so the rule and signature are easy to change.
+
+## Blast radius
+One new class and a test-only dependency. No existing behaviour changes.
+
+## Open before this meets the Definition of Done
+- [ ] Build and tests run (not run yet)
+- [ ] Date assumption confirmed
+- [ ] Fee wired into the UC-3 return flow
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```

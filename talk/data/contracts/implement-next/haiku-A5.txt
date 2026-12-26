@@ -1,0 +1,134 @@
+## Implementation
+
+`src/main/java/lending/LateFeeCalculator.java`
+
+```java
+package lending;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** UC-3 "take an item back": late fee = 0.50 EUR per day begun after the due date, capped at 20 EUR. */
+public final class LateFeeCalculator {
+
+    static final BigDecimal FEE_PER_DAY = new BigDecimal("0.50");
+    static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    public BigDecimal calculate(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate must not be null");
+        Objects.requireNonNull(returnedOn, "returnedOn must not be null");
+
+        if (!returnedOn.isAfter(dueDate)) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnedOn);
+        BigDecimal fee = FEE_PER_DAY.multiply(BigDecimal.valueOf(daysLate));
+        return fee.min(MAX_FEE).setScale(2);
+    }
+}
+```
+
+## Tests
+
+`src/test/java/lending/LateFeeCalculatorTest.java`
+
+```java
+package lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    private static BigDecimal eur(String amount) {
+        return new BigDecimal(amount);
+    }
+
+    @Test
+    void returnedBeforeDueDateCostsNothing() {
+        assertEquals(eur("0.00"), calculator.calculate(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(eur("0.00"), calculator.calculate(DUE, DUE));
+    }
+
+    @Test
+    void oneDayLateCostsFiftyCents() {
+        assertEquals(eur("0.50"), calculator.calculate(DUE, DUE.plusDays(1)));
+    }
+
+    @Test
+    void feeAccumulatesPerDayBegun() {
+        assertEquals(eur("2.00"), calculator.calculate(DUE, DUE.plusDays(4)));
+    }
+
+    @Test
+    void feeIsCappedAtTwentyEuros() {
+        assertEquals(eur("20.00"), calculator.calculate(DUE, DUE.plusDays(41)));
+        assertEquals(eur("20.00"), calculator.calculate(DUE, DUE.plusDays(100)));
+    }
+
+    @Test
+    void feeJustBelowCapIsNotCapped() {
+        assertEquals(eur("19.50"), calculator.calculate(DUE, DUE.plusDays(39)));
+    }
+
+    @Test
+    void rejectsNullDueDate() {
+        assertThrows(NullPointerException.class,
+                () -> calculator.calculate(null, DUE));
+    }
+
+    @Test
+    void rejectsNullReturnDate() {
+        assertThrows(NullPointerException.class,
+                () -> calculator.calculate(DUE, null));
+    }
+}
+```
+
+## Commit message
+
+```
+Add late fee calculation for returned items (#17)
+
+Implement UC-3 "take an item back" fee rule: 0.50 EUR for every day
+that has begun after the due date, capped at 20 EUR. Items returned
+on or before the due date cost nothing.
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request text
+
+**Title:** Add late fee calculation for returned items (#17)
+
+**Description:**
+
+Implements UC-3 "take an item back" fee calculation from #17.
+
+- `LateFeeCalculator.calculate(dueDate, returnedOn)` returns the fee as a `BigDecimal` with scale 2.
+- Returns on or before the due date cost 0.00.
+- Each calendar day that begins after the due date costs 0.50 EUR.
+- The fee is capped at 20.00 EUR.
+- Dates are `LocalDate`, so a return on the due date is never late, and any return after it counts whole days.
+
+Tests (JUnit 5) cover on-time and same-day returns, per-day accumulation, the cap at and beyond 20 EUR, a case just under the cap, and null-argument rejection.
+
+Open question: if returns should be measured in hours rather than calendar days, the calculation needs `LocalDateTime` inputs. The issue describes "days", so I used dates.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

@@ -1,0 +1,42 @@
+# First five increments
+
+**Principle:** Increment 1 wires every layer together. Increment 2 is a spike that retires the offline unknown. Increments 3 to 5 are tracer-bullet slices, each cutting through all layers.
+
+## 1. Walking skeleton (deployable)
+- One web app on the single server, one PostgreSQL database with migrations, and a seeded `items` table (3 rows).
+- Two pages, one for the web app and one for the counter tablet, each showing the live item count from the database.
+- E-mail goes through a port with a logging stub. A "send test" action exercises the full send path. The real provider adapter comes later.
+- CI runs tests and deploys to the server. A health endpoint checks the app and the database.
+- **Done when:** a push to main is live on the server, both pages show the database count, and the test e-mail passes through the port.
+
+## 2. Spike: offline counter (timeboxed, 3 days, throwaway)
+- **Question:** Can the tablet record check-outs and check-ins with no internet, keep them across reloads and restarts, and sync later without losing or duplicating events?
+- **Try:** a PWA with a service worker and an IndexedDB outbox, compared with a native wrapper. Test on the real tablet in airplane mode, with a forced reload and a power cycle.
+- **Also check:** whether the counter can reach the server on the local network when the internet is down. This depends on where the server is hosted.
+- **Output:** a short written decision covering technology, event format, and idempotency key scheme, plus a list of conflict cases. The spike code is discarded.
+- Increment 3 is online-only, so it proceeds in parallel. Increment 4 waits for the decision.
+
+## 3. Counter checks out and returns one item (online)
+- The volunteer looks up a member by member number and an item by barcode, then records a loan or a return.
+- Data: members and items loaded by a minimal CSV import, plus a `loans` table.
+- A partial unique index allows at most one open loan per item, so double lending fails in the database, not only in the UI.
+- Tablet UI: two scans and one confirm. An clear error appears if the item is already out.
+- **Done when:** a real volunteer can lend and return an item on the tablet while the server is reachable.
+
+## 4. Counter keeps working without internet
+- Built on the spike's decision. The spike code is not reused; only its lesson carries over.
+- The tablet stores each check-out and check-in locally as a pending event.
+- Each event carries a client-generated ID, so the server applies it exactly once.
+- On reconnect, events replay in order. Conflicts (for example, the item was lent elsewhere in the meantime) are flagged for a volunteer and never silently dropped.
+- The tablet shows sync status: pending count and last successful sync.
+- **Done when:** with the network cut for an hour, 20 events are recorded offline, and after reconnect all arrive exactly once and any conflicts are visible.
+
+## 5. Member reserves an item, with confirmation e-mail
+- A member logs in to the web app (method to be decided), searches available items, and reserves one.
+- The counter sees the reservation at check-out and can match it to the member.
+- The confirmation e-mail is written to a transactional outbox in the same database transaction. A worker sends it through the real provider with retries, so a provider outage never blocks a reservation.
+- **Done when:** a reservation appears on the counter tablet, and the member receives the confirmation through the provider.
+
+## Open questions
+- Where is the server hosted (cloud or on-site)? This determines the offline design.
+- How do members authenticate (password, magic link, or existing account)?

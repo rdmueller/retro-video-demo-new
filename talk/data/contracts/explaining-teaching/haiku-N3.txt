@@ -1,0 +1,27 @@
+Think of a book's index at the back. Finding a topic is fast because the index lists every page where it appears. But when an editor adds a new paragraph about "photosynthesis," they can't just drop it into the text. They also have to find where "photosynthesis" belongs in the index and insert the page number there, keeping the index sorted. The more indexes a book has, the more bookkeeping every edit requires.
+
+A database index works the same way.
+
+**What an index is:** A separate, sorted structure (usually a B-tree) that maps column values to the locations of matching rows. Lookups on the indexed column can jump straight to the answer instead of scanning the whole table.
+
+**Why writes get slower:**
+
+1. **Every write touches every index.** An `INSERT` adds a row to the table and also adds an entry to each index on that table. Three indexes means roughly four structures to update instead of one.
+
+2. **Keeping a B-tree sorted costs work.** The new key has to be placed in the correct leaf page. If that page is full, it splits into two pages, and the split may propagate up the tree and rewrite parent pages too. A single logical row insert can turn into several page writes.
+
+3. **Updates can be more expensive than they look.** Changing an indexed column means deleting the old index entry and inserting a new one. Updating a non-indexed column may cost less, but it can still force index changes depending on how the database stores row versions.
+
+4. **Writes become scattered.** Index keys are ordered by value, not by arrival time. Inserting random values (like UUIDs) scatters writes across the index, causing more random disk I/O and cache churn than sequential appends. Monotonic keys, such as an auto-increment ID, tend to append at the right edge and are cheaper.
+
+5. **Durability costs multiply.** Each page change must be written to the write-ahead log, and the log must be flushed to disk before the transaction commits. More pages changed means more log data and more fsyncs' worth of waiting.
+
+6. **Locks and latches add contention.** Index pages are shared hot spots. Concurrent writers may wait on the same leaf or on latches during splits, which hurts throughput under load.
+
+7. **Memory is shared.** Index pages compete with table pages for the buffer cache. Heavy index maintenance can evict data that reads need, slowing things down in other ways.
+
+8. **Bloat over time.** Deletes and updates leave dead index entries that need vacuuming or defragmenting. Without maintenance, the index grows and gets slower to write to.
+
+**The trade-off:** Indexes make reads faster and writes slower. Each index is a bet that the speedup on queries outweighs the cost on every write that touches the table. An index that no query uses is pure cost.
+
+**A quick check on understanding:** If a table receives 50,000 inserts per second but is queried only once an hour by a report, what would you do with an index on a column used only by that report? (Hint: consider whether you could build the index after the bulk load, or drop it and rebuild it on a schedule.)

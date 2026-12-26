@@ -1,0 +1,51 @@
+# How a loan works
+
+This page describes the life of a loan, from checkout to return, and the states an item moves through. It is for developers working on the tool library system.
+
+## Overview
+
+1. A member borrows an item at the counter. This creates a loan with a due date.
+2. Two days before the due date, the member receives a reminder.
+3. When the item is returned, it goes into inspection.
+4. If it passes inspection, it goes back on the shelf.
+5. If it fails inspection, it goes to the workshop.
+
+## Item states
+
+```mermaid
+stateDiagram-v2
+    [*] --> OnShelf
+    OnShelf --> Borrowed: checkout at counter
+    Borrowed --> Inspection: returned
+    Inspection --> OnShelf: passed
+    Inspection --> Workshop: failed
+    Workshop --> [*]
+```
+
+| State | Meaning |
+|---|---|
+| `OnShelf` | Available to borrow. |
+| `Borrowed` | On loan to a member. Has a due date. |
+| `Inspection` | Returned and waiting for a check. |
+| `Workshop` | Failed inspection and needs repair. |
+
+## Transitions
+
+| From | To | Trigger | Who |
+|---|---|---|---|
+| `OnShelf` | `Borrowed` | Checkout at the counter | Staff |
+| `Borrowed` | `Inspection` | Item returned | Staff |
+| `Inspection` | `OnShelf` | Inspection passed | Staff |
+| `Inspection` | `Workshop` | Inspection failed | Staff |
+
+## Reminders
+
+- A reminder is sent to the member two days before the loan's due date.
+- Example: a loan due on 2027-01-10 triggers a reminder on 2027-01-08.
+- Reminders apply only to loans in the `Borrowed` state. If an item is returned before the reminder date, no reminder should be sent.
+
+## Developer notes
+
+- Loan state changes happen at two points: checkout (`OnShelf` → `Borrowed`) and intake (`Borrowed` → `Inspection`).
+- The inspection result alone decides the next state: pass returns the item to `OnShelf`, fail sends it to `Workshop`.
+- The workshop exit (how an item leaves `Workshop`) is not covered by this page.

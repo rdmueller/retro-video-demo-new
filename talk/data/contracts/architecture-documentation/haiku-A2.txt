@@ -1,0 +1,150 @@
+# Tool Library Lending System: Architecture
+
+## 1. Purpose and Scope
+
+This document describes the architecture of the tool library lending system. The system lets members reserve items online and lets volunteers check items out and in at the counter, including when the internet connection is down. It covers the web app, the counter tablet client, the server, the database, and the outbound e-mail integration.
+
+## 2. Context and Constraints
+
+| Item | Value |
+|---|---|
+| Catalog | ~900 items |
+| Members | ~400 |
+| Users at counter | Volunteers on a tablet |
+| Hosting | One server, one PostgreSQL database |
+| E-mail | External transactional provider |
+| Hard requirement | Counter keeps working when internet is down |
+
+Scale is small. A single server and a single database are sufficient, and the design avoids distributed components.
+
+## 3. System Overview
+
+```
+ Member browser                     Counter tablet (PWA)
+       |  HTTPS                           |  HTTPS when online
+       |                                  |  local store when offline
+       v                                  v
+ +-----------------------------------------------------+
+ |  Application server (single instance)               |
+ |                                                     |
+ |   Web app + API  ----+---- Sync API                 |
+ |                      |                              |
+ |   Background worker  |  (outbox dispatcher)        |
+ +----------------------|------------------------------+
+                        |
+              +---------v----------+        +------------------+
+              |   PostgreSQL       |        |  E-mail provider |
+              |   (single)         |        |  (external, API) |
+              +--------------------+        +------------------+
+                                                   ^
+                                                   | from worker only
+```
+
+The web app and the worker run on the same server as separate processes. The worker sends e-mail, so the request path never waits on the provider.
+
+## 4. Components
+
+**Web app and API.** Serves the member-facing site (catalog browsing, reservations, account pages) and a JSON API used by the counter client. Authentication is session-based for members and token-based for counter devices.
+
+**Counter client (tablet).** A Progressive Web App that the volunteers open in a browser. It does the following:
+- Caches a snapshot of the catalog, members, and active reservations. The snapshot is small enough (roughly 1,300 records) to keep fully on the device.
+- Writes every check-out and check-in as an event to a local IndexedDB queue, regardless of connectivity.
+- Flushes the queue to the Sync API whenever the network is available.
+- Shows a visible "offline / N pending" indicator so volunteers know sync state.
+
+**Sync API.** Accepts batches of counter events. Each event carries a client-generated UUID and is applied idempotently, so retries after a dropped connection cannot double-apply.
+
+**Background worker.** Runs in the same server deployment. It has three jobs:
+- Dispatches e-mails from the outbox table to the provider, with retries and backoff.
+- Expires unclaimed reservations on schedule.
+- Runs nightly database backups (see section 9).
+
+**PostgreSQL.** The single source of truth for members, items, reservations, loans, the event log, and the e-mail outbox.
+
+**E-mail provider.** Receives messages over its HTTPS API. It is used only by the worker. The system treats it as unreliable.
+
+## 5. Data Model (Core Tables)
+
+- `member(id, name, email, status, created_at)`
+- `item(id, name, category, condition, status, location)`
+- `reservation(id, member_id, item_id, state, reserved_at, expires_at)`
+  - `state`: `pending | ready | collected | cancelled | expired`
+- `loan(id, item_id, member_id, checked_out_at, due_at, checked_in_at, out_event_id, in_event_id)`
+- `counter_event(event_id UUID PK, device_id, volunteer_id, type, item_id, member_id, occurred_at, received_at, payload)`
+  - Append-only log of everything that happened at the counter.
+- `email_outbox(id, template, recipient, payload, status, attempts, next_attempt_at, sent_at)`
+
+Item status is derived from loans and reservations and is not a free-form field. An item is `on_loan` when it has an open loan and `reserved` when it has a `ready` reservation.
+
+## 6. Key Flows
+
+### 6.1 Reservation (online)
+1. Member reserves an item in the web app.
+2. The API checks item availability and creates the reservation in one transaction, using a row lock on the item to prevent double reservation.
+3. An `email_outbox` row is written in the same transaction.
+4. The worker sends the confirmation e-mail.
+
+### 6.2 Counter check-out and check-in (online)
+1. The volunteer scans the member card and the item.
+2. The tablet creates a `counter_event` locally with a new UUID.
+3. The tablet posts it to the Sync API.
+4. The server applies it in a transaction: it inserts the event, opens or closes the loan, and marks the reservation `collected` if applicable.
+5. The server returns the event's result, and the tablet marks it as synced.
+
+### 6.3 Counter operation while offline
+1. Steps 1–2 of 6.2 are unchanged. The tablet validates against its local snapshot.
+2. The event is stored in the local queue with status `pending`.
+3. The volunteer sees a confirmation on screen and continues working.
+4. When connectivity returns, the queue flushes in event order.
+5. Events that conflict with the server state (for example, an item already checked out elsewhere) are not silently dropped. They go to a conflict list shown to a coordinator, who resolves them.
+
+Conflicts are expected to be rare because a single counter handles most transactions. The resolution rule is that the physical world wins: if a volunteer handed the item over, the record must reflect it, even if it contradicts the server's view.
+
+### 6.4 E-mail
+1. Business transactions write rows to `email_outbox` in the same database transaction as the change.
+2. The worker polls for due rows and sends them through the provider's API.
+3. Failures increment `attempts` and set `next_attempt_at` with exponential backoff.
+4. Messages are never lost because they are stored in PostgreSQL before any send attempt.
+
+## 7. Failure Behavior
+
+| Failure | Behavior |
+|---|---|
+| Internet down | Counter continues in offline mode (6.3). Members cannot reserve online. |
+| Server down, internet up | Counter continues offline. Queue flushes after recovery. |
+| Database down | Server returns errors. Counter continues offline. |
+| E-mail provider down | Outbox grows. Worker retries. No effect on counter or reservations. |
+| Tablet lost or broken | Pending events on that device are lost. Mitigation: sync frequently and keep the device's pending count visible. Revoke the device token from the admin page. |
+| Server crash mid-transaction | PostgreSQL rolls back. Tablet retries with the same UUID, which is safe because of idempotency. |
+
+The counter's offline behavior is the main architectural requirement. The rest of the design is built so that nothing on the counter's path depends on the network.
+
+## 8. Security and Privacy
+
+- All traffic uses HTTPS. The server enforces HSTS.
+- Member e-mail addresses are personal data. They are visible only to the web app and the worker, and they are not written to logs.
+- Counter devices authenticate with per-device tokens that can be revoked. Volunteers sign in on the device with individual credentials.
+- The offline cache on the tablet contains member names and reservations. The device must be locked when idle, and the cache is cleared on sign-out.
+- The provider's API key is stored as a server secret, not in client code.
+
+## 9. Operations
+
+- **Deployment:** One server runs the web app and worker as separate processes. Deploys are done with a restart, which takes seconds.
+- **Backups:** Nightly full backup of PostgreSQL to off-server storage, with point-in-time recovery enabled.
+- **Monitoring:** Health endpoint, database connectivity, outbox depth (alert if it grows past a threshold), and last successful sync time per counter device.
+- **Restore test:** Restore a backup into a scratch database quarterly.
+
+## 10. Key Decisions and Trade-offs
+
+- **Single server and database.** Load is small, so the operational cost of distributed systems is not justified. The trade-off is a single point of failure. The offline counter design means that outage affects reservations, not lending.
+- **Offline-first counter client.** The counter's requirement dominates. The trade-off is conflict handling, which is solved with an append-only event log, idempotent UUIDs, and a human-resolved conflict list.
+- **Outbox pattern for e-mail.** Guarantees that messages are not lost and that the provider cannot slow down transactions. The trade-off is a small delay before e-mails are sent.
+- **Derived item status.** Status is computed from loans and reservations, which prevents contradictory state. The trade-off is slightly more complex queries.
+- **Server-side reservation locking.** Reservations are only made online, so they can be strongly consistent with a row lock. Reservations are not offered at the counter.
+
+## 11. Open Questions
+
+- Should members be able to reserve when offline at the counter (for example, a walk-in request), with the reservation confirmed on sync?
+- What is the retention period for `counter_event` and loan history?
+- Which volunteer roles may resolve conflicts?
+- Does the counter need a second tablet as a hot standby, or is a paper fallback sufficient for extended outages?

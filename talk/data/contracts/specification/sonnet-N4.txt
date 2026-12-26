@@ -1,0 +1,109 @@
+# Specification: Holds on lent items
+
+## 1. Scope and terms
+- **Hold**: a member's place in the queue for one item. States: `waiting`, `ready`, `fulfilled`, `expired`, `cancelled`.
+- **Active hold**: a hold that is `waiting` or `ready`.
+- **Pickup window**: from the moment an item is set aside until 23:59 (library time) on the third calendar day after that day.
+- Lending and returning are recorded by the existing lending process. Notification is out of scope (see Q2).
+
+## 2. Use cases (Cockburn, user goal level)
+
+### UC-1 Place a hold
+- **Primary actor:** Member. **Scope:** Tool library system.
+- **Preconditions:** Member is signed in.
+- **Success guarantee:** The member has one active hold at the end of the item's queue.
+- **Minimal guarantee:** A rejected request leaves the queue unchanged.
+- **Main success scenario:**
+  1. Member opens the item on the web page.
+  2. Member requests a hold.
+  3. System verifies that the item is lent out or set aside and that the member may hold it.
+  4. System appends the hold to the queue.
+  5. System shows the member's queue position.
+- **Extensions:**
+  - 3a. Item is available: system rejects the request and says it can be borrowed now.
+  - 3b. Member has the item on loan or already has an active hold: system rejects the request.
+
+### UC-2 Collect a held item
+- **Primary actor:** Member. **Trigger:** The item is returned.
+- **Success guarantee:** The item is lent to the first member in the queue.
+- **Main success scenario:**
+  1. System sets the item aside for the first waiting hold.
+  2. Member collects the item within the pickup window.
+  3. System records the loan and marks the hold `fulfilled`.
+- **Extensions:**
+  - 2a. Pickup window ends: system expires the hold and continues at step 1 with the next one. If none is left, the item becomes available.
+
+### UC-3 Cancel a hold
+- Member cancels their active hold. If it was `ready`, the item passes on as in UC-2 2a.
+
+## 3. Requirements (EARS)
+- **R1** When a member requests a hold on an item that is lent out or set aside, the system shall append a `waiting` hold to that item's queue.
+- **R2** If the item is available, then the system shall reject the hold request.
+- **R3** If the member has the item on loan or has an active hold on it, then the system shall reject the hold request.
+- **R4** When an item with waiting holds is returned, the system shall mark the oldest one `ready` and set the item aside for that member.
+- **R5** While an item is set aside, the system shall lend it only to the member with the `ready` hold.
+- **R6** When the set-aside member borrows the item, the system shall mark the hold `fulfilled`.
+- **R7** When a pickup window ends without a loan, the system shall mark the hold `expired`.
+- **R8** When a `ready` hold expires or is cancelled, the system shall apply R4 to the next waiting hold, with a new pickup window.
+- **R9** When a `ready` hold expires or is cancelled and no waiting hold exists, the system shall mark the item available.
+- **R10** The system shall order each queue by the time the server accepted the request, including concurrent requests.
+- **R11** The system shall show a member only their own hold, position and pickup deadline, never other members' identities.
+
+## 4. REST API
+The member is identified by the session, never by a request parameter.
+
+| Method and path | Success | Errors |
+|---|---|---|
+| `POST /items/{itemId}/holds` | `201` with hold | `401`, `404`, `409` |
+| `GET /items/{itemId}/holds/mine` | `200` with hold | `401`, `404` |
+| `DELETE /items/{itemId}/holds/mine` | `204` | `401`, `404` |
+
+Hold representation (`position` counts active holds, starting at 1; `pickupUntil` is null unless `ready`):
+```json
+{ "itemId": "drill-7", "status": "waiting", "position": 2, "pickupUntil": null }
+```
+`409` carries a `code`: `ITEM_AVAILABLE`, `ALREADY_BORROWED` or `ALREADY_HELD`.
+
+## 5. Acceptance criteria (Gherkin)
+```gherkin
+Feature: Holds on lent items
+
+  Background:
+    Given the drill is lent to Carla
+
+  Scenario: Members queue in order of request
+    When Anna places a hold on the drill
+    And Ben places a hold on the drill
+    Then Anna is at position 1 and Ben is at position 2
+
+  Scenario: A second hold by the same member is rejected
+    Given Anna has a hold on the drill
+    When Anna places a hold on the drill
+    Then the response is 409 with code "ALREADY_HELD"
+
+  Scenario: A returned item is set aside
+    Given Anna has a hold on the drill
+    When the drill is returned on 1 March
+    Then Anna's hold is "ready" until 4 March 23:59
+    And Ben cannot borrow the drill
+
+  Scenario: An uncollected item passes to the next member
+    Given Anna and then Ben have holds on the drill
+    And the drill was returned on 1 March
+    When 4 March ends without Anna borrowing the drill
+    Then Anna's hold is "expired"
+    And Ben's hold is "ready" until 8 March 23:59
+
+  Scenario: The last hold expires
+    Given only Anna has a hold on the drill
+    And the drill was returned on 1 March
+    When 4 March ends without Anna borrowing the drill
+    Then the drill is available
+```
+
+## 6. Assumptions and open questions
+Please confirm these; the specification depends on them.
+- **Q1** "Three days" means three full calendar days after the set-aside day. Should closed days count?
+- **Q2** How does a member learn that the item is ready? Without a notification, holds may often expire unnoticed.
+- **Q3** Is there a limit on holds per member, or a block for members with overdue items or unpaid fees?
+- **Q4** Each item is assumed to be a single physical tool. Are there several identical copies sharing one queue?

@@ -1,0 +1,33 @@
+**Epic 1: Item Holds (UC-1)**
+- US-001: As a member, I can search the catalog by title/author/ISBN and see real‑time availability
+- US-002: As a member, I can place a hold on an item so that it is reserved for me
+- US-003: As a member, I can cancel a pending hold
+- US-004: As the system, I enforce a max‑holds limit per member and return the queue position
+
+**Epic 2: Checkout / Loaning (UC-2)**
+- US-005: As counter staff, I can scan a member card and item barcode to start checkout
+- US-006: As the system, I refuse the transaction with an alert if the member has any overdue items
+- US-007: As the system, on success I record the loan, calculate the due date, and set the item status to “On Loan”
+- US-008: As counter staff, I see the due date on screen and can print a receipt
+
+**Epic 3: Returns & Inspection (UC-3)**
+- US-009: As counter staff, I can scan a returned item to timestamp the return and close the loan
+- US-010: As the system, I create an inspection task and set the item status to “Pending Inspection”
+- US-011: As counter staff, I record the inspection result: Available / Damaged / Lost
+- US-012: As the system, I update item availability based on the inspection outcome and calculate overdue fines if applicable
+- US-013: As the system, if the inspected item is Available and has holds, I notify the first member in the hold queue
+
+**Epic 4: Due‑Date Reminders (UC-4)**
+- US-014: As the system, a daily batch job identifies all active loans due in exactly 2 days
+- US-015: As a member, I receive an automated e‑mail listing the item(s) and due date two days before it is due
+- US-016: As the system, I log each sent reminder to prevent duplicates
+
+**Epic 5: Annual Reporting (UC-5)**
+- US-017: As the system, I can generate a report of items with zero loan transactions in the trailing 12 months
+- US-018: As a board member, I can view the “Never Lent” annual report in the dashboard and export it to PDF/CSV
+
+**Technical Enablers**
+- US-019: Data schema for Members, Items, Loans, Holds, Inspections, and NotificationLog
+- US-020: Authentication and role‑based access (Member, Counter Staff, Board)
+- US-021: Integration with an e‑mail service provider for outbound notifications
+- US-022: Barcode/RFID scanning interface at counter workstations

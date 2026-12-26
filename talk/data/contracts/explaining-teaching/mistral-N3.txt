@@ -1,0 +1,72 @@
+Here is the explanation structured by our team conventions.
+
+---
+
+### Definition of Done
+By the end of this, you will be able to:
+1. **Explain** (Feynman) to a teammate using the “book index” analogy why an `INSERT` is slower with indexes.
+2. **Predict** (Bloom’s *Analyze*) the relative cost of `INSERT` vs. `UPDATE` on an indexed column vs. a non-indexed column.
+3. **Evaluate** (Bloom’s *Evaluate*) when the write penalty is an acceptable trade-off.
+4. **State the underlying theory** (Naur): you are not memorizing a rule; you are holding a model of the storage engine’s invariant—*every modification to the base data must be reflected in every derived structure that depends on it.*
+
+---
+
+### 1. Why? — Connect to the Paradox (4MAT: “Why”)
+**Socratic prompt:** *You already know an index makes `SELECT` faster. But have you ever timed a bulk `INSERT` into a table with zero indexes versus the same table with ten indexes? What do you suspect happens to the write time, and why might adding a “shortcut” for reading create extra work for writing?*
+
+Take a moment to answer that before reading on. The answer lies in what “keeping the shortcut up to date” actually means.
+
+---
+
+### 2. What Happens? — Reflect on the Mechanics (4MAT: Reflective Observation)
+Let’s observe the database’s behavior step by step. Ask yourself:
+
+- When you run `INSERT INTO users (name) VALUES ('Ada')`, where does the database physically put `'Ada'`?
+- If there is an index on `name`, what *else* must now happen so that a future `SELECT ... WHERE name = 'Ada'` still works?
+- If you later run `UPDATE users SET name = 'Grace' WHERE id = 1`, what happens to the old index entry `'Ada'`? Is it edited in place, or removed and re-added?
+
+**Observation:** The database does not just write your row. It must also write to *every* index that references that row.
+
+---
+
+### 3. The Theory — Build the Mental Model (4MAT: Abstract Conceptualization + Naur + Feynman)
+**Feynman analogy (explain it simply):**
+Imagine a textbook. The table of contents and the index at the back let you find a topic quickly (that’s the database index speeding up reads). But now imagine you want to add a new chapter about “Quantum Computing” at the very beginning of the book.
+
+You don’t just write the chapter. You must also:
+- Add a line to the table of contents,
+- Add entries to the index at the back,
+- Possibly renumber pages.
+
+One logical “write” (adding the chapter) becomes many physical writes.
+
+**Naur’s Theory Building:**
+In database terms, the **theory** you are building is this: *An index is a separate, sorted data structure (usually a B-tree) that duplicates selected columns from the table.* The database maintains an invariant: *the index must always be consistent with the table.* Therefore, every `INSERT`, `UPDATE`, or `DELETE` on the table triggers corresponding operations on every index that covers the modified columns.
+
+- **INSERT** → insert into table **+** insert into each index.
+- **UPDATE** on an indexed column → remove old value from index **+** insert new value into index (often more expensive than a plain insert because of the delete-then-insert).
+- **DELETE** → delete from table **+** delete from each index.
+
+Each of these is additional I/O (disk reads/writes to maintain the B-tree structure—splitting pages, updating pointers). That is **write amplification**: one logical write becomes *N* physical writes, where *N* = 1 + number of relevant indexes.
+
+---
+
+### 4. So What? — Apply and Evaluate (4MAT: Active Experimentation + Bloom’s Taxonomy)
+Now test your understanding at different cognitive levels:
+
+- **Remember:** What data structure underlies most B-tree indexes, and why must it be updated on every write? *(Answer: A balanced tree; because it must keep its sorted order to allow fast lookups.)*
+- **Understand:** Why is updating an *indexed* column usually slower than updating a non-indexed column? *(Answer: The non-indexed update touches one place; the indexed update must delete the old key and insert the new key in the B-tree, potentially causing page splits.)*
+- **Apply:** If a table has 3 indexes and you run one `INSERT`, how many B-tree modifications occur minimum? *(Answer: 4 — one for the table heap/clustered index, plus three for the secondary indexes.)*
+- **Analyze:** Compare a write-heavy logging table versus a read-heavy product catalog. Which operations dominate each, and how does that change your indexing strategy? *(Answer: Logging = many writes, few reads → minimize indexes; Catalog = many reads, few writes → more indexes are worth the write cost.)*
+- **Evaluate:** A stakeholder asks for “maximum performance” and wants an index on every column. Using the theory above, what trade-off are you rejecting, and what question do you ask them to justify the cost? *(Answer: You reject write throughput; you ask “What is the read-to-write ratio, and which queries must be sub-millisecond?”)*
+- **Create:** Design an indexing strategy for a table that receives 10,000 inserts/second but is queried once per hour. *(Answer: Zero or very few indexes; consider batch-loading into a staging table and bulk-building indexes afterward.)*
+
+---
+
+### Check Against Definition of Done
+Close the loop (Socratic self-check):
+- Can you say out loud, without notes: *“An index is a separate sorted copy of the data, so every write must update all copies to keep them consistent”*?
+- Can you draw the book-index analogy for a new hire in under 30 seconds?
+- Can you look at a schema and immediately flag which writes will be expensive?
+
+If yes, you have built the theory—not just memorized the fact. That is done.

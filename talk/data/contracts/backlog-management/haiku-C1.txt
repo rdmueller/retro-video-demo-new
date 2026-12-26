@@ -1,0 +1,98 @@
+I can't create GitHub issues from here because I have no tools to run commands or write files. Below is the backlog as text, ready to paste into GitHub or to turn into `gh issue create` calls.
+
+## EPIC-1: Circulation (Lending and Returns)
+**Priority:** Must
+**Goal:** Members can borrow and return items, and availability stays correct.
+
+### US-1: Place a hold on an item
+- **Priority:** Should
+- **Depends on:** none
+- **Story:** As a member, I want to place a hold on an item so that I can borrow it when it becomes available.
+- **Acceptance criteria:**
+  - A member can place a hold on an item that is currently lent out.
+  - The hold records the member and the time it was placed.
+  - A member cannot place a second hold on the same item.
+
+### US-2: Hand out an item to a member
+- **Priority:** Must
+- **Depends on:** none
+- **Story:** As a counter clerk, I want to hand out an item to a member so that the loan is recorded.
+- **Acceptance criteria:**
+  - The loan records the member, the item, and a due date.
+  - The item is marked as lent out.
+  - Handing out an item that is already lent out is refused.
+
+### US-3: Refuse hand-out when the member has an overdue item
+- **Priority:** Must
+- **Depends on:** US-2
+- **Story:** As a counter clerk, I want the system to refuse a hand-out to a member with an overdue item so that overdue items are returned first.
+- **Acceptance criteria:**
+  - If the member has at least one overdue loan, the hand-out is refused and the reason is shown.
+  - If the member has no overdue loans, the hand-out proceeds.
+  - An item returned late still counts as overdue until it is returned.
+
+### US-4: Take an item back
+- **Priority:** Must
+- **Depends on:** US-2
+- **Story:** As a counter clerk, I want to take an item back so that the loan is closed.
+- **Acceptance criteria:**
+  - The loan is closed with the return date.
+  - The item moves to "awaiting inspection" and is not yet available.
+
+### US-5: Inspection decides availability after return
+- **Priority:** Must
+- **Depends on:** US-4
+- **Story:** As a counter clerk, I want an inspection to decide whether a returned item is available again so that damaged items are not lent out.
+- **Acceptance criteria:**
+  - An inspection result of "pass" makes the item available.
+  - An inspection result of "fail" keeps the item out of circulation and records the reason.
+  - An item cannot be handed out until it has passed inspection.
+
+## EPIC-2: Notifications
+**Priority:** Should
+**Goal:** Members are reminded before their items are due.
+
+### US-6: E-mail reminder two days before the due date
+- **Priority:** Should
+- **Depends on:** US-2 (due dates must exist)
+- **Story:** As a member, I want an e-mail two days before my due date so that I return or renew the item on time.
+- **Acceptance criteria:**
+  - Exactly one e-mail is sent per loan, two days before the due date.
+  - The e-mail states the item and the due date.
+  - No e-mail is sent for loans that were already returned.
+
+## EPIC-3: Reporting
+**Priority:** Could
+**Goal:** The board can see which items are not being borrowed.
+
+### US-7: Yearly report of items never lent
+- **Priority:** Should
+- **Depends on:** US-2 (loan history must exist)
+- **Story:** As a board member, I want a yearly report of items that were never lent so that I can decide what to keep.
+- **Acceptance criteria:**
+  - The report lists every item with no loan in the reporting year.
+  - The report can be generated for any calendar year.
+  - Items that were on hold but never lent are still listed.
+
+## Dependency Graph
+```
+US-2 ──► US-3
+  │
+  ├───► US-4 ──► US-5
+  │
+  ├───► US-6
+  │
+  └───► US-7
+US-1 (independent)
+```
+
+## Open Questions for Grooming
+1. When an item returns and passes inspection, is the first hold notified or fulfilled automatically? The spec doesn't say. A story is needed once answered.
+2. How long is a loan, and can it be renewed? This sets the due date in US-2.
+3. Does an overdue member's hold also get refused (US-3 covers hand-outs only)?
+
+## Won't (this iteration)
+- Renewals and fines
+- Hold expiry and queue ordering beyond first-come
+
+If you want, I can write the exact `gh issue create` commands for each item, or a script you can run locally.

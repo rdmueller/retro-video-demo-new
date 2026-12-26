@@ -1,0 +1,17 @@
+**Store the photos on the file system. Store only their paths in PostgreSQL.**
+
+Keep the database for data. At 900 photos the difference is small today, but images will slow the database and bloat your nightly backup as the library grows.
+
+Put each photo in a folder on the server, such as `/srv/tool-photos/`. In PostgreSQL, add a `photo_path` column to your tools table that holds the file name or full path.
+
+This approach gives you three advantages:
+
+1. **Small, fast backups.** The database stays lean. Back up the database and the photo folder in one nightly job.
+2. **Fast delivery.** Your web server reads the image straight from disk without querying the database.
+3. **Easy maintenance.** Resize, compress, or move photos with ordinary file commands.
+
+For the nightly backup, run `pg_dump` for the database and copy `/srv/tool-photos/` in the same script. Better, use a disk snapshot (LVM, ZFS, or your hypervisor) so the database and the photos are captured at the same instant.
+
+Store photos in PostgreSQL only if you need the photo to vanish in the same transaction that deletes the tool row. For a tool catalog, that guarantee is rarely worth the cost.
+
+If your current nightly backup covers only the database, widen it to include the photo folder. Do not move photos into the database just to simplify the backup.

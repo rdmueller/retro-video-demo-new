@@ -1,0 +1,11 @@
+**Store the photos in the file system, not in PostgreSQL.** Put only the file path in the database.
+
+Here is why:
+
+PostgreSQL works best with small rows. Photos are large. Keeping them out keeps your database fast and your backups small.
+
+One server makes this easy. Point your web server at the photo folder. It will serve images directly without loading the database.
+
+Make one change to your backup job: include the photo folder. If your nightly backup copies only the database, it will miss the photos. Back up the whole data directory, or add the photo path to the backup script.
+
+If you cannot change the backup to cover files, store the photos in PostgreSQL instead. At 900 photos, the database can handle it, and your nightly backup will catch them automatically.

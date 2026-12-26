@@ -1,0 +1,120 @@
+```java
+// ToolLibrary.java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class ToolLibrary {
+    private ToolLibrary() {}
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public enum InspectionResult { PENDING, PASSED, FAILED }
+
+    public record Member(String name) {
+        public Loan borrow(Item item) {
+            item.move(ItemStatus.ON_SHELF, ItemStatus.ON_LOAN);
+            return new Loan(this, item, new Deposit(item.depositAmount));
+        }
+    }
+
+    public record Warden(String name) {
+        public void pass(Inspection inspection) {
+            inspection.conclude(this, InspectionResult.PASSED, ItemStatus.ON_SHELF);
+            inspection.loan.deposit.refunded = true;
+        }
+
+        public void fail(Inspection inspection) {
+            inspection.conclude(this, InspectionResult.FAILED, ItemStatus.IN_WORKSHOP);
+        }
+    }
+
+    public static final class Item {
+        private final String name;
+        private final BigDecimal depositAmount;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+
+        public Item(String name, BigDecimal depositAmount) {
+            if (depositAmount.signum() <= 0) {
+                throw new IllegalArgumentException("Deposit amount must be positive");
+            }
+            this.name = Objects.requireNonNull(name);
+            this.depositAmount = depositAmount;
+        }
+
+        public String name() { return name; }
+        public ItemStatus status() { return status; }
+
+        private void move(ItemStatus from, ItemStatus to) {
+            if (status != from) {
+                throw new IllegalStateException(name + " is " + status + ", expected " + from);
+            }
+            status = to;
+        }
+    }
+
+    public static final class Deposit {
+        private final BigDecimal amount;
+        private boolean refunded;
+
+        private Deposit(BigDecimal amount) { this.amount = amount; }
+
+        public BigDecimal amount() { return amount; }
+        public boolean isRefunded() { return refunded; }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final Deposit deposit;
+        private boolean closed;
+
+        private Loan(Member member, Item item, Deposit deposit) {
+            this.member = member;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        public Inspection returnItem() {
+            if (closed) throw new IllegalStateException("Loan is already closed");
+            item.move(ItemStatus.ON_LOAN, ItemStatus.IN_INSPECTION);
+            closed = true;
+            return new Inspection(this);
+        }
+
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public Deposit deposit() { return deposit; }
+        public boolean isClosed() { return closed; }
+    }
+
+    public static final class Inspection {
+        private final Loan loan;
+        private InspectionResult result = InspectionResult.PENDING;
+        private Warden warden;
+
+        private Inspection(Loan loan) { this.loan = loan; }
+
+        public Loan loan() { return loan; }
+        public InspectionResult result() { return result; }
+        public Warden warden() { return warden; }
+
+        private void conclude(Warden by, InspectionResult outcome, ItemStatus destination) {
+            if (result != InspectionResult.PENDING) {
+                throw new IllegalStateException("Inspection is already " + result);
+            }
+            loan.item.move(ItemStatus.IN_INSPECTION, destination);
+            result = outcome;
+            warden = by;
+        }
+    }
+}
+```
+
+**Open point in the specification:** it doesn't say what happens to the deposit when an inspection fails. The code leaves it unrefunded and does not treat it as forfeited. Please decide whether it is kept, partly refunded or refunded after repair. The specification also gives no way back from the workshop to the shelf, so I didn't add one.
+
+**Assumptions:**
+- Each item has its own deposit amount.
+- "Taking" and "refunding" a deposit are only recorded; no payment system is called.
+- Everything is held in memory and is not thread-safe.
+
+I haven't compiled or run the code.

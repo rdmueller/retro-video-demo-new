@@ -1,0 +1,53 @@
+# Tool library app: first draft
+
+This is a starting point for you to correct. Everything here is my assumption until you confirm it.
+
+**Goal (assumed):** Members can see what's available and reserve it, and volunteers spend less time on lookups and chasing returns.
+
+## Users
+- **Member:** searches, reserves, keeps track of loans
+- **Volunteer:** checks items out and in, records damage
+- **Admin:** manages items, members, fees and rules
+
+## Must have (first release)
+1. Search the catalogue by name and category, with photo and current availability
+2. Reserve an item for a pickup date
+3. See my loans and due dates, and renew if nobody else is waiting
+4. Automatic reminders before and after the due date
+5. Volunteer checkout and return by scanning a label on the item
+6. Record condition and block broken items from being lent
+7. Item and member administration, including import of your existing data
+
+## Should have (later)
+- Waiting list
+- Online payment of fees and deposits
+- Safety instructions or required training for certain tools (move to "must" if your insurer requires it)
+- Usage statistics, e.g. for funders
+
+## Not planned (unless you say otherwise)
+- Members lending to each other
+- Delivery
+- Unstaffed pickup with lockers or smart locks
+
+## Quality requirements
+- Works on any phone; a web app may be enough, with no app store needed
+- Stores only the personal data you need, with a clear deletion rule
+- Usable by a new volunteer after a short introduction
+- Accessible: readable text, screen reader support
+
+## Check before building
+Tool library software already exists, for example myTurn and Lend Engine. Compare your must-haves with their current features and prices first. Building your own also means someone has to host and maintain it for years.
+
+## Questions for you
+Start with the first three, since they could change the draft the most.
+
+1. **What goes wrong most often today?** Late returns, not knowing what's in stock, queues at the desk, something else?
+2. **What do you use now** to track loans (paper, spreadsheet, software)?
+3. **Who will build and maintain it,** and what is the yearly budget?
+4. How do lending rules work: loan period, item limit, fees, deposits, late penalties?
+5. Should reservations be binding? What happens if someone doesn't pick up?
+6. How are opening hours and volunteer shifts organised? One location or several?
+7. Do items already have numbers or labels?
+8. Which languages do your members need, and do some have no smartphone?
+
+Short answers are fine. Next, I'd turn them into user stories with acceptance criteria for the must-haves, and cut anything that doesn't address your biggest problem.

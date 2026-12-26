@@ -1,0 +1,11 @@
+Imagine a textbook with millions of pages. To find every mention of "photosynthesis," you'd have to read every page—agonizingly slow.
+
+A database index works like the index at the back of that book. You look up "photosynthesis," see it's on pages 45, 102, and 203, then jump straight there.
+
+**Why it can slow things down:**
+
+Every time you add, delete, or change a page in that book, you must also update the index at the back to keep it accurate. That's extra work.
+
+In database terms: indexes make **reads** (finding data) blazing fast, but they make **writes** (adding, updating, or deleting data) slower because the database has to maintain the index structure too. They also consume extra disk space.
+
+Think of it like a sorted grocery list. Finding "milk" is instant, but every time you buy "bread," you have to find the right alphabetical spot and write it in—slower than just tossing it in your cart unsorted.

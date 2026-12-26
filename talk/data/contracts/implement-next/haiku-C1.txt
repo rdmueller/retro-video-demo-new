@@ -1,0 +1,142 @@
+**Assumptions:** package `library.lending`; due date and return date are calendar days (`LocalDate`), so time of day is ignored. Returning on the due date is on time. I could not run the tests or inspect the repository, so this code is unverified.
+
+## Commit 1: tests first (TDD)
+
+```java
+// src/test/java/library/lending/LateFeeCalculatorTest.java
+package library.lending;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    private static void assertMoney(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual),
+                () -> "expected " + expected + " but was " + actual);
+    }
+
+    @Test @DisplayName("UC-3: item returned on the due date costs nothing")
+    void onTimeIsFree() { assertMoney("0.00", calc.lateFee(DUE, DUE)); }
+
+    @Test @DisplayName("UC-3: item returned early costs nothing")
+    void earlyIsFree() { assertMoney("0.00", calc.lateFee(DUE, DUE.minusDays(3))); }
+
+    @Test @DisplayName("UC-3: one day late costs 0.50")
+    void oneDayLate() { assertMoney("0.50", calc.lateFee(DUE, DUE.plusDays(1))); }
+
+    @Test @DisplayName("UC-3: three days late costs 1.50")
+    void threeDaysLate() { assertMoney("1.50", calc.lateFee(DUE, DUE.plusDays(3))); }
+
+    @Test @DisplayName("UC-3: fee is capped at 20.00 (reached at 40 days)")
+    void capBoundary() {
+        assertMoney("19.50", calc.lateFee(DUE, DUE.plusDays(39)));
+        assertMoney("20.00", calc.lateFee(DUE, DUE.plusDays(40)));
+        assertMoney("20.00", calc.lateFee(DUE, DUE.plusDays(400)));
+    }
+
+    @Test @DisplayName("UC-3 invariant: fee is a non-negative multiple of 0.50, never above 20.00")
+    void boundedAndQuantised() {
+        IntStream.range(-30, 400).forEach(d -> {
+            BigDecimal fee = calc.lateFee(DUE, DUE.plusDays(d));
+            assertTrue(fee.signum() >= 0 && fee.compareTo(new BigDecimal("20.00")) <= 0,
+                    "day " + d);
+            assertEquals(0, fee.remainder(new BigDecimal("0.50")).signum(), "day " + d);
+        });
+    }
+
+    @Test @DisplayName("UC-3 invariant: a later return never costs less")
+    void monotonic() {
+        for (int d = -5; d < 100; d++) {
+            assertTrue(calc.lateFee(DUE, DUE.plusDays(d))
+                    .compareTo(calc.lateFee(DUE, DUE.plusDays(d - 1))) >= 0, "day " + d);
+        }
+    }
+}
+```
+
+Commit message:
+
+```
+test(lending): specify late fee on return (UC-3)
+
+Example and invariant tests for the UC-3 late fee rule:
+0.50 per late day, capped at 20.00, nothing when on time.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Commit 2: implementation
+
+```java
+// src/main/java/library/lending/LateFeeCalculator.java
+package library.lending;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** UC-3 "take an item back": late fee calculation. */
+public final class LateFeeCalculator {
+    static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    static final BigDecimal MAXIMUM_FEE = new BigDecimal("20.00");
+
+    /** Counts calendar days begun after the due date; returns on or before it cost nothing. */
+    public BigDecimal lateFee(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnedOn, "returnedOn");
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return DAILY_FEE.multiply(BigDecimal.valueOf(lateDays)).min(MAXIMUM_FEE);
+    }
+}
+```
+
+Commit message:
+
+```
+feat(lending): calculate late fee on return (UC-3)
+
+Implements the UC-3 rule: 0.50 per calendar day begun after the
+due date, capped at 20.00; on-time returns cost nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request
+
+**Title:** feat(lending): late fee on return (UC-3)
+
+**Description:**
+
+Closes #17. Adds `LateFeeCalculator`, a pure function from (due date, return date) to a fee. Nothing calls it yet.
+
+Invariant tests cover bounds, quantisation and monotonicity over days -30 to 400. Changing units (for example cents instead of euros) fails the example tests. Changing granularity (for example per hour) cannot be expressed with `LocalDate` inputs, so the signature would have to change, which the tests would expose. Cardinality (per item instead of per item-day) would break the per-day examples.
+
+**Merge risk**
+
+- *Add `LateFeeCalculator` class:* two-way door. A revert removes the class and leaves nothing behind: no callers, no schema, no stored data.
+- *Fee rule (0.50/day, 20.00 cap, calendar-day counting):* one-way only once fees are charged or stored. This PR does not do that, so the door is still two-way here.
+- *Blast radius:* none in this diff, since nothing calls the class.
+
+**Not checked:**
+- Tests were not run; this text was written without a build.
+- The repository was not inspected, so the package name, existing fee logic, and any duplicate code are unknown.
+- Whether the business rule (calendar days vs. 24-hour periods, due-date semantics) matches the issue's intent beyond the wording given.
+- Spec and architecture docs were not verified against the code, as AGENTS.md requires.
+- Feature branch, issue analysis comment, and EPIC-level steps were not done.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

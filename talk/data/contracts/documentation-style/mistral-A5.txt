@@ -1,0 +1,22 @@
+# How a Loan Works
+
+Items follow a strict lifecycle from shelf to shelf.
+
+## Flow
+
+1. **Borrow** — At the counter, staff scans the item: `available` → `on_loan`. `due_date` = now + loan period.
+2. **Reminder** — When `due_date - now == 2 days`, the system sends a reminder to the member.
+3. **Return** — Member checks the item in: `on_loan` → `in_inspection`. It cannot be borrowed yet.
+4. **Inspection**:
+   - Pass → `available` (back on the shelf).
+   - Fail → `in_repair` (workshop). When fixed → `available`.
+
+## State Diagram
+
+```text
+available ──borrow──► on_loan ──return──► in_inspection ──pass──► available
+                         │                                   │
+                         │ 2 days before due                 │ fail
+                         ▼                                   ▼
+                    [reminder]                          in_repair ──repaired──► available
+```

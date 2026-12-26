@@ -1,0 +1,111 @@
+# Specification: Holds on Lent Items
+
+## 1. Scope and assumptions
+Terms: a **hold** is *waiting* (queued), *ready* (item set aside), *fulfilled*, *expired* or *cancelled*.
+
+Assumptions to confirm:
+- A1: The queue is first come, first served.
+- A2: "Three days" means until 23:59 (library local time) on the third calendar day after the day of return.
+- A3: A member whose hold expires leaves the queue and may place a new hold.
+- A4: Members can cancel their own holds.
+- A5: Login, lending, returns and message delivery already exist.
+
+## 2. Use cases (Cockburn, user goal level)
+
+### UC-1 Place a hold
+- **Primary actor:** Member. **Scope:** Tool library system.
+- **Preconditions:** The member is logged in.
+- **Success guarantee:** The member has one waiting hold at the end of the item's queue.
+- **Minimal guarantee:** On failure, the queue is unchanged.
+- **Main success scenario:**
+  1. The member requests a hold on an item.
+  2. The system checks that the item can be held by this member.
+  3. The system adds the hold to the queue.
+  4. The system shows the member their queue position.
+- **Extensions:**
+  - 2a. The item is available: the system rejects the request and says it can be borrowed now.
+  - 2b. The member has borrowed the item: the system rejects the request.
+  - 2c. The member already has a waiting or ready hold on it: the system rejects the request.
+
+### UC-2 Collect a held item
+- **Primary actor:** Member first in the queue. **Trigger:** The item is returned.
+- **Success guarantee:** The item is lent to that member and the hold is fulfilled.
+- **Minimal guarantee:** The item is never reserved for more than one member.
+- **Main success scenario:**
+  1. The system sets the item aside and marks the first hold ready.
+  2. The system tells the member the last pickup date.
+  3. The member collects the item.
+  4. The system records the loan and marks the hold fulfilled.
+- **Extensions:**
+  - 1a. No hold is waiting: the item becomes available.
+  - 3a. The pickup period ends: the hold expires and the use case restarts at step 1.
+  - 3b. The member cancels: the use case restarts at step 1.
+
+## 3. Requirements (EARS)
+- R1: When a member places a hold on an item that is lent or set aside, the system shall append a waiting hold to that item's queue.
+- R2: If the item is available, borrowed by the requester, or already held by the requester, then the system shall reject the hold.
+- R3: When an item with waiting holds is returned, the system shall mark the first hold ready and set its expiry according to A2.
+- R4: When a hold becomes ready, the system shall notify its member of the last pickup date.
+- R5: While an item is set aside, the system shall lend it only to the member with the ready hold.
+- R6: When a ready hold expires or is cancelled, the system shall apply R3 to the next waiting hold.
+- R7: When a ready hold expires or is cancelled and no hold is waiting, the system shall make the item available.
+- R8: When a member cancels a waiting hold, the system shall remove it and keep the order of the others.
+- R9: The system shall show a member their own holds and positions, but no other member's identity.
+- R10: When simultaneous requests arrive for one item, the system shall give each accepted hold a unique position.
+
+## 4. REST interface
+The member is identified by the login session, never by a request field.
+
+| Request | Success | Errors |
+|---|---|---|
+| `POST /items/{itemId}/holds` | 201, `Location`, hold | 401, 404, 409 |
+| `GET /members/me/holds` | 200, waiting and ready holds | 401 |
+| `DELETE /holds/{holdId}` | 204 | 401, 404 (also for another member's hold), 409 (fulfilled or expired) |
+
+Hold: `{"id":"h42","itemId":"i7","status":"waiting","position":2,"pickupUntil":null}`
+- `position` counts waiting holds only, starting at 1. It is `null` for a ready hold.
+- `pickupUntil` is a date, set only for a ready hold.
+- Errors use `application/problem+json`. The `type` of a 409 is one of `item-available`, `already-borrowed`, `duplicate-hold`, `hold-closed`.
+
+The web page shows a "Place hold" button for lent or set-aside items, the member's position or pickup date, and a "Cancel" button.
+
+## 5. Acceptance criteria (Gherkin)
+```gherkin
+Feature: Holds on lent items
+
+  Background:
+    Given the drill is lent to Carla
+
+  Scenario: Queue in order of request
+    Given Anna has placed a hold on the drill
+    When Ben places a hold on the drill
+    Then Ben is at position 2
+
+  Scenario: Returned item is set aside
+    Given Anna has placed a hold on the drill
+    When the drill is returned on 2027-03-01
+    Then Anna's hold is ready until 2027-03-04
+    And Anna is notified
+
+  Scenario: Pickup period passes to the next member
+    Given Anna's hold is ready until 2027-03-04
+    And Ben is waiting for the drill
+    When 2027-03-05 begins
+    Then Anna's hold is expired
+    And Ben's hold is ready until 2027-03-08
+
+  Scenario: Last hold expires
+    Given Anna's hold is the only hold and is ready until 2027-03-04
+    When 2027-03-05 begins
+    Then the drill is available
+
+  Scenario: Duplicate hold is rejected
+    Given Anna has placed a hold on the drill
+    When Anna places a hold on the drill again
+    Then the request is rejected as "duplicate-hold"
+```
+
+## 6. Open questions
+- Should days when the library is closed count towards the three days? A2 counts them.
+- Is there a limit on active holds per member?
+- What happens to the queue if an item is returned damaged or is withdrawn?

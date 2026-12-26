@@ -1,0 +1,17 @@
+A **database index** is a separate data structure that lets the database find rows matching a condition without scanning the whole table. It usually works like a sorted lookup table (often a B-tree): each entry holds a column value and a pointer to the row it came from.
+
+**Example:** `SELECT * FROM users WHERE email = 'a@x.com';`
+- **Without an index:** the database reads every row (a full table scan) and checks each email. Cost grows with table size.
+- **With an index on `email`:** it binary-searches the sorted index, finds the pointer, and reads that row. Cost grows roughly with the logarithm of the table size.
+
+**Why indexes can make things slower:**
+
+1. **Writes get more expensive.** Every `INSERT`, `UPDATE`, or `DELETE` on an indexed column must also update each index. Many indexes on a write-heavy table can noticeably slow down ingestion.
+2. **Extra storage.** Indexes are copies of part of the data, so they take disk space and, more importantly, memory. If they no longer fit in RAM, lookups turn into disk reads.
+3. **Cache pressure.** Index pages compete with table pages for the buffer cache, which can evict data that other queries need.
+4. **The planner may ignore them.** If a query matches a large share of the table (for example, `WHERE active = true` when 95% of rows are active), a sequential scan is faster than many random index lookups followed by row reads.
+5. **Random I/O.** Following index pointers to scattered rows can mean many random disk reads, which can be slower than one sequential scan on spinning disks or in some cases on SSDs.
+6. **Maintenance overhead.** Indexes can bloat over time and need rebuilding or vacuuming. Statistics must stay current, or the planner may choose poor plans.
+7. **Locking and contention.** Index updates add locking work, which can increase contention under concurrent writes.
+
+**Rule of thumb:** Index the columns you filter, join, or sort on frequently and that are selective (match a small fraction of rows). Avoid indexing low-selectivity columns and columns on heavily written tables unless the read benefit clearly outweighs the write cost. Use `EXPLAIN` or `EXPLAIN ANALYZE` to confirm that a query actually uses the index and that it helps.

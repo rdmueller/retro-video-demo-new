@@ -1,0 +1,52 @@
+# Let Your Agent Read the Logs
+
+Most bugs leave a trace before anyone notices them: a stack trace, a timeout, a warning that scrolled past last month. Your logs hold that evidence. Reading them takes time, though, and the person doing it is usually tired and under pressure. An AI agent can do the first pass, if you ask it the right way.
+
+## An agent reads the whole file, not the last twenty lines
+
+When you tail a log, you see only what scrolled past in the last minute. An agent can open the entire file, group thousands of lines by message template, and compare today's errors with last week's. Think of it as a colleague who reads every line and doesn't get bored by the tedious parts. Start with a prompt that asks for counting, not explanation:
+
+```text
+Read logs/app-2026-12-25.log. Group all ERROR and WARN lines by message template.
+For each group, report the count, the first and last timestamp, and the request ID
+of one example. Do not suggest causes yet. Report only what the log shows.
+```
+
+The last sentence matters. Without it, the agent explains the first pattern it sees, and the explanation often sounds plausible while skipping the evidence. With it, you get a table you can check line by line.
+
+## Ask for a cause only after the evidence is on the table
+
+Once you have the groups, ask for a hypothesis. Name the group, point to the relevant code and config, and require a claim you can test:
+
+```text
+For the group "DB connection timeout" (412 occurrences), find the code that opens
+connections. Check pool size in config/database.yml and deploy times in deploy.log.
+Propose one cause, then name the log pattern that would disprove it.
+```
+
+That last clause forces a testable claim. If the agent says the pool is too small, it must also say which log pattern would show the pool is fine. You can check that pattern yourself.
+
+## Make the agent quote its evidence
+
+Agents make mistakes. They sometimes cite a line that doesn't exist or attach a timestamp to the wrong request. Ask for exact quotes with line numbers. You can verify a quote in seconds:
+
+```bash
+grep -n "pool exhausted" logs/app-2026-12-25.log | head -3
+```
+
+If the quote doesn't match the file, the claim was invented, and you can discard it without reading the rest.
+
+## Redact secrets before the agent sees the file
+
+Logs often contain bearer tokens, email addresses, and user IDs. Anything you paste into the agent's context is sent to the model provider, so filter the file first:
+
+```bash
+sed -E 's/(Authorization: Bearer )[^ ]+/\1[REDACTED]/g; s/[[:alnum:]._%+-]+@[[:alnum:].-]+\.[A-Za-z]{2,}/[EMAIL]/g' \
+  logs/app-2026-12-25.log > logs/redacted.log
+```
+
+Point the agent at `redacted.log`, not the original.
+
+## Let the agent read, and keep the decision
+
+Give the agent the file, a question that asks for counts, and a rule for what counts as evidence. You get a grouped view of the failures in minutes instead of an afternoon. The fix is still your call, because only you know what the system is supposed to do. Let the agent do the reading, and do the deciding yourself.

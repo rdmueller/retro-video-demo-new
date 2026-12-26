@@ -1,0 +1,52 @@
+# Let Your Agent Read the Error Logs
+
+When something breaks, many developers paste the last line of a stack trace into a chat window and ask what went wrong. That works for simple bugs. For incidents, it throws away most of the evidence. Let the agent read the log itself.
+
+## Agents Read the Lines You Skip
+
+Under pressure, you read the first error, maybe the last few lines, and form a theory. A busy colleague works the same way. An agent can read all 4,000 lines of a failed deploy in seconds, and it does not lose focus on the repetitive ones. Consider this excerpt:
+
+```
+2026-12-24T03:14:07Z WARN  payments.retry attempt=1 status=503 upstream=ledger
+2026-12-24T03:14:09Z WARN  payments.retry attempt=2 status=503 upstream=ledger
+2026-12-24T03:14:12Z ERROR payments.charge timeout after 5000ms order=8841
+```
+
+The ERROR line says "timeout." The two WARN lines above it show that the ledger service returned 503 errors before the timeout happened. A reader who jumps to the ERROR line blames the payment service. A reader who sees all three lines looks at the ledger. An agent connects these lines because it reads them in order, the step people most often skip under time pressure.
+
+## Ask Open Questions and Demand Quotes
+
+If you start with "I think the database is slow," the agent will look for evidence that supports your guess. Give it the log and ask what happened first:
+
+```
+Here is the log from the failed deploy at 03:14 UTC.
+Describe the sequence of events before the first ERROR.
+Quote each line you rely on, with its line number.
+```
+
+Quoted lines let you check the claim in seconds. If the agent says the ledger failed first, you open that line and read it yourself. A claim with a line number is easy to verify. A claim without one is a guess you have to take on trust.
+
+## Verify the Agent's Counts
+
+Agents misread logs too, especially when the same message repeats hundreds of times. Check the numbers with a tool you trust:
+
+```bash
+grep -c "status=503" app.log
+```
+
+If the agent reports 40 failed retries and grep returns 12, you know the summary is wrong before you act on it.
+
+## Give the Agent a Path, Not a Paste
+
+Pasting a log cuts it at a length you chose, usually around the part you already suspect. A file path lets the agent pick the lines itself. Tell it where the log lives and which time window matters:
+
+```
+The logs are in ./logs/payments/. Start with the 30 minutes before 03:14 UTC.
+Widen the window only if the cause is not in that range.
+```
+
+Logs often contain tokens, email addresses, and customer IDs. Scrub them first, or confirm that your data policy allows sending them to the model. Check before you attach a file.
+
+## Make Log Reading the First Step
+
+Put the log location in your agent's instructions, so the next incident starts with evidence instead of memory. The agent reads the lines, quotes them, and checks its own counts. You decide what to fix. That division of labor is the reason to let the agent read the logs at all.

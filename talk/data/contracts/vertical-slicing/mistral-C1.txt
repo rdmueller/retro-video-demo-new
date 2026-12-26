@@ -1,0 +1,14 @@
+**Increment 1 — Walking skeleton: "reserve one item," end-to-end.**
+Member opens the web app, picks an available item, reserves it → server validates → row in PostgreSQL → confirmation e-mail via the external provider. One deploy serves web + tablet UI from the single server; seed script loads the 900 items / 400 members. Wires every layer (web → API → DB → e-mail) and does almost nothing else.
+
+**Increment 2 — Spike: offline tablet (timeboxed, throwaway).**
+Unknown that blocks the counter slices: can the tablet work without internet and sync later? Experiment: tablet app with local queue (IndexedDB/service worker) plus a server sync endpoint; test conflicts (same item touched offline twice). Deliverable is the lesson — feasibility + conflict rules. Code is discarded.
+
+**Increment 3 — Counter slice: check out (online).**
+Tablet: search member → see their reservation → check out item → server marks it loaned in Postgres and consumes the reservation → receipt e-mail. Thin slice through tablet → API → DB → e-mail.
+
+**Increment 4 — Counter slice: check in + offline mode.**
+Check-in on the tablet returns the item, restores availability, sends confirmation. When the internet is down, check-in/out queue locally on the tablet (per spike lesson) and sync idempotently on reconnect (unique event IDs, server reconciles). The counter keeps working offline — the hard requirement.
+
+**Increment 5 — Close the loop: status + reminders.**
+Member sees reservation/loan status in the web app; scheduled job sends due-date and overdue e-mails via the external provider. The full cycle reserve → check out → check in now works, offline-safe at the counter.

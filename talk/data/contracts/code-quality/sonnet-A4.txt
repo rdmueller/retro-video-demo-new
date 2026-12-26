@@ -1,0 +1,107 @@
+```java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class ToolLibrary {
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+
+    /** Payment port. Each call either succeeds or throws. */
+    public interface Deposits {
+        void take(Member member, BigDecimal amount);
+        void refund(Member member, BigDecimal amount);
+    }
+
+    public enum ItemState { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public static final class Loan {
+        private final Member member;
+        private final BigDecimal deposit;
+        private boolean open = true;
+
+        private Loan(Member member, BigDecimal deposit) {
+            this.member = member;
+            this.deposit = deposit;
+        }
+
+        public Member member() { return member; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isOpen() { return open; }
+    }
+
+    public static final class Item {
+        private final String id;
+        private final BigDecimal deposit;
+        private ItemState state = ItemState.ON_SHELF;
+        private Loan loan; // latest loan, kept until inspection settles it
+
+        public Item(String id, BigDecimal deposit) {
+            this.id = Objects.requireNonNull(id);
+            if (deposit.signum() <= 0) throw new IllegalArgumentException("Deposit must be positive");
+            this.deposit = deposit;
+        }
+
+        public String id() { return id; }
+        public synchronized ItemState state() { return state; }
+
+        private void require(ItemState expected) {
+            if (state != expected)
+                throw new IllegalStateException("Item " + id + " is " + state + ", expected " + expected);
+        }
+    }
+
+    private final Deposits deposits;
+
+    public ToolLibrary(Deposits deposits) {
+        this.deposits = Objects.requireNonNull(deposits);
+    }
+
+    public Loan borrow(Member member, Item item) {
+        Objects.requireNonNull(member);
+        synchronized (item) {
+            item.require(ItemState.ON_SHELF);
+            deposits.take(member, item.deposit); // if this throws, nothing changes
+            item.loan = new Loan(member, item.deposit);
+            item.state = ItemState.ON_LOAN;
+            return item.loan;
+        }
+    }
+
+    public void giveBack(Item item) {
+        synchronized (item) {
+            item.require(ItemState.ON_LOAN);
+            item.loan.open = false;
+            item.state = ItemState.IN_INSPECTION;
+        }
+    }
+
+    public void passInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        synchronized (item) {
+            item.require(ItemState.IN_INSPECTION);
+            deposits.refund(item.loan.member, item.loan.deposit); // if this throws, retry later
+            item.state = ItemState.ON_SHELF;
+            item.loan = null;
+        }
+    }
+
+    public void failInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        synchronized (item) {
+            item.require(ItemState.IN_INSPECTION);
+            item.state = ItemState.IN_WORKSHOP; // deposit is not refunded here
+        }
+    }
+}
+```
+
+I haven't compiled or run this.
+
+**Open point in the specification:** it doesn't say what happens to the deposit when an item fails inspection. The code doesn't refund it, and the item keeps the loan record, but there is no operation to settle it later. You need to decide whether the library keeps all of it, keeps part of it for repairs, or refunds it (for example, for normal wear).
+
+**Other choices I made:**
+- **Deposit amount:** it is set per item.
+- **Warden:** passing or failing requires a `Warden` value. Checking that the person really is a warden is left to the caller.
+- **Workshop:** there is no way back to the shelf, because the specification doesn't describe one.
+- **Storage:** everything is held in memory, and payments go through the `Deposits` interface, which you implement.

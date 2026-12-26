@@ -1,0 +1,50 @@
+# Plan: first five increments
+
+**Assumption to check first:** the server is hosted outside the library, so "internet down" means the tablet cannot reach it. If the server stands in the library, the offline problem and this plan change.
+
+## Spike before increment 1: can the tablet work offline and sync?
+The counter must work offline, and this decides the architecture. Suggested timebox: 3 days, on the real tablet. Throw the code away.
+- Does the app start with no network, including after a tablet restart?
+- Can it look up 900 items and 400 members from local storage?
+- Do queued check-outs survive restarts and sync exactly once?
+- Does stored data survive several days offline?
+
+**If it fails:** stop and decide between a native app, a small local machine at the counter (contradicts "one server"), or a paper fallback (weakens the offline requirement).
+
+## 1. Walking skeleton: one item, from reservation to counter
+- Web: a hardcoded member reserves a hardcoded item.
+- Server and PostgreSQL store it, and the provider sends a confirmation e-mail.
+- Tablet: shows the reservation and records the check-out, also offline, then syncs.
+- Deployed to the real server with HTTPS, automated deployment and database migrations.
+- **Done when:** this works on the real tablet with the network switched off at the counter step.
+
+## 2. Volunteers check out real items offline
+- Import the 900 items and 400 members.
+- Tablet: volunteer signs in, finds member and item, and checks out, with or without a reservation.
+- Server applies each queued action once; the tablet shows what is not yet synced.
+- **Value:** the counter can record real loans.
+
+## 3. Volunteers check items in offline
+- Tablet: return an item and note damage, which blocks further lending.
+- Web: the item shows as available again after sync.
+- Start the pilot here. Loans already out must be entered first.
+- **Value:** the full loan cycle replaces the current process.
+
+## 4. Members reserve items themselves
+- Web: sign-in by e-mail link, search, reserve for a date range, cancel.
+- Database rejects overlapping reservations.
+- Tablet: shows today's pickups from its last sync.
+- Conflict rule: an item physically handed out at the counter wins. The affected member gets an e-mail and staff see the conflict.
+- **Value:** members know an item is held for them.
+
+## 5. Overdue and pickup reminders
+- Server sends reminders on a schedule and retries if the provider fails.
+- Each reminder is sent once, and the tablet flags overdue members at check-out.
+- A late-syncing return can cross with an overdue e-mail, so word it accordingly.
+- **Value:** more items come back on time.
+
+## Questions that could change the order
+1. How long can an outage last? This sets what the spike must prove.
+2. Is there one tablet or several? Several make offline conflicts much more likely.
+3. Do members already have e-mail addresses on file? Increment 4 depends on it.
+4. Are reservations or loan tracking the bigger pain today? I put loan tracking first.

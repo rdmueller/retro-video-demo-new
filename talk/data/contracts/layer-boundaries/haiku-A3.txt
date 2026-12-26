@@ -1,0 +1,165 @@
+Here are the classes and interfaces. The provider path `/deposits` and the `"m-" + memberId` customer reference are assumptions, so adjust them to the real API.
+
+```java
+// Member.java
+@Entity
+public class Member {
+    @Id private String id;
+    protected Member() {}
+    public String getId() { return id; }
+}
+```
+
+```java
+// Item.java
+@Entity
+public class Item {
+    @Id private String id;
+    private int depositCents;
+    protected Item() {}
+    public String getId() { return id; }
+    public int getDepositCents() { return depositCents; }
+}
+```
+
+```java
+// Loan.java
+@Entity
+public class Loan {
+    @Id private UUID id = UUID.randomUUID();
+    @ManyToOne(optional = false) private Member member;
+    @ManyToOne(optional = false) private Item item;
+    private Instant lentAt = Instant.now();
+    private String depositAuthCode;
+    protected Loan() {}
+    public Loan(Member member, Item item) { this.member = member; this.item = item; }
+    public void recordDeposit(String authCode) { this.depositAuthCode = authCode; }
+    public UUID getId() { return id; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+```
+
+```java
+// Repositories.java
+public interface MemberRepository extends JpaRepository<Member, String> {}
+public interface ItemRepository extends JpaRepository<Item, String> {}
+public interface LoanRepository extends JpaRepository<Loan, UUID> {}
+```
+
+```java
+// PaymentProvider.java
+public interface PaymentProvider {
+    DepositResult reserveDeposit(DepositRequest request);
+}
+```
+
+```java
+// DepositRequest.java
+public record DepositRequest(
+        @JsonProperty("amt") int amount,
+        @JsonProperty("cur") String currency,
+        @JsonProperty("cust_ref") String customerRef) {}
+```
+
+```java
+// DepositResult.java
+public record DepositResult(
+        @JsonProperty("st") String status,
+        @JsonProperty("auth_cd") String authCode) {}
+```
+
+```java
+// DepositDeclinedException.java
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException(String message) { super(message); }
+}
+```
+
+```java
+// HttpPaymentProvider.java
+@Component
+public class HttpPaymentProvider implements PaymentProvider {
+    private final RestClient client;
+
+    public HttpPaymentProvider(RestClient.Builder builder,
+                               @Value("${payment.base-url}") String baseUrl) {
+        this.client = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public DepositResult reserveDeposit(DepositRequest request) {
+        DepositResult result = client.post()
+                .uri("/deposits")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(DepositResult.class);
+        if (result == null || !"OK".equals(result.status())) {
+            throw new DepositDeclinedException("Deposit not reserved: "
+                    + (result == null ? "empty response" : result.status()));
+        }
+        return result;
+    }
+}
+```
+
+```java
+// LoanService.java
+@Service
+public class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentProvider payments;
+
+    public LoanService(MemberRepository members, ItemRepository items,
+                       LoanRepository loans, PaymentProvider payments) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.payments = payments;
+    }
+
+    @Transactional
+    public Loan lend(String memberId, String itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new NoSuchElementException("member " + memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new NoSuchElementException("item " + itemId));
+
+        Loan loan = loans.save(new Loan(member, item));
+        DepositResult result = payments.reserveDeposit(
+                new DepositRequest(item.getDepositCents(), "EUR", "m-" + member.getId()));
+        loan.recordDeposit(result.authCode());
+        return loan;
+    }
+}
+```
+
+```java
+// LoanController.java
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) { this.loanService = loanService; }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> create(@RequestBody LoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new LoanResponse(loan.getId(), loan.getDepositAuthCode()));
+    }
+}
+```
+
+```java
+// LoanRequest.java and LoanResponse.java
+public record LoanRequest(String memberId, String itemId) {}
+public record LoanResponse(UUID id, String depositAuthCode) {}
+```
+
+Notes:
+- The deposit call runs inside the transaction. If the provider declines, `DepositDeclinedException` rolls back the saved loan. If the call succeeds but the commit fails afterward, the reservation stays open, so you may want an idempotency key or a compensating release.
+- `amt` is an integer in minor units (cents), so `depositCents` maps directly to it.

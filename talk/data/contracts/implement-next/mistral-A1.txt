@@ -1,0 +1,108 @@
+## Code — `src/main/java/library/Loan.java`
+
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** A loaned item (UC-3: take an item back). */
+public final class Loan {
+
+    public static final long FEE_CENTS_PER_DAY = 50; // 0.50 EUR
+    public static final long MAX_FEE_CENTS = 2000;     // 20.00 EUR cap
+
+    private final LocalDate dueDate;
+    private LocalDate returnDate;
+
+    public Loan(LocalDate dueDate) {
+        this.dueDate = dueDate;
+    }
+
+    /** Takes the item back; returns the late fee in cents. */
+    public long returnItem(LocalDate returnDate) {
+        this.returnDate = returnDate;
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return Math.min(daysLate * FEE_CENTS_PER_DAY, MAX_FEE_CENTS);
+    }
+
+    public LocalDate getReturnDate() {
+        return returnDate;
+    }
+}
+```
+
+## Tests — `src/test/java/library/LoanTest.java`
+
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LoanTest {
+
+    private static final LocalDate DUE = LocalDate.of(2024, 3, 10);
+
+    @ParameterizedTest(name = "return {0} -> fee {1} cents")
+    @CsvSource({
+        "2024-03-08, 0",    // early: in time, free
+        "2024-03-10, 0",    // on due date: in time, free
+        "2024-03-11, 50",   // 1 day begun after due date
+        "2024-03-13, 150",  // 3 days late
+        "2024-04-19, 2000", // 40 days -> exactly the cap
+        "2025-01-01, 2000"  // far past due -> capped at 20 EUR
+    })
+    void lateFee(String returnDate, long expectedCents) {
+        assertEquals(expectedCents, new Loan(DUE).returnItem(LocalDate.parse(returnDate)));
+    }
+
+    @Test
+    void returnDateIsRecorded() {
+        Loan loan = new Loan(DUE);
+        loan.returnItem(DUE.plusDays(2));
+        assertEquals(DUE.plusDays(2), loan.getReturnDate());
+    }
+}
+```
+
+## Commit messages
+
+```
+feat(loan): add Loan entity with due date for UC-3
+
+test(loan): cover late-fee edge cases (on time, 1/3 days, cap, over cap)
+
+feat(loan): calculate late fee on return - 50 cents per begun day
+after the due date, capped at 20 EUR; on-time returns are free
+
+Closes #17
+```
+
+## Pull request
+
+```
+Title: #17 UC-3 "take an item back" — late fee calculation
+
+## Summary
+Implements issue #17 / use case UC-3: when an item comes back, calculate the late fee.
+
+## Fee rules
+- 0.50 EUR for every day that has begun after the due date
+- capped at 20.00 EUR (40 days)
+- returns on or before the due date cost nothing
+
+## Changes
+- `Loan.returnItem(LocalDate)` records the return date and returns the fee in cents
+- `LoanTest` (JUnit 5, parameterized) covers: early/on-time (0), 1 day (50ct),
+  3 days (150ct), exactly 40 days (2000ct) and over-cap (still 2000ct)
+
+## Test plan
+`mvn test` — all LoanTest cases green.
+
+Closes #17
+```

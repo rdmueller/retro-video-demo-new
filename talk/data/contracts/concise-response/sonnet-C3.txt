@@ -1,0 +1,12 @@
+**Store them in PostgreSQL (`bytea`).** At 900 tools, simplicity matters more than performance.
+
+- **One backup:** photos and tool records stay consistent. With files, check that the nightly job covers both.
+- **No orphans:** deleting a tool removes its photo in the same transaction.
+- **Small size:** assuming one photo per tool at 500 KB, that is about 450 MB.
+
+**Do this:**
+- Resize photos on upload.
+- Put them in a separate table (`tool_photo`), so tool queries stay lean.
+- Confirm the nightly backup includes the database, and test a restore once.
+
+**Switch to the file system** if you keep large originals, reach many gigabytes, or the nightly backup gets too slow.

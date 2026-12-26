@@ -1,0 +1,53 @@
+For **900 tools**, either approach will work, but the **file system is the better default choice**—store the image files on disk and keep only the file path (or URL) in PostgreSQL.
+
+Here is the breakdown:
+
+### Why the file system wins at this scale
+
+| Factor | File System | Database (BLOBs) |
+|--------|-------------|------------------|
+| **Serving speed** | Web server (nginx/Apache) serves static files with minimal overhead. | PostgreSQL must stream the bytes; ties up DB connections and memory. |
+| **Backup size/time** | Photos rarely change; you can back them up separately/incrementally. | Your nightly `pg_dump` (or physical backup) includes every photo every night, making backups slower and larger. |
+| **DB health** | Keeps the database small and fast for queries. | Large BLOBs go to PostgreSQL’s TOAST table, causing bloat and slower vacuuming over time. |
+| **Maintenance** | Easy to move to S3/MinIO/CDN later. | Harder to extract or migrate images without a large dump. |
+
+With ~900 photos (even at 5 MB each = ~4.5 GB), you are not at a scale where database storage is necessary. The file system keeps your database lean and your nightly backup quick.
+
+### Important: Your nightly backup must cover both
+
+Since you have a **single server** with one nightly backup, make sure the backup script includes **both** the database *and* the photo directory:
+
+```bash
+# Example backup script
+tar -czf /backup/tools-photos-$(date +%F).tar.gz /var/www/tool-photos/
+pg_dump -Fc tool_db > /backup/tool_db-$(date +%F).dump
+```
+
+If you store photos in the DB, the database backup automatically covers them. If you store them on the file system, **verify** that your backup job actually captures the photo directory—otherwise you have a backup of the paths but no images.
+
+### When you *could* use the database
+
+Storing BLOBs in PostgreSQL is acceptable if:
+* The photos are **small** (e.g., thumbnails < 100 KB each).
+* You need **strict transactional consistency** (the photo is deleted the instant the tool row is deleted, with no orphaned files).
+* You want the absolute simplest backup (one artifact to restore).
+
+Even then, at 900 items, the convenience rarely outweighs the backup and performance costs.
+
+### Recommended setup
+
+1. **Store files on disk**: e.g., `/var/www/tool-photos/tool_123.jpg`
+2. **Store metadata in PostgreSQL**:
+   ```sql
+   CREATE TABLE tools (
+       id SERIAL PRIMARY KEY,
+       name TEXT NOT NULL,
+       photo_path TEXT,  -- e.g., '/var/www/tool-photos/tool_123.jpg'
+       photo_url TEXT,   -- optional, for direct web access
+       created_at TIMESTAMP DEFAULT NOW()
+   );
+   ```
+3. **Handle deletions carefully**: When deleting a tool row, delete the file too (either in your app code or via a periodic cleanup job that finds orphaned files).
+4. **Backup**: Nightly backup of the DB (small/fast) + nightly (or weekly) backup of the photo directory. If disk space is tight, use incremental backups (e.g., `rsync --link-dest`) for the photos since they change infrequently.
+
+**Bottom line:** Put the photos on the file system, keep the paths in PostgreSQL, and double-check that your nightly backup includes the photo folder.

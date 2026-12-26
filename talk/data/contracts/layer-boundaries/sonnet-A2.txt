@@ -1,0 +1,129 @@
+Imports and package declarations are left out. The provider's `amt` is read as cents (2500 = €25.00).
+
+```java
+// --- API ---
+@RestController
+class LoanController {
+    private final LoanService service;
+    LoanController(LoanService service) { this.service = service; }
+
+    record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}
+    record LoanResponse(Long loanId, LoanStatus status) {}
+
+    @PostMapping("/loans")
+    ResponseEntity<LoanResponse> lend(@Valid @RequestBody LoanRequest request) {
+        Loan loan = service.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new LoanResponse(loan.id(), loan.status()));
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail concurrentLoan() { return ProblemDetail.forStatus(HttpStatus.CONFLICT); }
+}
+
+// --- Application ---
+@Service
+class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+    private final TransactionTemplate tx;
+    // constructor omitted for brevity
+
+    Loan lend(String memberId, String itemId) {
+        // 1. Claim the item and record the intent, then commit
+        Loan pending = tx.execute(s -> {
+            Member member = members.findById(memberId).orElseThrow(NotFoundException::new);
+            Item item = items.findById(itemId).orElseThrow(NotFoundException::new);
+            item.markLent();
+            return loans.save(new Loan(member.id(), item.id(), item.depositCents()));
+        });
+        // 2. Remote call, outside any database transaction
+        DepositResult result = deposits.reserve(memberId, pending.depositCents());
+        // 3. Record the outcome
+        Loan finished = tx.execute(s -> {
+            Loan loan = loans.findById(pending.id()).orElseThrow();
+            switch (result) {
+                case DepositResult.Reserved r -> loan.activate(r.authCode());
+                case DepositResult.Declined d -> {
+                    loan.reject();
+                    items.findById(itemId).orElseThrow().release();
+                }
+            }
+            return loan;
+        });
+        if (finished.status() == LoanStatus.REJECTED) throw new DepositDeclinedException();
+        return finished;
+    }
+}
+
+interface DepositGateway { DepositResult reserve(String memberId, int cents); }
+sealed interface DepositResult {
+    record Reserved(String authCode) implements DepositResult {}
+    record Declined() implements DepositResult {}
+}
+
+// --- Payment provider adapter: the only place that knows its field names ---
+@Component
+class ProviderDepositGateway implements DepositGateway {
+    private final RestClient client;
+    ProviderDepositGateway(RestClient paymentClient) { this.client = paymentClient; }
+
+    record Request(int amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+    record Reply(String st, @JsonProperty("auth_cd") String authCd) {}
+
+    public DepositResult reserve(String memberId, int cents) {
+        Reply reply = client.post().uri("/reservations")   // assumed path
+                .body(new Request(cents, "EUR", memberId))
+                .retrieve().body(Reply.class);
+        if (reply == null) throw new IllegalStateException("Empty payment reply");
+        return "OK".equals(reply.st())
+                ? new DepositResult.Reserved(reply.authCd())
+                : new DepositResult.Declined();
+    }
+}
+
+// --- Domain and persistence ---
+enum LoanStatus { PENDING, ACTIVE, REJECTED }
+
+@Entity class Member { @Id private String id; String id() { return id; } }
+
+@Entity class Item {
+    @Id private String id;
+    @Version private long version;   // stops two members borrowing the same item
+    private boolean lent;
+    private int depositCents;
+    String id() { return id; }
+    int depositCents() { return depositCents; }
+    void markLent() { if (lent) throw new ItemUnavailableException(); lent = true; }
+    void release() { lent = false; }
+}
+
+@Entity class Loan {
+    @Id @GeneratedValue private Long id;
+    private String memberId, itemId, authCode;
+    private int depositCents;
+    @Enumerated(EnumType.STRING) private LoanStatus status;
+    protected Loan() {}
+    Loan(String memberId, String itemId, int depositCents) {
+        this.memberId = memberId; this.itemId = itemId;
+        this.depositCents = depositCents; this.status = LoanStatus.PENDING;
+    }
+    Long id() { return id; }
+    int depositCents() { return depositCents; }
+    LoanStatus status() { return status; }
+    void activate(String code) { authCode = code; status = LoanStatus.ACTIVE; }
+    void reject() { status = LoanStatus.REJECTED; }
+}
+
+interface MemberRepository extends JpaRepository<Member, String> {}
+interface ItemRepository extends JpaRepository<Item, String> {}
+interface LoanRepository extends JpaRepository<Loan, Long> {}
+
+@ResponseStatus(HttpStatus.NOT_FOUND) class NotFoundException extends RuntimeException {}
+@ResponseStatus(HttpStatus.CONFLICT) class ItemUnavailableException extends RuntimeException {}
+@ResponseStatus(HttpStatus.PAYMENT_REQUIRED) class DepositDeclinedException extends RuntimeException {}
+```
+
+**Open gap:** if the payment call times out or fails, or step 3 fails, the loan stays `PENDING` and the item stays blocked. This is deliberate, because the deposit may already have been reserved. Before production, you need a reconciliation job or manual process for these loans. Ask the provider whether it supports idempotency keys, status lookup and cancellation. Also set connect and read timeouts on the `RestClient`.

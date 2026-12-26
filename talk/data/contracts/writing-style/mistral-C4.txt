@@ -1,0 +1,30 @@
+Let the Agent Read the Logs
+
+Your error logs hold the clue to your bug. The problem is that they also contain thousands of lines that don't. Reading them yourself means scrolling through stack traces until your eyes glaze over. An AI agent reads the same pile without getting tired.
+
+**Logs bury the signal in the noise**
+
+Most production logs are write-only for humans. A single request can emit hundreds of lines: debug statements, retries, deprecation warnings. The exception you need sits somewhere in the middle, wrapped in a stack trace that names twenty files you've never opened. You could grep for "ERROR", but that still leaves you with a wall of text and no context about which error actually broke the request.
+
+**An agent reads the whole file, not just the match**
+
+When you hand the log to an agent, it doesn't stop at the first hit. It reads the surrounding lines, notices that the timeout fired three seconds before the crash, and connects that to the database pool size mentioned earlier in the file. It's like asking a colleague who has read the entire manual instead of searching for one keyword.
+
+**A vague prompt gets a vague answer**
+
+Don't just paste the file and say "fix this". Hand it the log with a concrete prompt:
+
+```text
+Here is the full error log from the failed deployment.
+Find the root cause of the 500 error on /api/checkout.
+Ignore the Redis connection warnings; they appear in every deploy.
+Return the exact line number and the three lines before it.
+```
+
+This prompt works because it tells the agent what to ignore and what to return. Without that constraint, the agent might summarize the Redis noise and miss the real issue.
+
+**Secrets don't belong in the prompt**
+
+Before you paste, strip tokens, emails, and internal hostnames. Run `sed` or a small script to redact them, or use a local model so the log never leaves your machine. The agent needs the structure of the error, not your AWS keys.
+
+Error logs are written for machines, but they're read by humans who are too slow for the volume. Let the agent do the scrolling; you keep the judgment. Hand it the file, ask a precise question, and get the root cause in seconds instead of an afternoon.

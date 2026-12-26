@@ -1,0 +1,126 @@
+# Specification: Holds on Lent-Out Items
+
+## 1. Overview
+
+Members of a tool library can place a hold on an item that is currently on loan. When the item is returned, it is set aside for the first member in the hold queue for three days. If that member does not collect it in time, the reservation passes to the next member in the queue. Members use a web page that calls the REST API described in section 5.
+
+## 2. Use Case (Cockburn format)
+
+**Name:** Place and fulfil a hold on a lent-out item
+**Primary actor:** Member
+**Secondary actors:** Circulation system (scheduler), Librarian (checks items in and out)
+**Level:** User goal
+**Scope:** Tool library lending system
+
+**Trigger:** A member wants an item that is currently on loan.
+
+**Preconditions:**
+- The member is authenticated and in good standing.
+- The item exists and is on loan.
+
+**Success guarantee:** The member is in the hold queue, and when the item becomes available to them, they are notified and can collect it within the hold window.
+
+**Main success scenario:**
+1. Member opens the item page and selects "Place hold".
+2. System adds the member to the end of the item's hold queue.
+3. System confirms the member's queue position.
+4. Item is returned by the current borrower.
+5. System reserves the item for the member at the head of the queue for 3 days and notifies them.
+6. Member collects the item within the 3 days.
+7. System removes the member's hold and marks the item as on loan to that member.
+
+**Extensions:**
+- 2a. Item is available (not on loan): System rejects the hold and suggests borrowing directly.
+- 2b. Member already holds this item: System rejects the duplicate hold.
+- 5a. Queue is empty on return: System marks the item as available on the shelf.
+- 6a. Member does not collect within 3 days: System expires the reservation, notifies the member, and reserves the item for the next member in the queue for 3 days (step 5 repeats). If no one is queued, the item becomes available.
+- 6b. Member cancels the hold before collection: System removes the hold and offers the item to the next member, as in 6a.
+
+## 3. Requirements (EARS)
+
+- **REQ-1** (Event-driven): When a member places a hold on an item that is on loan, the system shall append the member to that item's hold queue.
+- **REQ-2** (Unwanted behaviour): If the item is not on loan, the system shall reject the hold request with HTTP 409 and reason `ITEM_AVAILABLE`.
+- **REQ-3** (Unwanted behaviour): If the member already holds the item, the system shall reject the request with HTTP 409 and reason `ALREADY_HELD`.
+- **REQ-4** (Ubiquitous): The system shall allow a member to have at most one active hold per item.
+- **REQ-5** (Event-driven): When an item is checked in and its hold queue is non-empty, the system shall create a reservation for the head of the queue with an expiry of 3 days from the check-in time.
+- **REQ-6** (Event-driven): When an item is checked in and its hold queue is empty, the system shall mark the item as available.
+- **REQ-7** (Event-driven): When a reservation expires uncollected, the system shall remove that member's hold, notify the member, and create a new 3-day reservation for the next member in the queue.
+- **REQ-8** (State-driven): While a reservation is active, the system shall not lend the item to anyone other than the reserved member.
+- **REQ-9** (Event-driven): When a member cancels a hold, the system shall remove them from the queue and, if they held the active reservation, apply REQ-7.
+- **REQ-10** (Ubiquitous): The system shall record the time of each hold placement so queue order is deterministic.
+- **REQ-11** (Optional feature): Where notifications are enabled, the system shall notify a member when a reservation is created for them and when it is about to expire (24 hours before).
+
+## 4. Behaviour Scenarios (Gherkin)
+
+```gherkin
+Feature: Holds on lent-out items
+
+  Background:
+    Given member "Ana" and member "Ben" are authenticated
+    And item "Cordless drill" is on loan to member "Cara"
+
+  Scenario: Place a hold on a lent-out item
+    When "Ana" places a hold on "Cordless drill"
+    Then the response status is 201
+    And "Ana" is at position 1 in the hold queue for "Cordless drill"
+
+  Scenario: Reject a hold on an available item
+    Given "Cordless drill" has been returned and is on the shelf
+    When "Ana" places a hold on "Cordless drill"
+    Then the response status is 409
+    And the error reason is "ITEM_AVAILABLE"
+
+  Scenario: Reject a duplicate hold
+    Given "Ana" already holds "Cordless drill"
+    When "Ana" places a hold on "Cordless drill"
+    Then the response status is 409
+    And the error reason is "ALREADY_HELD"
+
+  Scenario: Returned item is reserved for the head of the queue
+    Given "Ana" is at position 1 and "Ben" is at position 2
+    When "Cara" returns "Cordless drill" at 10:00 on day 1
+    Then "Ana" has a reservation for "Cordless drill" expiring at 10:00 on day 4
+    And "Ben" has no reservation for "Cordless drill"
+
+  Scenario: Reservation passes to the next member after three days
+    Given "Ana" holds the reservation expiring at 10:00 on day 4
+    And "Ben" is in the queue
+    When day 4 at 10:00 passes without "Ana" collecting the item
+    Then "Ana" is removed from the queue and notified of expiry
+    And "Ben" has a reservation expiring at 10:00 on day 7
+
+  Scenario: Item becomes available when the queue is empty
+    Given "Ana" is the only member in the queue
+    And "Ana" holds the reservation for "Cordless drill"
+    When "Ana" cancels her hold
+    Then "Cordless drill" is marked as available on the shelf
+
+  Scenario: Reserved item cannot be lent to someone else
+    Given "Ana" holds an active reservation for "Cordless drill"
+    When "Ben" attempts to borrow "Cordless drill"
+    Then the loan is refused
+    And the reason is "RESERVED_FOR_OTHER_MEMBER"
+```
+
+## 5. REST API
+
+| Method | Path | Purpose | Success | Errors |
+|---|---|---|---|---|
+| POST | `/items/{itemId}/holds` | Place a hold (caller is the member) | 201 with `{holdId, position}` | 404 unknown item, 409 `ITEM_AVAILABLE` / `ALREADY_HELD` |
+| GET | `/items/{itemId}/holds` | View queue and active reservation | 200 with `{queue: [...], reservation: {memberId, expiresAt} \| null}` | 404 |
+| DELETE | `/holds/{holdId}` | Cancel own hold | 204 | 403 if not owner, 404 |
+| GET | `/members/me/holds` | List own holds and reservations | 200 | 401 |
+
+All timestamps are ISO 8601 in UTC.
+
+## 6. Non-functional Requirements
+
+- **NFR-1:** Reservation expiry is processed within 5 minutes of its due time.
+- **NFR-2:** Check-in and hold creation are atomic. A hold cannot be placed on an item that is being checked in at the same moment.
+- **NFR-3:** The hold window (3 days) is a configurable constant, not hard-coded.
+
+## 7. Open Questions
+
+1. Does a member have to be physically present to collect, or can a librarian collect on their behalf?
+2. Is there a limit on queue length per item or on active holds per member?
+3. Should a member who misses a reservation lose their place in the queue, or only that reservation?

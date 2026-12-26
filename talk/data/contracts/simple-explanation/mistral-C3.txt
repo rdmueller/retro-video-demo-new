@@ -1,0 +1,7 @@
+Think of a database table as a giant spreadsheet with millions of rows. Without an index, finding one specific row means reading the sheet top to bottom—like finding a word in a book by reading every single page.
+
+A database index is like the index at the back of that book. It lists values (like names or IDs) in sorted order with pointers to exactly where the data lives. Now you can jump straight to the right row instead of scanning everything, so `SELECT` queries become much faster.
+
+But indexes come with a tax. Every time you `INSERT`, `UPDATE`, or `DELETE` a row, the database must also update every index on that table—like having to rewrite the book's index every time you edit one sentence. If a table has five indexes, one insert becomes six separate writes instead of one. That extra work is why heavy write workloads slow down when indexes are present.
+
+Indexes also eat up disk space and memory, and too many can confuse the database about which path to take. So while they speed up reading, they slow down writing and use extra resources.

@@ -1,0 +1,38 @@
+Here's a framework to scope this together. With 400 members and 900 items, we can keep it lean but scalable.
+
+**Core Workflows**
+- Checkout: Self-service QR/barcode scan vs. staff-assisted? Photo capture on checkout?
+- Loan rules: Max simultaneous loans per member? Duration by category (e.g., 7 days hand tools, 3 days power tools)? Renewals allowed?
+- Reservations: Waitlist queue when item is out, or "available now" only? Hold period once ready?
+- Returns: Staff inspection required, or trust-based? Condition photos to resolve damage disputes?
+
+**Member Experience**
+- Discovery: Search/filter by category, availability, keywords; item pages with photos, manuals (PDF), safety notes
+- Account: Dashboard of current loans, due dates, history; digital liability waiver signing
+- Auth: Email magic link, Google/Apple SSO, or username/password?
+
+**Admin & Operations**
+- Inventory: CRUD for items, status flags (available/loaned/maintenance/retired), location if multi-site
+- Members: Approve signups, tiers (basic vs. premium access), auto-suspension for overdue items?
+- Money: Deposit holds, late fee calculation, payment integration (Stripe/PayPal)? Or manual tracking?
+- Staff roles: Granular permissions (admin deletes items, volunteer only checks out)?
+
+**Notifications**
+- Channels: Email, SMS, push, or in-app only?
+- Triggers: Due in 3 days, overdue at day 1/7/14, reservation ready, renewal approved?
+
+**Technical Stack**
+- Platform: Native iOS/Android, cross-platform, or responsive web/PWA?
+- Offline: Do staff need to scan items in low-signal areas?
+- Data: Import existing 400 members/900 items from spreadsheets? Export for accounting?
+- Privacy: GDPR/CCPA compliance for member data and liability waivers?
+
+**Reporting**
+- Utilization rates, most popular items, overdue trends, maintenance backlog, inactive members
+
+**To move forward, tell me:**
+1. What's broken today—paper sign-outs, spreadsheets, WhatsApp, or nothing yet?
+2. Single location or multiple pickup points?
+3. Honor system, or do you need deposits/late fees enforced in-app?
+4. Who administers it—volunteers or dedicated staff?
+5. Any safety gates (e.g., certification required before borrowing certain tools)?

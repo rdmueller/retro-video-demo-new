@@ -1,0 +1,36 @@
+## Why should you care?
+
+You add an index to speed up a slow query, and later your imports or inserts get slower. The index caused both: you pay on writes for what you gain on reads.
+
+## What is going on?
+
+Think of a cookbook with an index at the back. Finding "lentils" is quick because you don't have to leaf through every page. But when you add a recipe, writing the page isn't enough. You also have to update the index under "lentils", "soup" and "vegetarian".
+
+A database index is the same: a **separate, sorted copy** of some column values, with pointers to the rows. The database keeps it consistent with the table, so one logical write becomes several physical ones.
+
+## How does it cost time?
+
+Take a table with indexes on `email`, `name` and `created_at`. One `INSERT` has to:
+
+1. Write the row to the table.
+2. For **each** index, walk the tree (usually a B-tree) to find where the new value belongs.
+3. Insert the entry there. If that page is full, **split** it in two and update its parent.
+4. Record these changes in the transaction log, so they survive a crash.
+
+The costs add up through:
+
+- **More pages to modify**, and eventually to flush to disk.
+- **Scattered access:** random values such as UUIDv4 land all over the tree, so the needed page is often not in memory. Ever-increasing IDs mostly go to the same end.
+- **More contention:** concurrent writers may wait for each other on the same index pages.
+
+`UPDATE` and `DELETE` are affected too, although an `UPDATE` can often skip indexes whose columns didn't change. This depends on the database. PostgreSQL, for example, can do so only under certain conditions (HOT updates).
+
+## What if...?
+
+- **...the `UPDATE` or `DELETE` has a `WHERE` clause?** An index can make it *faster* overall, because finding the rows saves more time than maintaining the index costs.
+- **...you load millions of rows at once?** It is often quicker to drop secondary indexes, load, and rebuild them. Keep in mind that queries suffer in the meantime, and unique indexes also protect your data.
+- **...an index is never used?** You pay for it on writes and storage and get nothing on reads. Check whether it enforces uniqueness, then consider removing it.
+
+## Check your understanding
+
+A table receives 10,000 inserts per second and is queried once a night for a report. Would you index the report's filter column? What would you measure before deciding?

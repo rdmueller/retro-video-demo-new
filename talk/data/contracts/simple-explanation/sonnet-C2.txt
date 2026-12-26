@@ -1,0 +1,41 @@
+# Database Indexes, Explained Simply
+
+## What is an index?
+
+Picture a thick cookbook with 1,000 recipes and you want "lasagna".
+
+- **Without an index:** you flip through every page until you find it. A database calls this a *full table scan*.
+- **With an index:** you turn to the back, look up "Lasagna" in the alphabetical list, see "page 612", and jump there.
+
+A database index is that list at the back. It is a separate, sorted structure that stores
+values from one or more columns, plus a pointer to where each full row lives.
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+-- Now this can jump to the row instead of reading the whole table:
+SELECT * FROM users WHERE email = 'anna@example.com';
+```
+
+## Why can it make things slower?
+
+**1. Every change means updating the list too.**
+Add a recipe, and you must also add it to the index in the right alphabetical spot.
+With five indexes, one new row means writing to the table *and* to all five lists.
+So `INSERT` and `DELETE` get slower, as do `UPDATE`s that touch indexed data.
+
+**2. Sometimes using the list is more work than just reading the book.**
+Say you want all vegetarian recipes, and that's 700 of the 1,000. Looking up each one
+in the index and jumping to its page means lots of back-and-forth.
+Reading cover to cover is faster. Databases usually notice this and skip the index,
+but if they guess wrong (for example, from outdated statistics), the query crawls.
+
+**3. The list takes up room.**
+Indexes use disk space and compete for memory, which can push other useful data out
+of the cache. Backups and maintenance take longer as well.
+
+## Rule of thumb
+
+Index the columns you often search, join, or sort by, especially when a search
+returns only a few rows out of many. Don't index everything "just in case".
+
+To see whether a query actually uses your index, ask the database with `EXPLAIN`.

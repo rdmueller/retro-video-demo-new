@@ -1,0 +1,78 @@
+I couldn't create GitHub issues because I have no tools here, so this is a draft to copy over. IDs such as S1 stand in for issue numbers. Criteria marked **(A)** are my assumptions, not part of your specification.
+
+## EPICs
+| EPIC | Goal | Stories |
+|---|---|---|
+| E1 Holds | Members find and reserve items (UC-1) | S2, S3 |
+| E2 Counter | Items go out and come back (UC-2, UC-3) | S4, S5, S6, S7 |
+| E3 Reminders | Members are warned before the due date (UC-4) | S8 |
+| E4 Board insight | The board sees unused stock (UC-5) | S9 |
+| E0 Foundation | Data that all use cases need (implied) | S1 |
+
+## User Stories
+Size: S = small, M = medium (relative, to be confirmed by the team).
+
+| ID | Story | MoSCoW | Size | Blocked by |
+|---|---|---|---|---|
+| S1 | As staff, I have items and members on record, so that they can be found and lent | Must | M | none |
+| S2 | As a member, I search for an item and see whether it is available | Must | S | S1 |
+| S3 | As a member, I place a hold on an item, so that it is kept for me | Must | M | S2 |
+| S4 | As counter staff, I hand an item out to a member with a due date | Must | M | S1 |
+| S5 | As counter staff, I am stopped from lending to a member with an overdue item | Must | S | S4 |
+| S6 | As counter staff, I take an item back and close the loan | Must | S | S4 |
+| S7 | As an inspector, I record whether a returned item is available again | Must | S | S6 |
+| S8 | As a member, I get an e-mail two days before my due date | Should | S | S4 |
+| S9 | As a board member, I see once a year which items were never lent | Could | S | S4 |
+
+## Acceptance criteria
+**S1**
+- Each item can be identified individually; each member has an e-mail address.
+- **(A)** Initial data is imported or entered by staff.
+
+**S2**
+- A search shows matching items and their status.
+
+**S3**
+- A hold on an available item marks it as held for that member.
+- **(A)** An item can have only one active hold.
+- **(A)** S4 refuses to hand a held item to anyone else. Whichever of S3 and S4 is built second includes this check.
+
+**S4**
+- Handing out records member, item, hand-out date and due date.
+- The item is then unavailable. Loan records are kept after return (needed for S9).
+- **(A)** A hold by the same member is closed on hand-out.
+
+**S5**
+- If the member has any item past its due date and not returned, the hand-out is refused.
+- The counter sees which item is overdue.
+
+**S6**
+- Taking an item back records the return date and ends the overdue state for that loan.
+- The item is not available until it has been inspected.
+
+**S7**
+- A passed inspection makes the item available.
+- A failed inspection keeps it unavailable.
+
+**S8**
+- One e-mail is sent two days before the due date, naming the item and the date.
+- No e-mail is sent if the item has already been returned.
+
+**S9**
+- A yearly list shows every item with no loan on record.
+
+## Suggested order
+1. S1
+2. S4, then S5, S6, S7 (lending works end to end)
+3. S2, S3
+4. S8
+5. S9
+
+## Open questions
+1. How long is a loan, and can it be extended? (S4, S8)
+2. Can a member hold an item that is currently lent out, and is there a queue? (S3)
+3. When does an uncollected hold expire? (S3)
+4. What happens to an item that fails inspection: repair or removal? (S7)
+5. Does "never lent" mean ever, or not in the past year? (S9)
+6. Were there loans before this system? Without that history, S9 will overstate unused items.
+7. Do items and members already exist in another system? (S1)

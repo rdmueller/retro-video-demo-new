@@ -1,0 +1,116 @@
+I couldn't run or read anything here, so **the code is not compiled or tested**, and no branch, commit, issue comment or PR exists yet. I also haven't seen your backlog, its dependencies or your docs.
+
+### Analysis (comment for #17)
+> **UC-3, late fee.** Fee = 50 ct × calendar days begun after the due date, capped at 2000 ct (reached on day 40).
+> Assumptions to confirm:
+> 1. The item may be returned at any time on the due date for free. Day 1 begins at 00:00 the next day.
+> 2. `returnedAt` is already in the library's local time.
+> 3. Weekends, holidays and closing days count.
+> 4. The 20 € cap applies per item, not per member or per return visit.
+
+### `src/main/java/library/LateFee.java`
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee for one item, in euro cents. */
+public final class LateFee {
+    private static final long CENTS_PER_DAY = 50;
+    private static final long MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static long inCents(LocalDate dueDate, LocalDateTime returnedAt) {
+        long daysBegun = ChronoUnit.DAYS.between(dueDate, returnedAt.toLocalDate());
+        return Math.clamp(daysBegun * CENTS_PER_DAY, 0L, MAX_CENTS);
+    }
+}
+```
+
+### `src/test/java/library/LateFeeTest.java` (needs `junit-jupiter-params`)
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@Tag("UC-3")
+class LateFeeTest {
+    // ordinary date, leap day ahead, year end
+    private static final List<LocalDate> DUE_DATES = List.of(
+        LocalDate.of(2026, 6, 15), LocalDate.of(2028, 2, 28), LocalDate.of(2026, 12, 31));
+    private static final List<LocalTime> TIMES = List.of(
+        LocalTime.MIN, LocalTime.NOON, LocalTime.MAX);
+
+    @ParameterizedTest(name = "UC-3: {0} days after due date costs {1} ct")
+    @CsvSource({"-1,0", "0,0", "1,50", "2,100", "39,1950", "40,2000", "41,2000"})
+    void uc3_examples(int days, long cents) {
+        var due = DUE_DATES.getFirst();
+        assertEquals(cents, LateFee.inCents(due, due.plusDays(days).atTime(12, 0)));
+    }
+
+    @Test
+    void uc3_feeFollowsBegunCalendarDaysAtAnyTimeOfDay() {
+        for (var due : DUE_DATES) {
+            for (int day = -400; day <= 400; day++) {
+                long expected = day <= 0 ? 0 : day >= 40 ? 2_000 : day * 50L;
+                for (var time : TIMES) {
+                    var returned = due.plusDays(day).atTime(time);
+                    assertEquals(expected, LateFee.inCents(due, returned),
+                        () -> "due " + due + ", returned " + returned);
+                }
+            }
+        }
+    }
+}
+```
+
+**Would the tests catch a changed input?**
+- **Units** (euros instead of cents): yes, the exact amounts fail.
+- **Granularity** (counting 24-hour periods instead of calendar days): yes, if periods are counted from the end of the due date and rounded down. The midnight and noon returns on day 1 would then cost nothing.
+- **Cardinality** (several items in one return): no. The method takes one item, so a future caller that sums fees needs its own test of the per-item cap.
+
+### Commit message
+```
+feat: calculate late fee for returned items (UC-3)
+
+50 ct per calendar day begun after the due date, at most 20 EUR per item.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+### Pull request (open once the EPIC is complete)
+**Title:** feat: late fee on item return (UC-3, #17)
+
+**What:** Adds `LateFee.inCents(dueDate, returnedAt)` and its tests.
+
+**Assumptions:** Free through the end of the due date; library local time; all calendar days count; cap per item.
+
+**Merge risk**
+| Effect | Door | After a revert | Blast radius |
+|---|---|---|---|
+| New fee calculation | Two-way | Class and tests are removed; any later caller must be reverted too | This change adds no caller and stores no data |
+
+**Not checked**
+- Compilation and test run (`Math.clamp` requires Java 21)
+- Fit with the existing package layout, money type and return workflow
+- Spec and architecture docs against the code
+- The four assumptions above
+- Backlog dependencies of #17
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7

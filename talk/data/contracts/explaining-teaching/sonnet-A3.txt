@@ -1,0 +1,25 @@
+An index is a separate data structure, usually a B-tree, that the database keeps **sorted** so it can find rows quickly. It holds copies of the indexed column values plus pointers to the rows. Because it's a copy, it has to be updated whenever the data changes.
+
+Think of a book with an index at the back. Adding a paragraph is easy, but you also have to update every index entry it affects. With three indexes (by topic, by name, by place), you update all three.
+
+**What a single write costs**
+
+- **Insert:** the database writes the row, then adds an entry to *every* index on the table. With five indexes, one logical insert becomes at least six structure modifications.
+- **Delete:** the matching entries must be removed or marked dead, either right away or during later cleanup.
+- **Update:** if an indexed column changes, its entry has to move to a new position in sorted order, which is effectively a delete plus an insert. Some databases do extra work even for unindexed columns. PostgreSQL, for example, writes a new row version and may need new entries in all indexes, unless its HOT (heap-only tuple) optimization applies.
+
+**Why each update isn't cheap**
+
+- **Finding the spot:** the database has to walk down the tree to the right page, and if that page isn't in memory, read it from disk.
+- **Page splits:** if the target page is full, it's split in two and the parent page is updated, sometimes cascading upward.
+- **Scattered access:** rows can often be appended wherever there's space, but index entries must go in their sorted place. Random keys such as UUIDv4 land all over the tree, so more pages get read and dirtied. Steadily increasing keys all go to the right-hand edge, which is usually much cheaper, though heavy concurrency can cause contention there.
+- **Logging:** index changes also go into the write-ahead or redo log for crash recovery.
+- **Locking and constraints:** concurrent writers may wait on the same index pages, and unique indexes must check for duplicates first.
+
+**The trade-off**
+
+You pay a bit on every write to save a lot on certain reads. That's usually worth it for columns you often filter, join or sort on. An index no query uses is pure cost, taking up storage and slowing writes.
+
+Indexes can also *speed up* some writes. `UPDATE users SET active = false WHERE email = 'a@b.com'` has to find the row first, and an index on `email` avoids scanning the whole table.
+
+For large bulk loads, it's often faster to drop the secondary indexes, load the data and rebuild them afterward, since building an index in one pass is more efficient than updating it row by row. On a live system, remember that queries lose those indexes in the meantime.

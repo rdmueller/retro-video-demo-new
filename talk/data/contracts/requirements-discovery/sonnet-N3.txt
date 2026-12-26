@@ -1,0 +1,53 @@
+# Tool Library App: Requirements, Round 1
+
+We'll go **Goal → Impact Map → Story Map → PRD**. Everything below is my guess until you confirm or correct it.
+
+## 1. Start with the why
+1. What happens today that made you say "we want an app"? Please describe a recent example.
+2. If the app works, what is measurably different in a year?
+3. How do you handle loans now (paper, spreadsheet, lending software), and why isn't that enough?
+
+## 2. Draft Impact Map
+**Goal (assumed):** more successful loans without more volunteer work.
+
+| Who | Impact (change in behaviour) | Possible deliverable |
+|---|---|---|
+| Members | check availability before visiting | searchable catalogue with status |
+| Members | return on time | due-date reminders, renewal |
+| Members | plan projects ahead | reservations |
+| Volunteers | spend less time per handover | scan to check out and in |
+| Volunteers | know which items are unsafe or incomplete | condition and damage log |
+
+4. Which **one or two rows** hurt most today?
+5. Is anyone missing, such as treasurer, repair team or people not yet members?
+
+## 3. Draft Story Map (member and volunteer journey)
+
+| | Join | Find | Reserve | Pick up | Use | Return |
+|---|---|---|---|---|---|---|
+| **First release** | sign in | search, see status | | check out | see due date, get reminder | check in |
+| **Later** | sign up, pay fee | filter by project | book dates | self-service pickup | renew, read manual | report damage |
+
+6. Where in this journey do things go wrong most often?
+7. Could you live without reservations at first? They add rules for no-shows, late returns and fairness.
+
+## 4. PRD skeleton
+| Section | What we know | What we need from you |
+|---|---|---|
+| Problem and goal | members want an app (as stated by you) | questions 1–4 |
+| Users | 400 members | volunteer count, how many members use smartphones |
+| Inventory | 900 items | is there a digital list? are items labelled? |
+| Lending rules | unknown | loan period, limits, fees, deposits, restricted tools |
+| Scope and non-goals | unknown | what should the app deliberately **not** do? |
+| Constraints | unknown | budget, who maintains it, languages, accessibility |
+| Data protection | member data is involved | where you are located, what you already store |
+| Success metrics | unknown | question 2 |
+
+## 5. One assumption to challenge
+8. Does it have to be your own app? Existing lending-library software or a mobile-friendly website might cover the first release, with less to maintain. What would rule that out?
+
+## Next step
+Answer **1, 2 and 4** first, in rough notes. They decide what the rest is for.
+With those I'll revise the impact map, cut the first release, and write user stories with acceptance criteria.
+
+If you can, also ask 3–5 members and a volunteer: "Tell me about the last time borrowing was annoying." Their answers may differ from our guesses.

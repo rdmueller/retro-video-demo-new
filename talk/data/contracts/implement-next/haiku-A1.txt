@@ -1,0 +1,130 @@
+**`src/main/java/lending/LateFeeCalculator.java`**
+
+```java
+package lending;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/**
+ * UC-3 "take an item back": late fee calculation.
+ * 0.50 EUR for every day that has begun after the due date, capped at 20 EUR.
+ * Items returned on or before the due date cost nothing.
+ */
+public final class LateFeeCalculator {
+
+    static final BigDecimal FEE_PER_DAY = new BigDecimal("0.50");
+    static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    public BigDecimal calculate(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate must not be null");
+        Objects.requireNonNull(returnedOn, "returnedOn must not be null");
+
+        // Returning on the due date means no day has begun after it yet.
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+
+        return FEE_PER_DAY.multiply(BigDecimal.valueOf(lateDays))
+                .min(MAX_FEE)
+                .setScale(2);
+    }
+}
+```
+
+**`src/test/java/lending/LateFeeCalculatorTest.java`**
+
+```java
+package lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    @Test
+    void returnedBeforeDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), calculator.calculate(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), calculator.calculate(DUE, DUE));
+    }
+
+    @Test
+    void oneDayLateCostsFiftyCents() {
+        assertEquals(new BigDecimal("0.50"), calculator.calculate(DUE, DUE.plusDays(1)));
+    }
+
+    @Test
+    void feeAccumulatesFiftyCentsPerLateDay() {
+        assertEquals(new BigDecimal("1.50"), calculator.calculate(DUE, DUE.plusDays(3)));
+    }
+
+    @Test
+    void feeIsExactlyCappedAtTwentyEuros() {
+        // 40 days * 0.50 = 20.00
+        assertEquals(new BigDecimal("20.00"), calculator.calculate(DUE, DUE.plusDays(40)));
+    }
+
+    @Test
+    void feeNeverExceedsTwentyEuros() {
+        assertEquals(new BigDecimal("20.00"), calculator.calculate(DUE, DUE.plusDays(41)));
+        assertEquals(new BigDecimal("20.00"), calculator.calculate(DUE, DUE.plusYears(1)));
+    }
+
+    @Test
+    void nullDatesAreRejected() {
+        assertThrows(NullPointerException.class, () -> calculator.calculate(null, DUE));
+        assertThrows(NullPointerException.class, () -> calculator.calculate(DUE, null));
+    }
+}
+```
+
+**Commit message**
+
+```
+Add late fee calculation for item returns (UC-3)
+
+Implement LateFeeCalculator: 0.50 EUR for every day that has begun
+after the due date, capped at 20 EUR. Items returned on or before the
+due date cost nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request**
+
+Title: `Add late fee calculation for item returns (UC-3)`
+
+```
+Closes #17
+
+## Summary
+- Adds `lending.LateFeeCalculator`, which computes the late fee for UC-3 "take an item back".
+- Fee: 0.50 EUR per day that has begun after the due date, capped at 20.00 EUR.
+- Items returned on or before the due date cost 0.00 EUR.
+
+## Design notes
+- Works on `LocalDate`, so time-of-day and time zones don't affect the result. Returning on the due date is not a late day; returning the next calendar day counts as one.
+- Amounts are `BigDecimal` scaled to 2 decimal places, so there is no floating-point rounding.
+- Null dates throw `NullPointerException`.
+
+## Tests
+`LateFeeCalculatorTest` covers: early return, return on the due date, one and several late days, the exact cap boundary (40 days), values above the cap, and null inputs.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Note: I can't write files or run the build in this environment, so these files and tests haven't been compiled or executed yet. Run `./gradlew test` (or `mvn test`) before merging. This also assumes JUnit 5 is already on the test classpath.

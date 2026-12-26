@@ -1,0 +1,127 @@
+# Tool Library: Architecture (arc42, condensed)
+
+Status: proposed design. Items marked **(A)** are assumptions to confirm.
+
+## 1. Goals
+The system lends 900 items to 400 members.
+
+| Priority | Quality goal | Scenario |
+|---|---|---|
+| 1 | Counter availability | Internet fails during opening hours: check-in and check-out continue, even after a tablet restart |
+| 2 | No lost loans | Every action confirmed on the tablet reaches the server exactly once in effect |
+| 3 | Simple operation | One person can deploy and restore the system |
+
+**Stakeholders:** members (reserve), volunteers (lend and take back), an operator (runs the server) **(A)**.
+
+## 2. Constraints
+- One server, one PostgreSQL database.
+- E-mail goes through an external provider.
+- The server is hosted off-site, so an outage at the library cuts off the tablet **(A)**.
+- There is one counter tablet **(A)**.
+
+## 3. Context
+
+```mermaid
+flowchart LR
+  M[Member] -->|reserve, HTTPS| S[Tool library system]
+  V[Volunteer] -->|check out / in| S
+  S -->|send request| E[E-mail provider]
+  E -->|mail| M
+```
+
+## 4. Solution strategy
+- A **modular monolith** serves the member web app and the API.
+- The counter is an **offline-first web app (PWA)**. It always works on local data, online or not, so the offline path is exercised daily.
+- The counter records **events** ("item 17 handed to member 42"), not overwritten states.
+- A handover that happened at the counter is a fact. The server records it and flags conflicts instead of rejecting it.
+
+## 5. Building blocks
+
+```mermaid
+flowchart TB
+  subgraph Tablet
+    UI[Counter UI] --> L[(IndexedDB: snapshot + event queue)]
+    L --> SY[Sync client]
+  end
+  W[Member web app] --> API
+  SY <--> API
+  subgraph Server
+    API --> D[Domain: catalog, members, reservations, loans]
+    D --> DB[(PostgreSQL)]
+    J[Job worker] --> DB
+  end
+  J --> E[E-mail provider]
+```
+
+| Block | Responsibility |
+|---|---|
+| Domain | Owns all rules on availability and loans |
+| API | Authentication, member functions, sync |
+| Job worker | Sends queued mail, creates due and overdue reminders |
+| Sync client | Uploads queued events, then downloads a fresh snapshot |
+
+**Core data:** `item`, `member`, `reservation` (item, period, status), `loan_event` (UUID, device, sequence number, type, item, member, time), `loan` (derived from events), `conflict`, `outbox`.
+
+A database exclusion constraint prevents overlapping active reservations for the same item.
+
+## 6. Runtime scenarios
+
+### Reservation
+1. A member selects an item and a period.
+2. The server checks loans and reservations, then stores the reservation and an outbox row in one transaction.
+3. The job worker sends the confirmation and retries on failure.
+
+### Counter, online or offline
+1. The volunteer scans or searches for the item and the member.
+2. The tablet checks its local snapshot and warns about reservations or overdue loans.
+3. It stores the event durably, then shows "done".
+4. When the server is reachable, events are uploaded in sequence order.
+5. The server ignores UUIDs it already has, so retries are safe.
+6. The tablet removes events only after acknowledgement, then refreshes its snapshot.
+
+### Conflicts
+
+| Case | Handling |
+|---|---|
+| Item reserved online during an outage, then lent to someone else | Loan stands; conflict is listed for a volunteer; affected member is notified after review |
+| Member blocked on the server after the last sync | Loan stands and is flagged |
+| Check-in for an item the server considers available | Event is stored and flagged |
+
+To reduce the first case, online reservations must start at least one day ahead **(A)**. A long outage can still cause it.
+
+## 7. Deployment
+- **Server:** reverse proxy with TLS, application, job worker and PostgreSQL on one host.
+- **Tablet:** installed PWA. A service worker caches the app so it starts without a network. Persistent browser storage is requested.
+- **Backups:** nightly database dump plus WAL archiving, encrypted and stored off the server. A restore is tested twice a year.
+- **Single point of failure:** if the server fails, the counter keeps working, but members cannot reserve. This is accepted.
+
+## 8. Crosscutting concepts
+- **Authentication:** members sign in by e-mail link or password. The tablet is registered as a device with a revocable token. Volunteers unlock it with a PIN that can be checked offline.
+- **Expired credentials:** a failed sync login never discards queued events.
+- **Privacy:** the tablet holds only member number, name and lending status. It has a screen lock and device encryption.
+- **Time:** event order comes from the sequence number, not the tablet clock.
+- **Visibility:** the counter always shows the last sync time and the number of unsent events.
+- **Updates:** a new app version must be able to read events queued by the previous one.
+- **Monitoring:** alerts for failed backups, stuck outbox mail and a tablet not synced for a week.
+
+## 9. Decisions
+
+| Decision | Reason | Consequence |
+|---|---|---|
+| Monolith | Small load, one server | One deployment unit |
+| PWA instead of native app | One codebase and toolchain | Depends on browser storage behavior |
+| Event queue instead of database replication | Few write types, explicit conflicts | Sync logic is our own code |
+| Outbox table instead of message broker | PostgreSQL is enough | Mail may rarely be sent twice |
+
+## 10. Risks
+| Risk | Mitigation |
+|---|---|
+| Tablet lost or broken before sync | Sync immediately when online; paper loan sheet as fallback |
+| Browser evicts local data | Installed PWA, persistent storage, test on the actual tablet |
+| Offline mode breaks unnoticed | Test with flight mode and restart before each release |
+
+## 11. Open questions
+- Is there more than one tablet? Two offline tablets could not see each other's loans.
+- How long an outage must the counter survive?
+- Are deposits or fees handled? This design excludes payments.
+- How long is loan history kept?

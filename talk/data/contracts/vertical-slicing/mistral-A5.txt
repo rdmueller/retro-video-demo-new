@@ -1,0 +1,23 @@
+**Increment 1: Foundation & Data Model**
+- Provision the single server and PostgreSQL; create schema for members (400), items (900), loans, and reservations with proper indexes.
+- Build admin web UI to manage members/items and seed the catalogue.
+- Launch read-only member web app: browse items, create account/login.
+
+**Increment 2: Reservations & Notifications**
+- Members reserve available items via web; maintain per-item queue with statuses (pending → ready → fulfilled).
+- Integrate the external e-mail provider: send “item ready” and reminder notifications automatically.
+- Add volunteer online dashboard to view pending reservations.
+
+**Increment 3: Counter Check-in/Out (Online) + Offline Spike**
+- Build tablet-optimized UI: scan/lookup member, scan item, record check-out and check-in in real time against PostgreSQL.
+- Test behaviour when Wi-Fi drops to confirm failure mode and measure data size (members + items + reservations) needed for local caching.
+
+**Increment 4: Offline-First Counter**
+- Turn tablet app into a PWA with local storage (IndexedDB) caching the full member/item dataset and pending reservations.
+- Queue transactions locally when offline; sync to the server automatically when connectivity returns, with server-side validation and an audit log for conflicts.
+- Verify the counter workflow works end-to-end with no internet.
+
+**Increment 5: Operations, Reporting & Hardening**
+- Implement overdue e-mails, link reservations to check-outs, and add usage reports (popular items, member activity).
+- Set up automated PostgreSQL backups, error monitoring, and basic logging.
+- Write volunteer documentation and run a training session.

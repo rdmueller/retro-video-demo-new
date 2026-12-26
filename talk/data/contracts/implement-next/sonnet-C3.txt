@@ -1,0 +1,121 @@
+I had no tools or repository here, so **nothing below has been compiled or run**, and I haven't created a branch, commented on the issue or opened the PR.
+
+## Analysis (comment for #17)
+- **Fee:** 50 cents × calendar days after the due date, capped at 2,000 cents (reached on day 40).
+- **Assumption:** the due date and return date are calendar dates, and an item is on time through the end of the due date. Any return on the next day has begun one late day.
+- **Assumption:** the caller determines the return date in the lending location's time zone.
+- **Assumption:** the 20 euro cap applies per item.
+
+## `src/main/java/lending/LateFee.java`
+```java
+package lending;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee for one item, in euro cents. */
+public final class LateFee {
+    private static final long CENTS_PER_DAY = 50;
+    private static final long MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static long inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+
+## `src/test/java/lending/LateFeeTest.java`
+```java
+package lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import java.util.List;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+@Tag("UC-3")
+class LateFeeTest {
+    // Month end, year end, leap day and European clock changes
+    private static final List<LocalDate> DUE_DATES = List.of(
+            LocalDate.of(2026, 1, 31), LocalDate.of(2026, 12, 31),
+            LocalDate.of(2028, 2, 28), LocalDate.of(2027, 3, 27),
+            LocalDate.of(2027, 10, 30));
+
+    @ParameterizedTest
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0",
+        "2026-03-10, 2026-03-10,    0",
+        "2026-03-10, 2026-03-11,   50",
+        "2026-03-10, 2026-04-18, 1950",
+        "2026-03-10, 2026-04-19, 2000",
+        "2026-03-10, 2026-04-20, 2000",
+    })
+    void uc3_feeAtBoundaries(LocalDate due, LocalDate returned, long cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+
+    @Test
+    void uc3_invariant_nothingIsChargedUpToTheDueDate() {
+        for (LocalDate due : DUE_DATES) {
+            for (int early = 0; early <= 400; early++) {
+                assertEquals(0, LateFee.inCents(due, due.minusDays(early)));
+            }
+        }
+    }
+
+    @Test
+    void uc3_invariant_eachLateDayAddsFiftyCentsUntilTheCap() {
+        for (LocalDate due : DUE_DATES) {
+            long expected = 0;
+            for (int day = 1; day <= 400; day++) {
+                if (day <= 40) expected += 50;
+                assertEquals(expected, LateFee.inCents(due, due.plusDays(day)),
+                        "due " + due + ", day " + day);
+            }
+        }
+    }
+}
+```
+
+**Units, granularity, cardinality:** the day-by-day test should fail if the result changed to euros or the step changed to weeks. The on-time test would not catch either change. Neither covers several items in one return, or return times and time zones, because the method accepts neither.
+
+## Commit message
+```
+feat: calculate late fee on item return (UC-3)
+
+50 cents per calendar day after the due date, at most 20 euros per item.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request
+**Title:** feat: late fee calculation for UC-3 (#17)
+
+**Summary:** Adds `LateFee.inCents(dueDate, returnDate)` with boundary and invariant tests. It assumes calendar dates and a cap per item. Please confirm both.
+
+**Merge risk**
+| Effect | Door | What a revert leaves behind | Blast radius |
+|---|---|---|---|
+| New fee calculation and tests | Two-way | Nothing from these two files; the code stores no data | Two new files; this change adds no caller |
+
+**Not checked**
+- Compilation and test run. The tests were not observed failing first, so the TDD cycle was not carried out.
+- Fit with the existing package layout, build setup (needs `junit-jupiter-params`) and money type.
+- Whether UC-3 or existing code defines due dates with a time of day, closed days or grace periods.
+- How the return flow will call this, and which time zone it uses.
+- Spec and architecture docs against the code.
+- Whether the rest of the EPIC is complete. By our convention, the PR should wait until it is.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7

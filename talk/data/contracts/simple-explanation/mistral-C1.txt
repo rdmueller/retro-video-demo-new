@@ -1,0 +1,11 @@
+Imagine a textbook without an index at the back. To find every mention of “photosynthesis,” you’d have to flip through every page—slow.
+
+A **database index** is like that index in the back of the book. It stores a sorted copy of a column (plus pointers to the actual rows), so a query like `WHERE last_name = 'Smith'` jumps straight to the right records instead of scanning the whole table.
+
+So why can it make things **slower**?
+
+Every time you write data—insert, update, or delete—the database must update *every* index on that table. One insert into a table with five indexes becomes six separate writes. Indexes also consume disk and memory, and keeping them sorted costs CPU.
+
+Think of a library card catalog: wonderful for finding books quickly, but every new book means the librarian must file a new card. Add too many catalogs, and shelving books becomes the bottleneck.
+
+**In short:** indexes make *reads* fast by turning full scans into targeted lookups, but they make *writes* slower because every change must be recorded in multiple places.

@@ -1,0 +1,75 @@
+# Backlog: Library Lending
+
+## Epic UC-1: Find and hold an item
+
+**BL-1.1 Search catalogue**
+As a member, I can search the catalogue by title, author, or identifier, so that I can find an item.
+- Search returns matching items with their current status (available, on loan, on hold).
+- An empty result shows a clear "no matches" message.
+
+**BL-1.2 Place a hold**
+As a member, I can place a hold on an item, so that I get it next.
+- A hold can be placed on an item that is not available.
+- A member can hold each item only once at a time.
+- Holds are served in the order they were placed.
+- The hold shows the member's queue position.
+
+## Epic UC-2: Check out an item
+
+**BL-2.1 Check out to member**
+As a counter clerk, I can hand an item out to a member, so that the loan is recorded with a due date.
+- The loan records member, item, checkout date, and due date.
+- The item status changes to "on loan."
+- A hold placed by this member on this item is cleared on checkout.
+
+**BL-2.2 Block checkout for overdue member**
+As a counter clerk, I am refused checkout when the member has an overdue item, so that the library's rule is enforced.
+- The system checks for any open loan past its due date before checkout.
+- The refusal names the overdue item and its due date.
+- Checkout succeeds once the overdue item is returned.
+
+## Epic UC-3: Return an item
+
+**BL-3.1 Check in returned item**
+As a counter clerk, I can record that an item came back, so that the loan is closed.
+- The loan is closed with the return date.
+- The item moves to "awaiting inspection," not "available."
+
+**BL-3.2 Inspect returned item**
+As an inspector, I can decide whether a returned item is fit for lending, so that only sound items are available again.
+- Inspection outcome is either "available" or "withdrawn for repair" (with a reason).
+- Only an item marked "available" can be checked out or held.
+- Inspection result and inspector are recorded.
+
+## Epic UC-4: Due-date reminder e-mail
+
+**BL-4.1 Schedule reminders**
+As the system, I send each member an e-mail two days before a loan's due date, so that members return items on time.
+- A reminder is sent exactly once per loan, two calendar days before the due date.
+- Time zone for the send is defined in configuration.
+
+**BL-4.2 Reminder content**
+As a member, I receive an e-mail listing the item title and due date, so that I know what to return.
+- The e-mail contains the item title, due date, and library contact.
+- Failed sends are retried and logged.
+- A member with no e-mail address is skipped and the skip is logged.
+
+## Epic UC-5: Annual never-lent report
+
+**BL-5.1 Identify never-lent items**
+As the system, I identify items with no loan record in the reporting year, so that the board has accurate data.
+- "Never lent" means no checkout in the defined year, counting all of the item's history if that is the agreed rule (see open questions).
+- Items withdrawn for repair are listed separately, not as never-lent.
+
+**BL-5.2 Annual report for the board**
+As a board member, I receive a yearly report of never-lent items, so that I can decide on the collection.
+- The report lists identifier, title, acquisition date, and shelf location.
+- The report is generated once per year on a configured date.
+- The report is available in a downloadable format.
+
+## Open questions
+
+1. Should overdue blocking apply to holds as well as checkouts?
+2. Does "never lent" count the whole item history or only the reporting year?
+3. Who is the inspector role, and can it be the same person as the counter clerk?
+4. What is the fine or action for a member who keeps an overdue item?

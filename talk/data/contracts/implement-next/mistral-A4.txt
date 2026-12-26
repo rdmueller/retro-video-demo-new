@@ -1,0 +1,85 @@
+## Code
+
+**`Loan.java`**
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public record Loan(LocalDate dueDate, LocalDate returnDate) {
+    public long daysLate() {
+        return Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+    }
+}
+```
+
+**`LateFeeCalculator.java`**
+```java
+package library;
+
+import java.math.BigDecimal;
+
+public class LateFeeCalculator {
+    private static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    private static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    public BigDecimal fee(Loan loan) {
+        long days = loan.daysLate();
+        if (days == 0) {
+            return BigDecimal.ZERO;
+        }
+        return DAILY_FEE.multiply(BigDecimal.valueOf(days)).min(MAX_FEE);
+    }
+}
+```
+
+**`LateFeeCalculatorTest.java`**
+```java
+package library;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class LateFeeCalculatorTest {
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    private static Loan lateBy(long days) {
+        LocalDate due = LocalDate.of(2025, 1, 1);
+        return new Loan(due, due.plusDays(days));
+    }
+
+    private void assertFee(String expected, Loan loan) {
+        assertEquals(0, new BigDecimal(expected).compareTo(calculator.fee(loan)));
+    }
+
+    @Test void returnedOnDueDateCostsNothing() { assertFee("0", lateBy(0)); }
+    @Test void returnedEarlyCostsNothing() { assertFee("0", lateBy(-3)); }
+    @Test void oneBegunDayLateCosts50Cents() { assertFee("0.50", lateBy(1)); }
+    @Test void everyBegunDayCounts() { assertFee("1.50", lateBy(3)); }
+    @Test void feeJustBelowCap() { assertFee("19.50", lateBy(39)); }
+    @Test void feeIsCappedAt20Euros() { assertFee("20.00", lateBy(100)); }
+}
+```
+
+## Commit messages
+
+```text
+feat(domain): add Loan record with days-late calculation (UC-3)
+feat(fees): add LateFeeCalculator — €0.50 per begun day late, capped at €20 (UC-3)
+test(fees): cover on-time, early, per-day, below-cap and capped cases (UC-3)
+```
+
+## Pull request
+
+**Title:** feat: late fee on item return (UC-3 "take an item back")
+
+**Description:**
+- Closes #17.
+- Fee = €0.50 for every day begun after the due date, maximum €20; on-time (or early) returns cost nothing.
+- `Loan` record exposes `daysLate()`; `LateFeeCalculator.fee()` uses `BigDecimal` (no float rounding) and `min(MAX_FEE)` for the cap.
+- JUnit 5 tests cover: due date, early return, 1 day (€0.50), 3 days (€1.50), 39 days (€19.50, just below cap), 100 days (capped at €20.00).

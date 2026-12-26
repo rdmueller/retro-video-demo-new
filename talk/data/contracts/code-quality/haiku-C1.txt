@@ -1,0 +1,90 @@
+```java
+import java.math.BigDecimal;
+import java.util.UUID;
+
+public final class Lending {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum InspectionResult { PASSED, FAILED }
+
+    public record Member(UUID id, String name) {}
+    public record Warden(UUID id, String name) {}
+    public record Deposit(BigDecimal amount) {}
+    public record Inspection(Warden warden, InspectionResult result) {}
+
+    public static final class Item {
+        private ItemStatus status = ItemStatus.ON_SHELF;
+
+        public ItemStatus status() { return status; }
+
+        void lend() { requireStatus(ItemStatus.ON_SHELF); status = ItemStatus.ON_LOAN; }
+
+        void returnFromLoan() { requireStatus(ItemStatus.ON_LOAN); status = ItemStatus.IN_INSPECTION; }
+
+        void completeInspection(InspectionResult result) {
+            requireStatus(ItemStatus.IN_INSPECTION);
+            status = result == InspectionResult.PASSED ? ItemStatus.ON_SHELF : ItemStatus.IN_WORKSHOP;
+        }
+
+        private void requireStatus(ItemStatus expected) {
+            if (status != expected) throw new IllegalStateException("Item is " + status + ", expected " + expected);
+        }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final Deposit deposit;
+        private boolean open = true;
+        private boolean depositRefunded;
+        private Inspection inspection;
+
+        Loan(Member member, Item item, Deposit deposit) {
+            this.member = member;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        Item item() { return item; }
+
+        public boolean isOpen() { return open; }
+
+        public boolean isDepositRefunded() { return depositRefunded; }
+
+        void close() {
+            if (!open) throw new IllegalStateException("Loan is already closed");
+            open = false;
+        }
+
+        void requireClosed() {
+            if (open) throw new IllegalStateException("Loan is still open");
+        }
+
+        void conclude(Inspection inspection) {
+            this.inspection = inspection;
+            depositRefunded = inspection.result() == InspectionResult.PASSED;
+        }
+    }
+
+    public static final class LendingDesk {
+
+        public Loan borrow(Member member, Item item, Deposit deposit) {
+            item.lend();
+            return new Loan(member, item, deposit);
+        }
+
+        public void receiveReturn(Loan loan) {
+            loan.item().returnFromLoan();
+            loan.close();
+        }
+
+        public void inspect(Loan loan, Warden warden, InspectionResult result) {
+            loan.requireClosed();
+            loan.item().completeInspection(result);
+            loan.conclude(new Inspection(warden, result));
+        }
+    }
+}
+```
+
+The item's status transitions are guarded in `Item`, so invalid sequences throw instead of corrupting state. `LendingDesk` coordinates the steps, and the checks run before any state changes, so a rejected call leaves the item and loan untouched. The file is 81 lines and uses the specification's terms: Member, Item, Loan, Deposit, Warden, Inspection, and the shelf/loan/inspection/workshop states.

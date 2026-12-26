@@ -1,0 +1,9 @@
+Imagine a textbook without an index at the back. To find "photosynthesis," you'd have to flip through every single page until you stumble on it. That's what a database does without an index—it scans every row, which gets painfully slow as the table grows.
+
+A database index is like that index in the back of the book. It's a separate, sorted list of keywords that points to exactly where the full information lives. When you search for "photosynthesis," the database checks the index, sees it's on page 342, and jumps straight there instead of reading the whole book.
+
+But here's the catch: every time you add, change, or delete a page in the book, someone has to update the index too. If you're constantly rewriting the book, maintaining that index takes extra time and effort.
+
+In database terms, that means **writes get slower**. Every INSERT, UPDATE, or DELETE has to update not just the main table, but every index on it. Indexes also eat up extra storage space.
+
+So indexes make **reading** (SELECT) lightning fast, but they slow down **writing** (INSERT/UPDATE/DELETE). It's a trade-off: you're paying a maintenance cost on every change to make your searches faster.

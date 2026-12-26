@@ -1,0 +1,41 @@
+# Plan: first five increments
+
+**Increment 1: Walking skeleton (deployed)**
+- Goal: show every layer works together on the one server: tablet/web UI → API → PostgreSQL → e-mail adapter.
+- Scope: one page listing the 900 seeded items; one "send test e-mail" action through an e-mail adapter interface; migrations; deploy script; health check; nightly database backup.
+- Out of scope: auth, reservations, loans, offline.
+- Done when: a fresh deploy shows the item list, the test e-mail arrives, and a restore of the backup to a scratch database succeeds.
+
+**Spike S1: Offline tablet (timebox 3-5 days, runs alongside Increments 2-3)**
+- Question: can the tablet keep working with no network and sync later, reliably?
+- Try: a PWA with service worker and IndexedDB, plus a local queue of check-out/check-in events replayed with idempotency keys. Test a 24-hour outage, browser reload, and power loss mid-session. Fallback candidate: a native app with local SQLite.
+- Output: a decision note (approach, risks, yes/no). The spike code is deleted.
+
+**Increment 2: Member reserves an item**
+- Slice: a member identifies by membership number (no full auth yet), sees available items, and reserves one.
+- Layers: web UI, API, PostgreSQL (`reservations`, with a constraint allowing one active reservation per item), confirmation e-mail written to an outbox table so a provider outage does not fail the reservation.
+- Done when: two members cannot reserve the same item, and a confirmation e-mail is sent.
+
+**Increment 3: Counter check-out and check-in (online only)**
+- Slice: a volunteer on the tablet browser looks up a member and an item, checks the item out (fulfilling the reservation if one exists), and checks returned items in. Item states: available, reserved, on loan.
+- Layers: tablet UI, API, PostgreSQL (`loans`, with state changes in transactions).
+- Done when: a full loan cycle works on the tablet against the live server, and a second check-out of the same item is rejected.
+- Note: this gives the counter real value now, but it is not yet offline-capable.
+
+**Increment 4: Counter keeps working offline (depends on S1)**
+- Slice: the tablet caches item and member data; check-outs and check-ins are stored locally and shown as "pending" while offline; the server accepts queued events on reconnect, idempotently.
+- Layers: tablet cache and queue, API idempotency keys, PostgreSQL unique constraint on event IDs.
+- Done when: with the network disabled for a full counter session, all events are recorded and appear on the server after reconnection, with no duplicates.
+- If S1 rejects the approach, swap in the chosen fallback. The slice's scope stays the same.
+
+**Increment 5: Reconnect conflicts are reviewed, not overwritten**
+- Slice: when a queued event conflicts with server state (the item was lent or reserved in the meantime), the server records it as "needs review" and a volunteer resolves it on the tablet.
+- Layers: API conflict detection, PostgreSQL (`review_items`), tablet review screen.
+- Done when: a deliberately conflicting offline action appears in the review list, and resolving it updates the loan state.
+
+**Backlog after Increment 5** (one slice each, same method): overdue reminder e-mails via the outbox with retries, member authentication, and reporting.
+
+**Rules for the whole plan**
+- Each increment is deployed and usable before the next starts.
+- Only S1 is thrown away; everything else is kept and refined.
+- No spike is started without a written question and timebox.

@@ -1,0 +1,95 @@
+## Code (`src/main/java/com/example/library/Loan.java`)
+
+```java
+package com.example.library;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: a loaned item and the "take an item back" operation. */
+public record Loan(String itemId, LocalDate dueDate) {
+
+    public static final BigDecimal DAILY_FEE = new BigDecimal("0.50"); // €0.50 per begun day
+    public static final BigDecimal MAX_FEE   = new BigDecimal("20.00"); // cap €20.00
+
+    /** Takes the item back on {@code returnedAt} and returns the late fee. */
+    public BigDecimal takeBack(LocalDate returnedAt) {
+        if (returnedAt == null || !returnedAt.isAfter(dueDate)) {
+            return BigDecimal.ZERO;                       // back in time -> free
+        }
+        long begunDaysLate = ChronoUnit.DAYS.between(dueDate, returnedAt);
+        BigDecimal fee = DAILY_FEE.multiply(BigDecimal.valueOf(begunDaysLate));
+        return fee.min(MAX_FEE);                          // at most €20.00
+    }
+}
+```
+
+## Tests (`src/test/java/com/example/library/LoanTest.java`)
+
+```java
+package com.example.library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LoanTest {
+
+    private final Loan loan = new Loan("book-1", LocalDate.of(2024, 1, 10));
+
+    private static void assertFee(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), () -> "expected " + expected + " but was " + actual);
+    }
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertFee("0", loan.takeBack(LocalDate.of(2024, 1, 10)));
+    }
+
+    @Test
+    void returnedBeforeDueDateCostsNothing() {
+        assertFee("0", loan.takeBack(LocalDate.of(2024, 1, 1)));
+    }
+
+    @ParameterizedTest(name = "returned {1} -> {0} day(s) late, fee {2}")
+    @CsvSource({
+        "1,  2024-01-11, 0.50",
+        "2,  2024-01-12, 1.00",
+        "10, 2024-01-20, 5.00",
+        "39, 2024-02-18, 19.50",
+        "40, 2024-02-19, 20.00",   // exactly at the cap
+        "60, 2024-03-10, 20.00"    // above the cap, still 20.00
+    })
+    void lateFeeIs50CentsPerBegunDayCappedAt20Euros(int daysLate, LocalDate returned, String expected) {
+        assertEquals(daysLate, java.time.temporal.ChronoUnit.DAYS.between(loan.dueDate(), returned));
+        assertFee(expected, loan.takeBack(returned));
+    }
+}
+```
+
+## Commit messages
+
+```
+feat(domain): add Loan record with due date for UC-3 take-back
+
+feat(fee): charge €0.50 per begun day after due date, capped at €20.00; on-time returns are free
+
+test(loan): cover on-time, per-day, boundary (40d) and capped (60d) late fees
+```
+
+## Pull request text
+
+**Title:** #17 UC-3 take an item back — calculate late fee on return
+
+**Body:**
+Implements UC-3. `Loan.takeBack(returnedAt)` returns the late fee:
+- returned on/before the due date → `0`
+- otherwise €0.50 for every day that has begun after the due date
+- capped at €20.00 (e.g. 40 days late = €20.00, 60 days = €20.00)
+
+Money is handled with `BigDecimal`. Covered by JUnit 5 tests (on-time, before due date, per-day amounts, cap boundary and beyond). Closes #17.

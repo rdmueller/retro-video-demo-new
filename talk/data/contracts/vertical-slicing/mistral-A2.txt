@@ -1,0 +1,14 @@
+**Increment 1 – Server & schema**
+Provision the single server with PostgreSQL. Create tables: `items`, `members`, `loans`, `reservations`, and an `outbox` for sync events. Seed 900 items and 400 members. Expose a minimal REST API (auth, lookups, loan check-out/in) plus a health check.
+
+**Increment 2 – Counter app (online)**
+Tablet-optimised web app (PWA) for volunteers: search item/member, check out and check in via the API. Simple volunteer login. Proves the end-to-end loan flow while online.
+
+**Increment 3 – Offline-first counter**
+Add local storage on the tablet (SQLite or IndexedDB). Queue all check-in/out operations locally; sync to the server in the background when connectivity returns (push queue, pull updates). Show online/offline status and pending-sync count. The counter now keeps working with the internet down. If the tablet cannot host a local DB, pivot to a small local edge box at the counter using the same protocol.
+
+**Increment 4 – Member portal & e-mail**
+Member web app: browse catalog, reserve items, view own loans. Integrate the external e-mail provider for reservation confirmations, due reminders and overdue notices. Surface reservations/holds in the counter app so volunteers see them.
+
+**Increment 5 – Conflicts, backups & hardening**
+Server-side conflict resolution for offline edits vs. online reservations (e.g. item reserved but loaned offline), with a conflict log for review. Add automated DB backups, e-mail retry with backoff, and basic monitoring. Load-test with 400 members / 900 items.

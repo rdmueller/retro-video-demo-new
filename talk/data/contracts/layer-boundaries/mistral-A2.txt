@@ -1,0 +1,88 @@
+Here's a compact slice — domain, repositories, service, provider client, and controller in one file (package-private types), using Java 21's `RestClient`:
+
+```java
+package com.toollibrary.loan;
+
+import jakarta.persistence.*;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+import java.time.Instant;
+import java.util.Optional;
+
+// domain
+@Entity class Member { @Id Long id; String ref; }  // ref e.g. "m-17"
+@Entity class Item { @Id Long id; String title; int depositCents; String currency = "EUR"; boolean available = true; }
+@Entity class Loan {
+    @Id @GeneratedValue Long id;
+    @ManyToOne(optional = false) Member member;
+    @ManyToOne(optional = false) Item item;
+    Instant loanedAt = Instant.now();
+    String status = "ACTIVE";
+    String authCode;
+    Loan(Member m, Item i) { member = m; item = i; }
+}
+
+// repositories
+interface MemberRepository extends JpaRepository<Member, Long> { Optional<Member> findByRef(String ref); }
+interface ItemRepository extends JpaRepository<Item, Long> { }
+interface LoanRepository extends JpaRepository<Loan, Long> { }
+
+// API
+record LoanRequest(String memberRef, Long itemId) { }
+record LoanResponse(Long loanId, String status, String authCode) { }
+
+// payment provider — record components map 1:1 to the wire format
+record ReserveDepositRequest(int amt, String cur, String cust_ref) { }
+record ReserveDepositResponse(String st, String auth_cd) { }
+
+interface PaymentProvider { ReserveDepositResponse reserveDeposit(ReserveDepositRequest req); }
+
+@Service class HttpPaymentProvider implements PaymentProvider {
+    private final RestClient http;
+    HttpPaymentProvider(RestClient.Builder b) { http = b.baseUrl("https://pay.provider.example").build(); }
+    @Override public ReserveDepositResponse reserveDeposit(ReserveDepositRequest req) {
+        return http.post().uri("/deposits/reserve").contentType(MediaType.APPLICATION_JSON).body(req)
+                .retrieve().body(ReserveDepositResponse.class); // {"amt":2500,"cur":"EUR","cust_ref":"m-17"} -> {"st":"OK","auth_cd":"A81"}
+    }
+}
+
+// service
+@Service class LoanService {
+    private final MemberRepository members; private final ItemRepository items;
+    private final LoanRepository loans; private final PaymentProvider payments;
+    LoanService(MemberRepository m, ItemRepository i, LoanRepository l, PaymentProvider p) {
+        members = m; items = i; loans = l; payments = p;
+    }
+    @Transactional public LoanResponse lend(LoanRequest req) {
+        Member member = members.findByRef(req.memberRef()).orElseThrow(() -> new IllegalArgumentException("unknown member " + req.memberRef()));
+        Item item = items.findById(req.itemId()).orElseThrow(() -> new IllegalArgumentException("unknown item " + req.itemId()));
+        if (!item.available) throw new IllegalStateException("item already on loan");
+        item.available = false;
+        items.save(item);
+        Loan loan = loans.save(new Loan(member, item));
+        ReserveDepositResponse res = payments.reserveDeposit(new ReserveDepositRequest(item.depositCents, item.currency, member.ref));
+        if (!"OK".equals(res.st())) throw new IllegalStateException("deposit declined: " + res.st());
+        loan.authCode = res.auth_cd();
+        return new LoanResponse(loans.save(loan).id, loan.status, loan.authCode);
+    }
+}
+
+// endpoint
+@RestController @RequestMapping("/loans")
+class LoanController {
+    private final LoanService loans;
+    LoanController(LoanService loans) { this.loans = loans; }
+    @PostMapping LoanResponse create(@RequestBody LoanRequest req) { return loans.lend(req); }
+}
+```
+
+Notes:
+
+- `POST /loans` with `{"memberRef": "m-17", "itemId": 5}` loads the member by ref and the item by id, flips the item to unavailable, persists the `Loan`, then reserves the deposit via the provider.
+- The provider records use snake_case component names (`amt`, `cur`, `cust_ref` / `st`, `auth_cd`), so Jackson serializes/deserializes the exact JSON the provider expects — no annotations needed.
+- `@Transactional` guarantees that if the provider replies with anything but `"OK"`, the loan insert and availability change roll back.
+- `RestClient` is available from Spring Framework 6.1 (Spring Boot 3.2+), which pairs naturally with Java 21; the `RestClient.Builder` bean is auto-configured.

@@ -1,0 +1,97 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+/** Loan, deposit and inspection workflow for a tool library. */
+public class LendingDesk {
+
+    public enum Status { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public enum Verdict { PASS, FAIL }
+
+    public record Member(String id, String name) {}
+
+    public static final class Item {
+        private final String id;
+        private Status status = Status.ON_SHELF;
+
+        public Item(String id) { this.id = Objects.requireNonNull(id); }
+
+        public Status status() { return status; }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final BigDecimal deposit;
+        private boolean open = true;
+        private boolean depositHeld = true;
+
+        private Loan(Member member, Item item, BigDecimal deposit) {
+            this.member = member;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        public Member member() { return member; }
+        public boolean isOpen() { return open; }
+        public boolean isDepositHeld() { return depositHeld; }
+    }
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>(); // current loan per item id
+
+    public void addItem(String itemId) {
+        if (items.putIfAbsent(itemId, new Item(itemId)) != null)
+            throw new IllegalArgumentException("duplicate item " + itemId);
+    }
+
+    /** Member borrows an item: opens a loan and takes the deposit. */
+    public Loan borrow(Member member, String itemId, BigDecimal deposit) {
+        Item item = find(itemId);
+        requireStatus(itemId, item, Status.ON_SHELF);
+        if (deposit.signum() < 0) throw new IllegalArgumentException("negative deposit");
+        Loan loan = new Loan(member, item, deposit);
+        loans.put(itemId, loan);
+        item.status = Status.ON_LOAN;
+        return loan;
+    }
+
+    /** Item comes back: closes the loan and sends the item to inspection. */
+    public Loan returnItem(String itemId) {
+        Item item = find(itemId);
+        requireStatus(itemId, item, Status.ON_LOAN);
+        Loan loan = loans.get(itemId);
+        loan.open = false;
+        item.status = Status.IN_INSPECTION;
+        return loan;
+    }
+
+    /** Warden inspects: PASS shelves the item and refunds the deposit; FAIL sends it to the workshop. */
+    public void inspect(String itemId, Verdict verdict) {
+        Item item = find(itemId);
+        requireStatus(itemId, item, Status.IN_INSPECTION);
+        if (verdict == Verdict.PASS) {
+            loans.get(itemId).depositHeld = false; // deposit refunded
+            item.status = Status.ON_SHELF;
+        } else {
+            item.status = Status.IN_WORKSHOP; // deposit stays held
+        }
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("unknown item " + itemId);
+        return item;
+    }
+
+    private static void requireStatus(String itemId, Item item, Status expected) {
+        if (item.status != expected)
+            throw new IllegalStateException(itemId + " is " + item.status + ", expected " + expected);
+    }
+}
+```
+
+The specification doesn't say what happens to the deposit when an item fails inspection, so the code keeps it held. Change the `else` branch if the library should refund it in that case too.

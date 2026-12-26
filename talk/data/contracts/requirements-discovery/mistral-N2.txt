@@ -1,0 +1,35 @@
+## 1. Socratic Method — Probe assumptions first
+1. What friction today stops members from borrowing (uncertainty? asking permission?)
+2. Is the goal *self-service* loans, or just *visibility* into inventory?
+3. Who bears risk for damage/loss—member or library?
+4. Mobile-first (on-site borrowing) or desktop (planning at home)?
+5. Reserve-first queue, or walk-in priority?
+
+## 2. Impact Map (Why → Who → How → What)
+**Goal**: 80% self-serve loans; zero double-bookings; <5 min checkout
+- **Members** → Find right tool confidently → Search + filters + photos + specs + live availability
+- **Members** → Lock in item when needed → Reservation queue with auto-expiry
+- **Members** → Borrow/return in <2 min → QR self-checkout, digital receipt, return kiosk
+- **Librarians** → Trust the data → Real-time dashboard (available / out / reserved / maintenance)
+- **System** → Prevent overdue & damage → Auto reminders, deposit holds, mandatory condition photos
+
+## 3. PRD — MECE Domains
+**A. Discovery**: Full-text search, categories, availability status, item detail (condition, manuals, accessories, location)
+**B. Transaction**: Request → Approve → Checkout → Extend → Return → Inspect → Close
+**C. Risk Management**: Deposits, insurance flags, damage workflow, member reliability score
+**D. Operations**: Item CRUD, maintenance scheduling, member admin, utilization analytics, bulk import (900 items)
+**E. Engagement**: Push/email/SMS notifications, announcements, librarian messaging
+
+## 4. User Story Map (Backbone + Releases)
+**Backbone**: Browse → Evaluate → Reserve → Collect → Use → Return → Review
+- **R1 (MVP)**: Catalog browse + search + availability + "Request loan" (manual approval)
+- **R2**: Self-serve reservation + QR checkout + automated reminders
+- **R3**: Return inspection + damage claims + member dashboard + admin analytics
+
+## 5. Non-Functional & Metrics
+- **Scale**: 400 users / 900 items, sub-2s search, 50 concurrent sessions
+- **Compliance**: GDPR PII, audit log for item status changes
+- **Integrations**: SSO (existing member DB), payment gateway for deposits
+- **KPIs**: Time-to-borrow, item utilization %, overdue rate, member NPS
+
+*Answer the 5 Socratic questions above and I’ll refine the scope and slices.*

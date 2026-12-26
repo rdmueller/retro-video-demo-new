@@ -1,0 +1,46 @@
+# Tool library member app: requirements, draft 0
+
+This is a starting point built on my assumptions, so please correct it.
+
+## First, the questions that shape everything
+1. **What hurts most today?** For example: not knowing what's available, late returns, queues at the desk, or volunteer admin time.
+2. **What do you use now** for the inventory and loans (spreadsheet, paper, software)?
+3. **How does a loan work today?** Please walk me through reserve, pickup and return, including fees, deposits and loan periods.
+4. **Who will build and run it, and with what budget?**
+
+## Draft member requirements
+
+**Must have**
+- M1 Search and browse the items, with photo, description and current availability
+- M2 Reserve an item for a pickup date
+- M3 See my loans and due dates
+- M4 Get a reminder before the due date and a notice when overdue
+- M5 Renew a loan, unless someone else has reserved the item
+- M6 Cancel a reservation
+
+**Should have**
+- S1 Waitlist with notification when an item is free
+- S2 Report damage or a missing part
+- S3 Usage instructions and safety notes per item
+- S4 View membership status and fees
+
+**Later, or perhaps never**
+- Online payment, ratings, member-to-member chat, smart lockers
+
+## Staff side (needed even for a "member app")
+- A1 Check items out and in, ideally by scanning a label
+- A2 Maintain the inventory, including "in repair" and "retired"
+- A3 Manage members, loan limits and blocks
+- A4 Require a safety briefing before lending certain tools (if you do this)
+
+## Quality requirements
+- Works on any recent phone. I suggest a web app, so there is no app store to deal with.
+- Usable by members with little technical experience, with a phone or desk alternative for those without a smartphone
+- Stores only the personal data it needs, with a clear way to delete it (GDPR if you're in the EU)
+- Volunteers can run it without a developer on call
+
+## Before you build anything
+Software for lending libraries already exists, for example Lend Engine and myTurn. With 400 members and 900 items, I would test those against the "Must have" list first. Custom development pays off mainly if your lending rules are unusual or you have someone who will maintain it for years.
+
+## Next step
+Answer questions 1–4, in rough notes if you like. Also tell me which "Must have" you would drop and what is missing. I'll then turn this into draft 1, with acceptance criteria for each must-have.

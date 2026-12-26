@@ -1,0 +1,109 @@
+Here's a single-file Java 21 implementation. It models the flow as a small state machine (`ON_SHELF → ON_LOAN → IN_INSPECTION → ON_SHELF | IN_WORKSHOP`), uses records + a sealed event log, and records the deposit as refunded on pass / forfeited on fail (the spec leaves the fail-case deposit open, so I chose forfeit — easy to change).
+
+```java
+import java.time.Instant;
+import java.util.*;
+
+/** Borrow opens a loan + deposit; return closes the loan into inspection; warden pass -> shelf + refund, fail -> workshop + forfeit. */
+public final class ToolLibrary {
+
+    public enum Status { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum Inspection { PASS, FAIL }
+
+    public record Member(String id, String name) {}
+    public record Warden(String id, String name) {}
+    public record Item(String id, String title, long depositCents) {}
+    public record Loan(String id, String itemId, String memberId, long depositCents, Instant openedAt, Instant closedAt) {
+        public boolean isOpen() { return closedAt == null; }
+    }
+
+    public sealed interface Event permits Borrowed, Returned, Inspected, Refunded, Forfeited {}
+    public record Borrowed(String loanId, String itemId, String memberId, long depositCents, Instant at) implements Event {}
+    public record Returned(String loanId, String itemId, Instant at) implements Event {}
+    public record Inspected(String loanId, String itemId, String wardenId, Inspection result, Instant at) implements Event {}
+    public record Refunded(String loanId, String memberId, long cents, Instant at) implements Event {}
+    public record Forfeited(String loanId, String memberId, long cents, Instant at) implements Event {}
+
+    private final Map<String, Item> items = new LinkedHashMap<>();
+    private final Map<String, Status> status = new LinkedHashMap<>();
+    private final Map<String, Member> members = new LinkedHashMap<>();
+    private final Map<String, Loan> loans = new LinkedHashMap<>();
+    private final List<Event> events = new ArrayList<>();
+    private long seq;
+
+    public Item registerItem(String title, long depositCents) {
+        Item item = new Item("item-" + ++seq, title, depositCents);
+        items.put(item.id(), item);
+        status.put(item.id(), Status.ON_SHELF);
+        return item;
+    }
+
+    public Member registerMember(String name) {
+        Member m = new Member("member-" + ++seq, name);
+        members.put(m.id(), m);
+        return m;
+    }
+
+    public Loan borrow(Member member, Item item) {
+        require(members.containsKey(member.id()), "unknown member: " + member.id());
+        require(items.containsKey(item.id()), "unknown item: " + item.id());
+        require(status.get(item.id()) == Status.ON_SHELF, "item not available: " + status.get(item.id()));
+        status.put(item.id(), Status.ON_LOAN);
+        Loan loan = new Loan("loan-" + ++seq, item.id(), member.id(), item.depositCents(), Instant.now(), null);
+        loans.put(loan.id(), loan);
+        events.add(new Borrowed(loan.id(), item.id(), member.id(), loan.depositCents(), loan.openedAt()));
+        return loan;
+    }
+
+    public Loan returnItem(String loanId) {
+        Loan open = openLoan(loanId);
+        status.put(open.itemId(), Status.IN_INSPECTION);
+        Loan closed = new Loan(open.id(), open.itemId(), open.memberId(), open.depositCents(), open.openedAt(), Instant.now());
+        loans.put(closed.id(), closed);
+        events.add(new Returned(closed.id(), open.itemId(), closed.closedAt()));
+        return closed;
+    }
+
+    public void inspect(String loanId, Warden warden, Inspection result) {
+        Loan loan = loans.get(loanId);
+        require(loan != null && !loan.isOpen(), "loan not awaiting inspection: " + loanId);
+        require(status.get(loan.itemId()) == Status.IN_INSPECTION, "item not in inspection: " + status.get(loan.itemId()));
+        events.add(new Inspected(loan.id(), loan.itemId(), warden.id(), result, Instant.now()));
+        if (result == Inspection.PASS) {
+            status.put(loan.itemId(), Status.ON_SHELF);
+            events.add(new Refunded(loan.id(), loan.memberId(), loan.depositCents(), Instant.now()));
+        } else {
+            status.put(loan.itemId(), Status.IN_WORKSHOP);
+            events.add(new Forfeited(loan.id(), loan.memberId(), loan.depositCents(), Instant.now()));
+        }
+    }
+
+    public Status statusOf(String itemId) { return status.get(itemId); }
+    public List<Event> events() { return List.copyOf(events); }
+    public Collection<Loan> loans() { return List.copyOf(loans.values()); }
+
+    private Loan openLoan(String loanId) {
+        Loan loan = loans.get(loanId);
+        require(loan != null && loan.isOpen(), "no open loan: " + loanId);
+        return loan;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+}
+```
+
+That's 91 lines. Usage sketch:
+
+```java
+var lib = new ToolLibrary();
+var drill = lib.registerItem("Cordless drill", 5000); // 50.00 deposit
+var ada = lib.registerMember("Ada");
+var loan = lib.borrow(ada, drill);        // ON_LOAN, deposit taken
+lib.returnItem(loan.id());               // loan closed, IN_INSPECTION
+lib.inspect(loan.id(), new Warden("w-1", "Grace"), ToolLibrary.Inspection.PASS);
+// -> ON_SHELF, Refunded event; FAIL would send it IN_WORKSHOP with Forfeited
+```
+
+Invalid transitions (double borrow, inspecting a shelf item, returning a closed loan) throw `IllegalStateException`, and every state change is captured in the immutable `events()` audit log.

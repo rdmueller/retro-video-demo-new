@@ -1,0 +1,112 @@
+# Tool Library: Architecture
+
+## 1. Purpose and Goals
+A tool library lends 900 items to 400 members. Members reserve items in a web app. Volunteers check items out and in on a counter tablet.
+
+Quality goals, in priority order:
+1. **Offline counter:** check-out and check-in work without internet, including after a tablet restart.
+2. **No lost loans:** every counter action eventually reaches the database, exactly once in effect.
+3. **Easy to operate:** volunteers can maintain it, with few moving parts.
+
+**Assumptions (to be confirmed):** one counter tablet; the server is hosted off-site; reservations are for whole days; outages last hours, rarely days.
+
+## 2. Context
+```mermaid
+flowchart LR
+  M[Member browser] -->|HTTPS| S[Server]
+  T[Counter tablet] <-->|HTTPS, when online| S
+  S --> DB[(PostgreSQL)]
+  S -->|API or SMTP| E[E-mail provider]
+  E --> M
+```
+
+## 3. Solution Strategy
+- One application (a modular monolith) on one server. This load needs no more.
+- The counter is an installable web app (PWA) that always works on **local data** and syncs in the background. Offline is the normal code path, not a special mode.
+- The counter sends **events** ("item 17 was lent at 14:02"), not row updates.
+- The server is the source of truth, but it never rejects a physical fact. A tool that left the building is recorded as lent, even if that breaks a rule.
+
+## 4. Building Blocks
+| Block | Responsibility |
+|---|---|
+| Member web app | Search items, reserve, cancel, see own loans |
+| Counter PWA | Check out, check in, note damage; local store and event queue |
+| Catalogue module | Items, condition, availability |
+| Membership module | Members, volunteers, roles, login |
+| Lending module | Reservations, loans, due dates, conflict rules |
+| Sync module | Accepts counter events, serves the counter snapshot |
+| Notification module | Writes e-mails to an outbox; a worker sends them |
+
+## 5. Data Model
+| Table | Key content |
+|---|---|
+| `item` | label code, name, category, condition |
+| `member` | name, e-mail, status |
+| `reservation` | item, member, date range, status |
+| `loan` | item, member, out at, due date, in at |
+| `counter_event` | event UUID (unique), device, sequence, type, payload, time |
+| `review_case` | conflict or anomaly for a person to resolve |
+| `outbox` | recipient, template, data, attempts, sent at |
+
+- An exclusion constraint on `(item, date range)` prevents overlapping active reservations.
+- A partial unique index allows only one open loan per item.
+
+## 6. Runtime View
+
+### 6.1 Reservation
+1. The member picks an item and dates.
+2. In one transaction, the server checks open and overdue loans, inserts the reservation and writes the outbox entry.
+3. The worker sends the confirmation and retries on failure.
+
+### 6.2 Counter check-out or check-in
+1. The volunteer scans the label or searches by name.
+2. The PWA checks its local data and warns about reservations or blocked members.
+3. It saves the event and the new local state in one IndexedDB transaction, then confirms on screen.
+4. When online, it sends queued events in sequence order.
+5. The server applies each event once, identified by UUID, and acknowledges it.
+6. After the queue is empty, the PWA fetches a fresh snapshot.
+
+The snapshot holds all items, the minimum member data (name, member number, status), open loans and future reservations. At this size it can be downloaded in full, which avoids delta-sync logic.
+
+### 6.3 Conflicts
+| Situation | Server behaviour |
+|---|---|
+| Item lent offline, meanwhile reserved online | Keep loan; open review case if dates overlap |
+| Check-out of an item still shown as lent | Close old loan as "return not recorded", create new one, open review case |
+| Check-in without an open loan | Record event, open review case |
+| Member blocked after the last sync | Keep loan, open review case |
+
+Volunteers see open review cases on the tablet. They contact affected members; reservations are not cancelled automatically.
+
+The web app marks same-day reservations as "to be confirmed" if the counter has not synced recently during opening hours.
+
+## 7. Deployment
+- **Server:** reverse proxy with TLS, application and mail worker, PostgreSQL, all on one machine.
+- **Tablet:** PWA added to the home screen, persistent storage requested, screen lock and device encryption on.
+- **Backup:** nightly encrypted dump stored off the server, 30 days kept, restore tested twice a year.
+- **Monitoring:** external uptime check; alerts for failed backups, stuck outbox entries and a counter not synced during opening hours.
+
+A server failure looks like an internet outage to the counter, which keeps working. The web app is unavailable until restore.
+
+## 8. Cross-cutting Concepts
+- **Login:** members use e-mail login links. The tablet is enrolled once by an administrator and can be revoked. Volunteers unlock it with a personal PIN, which also works offline.
+- **Privacy:** the tablet holds no member addresses or e-mail addresses. Loan history is anonymised after an agreed period.
+- **Time:** events carry tablet time and server receipt time. Large clock differences open a review case. Sequence numbers, not clocks, set the order.
+- **Visibility:** the counter always shows online state, last sync and number of unsent events.
+- **Updates:** a new PWA version activates only after reload and must be able to read queued events from the previous one.
+
+## 9. Decisions
+| Decision | Reason | Consequence |
+|---|---|---|
+| PWA, not a native app | One codebase, no app store | Depends on browser storage behaviour |
+| Event queue, not database replication | Small, transparent, fits the conflict rules | We write and test the sync ourselves |
+| No local server at the counter | Nothing extra to maintain on site | Counter data may be stale when offline |
+| Outbox in PostgreSQL | No message broker needed | A mail may rarely be sent twice |
+
+## 10. Risks and Open Questions
+- **Tablet lost or broken before sync:** unsent events are lost. Keep a paper form as fallback and watch the unsent count.
+- **Database restore:** up to 24 hours of data can be lost. The tablet keeps acknowledged events for 14 days and can resend them; web reservations cannot be recovered this way. Add WAL archiving if that is unacceptable.
+- **Cold start offline:** test it on the real tablet before launch and after every major update.
+- **Open:** Is there more than one tablet? Must new members be registered offline? Are there fees or deposits? Who handles review cases and server maintenance?
+
+The questions at the end of section 10 could change the design, especially offline member registration and fees, which this version does not cover.

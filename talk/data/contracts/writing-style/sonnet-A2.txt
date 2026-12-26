@@ -1,0 +1,44 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+It's 2 a.m., production is throwing 500s, and you're scrolling through thousands of lines looking for the one that matters. This is work an AI agent can take off your hands.
+
+## It Reads Everything
+
+People skim. We search for `ERROR`, jump to the first stack trace and build a theory around it. The real cause is often a quieter line earlier on, such as a connection pool warning or a config value that fell back to its default.
+
+An agent can work through far more of the log than you're willing to, group repeated messages and point out what changed just before the failures began.
+
+## It Connects Logs to Code
+
+A log tool shows you *what* happened. An agent with access to your repository can also look into *why*. It can follow a stack trace to the source file, check recent commits and notice that the failing function changed in yesterday's deploy.
+
+Instead of "`NullPointerException` in `OrderService`," you can get "`customer.address` is null for guest checkouts, and the latest change removed the guard." That's a hypothesis you can test.
+
+## It Lowers the Cost of Looking
+
+Every codebase has warnings nobody reads: deprecations, retries that eventually succeed, the odd timeout. Investigating each one rarely feels worth an hour.
+
+Asking an agent to triage them is cheap. Try a scheduled job with a prompt like this:
+
+> Summarize new error types since yesterday. For each, give the frequency, a likely cause, the relevant file and your confidence. Say so if you don't know.
+
+You get a short list to review, and small problems surface before they become incidents.
+
+## It Helps People New to the System
+
+Reading logs well takes context that often lives in a few senior heads. An agent can explain what a message means, where it comes from and which component to check next. That helps a new team member start an investigation without waiting for someone else.
+
+## Set Guardrails First
+
+Don't just hand over the keys to production.
+
+- **Redact sensitive data.** Logs often contain tokens, email addresses and other personal data. Filter them out and check where the model processes your data.
+- **Grant read-only access.** Diagnosis doesn't require permission to restart services or edit databases.
+- **Treat logs as untrusted input.** Users can put text into your logs, including instructions aimed at the agent. Limit what it can do and where it can send data.
+- **Verify the conclusions.** An agent can sound confident and be wrong. Ask it to quote the log lines it relied on, then reproduce the bug.
+
+## Start Small
+
+Pick one non-critical service. Export a day of redacted logs and ask your agent what looks wrong. Compare its findings with what you already know. You'll quickly see where it helps, where it guesses and what your logging is missing, such as request IDs or useful error messages.
+
+You still decide what to fix. The agent just gets you to that decision with less scrolling.

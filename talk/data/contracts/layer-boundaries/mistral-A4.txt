@@ -1,0 +1,125 @@
+Here's a compact, self-contained slice (116 lines) — `POST /loans` loads member + item, persists the loan (marking the item unavailable), then asks the payment provider to reserve the deposit, storing the returned auth code:
+
+```java
+package com.toollib.loan;
+
+import java.time.Instant;
+import jakarta.persistence.*;
+import lombok.*;
+import com.fasterxml.jackson.annotation.JsonNaming;
+import com.fasterxml.jackson.annotation.PropertyNamingStrategies;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController
+@RequestMapping("/loans")
+@RequiredArgsConstructor
+public class LoanController {
+    private final LoanService loans;
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@RequestBody LoanRequest req) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(loans.lend(req));
+    }
+}
+
+public record LoanRequest(Long memberId, Long itemId) {}
+public record LoanResponse(Long loanId, Loan.Status status, String authCode) {}
+
+@Service
+@RequiredArgsConstructor
+public class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentProviderClient payments;
+
+    @Transactional
+    public LoanResponse lend(LoanRequest req) {
+        var member = members.findById(req.memberId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown member"));
+        var item = items.findById(req.itemId())
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown item"));
+        if (!item.isAvailable())
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "item already lent");
+
+        var loan = loans.save(new Loan(member, item));
+        // on decline the tx rolls back (a real impl would also void the reservation)
+        var res = payments.reserveDeposit(
+            new DepositReserveRequest(item.getDepositCents(), "EUR", "m-" + member.getId()));
+        if (!"OK".equals(res.st()))
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "deposit declined");
+        loan.setAuthCode(res.authCd());
+        return new LoanResponse(loan.getId(), loan.getStatus(), loan.getAuthCode());
+    }
+}
+
+@Entity @Getter @Setter @NoArgsConstructor
+public class Member {
+    @Id @GeneratedValue private Long id;
+    private String name;
+}
+
+@Entity @Getter @Setter @NoArgsConstructor
+public class Item {
+    @Id @GeneratedValue private Long id;
+    private String title;
+    private int depositCents;
+    private boolean available = true;
+}
+
+@Entity @Getter @Setter @NoArgsConstructor
+public class Loan {
+    public enum Status { ACTIVE, RETURNED }
+
+    @Id @GeneratedValue private Long id;
+    @ManyToOne(optional = false) private Member member;
+    @ManyToOne(optional = false) private Item item;
+    @Enumerated(EnumType.STRING) private Status status = Status.ACTIVE;
+    private String authCode;
+    private Instant lentAt = Instant.now();
+
+    public Loan(Member member, Item item) {
+        this.member = member;
+        this.item = item;
+        item.setAvailable(false);
+    }
+}
+
+public interface MemberRepository extends JpaRepository<Member, Long> {}
+public interface ItemRepository extends JpaRepository<Item, Long> {}
+public interface LoanRepository extends JpaRepository<Loan, Long> {}
+
+public interface PaymentProviderClient {
+    DepositReserveResponse reserveDeposit(DepositReserveRequest request);
+}
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+public record DepositReserveRequest(int amt, String cur, String custRef) {}
+
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
+public record DepositReserveResponse(String st, String authCd) {}
+
+@Component
+public class RestPaymentProviderClient implements PaymentProviderClient {
+    // base URL would normally come from application.yml
+    private final RestClient http = RestClient.create("https://payments.example.com");
+
+    @Override
+    public DepositReserveResponse reserveDeposit(DepositReserveRequest req) {
+        return http.post().uri("/deposits/reserve").body(req).retrieve().body(DepositReserveResponse.class);
+    }
+}
+```
+
+Key points:
+- `@JsonNaming(SnakeCaseStrategy)` maps `custRef → cust_ref` and `authCd → auth_cd`, so the records serialize exactly as `{"amt":2500,"cur":"EUR","cust_ref":"m-17"}` and parse `{"st":"OK","auth_cd":"A81"}`.
+- The provider call sits inside `@Transactional`, so a declined deposit rolls back the loan and the item's availability flag; the `PaymentProviderClient` interface keeps the external dependency swappable.
+- `RestClient` (Spring 6.1+/Boot 3.2+) is used for the HTTP call, with the base URL hardcoded only because configuration was out of scope.

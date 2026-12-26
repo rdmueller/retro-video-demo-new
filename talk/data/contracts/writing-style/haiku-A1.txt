@@ -1,0 +1,48 @@
+# Let Your AI Agent Read the Logs
+
+Most debugging starts the same way. A test fails, a service returns a 500, or a deploy crashes at 2 a.m. You open the logs, scroll through hundreds of lines, and try to find the one that matters. An AI agent can do that scan for you, and often do it better.
+
+## Logs Are Noisy by Design
+
+Logs record everything: request IDs, retries, health checks, deprecation warnings, and the stack trace you actually need, buried somewhere in the middle. Humans get tired reading them. We skim, we pattern-match on what we expect to see, and we miss the subtle detail that changes the diagnosis.
+
+An agent doesn't get bored at line 4,000. It can read the entire log, filter by timestamp, group repeated errors, and trace one request ID across services without losing its place.
+
+## Agents Can Connect Logs to Code
+
+A stack trace tells you where something failed. It rarely tells you why. The why usually lives in the relationship between the log and the codebase: a function that changed last week, a config value that differs between environments, a dependency that was bumped in a lockfile.
+
+When an agent has access to both the logs and the repository, it can:
+
+- Map a stack trace to the exact file and line.
+- Check `git log` or `git blame` for recent changes in that area.
+- Compare the failing configuration with a working one.
+- Propose a fix and run the tests to verify it.
+
+That loop, from symptom to hypothesis to verified change, is where the real time savings happen.
+
+## Faster Feedback, Fewer Context Switches
+
+Debugging often means bouncing between a terminal, a dashboard, documentation, and your editor. Each switch costs focus. If the agent handles the reading and the first round of correlation, you can stay in the problem and review its conclusions instead of assembling the pieces yourself.
+
+## Guardrails Still Matter
+
+Letting an agent read logs is not the same as trusting it blindly. Keep these practices in place:
+
+- **Redact secrets first.** Logs often contain tokens, emails, or connection strings. Scrub them or limit what the agent can access.
+- **Give read access by default.** Start with read-only log and repo access. Grant write access only for specific, reviewable changes.
+- **Verify the conclusion.** Ask the agent to show the log lines it relied on. If its explanation doesn't match the evidence, dig deeper.
+- **Keep humans on production changes.** Let the agent diagnose and propose. Make sure a person approves anything that touches live systems.
+
+## Make Your Logs Agent-Friendly
+
+Good logs help humans and agents alike. Consider:
+
+- **Structured logging** (JSON), so fields are queryable.
+- **Request or trace IDs** on every line, so related events can be linked.
+- **Meaningful error messages** that name the operation and the input that failed, not just "something went wrong."
+- **Consistent log levels**, so warnings and errors aren't mixed with routine output.
+
+## Try It Next Time
+
+The next time something breaks, paste the relevant log excerpt, or point your agent at the log file and the repository, and ask it to find the root cause. Compare its answer with what you would have found after twenty minutes of scrolling. You may find that the most useful thing you can do is give the agent the logs and let it do the reading.

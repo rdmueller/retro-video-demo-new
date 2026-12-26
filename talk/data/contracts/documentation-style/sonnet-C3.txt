@@ -1,0 +1,56 @@
+```asciidoc
+= How a loan works
+:toc:
+
+This page follows one item through a loan, from the shelf and back again.
+
+== Borrow
+
+A member borrows an item at the counter.
+The item leaves the shelf and is now on loan.
+
+== Remind
+
+A reminder goes out two days before the due date.
+The reminder does not change the state of the item.
+
+== Return
+
+The member brings the item back, and it goes into inspection.
+A returned item is not yet available to borrow.
+
+== Inspect
+
+Inspection has two outcomes:
+
+* The item passes and goes back on the shelf.
+* The item fails and goes to the workshop.
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On shelf" as Shelf
+state "On loan" as Loan
+state "In inspection" as Inspection
+state "In workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : borrowed at counter
+Loan --> Inspection : returned
+Inspection --> Shelf : passed
+Inspection --> Workshop : failed
+
+note right of Loan
+  Reminder goes out
+  two days before
+  the due date
+end note
+@enduml
+----
+```
+
+Your description stops at the workshop, so the diagram shows no way out of it. Before you publish, check what happens to a repaired item (back to inspection or straight to the shelf?) and to one that cannot be repaired.

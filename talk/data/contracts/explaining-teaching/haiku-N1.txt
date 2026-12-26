@@ -1,0 +1,24 @@
+**The short version:** an index is a second copy of part of your data, kept in sorted order. Every write has to update that copy too, so each index you add is extra work on every insert, update, and delete.
+
+**An analogy.** Think of the index at the back of a printed book. It lets you find "B-tree" on page 212 without reading the whole book. But when an author adds a paragraph in chapter 3, the index may need a new entry, and entries after it may shift. The more indexes a book has, the more bookkeeping each edit requires.
+
+**What happens in a database when you write a row:**
+
+1. **The table write.** The row is written to the table's storage.
+2. **Each index write.** For every index on the table, the database finds the correct sorted position for the new key and inserts an entry there. It may have to walk the B-tree from the root, and if the target page is full, it splits the page and possibly updates parent pages. That is several page modifications per index.
+3. **Logging.** Each of those changes goes into the write-ahead log so it survives a crash. More indexes means more log volume.
+4. **Constraint checks.** A unique index must be searched first to confirm the new value doesn't already exist. That's a read in the middle of a write.
+5. **Cache and I/O effects.** Index pages compete for memory with table pages. If the indexed keys arrive in random order, the writes land all over the index, causing random disk I/O instead of sequential writes.
+
+Updates can be costly in a specific way. If you update a column that's indexed, the index entry must be removed and reinserted. Some databases can avoid this when the update touches no indexed column (PostgreSQL calls this a HOT update), but changing an indexed column loses that shortcut.
+
+**Why this is a trade-off, not a flaw.** The index exists to make reads faster: a lookup goes from scanning millions of rows to a few page reads. You pay on writes to make reads cheap. Whether that's a good deal depends on your workload. A table that is read constantly and written rarely benefits. A write-heavy table, such as an event log or a bulk import target, can be slowed significantly by indexes that few queries use.
+
+**Practical implications:**
+- Index for the queries you actually run, not for every column that might be filtered someday.
+- Find unused indexes. In PostgreSQL, `pg_stat_user_indexes` shows how often each index is scanned. Unused indexes cost writes and deliver nothing.
+- For large bulk loads, it's often faster to drop the non-essential indexes, load the data, and rebuild the indexes afterward. Rebuilding sorted data in one pass is cheaper than inserting into the index row by row.
+- Batch inserts into multi-row statements or transactions to amortize the per-statement overhead.
+- Random keys (such as UUIDv4) scatter inserts across the index, while monotonic keys (such as sequences or time-ordered IDs) append at one end. The append pattern is usually cheaper to maintain.
+
+**A question to check your understanding:** If an index makes a `SELECT` go from 2 seconds to 2 milliseconds, but makes each `INSERT` go from 0.1 ms to 0.3 ms, how would you decide whether to keep it? What would you need to know about the table's read and write traffic?

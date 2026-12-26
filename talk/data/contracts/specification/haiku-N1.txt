@@ -1,0 +1,157 @@
+# Specification: Item Holds with Timed Pickup Shelf
+
+## 1. Scope and Assumptions
+
+- Applies to lendable items in the tool library, and to members who place holds through the web page, which calls the REST API in section 5.
+- **Shelf reservation**: a returned item is set aside for the first member in the queue for 72 hours from check-in.
+- **Assumption A1:** The 72-hour timer starts at check-in, not when the member is notified.
+- **Assumption A2:** A member whose shelf reservation lapses is removed from that item's queue. *Open question: confirm with the team.*
+- **Assumption A3:** Holds have no expiry while queued. Only shelf reservations expire.
+
+## 2. Glossary
+
+- **Hold**: a member's place in the queue for an item that is currently on loan.
+- **Queue**: the holds for one item, ordered first-come, first-served by placement time.
+- **Shelved**: item state in which it is reserved for the queue head until the pickup deadline.
+- **Pickup deadline**: the shelf reservation's end, equal to check-in time plus 72 hours.
+
+## 3. Requirements (EARS)
+
+| ID | Type | Requirement |
+|---|---|---|
+| REQ-01 | Event | When a member places a hold on an item that is on loan, the system shall append the hold to that item's queue. |
+| REQ-02 | Event | When a member places a hold, the system shall return the member's queue position. |
+| REQ-03 | Unwanted | If the item is available, then the system shall reject the hold with `ITEM_AVAILABLE`. |
+| REQ-04 | Unwanted | If the member already has a hold on the item, then the system shall reject the request with `DUPLICATE_HOLD`. |
+| REQ-05 | Event | When a loaned item is checked in and its queue is not empty, the system shall shelve it for the queue head with pickup deadline = check-in time + 72 hours. |
+| REQ-06 | Event | When a loaned item is checked in and its queue is empty, the system shall mark the item available. |
+| REQ-07 | State | While an item is shelved, the system shall refuse to lend it to any member other than the shelf holder. |
+| REQ-08 | Event | When the shelf holder collects the item at or before the pickup deadline, the system shall lend the item to that member and remove their hold. |
+| REQ-09 | Event | When the pickup deadline passes without collection, the system shall remove that member's hold and shelve the item for the next queue member with a new 72-hour deadline. |
+| REQ-10 | Event | When the pickup deadline passes and the queue is empty, the system shall mark the item available. |
+| REQ-11 | Event | When a member cancels a queued hold, the system shall remove it from the queue. |
+| REQ-12 | Event | When the shelf holder cancels, the system shall shelve the item for the next queue member with a new 72-hour deadline, or mark it available if the queue is empty. |
+| REQ-13 | Ubiquitous | The system shall evaluate pickup deadlines at least every 15 minutes, so a lapsed reservation is released no later than 15 minutes after its deadline. |
+
+## 4. Use Cases (Cockburn)
+
+### UC-1: Place a Hold
+- **Primary actor:** Member
+- **Goal in context:** Get in line for an item that is currently on loan.
+- **Scope:** Tool library system. **Level:** User goal.
+- **Preconditions:** Member is authenticated. Item exists.
+- **Success guarantee:** Member's hold is in the item's queue and the member knows their position.
+- **Main success scenario:**
+  1. Member opens the item page and selects "Place hold".
+  2. System verifies the item is on loan and the member has no existing hold on it.
+  3. System appends the hold to the queue.
+  4. System displays the queue position.
+- **Extensions:**
+  - 2a. Item is available: system shows "Available now, borrow it instead" (REQ-03).
+  - 2b. Member already holds it: system shows the existing position (REQ-04).
+
+### UC-2: Collect a Shelved Item
+- **Primary actor:** Member (shelf holder)
+- **Goal in context:** Borrow an item that was set aside for them.
+- **Preconditions:** Item is shelved for the member and the pickup deadline has not passed.
+- **Success guarantee:** Item is on loan to the member, and their hold is closed.
+- **Main success scenario:**
+  1. Member presents themselves at the desk.
+  2. Staff checks out the item to the member.
+  3. System lends the item and removes the hold (REQ-08).
+- **Extensions:**
+  - 2a. Deadline has passed: system refuses checkout and releases the item per REQ-09.
+
+## 5. REST API
+
+| Method | Path | Purpose | Success | Errors |
+|---|---|---|---|---|
+| POST | `/v1/items/{itemId}/holds` | Place a hold (UC-1) | `201` `{holdId, position, status}` | `404 ITEM_NOT_FOUND`, `409 ITEM_AVAILABLE`, `409 DUPLICATE_HOLD` |
+| GET | `/v1/items/{itemId}/holds` | Show the queue; the member sees their own position | `200` `[{holdId, position, status, pickupDeadline?}]` | `404 ITEM_NOT_FOUND` |
+| DELETE | `/v1/holds/{holdId}` | Cancel a hold (REQ-11, REQ-12) | `204` | `404 HOLD_NOT_FOUND`, `403 NOT_HOLD_OWNER`, `409 HOLD_ALREADY_COLLECTED` |
+
+- Member identity comes from the authenticated session, not the request body.
+- `status` values: `QUEUED`, `SHELVED`.
+- `pickupDeadline` is present only when `status` is `SHELVED`.
+
+## 6. Gherkin Scenarios
+
+```gherkin
+Feature: Item holds with timed pickup shelf
+
+  Background:
+    Given the member "Ana" is authenticated
+    And the item "Drill-07" exists
+
+  Scenario: Place a hold on a loaned item
+    Given "Drill-07" is on loan to member "Ben"
+    And member "Cem" already has a hold on "Drill-07" at position 1
+    When "Ana" places a hold on "Drill-07"
+    Then the response status is 201
+    And "Ana" is at position 2 in the queue
+
+  Scenario: Hold on an available item is rejected
+    Given "Drill-07" is available
+    When "Ana" places a hold on "Drill-07"
+    Then the response status is 409 with reason "ITEM_AVAILABLE"
+
+  Scenario: Duplicate hold is rejected
+    Given "Ana" already holds "Drill-07"
+    When "Ana" places a hold on "Drill-07"
+    Then the response status is 409 with reason "DUPLICATE_HOLD"
+
+  Scenario: Returned item is shelved for the first member in the queue
+    Given "Drill-07" is on loan to "Ben"
+    And "Ana" is at position 1 and "Cem" is at position 2
+    When "Ben" returns "Drill-07" at "2026-12-26 09:00 UTC"
+    Then "Drill-07" is shelved for "Ana"
+    And the pickup deadline is "2026-12-29 09:00 UTC"
+    And "Cem" is still queued
+
+  Scenario: Shelved item cannot be borrowed by anyone else
+    Given "Drill-07" is shelved for "Ana"
+    When "Cem" tries to check out "Drill-07"
+    Then the checkout is refused
+
+  Scenario: Shelf holder collects within three days
+    Given "Drill-07" is shelved for "Ana" with deadline "2026-12-29 09:00 UTC"
+    When "Ana" collects "Drill-07" at "2026-12-28 17:00 UTC"
+    Then "Drill-07" is on loan to "Ana"
+    And "Ana" no longer holds a place in the queue
+
+  Scenario Outline: Pickup deadline boundary
+    Given "Drill-07" is shelved for "Ana" with deadline "2026-12-29 09:00 UTC"
+    When "Ana" collects at "<time>"
+    Then the outcome is "<outcome>"
+
+    Examples:
+      | time                   | outcome          |
+      | 2026-12-29 08:59 UTC   | collected        |
+      | 2026-12-29 09:00 UTC   | collected        |
+      | 2026-12-29 09:01 UTC   | shelf released   |
+
+  Scenario: Lapsed pickup passes the item to the next member
+    Given "Drill-07" is shelved for "Ana" with deadline "2026-12-29 09:00 UTC"
+    And "Cem" is queued at position 1
+    When the deadline passes without collection
+    Then "Ana" is removed from the queue
+    And "Drill-07" is shelved for "Cem" with deadline "2026-12-01 09:00 UTC" plus 72 hours
+
+  Scenario: Lapsed pickup with an empty queue makes the item available
+    Given "Drill-07" is shelved for "Ana" with deadline "2026-12-29 09:00 UTC"
+    And the queue has no other members
+    When the deadline passes without collection
+    Then "Drill-07" is available
+
+  Scenario: Shelf holder cancels and the item passes on
+    Given "Drill-07" is shelved for "Ana"
+    And "Cem" is queued at position 1
+    When "Ana" cancels her hold
+    Then "Drill-07" is shelved for "Cem" with a new 72-hour deadline
+```
+
+## 7. Open Questions
+
+1. **A2:** Should a lapsed member keep their queue place, or lose it entirely? (Current spec: lose it.)
+2. Should members be notified when a shelf reservation is assigned to them, and does notification delay affect the timer? (Current spec: no effect, per A1.)
+3. Is there a cap on queue length per item?

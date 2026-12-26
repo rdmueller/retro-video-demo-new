@@ -1,0 +1,78 @@
+# Product Backlog: Lending System
+
+> **Process Note:** Create each item below as a GitHub Issue. Apply labels: `epic` / `user-story` + MoSCoW priority (`must`, `should`, `could`, `won't`). Mark dependencies with “Depends on #issue”. Groom the backlog weekly to refine estimates and priorities.
+
+## EPIC-1: Catalog Discovery & Holds (UC-1)
+**Issue:** `[EPIC] Catalog Discovery & Item Holds`
+**Labels:** `epic`, `must`
+
+### US-1.1: Search catalog
+**Issue:** `[US] Member searches catalog by title/author/ISBN`
+**Labels:** `user-story`, `must` | **Depends:** —
+As a member, I want to search the catalog, so that I can find items I wish to borrow.
+- [ ] Keyword search returns matching items with live availability
+- [ ] Graceful empty-state when no matches
+
+### US-1.2: Place a hold
+**Issue:** `[US] Member places a hold on an available item`
+**Labels:** `user-story`, `should` | **Depends:** US-1.1
+As a member, I want to reserve an available item, so that it is held for my pickup.
+- [ ] Hold created only if item is currently available
+- [ ] Item status → “on hold”; confirmation shown to member
+- [ ] Hold listed in member’s account
+
+## EPIC-2: Circulation Operations (UC-2, UC-3)
+**Issue:** `[EPIC] Loan Checkout, Return & Inspection`
+**Labels:** `epic`, `must`
+
+### US-2.1: Check out item with overdue guard
+**Issue:** `[US] Staff checks out item; system refuses if member has overdue items`
+**Labels:** `user-story`, `must` | **Depends:** US-1.2
+As a counter staff member, I want to loan an item to a member, so that the transaction is recorded and the item leaves the shelf.
+- [ ] Scan member ID + item barcode
+- [ ] **If the member has any overdue item, checkout is refused with a clear reason** (UC-2)
+- [ ] On success: due date calculated (e.g., +14 days), item → “on loan”, receipt generated
+
+### US-2.2: Process item return
+**Issue:** `[US] Staff scans returned item to close the loan`
+**Labels:** `user-story`, `must` | **Depends:** US-2.1
+As a counter staff member, I want to check in a returned item, so that the loan is closed and the item can be inspected.
+- [ ] Scan item barcode
+- [ ] Loan marked returned with timestamp; item status → “in inspection” (UC-3)
+
+### US-2.3: Record inspection outcome
+**Issue:** `[US] Staff records pass/fail inspection to restore availability`
+**Labels:** `user-story`, `must` | **Depends:** US-2.2
+As a counter staff member, I want to mark a returned item as passed or failed, so that only items in good condition become available again.
+- [ ] “Pass” → item becomes “available”
+- [ ] “Fail” → item becomes “unavailable” with damage note
+- [ ] Inspection result logged in item history
+
+## EPIC-3: Automated Reminders (UC-4)
+**Issue:** `[EPIC] Due-Date Reminder Emails`
+**Labels:** `epic`, `could`
+
+### US-3.1: Email two days before due date
+**Issue:** `[US] Member receives email reminder 2 days before due date`
+**Labels:** `user-story`, `could` | **Depends:** US-2.1
+As a member, I want an email two days before my due date, so that I can return the item on time.
+- [ ] Daily scheduled job identifies loans due in exactly 2 days
+- [ ] Email sent to member’s registered address
+- [ ] Reminder logged in system
+
+## EPIC-4: Collection Analytics (UC-5)
+**Issue:** `[EPIC] Board Reporting on Unused Items`
+**Labels:** `epic`, `could`
+
+### US-4.1: Annual never-lent report
+**Issue:** `[US] Board views yearly report of items never lent`
+**Labels:** `user-story`, `could` | **Depends:** US-2.1, US-2.2
+As a board member, I want an annual report of items that were never lent, so that we can review the collection.
+- [ ] Report lists items with zero loan records in the trailing 12 months
+- [ ] Exportable as PDF/CSV; viewable in dashboard
+- [ ] Generated automatically once per year (or on-demand)
+
+## Won’t (this release)
+- Multi-branch transfers
+- Fine calculation
+- Hold queues with priority ordering

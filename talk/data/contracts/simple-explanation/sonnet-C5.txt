@@ -1,0 +1,39 @@
+# Database indexes, explained simply
+
+## What it is
+
+Think of a thick cookbook. You want the recipe for pancakes.
+
+- **Without an index**, you flip through every page until you find it. A database calls this a **full table scan**.
+- **With an index**, you look up "Pancakes" in the alphabetical list at the back, see "page 212", and go straight there.
+
+A database index works the same way. It is a **separate, sorted list** of values from one or more columns, with a pointer to where each full row lives.
+
+```sql
+CREATE INDEX idx_users_email ON users(email);
+```
+
+Now `WHERE email = 'anna@example.com'` can jump to the row instead of checking every user.
+
+## Why it can make things slower
+
+**1. Every change means extra work.**
+Add a recipe, and you must also add it to the list at the back.
+The same happens on `INSERT`, `DELETE`, and `UPDATE`s that change indexed columns.
+With five indexes, one new row means writing the row *plus* five list entries.
+
+**2. Sometimes reading the whole book is faster.**
+Suppose you want every recipe that contains salt, which is 90% of them.
+Going list → page → list → page means lots of jumping around.
+Reading front to back is quicker.
+Databases usually notice this and ignore the index, but they can guess wrong, for example when their statistics are outdated.
+
+**3. The lists take up space.**
+More index pages make the book heavier. In a database, they use disk and compete with your data for memory.
+
+## Rule of thumb
+
+Add an index when you **often search for a few rows in a big table**.
+Be careful when the table is **written to constantly**, is **tiny**, or the column has **only a few different values** (like yes/no).
+
+Don't guess: run `EXPLAIN` on your query to see whether the index is used, and measure before and after.

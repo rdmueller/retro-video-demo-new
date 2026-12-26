@@ -1,0 +1,51 @@
+# Tool library app: requirements, round 1
+
+We'll start with **why**, then **who** and **what**. The result will be a PRD built from an impact map and a user story map.
+
+## Questions for you now
+
+1. **Problem:** What goes wrong today that made you think of an app? Please describe a recent, concrete case.
+2. **Goal:** If the app works, what is measurably different in 12 months? For example, more loans per month, fewer late returns or fewer volunteer hours at the desk.
+3. **Today's process:** How does a loan run from "I need a drill" to "it's back on the shelf"? Which system holds the list of the 900 items?
+4. **Constraints:** Who will build and maintain this, and what budget do you have?
+
+Question 4 matters early: for 400 members, existing lending-library software may be a better choice than building your own.
+
+## Draft impact map (my assumptions, please correct)
+
+**Goal (why):** members get the tool they need, when they need it, with less volunteer effort.
+
+| Who | Impact: what they do differently | Possible deliverable (what) |
+|---|---|---|
+| Members | check availability before coming in | searchable catalogue |
+| Members | plan loans ahead | reservations |
+| Members | return on time | reminders, renewals |
+| Volunteers | spend less time per handover | scan-based check-out and check-in |
+| Volunteers | spot damaged or incomplete tools | condition report at return |
+| Coordinator | decide what to buy, repair or retire | usage and damage overview |
+
+You asked for an app "for our members", but volunteers and coordinators are probably affected too. Are they in scope?
+
+## Draft story map backbone (the member's journey)
+
+**Join → Find → Reserve → Pick up → Use → Return**
+
+- **Join:** sign up, see membership status and fees
+- **Find:** search, filter, see availability
+- **Reserve:** choose dates, cancel
+- **Pick up:** identify yourself, confirm condition
+- **Use:** see due date, ask for an extension, read safety notes
+- **Return:** hand back, report a defect
+
+We'll cut the first release across this backbone once the goal is clear.
+
+## What the PRD will cover
+
+1. Problem and goal, with success measures
+2. Users and their needs
+3. Scope: first release, later, not doing
+4. Functional requirements (user stories with acceptance criteria)
+5. Quality requirements (privacy, accessibility, devices, offline use)
+6. Constraints, risks and open questions
+
+**Please start with questions 1 and 2.** Short, rough answers are fine, and "we don't know yet" is useful too. Your answers will show which rows of the map matter and which we can drop.

@@ -1,0 +1,23 @@
+**The short version:** an index is a second copy of part of your data, kept in sorted order so lookups are fast. Every write has to update that copy too, so each index adds work to every insert, update, and delete.
+
+**The analogy.** A library's card catalog lets you find a book by author, title, or subject without scanning every shelf. Shelving a new book is quick. But each new book also needs a card filed in every catalog drawer. Four catalogs means four filing jobs per book. Sometimes a drawer is full and has to be split into two, and the cards have to be shuffled around.
+
+**What happens in a database:**
+
+1. **Each index is extra work per write.** Inserting a row into a table with five indexes means writing the row plus five index entries. Each entry requires walking a B-tree to the right leaf page and inserting into it.
+2. **Updates can cost more than expected.** Changing an indexed column means deleting the old entry and inserting a new one. Some databases also write new index entries when a row is updated, even if the indexed column didn't change, because the row is physically rewritten elsewhere.
+3. **Page splits.** When a leaf page is full, the database splits it, which means allocating a page and moving entries around. Random keys, such as UUIDv4, scatter inserts across the whole index, causing frequent splits and fragmentation. Monotonic keys like timestamps or auto-increment IDs always append to the end, which is much cheaper.
+4. **More logging.** Each index change is written to the write-ahead log, so more bytes go to disk.
+5. **Cache pressure.** Indexes take up buffer-pool memory. If they push table pages out of cache, reads and writes both get slower because more disk I/O is needed.
+6. **Contention.** Many writers hitting the same hot index pages (for example, the rightmost leaf on a timestamp index) can block each other.
+7. **Maintenance debt.** Indexes bloat over time and need `VACUUM`/`REINDEX`, which costs more I/O.
+
+**Why it's a tradeoff, not a bug:** reads go from scanning every row (O(n)) to a tree lookup (O(log n)). Write-heavy workloads, like event logs or ingestion pipelines, may suffer more than they gain. Read-heavy workloads usually come out ahead.
+
+**Practical rules:**
+- Index columns you actually filter, join, or sort on, not every column.
+- Check for unused indexes (for example, `pg_stat_user_indexes` in PostgreSQL) and drop them.
+- For large bulk loads, it's often faster to drop indexes, load the data, and rebuild them.
+- Measure with your real workload rather than guessing.
+
+**Check your understanding:** Suppose you have a high-volume event table. Would an index on a random UUID primary key or on a monotonically increasing timestamp hurt write throughput more, and why? If you can answer that by reasoning about where new entries land in the tree, you have the core idea.

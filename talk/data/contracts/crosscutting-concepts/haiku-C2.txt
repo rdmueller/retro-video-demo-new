@@ -1,0 +1,111 @@
+# 8. Crosscutting Concepts
+
+## 8.1 Threat Model
+
+Method: STRIDE applied per trust boundary.
+Boundaries: (a) member browser to web app, (b) counter tablet to server, (c) server to PostgreSQL, (d) server to e-mail provider, (e) tablet local storage.
+
+| ID    | STRIDE                 | Threat                                                                          | Asset           | Boundary |
+|-------|------------------------|---------------------------------------------------------------------------------|-----------------|----------|
+| T-001 | Spoofing               | Attacker takes over a member account and reserves items in their name          | Member account  | a        |
+| T-002 | Spoofing               | Unauthorised device posing as a counter tablet submits check-outs              | Loan records    | b        |
+| T-003 | Tampering              | Member changes a request to exceed reservation limits or reserve for another    | Reservations    | a        |
+| T-004 | Tampering              | Loan records altered directly or through a manipulated tablet                  | Loan records    | b, e     |
+| T-005 | Repudiation            | Volunteer denies having checked an item out or in                              | Loan records    | b        |
+| T-006 | Information disclosure | Member data (name, e-mail, loans) leaks via API responses, logs, or e-mail     | Personal data   | a, c, d  |
+| T-007 | Information disclosure | Stolen tablet exposes cached member and loan data                              | Personal data   | e        |
+| T-008 | Denial of service      | Bulk reservation requests exhaust the server or block all 900 items            | Availability    | a        |
+| T-009 | Denial of service      | E-mail provider outage or abuse stalls processing or floods members            | Availability    | d        |
+| T-010 | Elevation of privilege | Member gains volunteer (counter) rights                                        | Authorisation   | a, b     |
+| T-011 | Tampering              | SQL injection through search or reservation inputs                             | Database        | c        |
+| T-012 | Tampering              | Offline event queue is replayed, reordered, or altered on reconnect            | Loan records    | e        |
+| T-013 | Spoofing               | Phishing e-mails imitate reservation confirmations                             | Members         | d        |
+
+## 8.2 Security
+
+| Measure                                                                                                   | Closes T-IDs      |
+|-----------------------------------------------------------------------------------------------------------|-------------------|
+| Passwords hashed with argon2id; MFA mandatory for volunteer accounts                                      | T-001, T-010      |
+| Volunteer role separate from member role; role checked server-side on every counter endpoint              | T-002, T-010      |
+| Each counter tablet enrolled as a device with its own revocable credential                                 | T-002, T-007      |
+| Member identity taken from the session, never from the request body; server enforces reservation rules    | T-003             |
+| Loan events are append-only and carry volunteer ID, device ID, and server timestamp                        | T-004, T-005      |
+| TLS on all connections; HSTS on the web app                                                                | T-002, T-006      |
+| Parameterised queries only; input validation at the API boundary                                           | T-011             |
+| Rate limits per account and per IP on login and reservation endpoints                                      | T-001, T-008      |
+| Maximum active reservations per member (BR-01); reservations expire automatically (BR-03)                  | T-008             |
+| Offline events carry a device signature and a per-device sequence number; server rejects bad or duplicate events | T-012           |
+| Tablet cache encrypted at rest, limited to fields needed at the counter, expires after 24 h                | T-007             |
+| Logs contain pseudonymous member IDs only; no names or e-mail addresses                                    | T-006             |
+| Sending domain configured with SPF, DKIM, and DMARC; e-mail templates are fixed, no user-controlled links  | T-013, T-009      |
+| E-mail sent asynchronously from an outbox; provider outage never blocks a reservation                      | T-009             |
+| Application uses a least-privilege database role; tablets never connect to the database directly           | T-004, T-006      |
+
+## 8.3 Test
+
+Testing pyramid:
+
+- **Unit (base, about 70 %):** domain rules as pure code, one test per business rule.
+- **Integration (about 20 %):** repositories against PostgreSQL in a container; e-mail adapter against a fake provider; tablet sync against a simulated server.
+- **End-to-end (top, about 10 %):** UC-1 to UC-3 on the web app and the tablet, including network-loss scenarios.
+- **Security:** a negative test for every mitigation in 8.2, asserting the threat is blocked.
+
+Business rules (proposed; values to be confirmed by the domain owner):
+
+- BR-01: A member holds at most 3 active reservations.
+- BR-02: Reservations are first come, first served; an item has at most one active reservation.
+- BR-03: A reservation is held for 48 hours, then released.
+- BR-04: Check-out only for an available item or an item reserved by the presenting member.
+- BR-05: A member with overdue loans cannot reserve.
+- BR-06: Check-in ends the loan, makes the item available, and notifies the next reserver.
+
+Traceability:
+
+| Use case            | Business rules       | Test levels                               |
+|---------------------|----------------------|-------------------------------------------|
+| UC-1 Reserve item   | BR-01, BR-02, BR-03, BR-05 | Unit, integration, E2E (web)        |
+| UC-2 Check out      | BR-02, BR-04, BR-05  | Unit, integration (offline sync), E2E (tablet) |
+| UC-3 Check in       | BR-06                | Unit, E2E (tablet)                        |
+
+Rules:
+- Every UC has at least one E2E test.
+- Every BR has at least one unit test.
+- Every mitigation in 8.2 has a security test that names its T-IDs.
+- Offline scenarios are part of the UC-2 and UC-3 suites, not a separate afterthought.
+
+## 8.4 Observability
+
+- **Logs:** structured JSON with level, timestamp, and correlation ID that spans web app, server, and tablet sync. Member IDs are pseudonymous; no personal data (see T-006).
+- **Metrics:** reservations per minute; check-out and check-in latency; login failures per minute (detects T-001); outbox backlog; e-mail send failures; circuit breaker state; tablet offline-queue depth; time since last successful tablet sync.
+- **Traces:** OpenTelemetry spans from API request through server, PostgreSQL, and e-mail adapter. Tablet sync sends traces when online.
+- **Audit trail:** separate from logs and kept under the retention policy. Loan events record actor (volunteer ID), device ID, offline flag, and server time (answers T-005). Reservation and role changes record the actor as well.
+- **Alerts:** login failure spike; outbox backlog above threshold; any tablet not synced for more than 24 h; database unreachable; circuit breaker open for more than 10 minutes.
+
+## 8.5 Error Handling
+
+Principle: the counter keeps working without the internet; the web app fails clearly rather than silently.
+
+- **Retry:** database transient errors retried twice with jittered backoff within the request time budget. E-mail retried with exponential backoff, up to 8 attempts, then moved to a dead-letter list. Each e-mail carries an idempotency key so retries never send duplicates.
+- **Circuit breaker:** around the e-mail provider. Opens after 5 failures within 60 s; while open, messages stay in the outbox. Half-open probe every 60 s.
+- **Fallback:**
+  - E-mail unavailable: the reservation is still confirmed; the notification appears in the web app and is sent later.
+  - Server unavailable for the web app: the user sees a plain-language message. No reservation is accepted without server confirmation, so there are no offline reservations.
+  - Server unavailable for the counter: the tablet switches to offline mode (below).
+- **Offline counter (UC-2, UC-3):**
+  - The tablet holds a local snapshot of items and eligible members, refreshed on each sync.
+  - Check-outs and check-ins are written to a durable local queue first, then shown as done to the volunteer.
+  - On reconnect, events are sent in sequence order. The server applies each event exactly once (idempotency key from 8.2, T-012).
+  - Conflict policy (proposed): the physical custody at the counter is recorded as the truth, the server applies the event, and the conflict is flagged for a volunteer to review on the next shift.
+- **Recovery:** the server restarts without state loss because all writes are transactional and the outbox and tablet queue are durable. Failed events are visible in the admin view with an error code, never silently dropped.
+- **User messages:** volunteers and members see short, plain-language messages with an error code for support.
+
+## 8.6 Persistence
+
+- **Server:** PostgreSQL is the single source of truth for members, items, reservations, loans, and audit records. Schema changes use versioned migrations applied in the deployment pipeline.
+- **Tablet:** a local embedded database holds the offline cache and the durable event queue. It is encrypted and emptied when a device is revoked.
+- **Backups:** daily full backup and continuous write-ahead log archiving; restore is rehearsed quarterly.
+
+## Open points
+
+- Confirm the values in BR-01 to BR-06 and the conflict policy in 8.5 with the library's board.
+- Confirm the retention period for audit records (GDPR applies to member data).

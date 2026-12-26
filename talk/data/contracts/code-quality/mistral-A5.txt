@@ -1,0 +1,127 @@
+```java
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** Tool library: members borrow items, deposits are held, returns go to inspection. */
+public final class ToolLibrary {
+
+    public enum State { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum Verdict { PASSED, FAILED }
+
+    public record Member(String id, String name) {}
+    public record Warden(String id, String name) {}
+    public record Money(long cents) {}
+
+    public static final class Item {
+        private final String id;
+        private final String name;
+        private final Money deposit;
+        private State state = State.ON_SHELF;
+
+        private Item(String id, String name, Money deposit) {
+            this.id = id; this.name = name; this.deposit = deposit;
+        }
+        public String id() { return id; }
+        public String name() { return name; }
+        public Money deposit() { return deposit; }
+        public State state() { return state; }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final LocalDate opened = LocalDate.now();
+        private LocalDate closed;
+        private boolean refunded;
+
+        private Loan(Member member, Item item) { this.member = member; this.item = item; }
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public LocalDate opened() { return opened; }
+        public LocalDate closed() { return closed; }
+        public Money deposit() { return item.deposit(); }
+        public boolean isOpen() { return closed == null; }
+        public boolean isRefunded() { return refunded; }
+    }
+
+    public static final class Inspection {
+        private final Warden warden;
+        private final Item item;
+        private final Verdict verdict;
+
+        private Inspection(Warden warden, Item item, Verdict verdict) {
+            this.warden = warden; this.item = item; this.verdict = verdict;
+        }
+        public Warden warden() { return warden; }
+        public Item item() { return item; }
+        public Verdict verdict() { return verdict; }
+    }
+
+    private final Map<String, Item> items = new ConcurrentHashMap<>();
+    private final Map<String, Loan> loans = new ConcurrentHashMap<>(); // keyed by item id
+
+    public Item addItem(String id, String name, Money deposit) {
+        Item item = new Item(id, name, deposit);
+        items.put(id, item);
+        return item;
+    }
+
+    /** Opens a loan and takes the item's deposit. */
+    public Loan borrow(Member member, String itemId) {
+        Item item = requireItem(itemId);
+        require(item.state() == State.ON_SHELF, "item is not on the shelf");
+        Loan prev = loans.get(itemId);
+        require(prev == null || !prev.isOpen(), "item already on loan");
+        item.state = State.ON_LOAN;
+        Loan loan = new Loan(member, item); // deposit taken: item.deposit()
+        loans.put(itemId, loan);
+        return loan;
+    }
+
+    /** Closes the open loan and sends the item to inspection. */
+    public Loan returnItem(String itemId) {
+        Item item = requireItem(itemId);
+        Loan loan = loans.get(itemId);
+        require(loan != null && loan.isOpen(), "no open loan for item");
+        loan.closed = LocalDate.now();
+        item.state = State.IN_INSPECTION;
+        return loan;
+    }
+
+    /** Warden passes/fails the inspection; pass refunds the deposit, fail sends to workshop. */
+    public Inspection inspect(Warden warden, String itemId, Verdict verdict) {
+        Item item = requireItem(itemId);
+        require(item.state() == State.IN_INSPECTION, "item is not in inspection");
+        Inspection inspection = new Inspection(warden, item, verdict);
+        if (verdict == Verdict.PASSED) {
+            item.state = State.ON_SHELF;
+            Loan loan = loans.get(itemId);
+            if (loan != null) loan.refunded = true; // deposit refunded
+        } else {
+            item.state = State.IN_WORKSHOP;
+        }
+        return inspection;
+    }
+
+    /** A repaired item returns to the shelf. */
+    public void repair(String itemId) {
+        Item item = requireItem(itemId);
+        require(item.state() == State.IN_WORKSHOP, "item is not in the workshop");
+        item.state = State.ON_SHELF;
+    }
+
+    public Item item(String itemId) { return requireItem(itemId); }
+    public Loan loan(String itemId) { return loans.get(itemId); }
+
+    private Item requireItem(String itemId) {
+        Item item = items.get(itemId);
+        require(item != null, "unknown item: " + itemId);
+        return item;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalStateException(message);
+    }
+}
+```

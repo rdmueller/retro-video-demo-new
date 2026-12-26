@@ -1,0 +1,105 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public final class ToolLibrary {
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+    public record Loan(Member member, String itemId, BigDecimal deposit, boolean open) {
+        Loan close() { return new Loan(member, itemId, deposit, false); }
+    }
+
+    /** Moves the money. An implementation throws if it cannot. */
+    public interface Deposits {
+        void take(Member member, BigDecimal amount);
+        void refund(Member member, BigDecimal amount);
+    }
+
+    public sealed interface State {}
+    public record OnShelf() implements State {}
+    public record OnLoan(Loan loan) implements State {}
+    public record InInspection(Loan loan) implements State {}
+    /** The loan is kept because its deposit has not been refunded. */
+    public record InWorkshop(Loan loan) implements State {}
+
+    private record Item(BigDecimal deposit, State state) {}
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Warden warden;
+    private final Deposits deposits;
+
+    public ToolLibrary(Warden warden, Deposits deposits) {
+        this.warden = Objects.requireNonNull(warden);
+        this.deposits = Objects.requireNonNull(deposits);
+    }
+
+    public synchronized void addItem(String itemId, BigDecimal deposit) {
+        Objects.requireNonNull(itemId);
+        if (deposit.signum() <= 0) throw new IllegalArgumentException("Deposit must be positive");
+        if (items.putIfAbsent(itemId, new Item(deposit, new OnShelf())) != null)
+            throw new IllegalArgumentException("Item already exists: " + itemId);
+    }
+
+    public synchronized State stateOf(String itemId) {
+        return item(itemId).state();
+    }
+
+    public synchronized Loan borrow(Member member, String itemId) {
+        Objects.requireNonNull(member);
+        Item item = item(itemId);
+        if (!(item.state() instanceof OnShelf))
+            throw new IllegalStateException("Item is not on the shelf: " + itemId);
+        var loan = new Loan(member, itemId, item.deposit(), true);
+        deposits.take(member, loan.deposit()); // if this throws, no loan is opened
+        move(itemId, new OnLoan(loan));
+        return loan;
+    }
+
+    public synchronized Loan giveBack(String itemId) {
+        if (!(item(itemId).state() instanceof OnLoan(Loan loan)))
+            throw new IllegalStateException("Item is not on loan: " + itemId);
+        Loan closed = loan.close();
+        move(itemId, new InInspection(closed));
+        return closed;
+    }
+
+    public synchronized void pass(Warden by, String itemId) {
+        Loan loan = underInspection(by, itemId);
+        deposits.refund(loan.member(), loan.deposit()); // if this throws, the item stays in inspection
+        move(itemId, new OnShelf());
+    }
+
+    public synchronized void fail(Warden by, String itemId) {
+        move(itemId, new InWorkshop(underInspection(by, itemId)));
+    }
+
+    private Loan underInspection(Warden by, String itemId) {
+        if (!warden.equals(by)) throw new SecurityException("Only the warden can inspect");
+        if (!(item(itemId).state() instanceof InInspection(Loan loan)))
+            throw new IllegalStateException("Item is not in inspection: " + itemId);
+        return loan;
+    }
+
+    private Item item(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + itemId);
+        return item;
+    }
+
+    private void move(String itemId, State state) {
+        items.put(itemId, new Item(item(itemId).deposit(), state));
+    }
+}
+```
+
+I haven't compiled or run this, since I have no tools for that here.
+
+**One gap in the specification:** it doesn't say what happens to the deposit when an item fails inspection. The code neither refunds nor forfeits it. It stays held, and the `InWorkshop` state records whose it is and how much. If you want it forfeited, refunded or partly refunded, that change goes in `fail`. The specification also gives no way out of the workshop, so I didn't add one.
+
+**Choices I made:**
+- Each item has its own deposit amount.
+- There is a single warden.
+- Everything is held in memory, so closed loans aren't kept as history once an item passes.

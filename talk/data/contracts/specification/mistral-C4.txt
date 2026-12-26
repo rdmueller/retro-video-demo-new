@@ -1,0 +1,69 @@
+Here is the specification (119 lines, within the 120-line limit):
+
+# Specification: Hold Queue for Lent-Out Items
+
+Members place holds on lent-out items via a web page backed by a REST API. When the item comes back it is set aside for the first member in the queue for 3 days, then passes to the next member.
+Entities: Item(id, status), Hold(id, itemId, memberId, placedAt, state: Queued|SetAside|PickedUp|Cancelled), Loan(id, itemId, memberId, startedAt).
+Item state machine: Available → On Loan; On Loan → Held (queue non-empty) or Available (queue empty); Held → On Loan (pickup), Held (next member), or Available (queue empty).
+
+## 1. Use Cases (Cockburn Fully Dressed, user-goal level)
+### UC-1 Place a Hold on a Lent-Out Item
+- Primary actor: Member (persona: Maya, home renovator). Trigger: member clicks "Place hold" on an item page showing status On Loan.
+- Main success scenario:
+  1. System validates the item is On Loan, the member holds nothing on it, and is not its borrower (BR-02, BR-01, BR-10).
+  2. System appends the hold to the item's queue with a timestamp and returns its position (BR-03).
+  3. System confirms the hold and shows the queue position.
+- Extensions:
+  - 1a. Item not On Loan → reject "holds only on lent-out items" (BR-07).
+  - 1b. Member already holds the item → reject "one hold per member per item" (BR-01).
+  - 1c. Member is the current borrower → reject (BR-10).
+  - 2a. Simultaneous holds → ordered by timestamp, ties broken by member ID (BR-03).
+- Postconditions: hold stored with a queue position; confirmation shown.
+
+### UC-2 Record an Item Return
+- Primary actor: Staff (persona: Sam, front desk). Trigger: staff scans the item as returned.
+- Main success scenario:
+  1. System marks the item returned.
+  2. If the hold queue is non-empty, system sets the item aside (Held) for the first queued member, starts a 3-day window (BR-04), and notifies that member (BR-08); otherwise the item becomes Available (BR-06).
+- Extensions:
+  - 2a. Queue empty → status Available (BR-06).
+- Postconditions: item is Available, or Held with windowEndsAt set.
+
+### UC-3 Pick Up a Held Item
+- Primary actor: Member (persona: Maya). Trigger: member presents the set-aside notification within the pickup window.
+- Main success scenario:
+  1. System verifies this hold is the active set-aside and the window is still open (BR-04, BR-11).
+  2. System creates a loan to that member and closes the hold.
+- Extensions:
+  - 1a. Window expired → hold already released to the next member (BR-05) or item Available (BR-06); pickup rejected.
+  - 2a. Member cancels the hold before pickup → removed from the queue (BR-09).
+- Postconditions: loan created, or hold removed.
+
+## 2. Rules (single numbered list; EARS grammar; each with source)
+- BR-01 The system shall allow at most one hold per member per item. (Source: Product Owner)
+- BR-02 The system shall accept holds only on items whose status is On Loan. (Source: Product Owner)
+- BR-03 While an item is On Loan or Held, the system shall maintain one ordered hold queue per item, ordered by placement timestamp, ties broken by member ID. (Source: Product Owner)
+- BR-04 When a lent-out item is returned and its queue is non-empty, the system shall set the item aside (Held) for the first queued member and start a 3-day pickup window. (Source: Product Owner)
+- BR-05 When a pickup window expires without pickup, the system shall release the item to the next member in the queue and start a new 3-day window. (Source: Product Owner)
+- BR-06 If an item is returned with an empty queue, or a pickup window expires with no next member, then the system shall mark the item Available. (Source: Product Owner)
+- BR-07 If a member attempts to place a hold on an item that is not On Loan, then the system shall reject the request with HTTP 409. (Source: API design)
+- BR-08 The system shall notify a member when their item is set aside for them and when their pickup window expires. (Source: Product Owner)
+- BR-09 Where holds are cancellable, a member may cancel their own hold at any time before pickup; the system shall remove it from the queue. (Source: Product Owner)
+- BR-10 If the current borrower attempts to hold the item they have on loan, then the system shall reject the request. (Source: Product Owner)
+- BR-11 While an item is Held, the system shall lend it only to the member at the head of the queue. (Source: Product Owner)
+- BR-12 The system shall define the pickup window as 72 hours from the return timestamp. (Source: Product Owner)
+
+## 3. System Use Cases (REST interface)
+- SUC-1 `POST /api/items/{itemId}/holds` (member from auth token). Input: itemId path param. Validation: item exists (404); status On Loan (409, BR-07); no existing hold by this member (409, BR-01); member not the borrower (409, BR-10). Processing: append hold with timestamp (BR-03). Output: `201 {holdId, position}`. Errors: 400 malformed, 404 unknown item, 409 conflict.
+- SUC-2 `GET /api/items/{itemId}/holds`. Output: `200 [{memberRef, position, placedAt, state}]` — queue view for the web page. Errors: 404.
+- SUC-3 `DELETE /api/holds/{holdId}` (own hold only). Output: `204`. Errors: 403 not owner, 404 unknown hold, 409 already picked up (BR-09).
+- SUC-4 `POST /api/returns` body `{itemId, staffId}`. Processing: mark returned; apply BR-04 (Held + window) or BR-06 (Available); send notification (BR-08). Output: `200 {status: "Held"|"Available", holdId?, windowEndsAt?}`. Errors: 404, 409 item not On Loan.
+- SUC-5 `POST /api/holds/{holdId}/pickup`. Processing: verify active hold and open window (BR-11); create loan. Output: `200 {loanId}`. Errors: 404, 409 window expired or hold not active (BR-05).
+- SUC-6 Internal event `HoldWindowExpired` (scheduler): applies BR-05/BR-06 and notification BR-08; no HTTP surface.
+
+## 4. Activity Diagram (all flows, incl. alternates)
+```mermaid
+flowchart TD
+  A[Member places hold] --> B{Item On Loan?}
+  B -- no --> R1[Reject 409, BR-07]
+  B -- yes -->

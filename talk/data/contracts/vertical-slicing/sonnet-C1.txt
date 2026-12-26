@@ -1,0 +1,47 @@
+# Plan: first five increments
+
+**Decide before starting: where does the server run?** If it is hosted outside the library, the tablet must work offline. If it stands in the library, the counter can use the local network, but members then lose the web app during an outage. This plan assumes a **hosted server**.
+
+## Increment 1: Walking skeleton
+- **Value:** a member reserves one test tool, and a volunteer sees it on the tablet.
+- **Slice:** web app → server → PostgreSQL → e-mail provider → tablet view.
+- **Include:** automated deployment to the real server, one end-to-end test, a database backup.
+- **Leave out:** login, catalogue, dates, styling.
+- **Done when:** a click in the web app sends a real e-mail and shows up on the real tablet.
+
+## Spike: offline tablet (before increment 2, timebox 3 days)
+- **Question:** can our tablet open the app without internet, record a check-out, survive a restart and synchronise later exactly once?
+- **Test:** on the actual device and browser, in flight mode, including a long idle period.
+- **Result:** a written decision. The spike code is deleted.
+- **If no:** choose between a native app, a small server in the library, or a paper fallback. The last one changes the requirement, so the library must agree. Re-plan increments 2 to 5.
+
+## Increment 2: Check out a tool, online or offline
+- **Value:** a volunteer lends a real tool to a real member, even during an outage.
+- **Slice:** tablet finds member and tool, stores the loan locally, synchronises; server saves it.
+- **Include:** import of the 900 items and 400 members, volunteer sign-in that works offline, a visible "not yet synchronised" count.
+- **Done when:** loans made in flight mode appear once on the server after reconnecting.
+
+## Increment 3: Check in a tool, online or offline
+- **Value:** the counter can handle the whole loan cycle and replace the current manual process.
+- **Slice:** tablet records the return and condition note; server closes the loan.
+- **Include:** correct ordering when check-out and check-in of one tool both happen offline.
+- **Done when:** volunteers run a full opening session, with the internet cut for part of it.
+
+## Increment 4: Members reserve from the catalogue
+- **Value:** members see what is available and reserve it for a date.
+- **Slice:** member sign-in → search → reserve → confirmation e-mail → reservation on the tablet.
+- **Include:** no double bookings, cancellation, reservations cached on the tablet for offline use.
+- **Conflict rule (to confirm):** if the counter lent a tool offline that someone reserved online meanwhile, the loan stands, since the tool has physically left. The member gets an e-mail and volunteers see the conflict.
+
+## Increment 5: Due and overdue reminders
+- **Value:** tools come back on time, so reservations can be honoured.
+- **Slice:** due date set at check-out → scheduled job on the server → e-mail → overdue list on the tablet.
+- **Include:** retry when the provider fails, no duplicate reminders.
+- **Note:** the server only knows about offline returns after synchronisation. Hold reminders if the tablet has not synchronised recently.
+
+## Questions for the library
+1. Where can the server run?
+2. Which tablet is it, and is there ever more than one? Two offline tablets make conflicts much harder.
+3. How long can an outage last?
+4. Where are the item and member records today?
+5. What are the loan periods, and who may reserve how much?

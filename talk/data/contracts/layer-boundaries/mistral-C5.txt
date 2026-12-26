@@ -1,0 +1,137 @@
+Here's the slice, structured so dependencies point inward and only DTOs cross each seam:
+
+```java
+// Imports/packages omitted. Layers: web -> application -> domain; infrastructure implements domain ports (DIP).
+// ---------- domain ----------
+record MemberId(String value) {}
+record ItemId(String value) {}
+record Money(long cents, String currency) {}
+
+final class Member {
+    private final MemberId id;
+    Member(MemberId id) { this.id = id; }
+    MemberId id() { return id; }
+}
+
+final class Item {
+    private final ItemId id;
+    private final Money deposit;
+    private boolean available = true;
+    Item(ItemId id, Money deposit) { this.id = id; this.deposit = deposit; }
+    ItemId id() { return id; }
+    Money deposit() { return deposit; }
+    void ensureAvailable() { if (!available) throw new IllegalStateException("item unavailable"); }
+    void markLent() { available = false; }
+}
+
+final class Loan {
+    enum Status { PENDING_DEPOSIT, ACTIVE }
+    private final String id;
+    private final MemberId memberId;
+    private final ItemId itemId;
+    private Status status = Status.PENDING_DEPOSIT;
+    private String depositAuthCode;
+    Loan(String id, MemberId memberId, ItemId itemId) { this.id = id; this.memberId = memberId; this.itemId = itemId; }
+    void confirmDeposit(String authCode) { this.depositAuthCode = authCode; this.status = Status.ACTIVE; }
+    String id() { return id; }
+    MemberId memberId() { return memberId; }
+    ItemId itemId() { return itemId; }
+    Status status() { return status; }
+    String depositAuthCode() { return depositAuthCode; }
+}
+
+// Outbound ports — infrastructure implements these; dependency points inward.
+interface MemberRepository { Optional<Member> findById(MemberId id); }
+interface ItemRepository { Optional<Item> findById(ItemId id); void save(Item item); }
+interface LoanRepository { Loan save(Loan loan); }
+
+record DepositRequest(MemberId member, Money amount) {}
+record DepositReservation(String authCode) {}
+interface DepositGateway { DepositReservation reserve(DepositRequest request); }
+
+// ---------- application ----------
+record LendItemCommand(String memberId, String itemId) {}
+record LendItemResult(String loanId, String memberId, String itemId, String status, String depositAuthCode) {}
+
+@Service
+class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    LoanService(MemberRepository members, ItemRepository items, LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+
+    @Transactional
+    public LendItemResult lend(LendItemCommand cmd) {
+        Member member = members.findById(new MemberId(cmd.memberId()))
+                .orElseThrow(() -> new NoSuchElementException("unknown member"));
+        Item item = items.findById(new ItemId(cmd.itemId()))
+                .orElseThrow(() -> new NoSuchElementException("unknown item"));
+        item.ensureAvailable();
+        Loan loan = loans.save(new Loan(UUID.randomUUID().toString(), member.id(), item.id()));
+        DepositReservation res = deposits.reserve(new DepositRequest(member.id(), item.deposit())); // tx rolls back on failure
+        loan.confirmDeposit(res.authCode());
+        loans.save(loan);
+        item.markLent();
+        items.save(item);
+        return new LendItemResult(loan.id(), member.id().value(), item.id().value(), loan.status().name(), loan.depositAuthCode());
+    }
+}
+
+// ---------- web: only DTOs cross this boundary ----------
+record LoanRequest(String memberId, String itemId) {}
+record LoanResponse(String loanId, String memberId, String itemId, String status, String depositAuthCode) {}
+
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+    private final LoanService service;
+    LoanController(LoanService service) { this.service = service; }
+
+    @PostMapping
+    LoanResponse lend(@RequestBody LoanRequest req) { // explicit mapping at the seam
+        LendItemResult r = service.lend(new LendItemCommand(req.memberId(), req.itemId()));
+        return new LoanResponse(r.loanId(), r.memberId(), r.itemId(), r.status(), r.depositAuthCode());
+    }
+}
+
+// ---------- infrastructure: repository adapters (map JPA entity <-> domain object) ----------
+class JpaMemberRepository implements MemberRepository {
+    public Optional<Member> findById(MemberId id) { /* map JPA entity -> Member */ return null; }
+}
+class JpaItemRepository implements ItemRepository {
+    public Optional<Item> findById(ItemId id) { /* ... */ return null; }
+    public void save(Item item) { /* ... */ }
+}
+class JpaLoanRepository implements LoanRepository {
+    public Loan save(Loan loan) { /* ... */ return loan; }
+}
+
+// ---------- infrastructure: anti-corruption layer for the payment provider ----------
+// Record component names match the provider's JSON keys verbatim; they never leak past this class.
+record ProviderReserveRequest(int amt, String cur, String cust_ref) {}
+record ProviderReserveResponse(String st, String auth_cd) {}
+
+@Component
+class PaymentProviderClient implements DepositGateway {
+    private final RestClient http = RestClient.create("https://pay.provider.example");
+
+    @Override
+    public DepositReservation reserve(DepositRequest req) {
+        var body = new ProviderReserveRequest((int) req.amount().cents(), req.amount().currency(), "m-" + req.member().value());
+        ProviderReserveResponse res = http.post().uri("/reserve").body(body).retrieve().body(ProviderReserveResponse.class);
+        if (res == null || !"OK".equals(res.st())) throw new IllegalStateException("deposit rejected by provider");
+        return new DepositReservation(res.auth_cd()); // provider contract -> domain contract
+    }
+}
+```
+
+How this honors the AGENTS.md conventions:
+
+- **DTOs at boundaries**: `LoanRequest`/`LoanResponse` at the web seam, `LendItemCommand`/`LendItemResult` at the application seam, `DepositRequest`/`DepositReservation` at the domain port — domain entities (`Member`, `Item`, `Loan`) never leave the core.
+- **Explicit mapping at every seam**: controller maps request→command and result→response; `PaymentProviderClient` maps domain→provider (`{"amt":2500,"cur":"EUR","cust_ref":"m-17"}`) and back (`{"st":"OK","auth_cd":"A81"}` → `DepositReservation("A81")`); repository adapters map JPA entities ↔ domain objects.
+- **ACL**: the provider's schema lives only in `ProviderReserveRequest/Response` inside the adapter; a status other than `"OK"` is translated into a domain-level failure.
+- **DIP**: `web → LoanService → domain ports`; all infrastructure (`Jpa*Repository`, `PaymentProviderClient`) implements interfaces owned by the inner layers.

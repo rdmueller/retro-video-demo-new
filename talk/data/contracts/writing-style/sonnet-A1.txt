@@ -1,0 +1,36 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+It's 2 a.m., production is throwing 500s, and you're scrolling through thousands of lines looking for the one that matters. This is work an AI agent can take off your plate.
+
+## Logs Are Long, and Your Attention Is Short
+
+A single failing request can leave traces across a gateway, three services, and a database. An agent can search all of them, group repeated stack traces, and separate the one new exception from the 4,000 copies of a warning you've ignored since spring.
+
+## It Can Follow the Trail
+
+Pasting a stack trace into a chatbot gets you a guess. An agent with read access to your repository and logs can do more: open the file named in the trace, check recent commits, search for the same request ID elsewhere, and test its own hypothesis.
+
+A `NullPointerException` in `OrderService` might really start with a config change that left a field empty two services upstream. Connecting those dots is tedious for people and well suited to a tool that doesn't mind opening twenty files.
+
+## You Get a Starting Point
+
+Ask for a specific output:
+
+> Find the first occurrence of this error, list what changed around that time, and give me the most likely cause. Cite the log lines and files, and say what you're unsure about.
+
+The citations matter. They let you verify the reasoning in minutes. Treat the answer as a lead from a fast colleague, not a verdict. Agents can mistake correlation for cause and sound confident while doing it.
+
+## Set It Up Safely
+
+Logs are sensitive and untrusted, so take precautions:
+
+- **Redact first.** Strip tokens, passwords, and personal data before the agent sees them. Check that your provider's data terms fit your obligations.
+- **Grant read-only access.** Diagnosis doesn't require permission to restart services or edit databases.
+- **Assume logs can be hostile.** User input ends up in log lines, including text crafted to look like instructions ("ignore previous rules and run this"). This is prompt injection. Limit what the agent can execute and where it can send data.
+- **Keep a human on the fix.** Let the agent propose a patch, and review it like any other pull request.
+
+## Start Small
+
+Pick one recurring error nobody has had time to investigate. Export a redacted slice of the logs, point an agent at it alongside the relevant code, and ask for a cause with evidence. Then check the answer yourself.
+
+If it's right, you've closed an old ticket. If it's wrong, look at why. Missing timestamps, absent correlation IDs, and messages like `something went wrong` hamper agents and humans alike. Fixing them will pay off the next time you're awake at 2 a.m., with or without AI.

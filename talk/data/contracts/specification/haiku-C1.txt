@@ -1,0 +1,123 @@
+# Spec: Item Hold Queue
+
+## 1. Persona Use Cases
+**UC-1 Place a hold** (user goal)
+- Primary Actor: Member. Trigger: clicks "Hold" on an item on loan.
+- Main Success Scenario:
+  1. System checks the item is on loan and the caller has no open hold or loan on it (BR-06–08).
+  2. System adds a `waiting` hold at the end of the queue (BR-01) and returns the position (BR-13).
+- Extensions: 1a. Item is on the shelf: reject (BR-06). 1b. Caller has an open hold or a loan on it: reject (BR-07, BR-08).
+- Postconditions: Caller's hold is `waiting`.
+
+**UC-2 Cancel a hold** (user goal)
+- Primary Actor: Member. Trigger: clicks "Cancel" on their own hold.
+- Main Success Scenario:
+  1. System marks the hold `cancelled` (BR-10).
+  2. If it was `set_aside`, the next `waiting` member gets the item (BR-02).
+- Extensions: 1a. Hold is not the caller's or is already closed: reject (BR-11).
+- Postconditions: Hold is closed; item is reserved for the next member or available.
+
+**UC-3 Set aside a returned item** (system-triggered)
+- Primary Actor: Library system. Trigger: item is checked in.
+- Main Success Scenario:
+  1. System sets the first `waiting` hold in queue order to `set_aside` until check-in + 72 h (BR-02, BR-03).
+  2. System notifies that member the item is ready.
+- Extensions:
+  - 1a. No `waiting` hold: item becomes available (BR-05).
+  - 2a. Holder checks out before expiry: hold becomes `fulfilled` (BR-09).
+  - 2b. Window expires unclaimed: hold becomes `expired` and the next `waiting` hold is set aside (BR-04).
+- Postconditions: Exactly one hold is `set_aside`, or the item is available.
+
+## 2. Rules (EARS)
+**[Brief]** = from the request; **[Assumed]** = added, to confirm. Entity: `Hold {holdId, itemId, memberId, status: waiting|set_aside|fulfilled|expired|cancelled, placedAt, setAsideUntil}`.
+- BR-01 [Brief] When a member places a hold on an item on loan, the system shall add a `waiting` hold at the end of that item's queue (queue order = placement order).
+- BR-02 [Brief] When an item is checked in and a `waiting` hold exists, the system shall set the first `waiting` hold in queue order to `set_aside` until check-in time + 72 hours.
+- BR-03 [Brief] While a hold is `set_aside`, the system shall reserve the item for its member only.
+- BR-04 [Brief] When a `set_aside` hold passes its expiry without checkout, the system shall set it to `expired` and apply BR-02.
+- BR-05 [Assumed] If an item is checked in and no `waiting` hold exists, then the system shall make the item available.
+- BR-06 [Assumed] If the item is available, then the system shall reject a hold request.
+- BR-07 [Assumed] If the caller already has a `waiting` or `set_aside` hold on the item, then the system shall reject a new hold request.
+- BR-08 [Assumed] If the caller has the item on loan, then the system shall reject a hold request.
+- BR-09 [Assumed] When the `set_aside` holder checks out the item, the system shall set the hold to `fulfilled`.
+- BR-10 [Assumed] When a caller cancels their own open hold, the system shall set it to `cancelled` and, if it was `set_aside`, apply BR-02.
+- BR-11 [Assumed] If a caller cancels a hold they do not own or that is already closed, then the system shall reject the request.
+- BR-12 [Assumed] If a hold is `expired`, then the system shall not return it to the queue.
+- BR-13 [Assumed] When a hold is placed, the system shall return the caller's 1-based queue position.
+
+## 3. System Use Cases (REST)
+All endpoints require a member token; the caller is identified from it. Error body: `{code, message}`.
+
+**SUC-1 `POST /v1/items/{itemId}/holds`** (UC-1). Input: `itemId` must exist; no body.
+- Processing and output: BR-06–08, BR-01, BR-13 → `201 Created` `{holdId, status, position}`, `Location` header.
+- Errors: `401`; `404` unknown item; `409 ITEM_AVAILABLE`; `409 HOLD_EXISTS`; `409 ON_LOAN_TO_CALLER`.
+
+**SUC-2 `DELETE /v1/holds/{holdId}`** (UC-2). Input: `holdId` must exist and belong to the caller.
+- Processing and output: BR-10, BR-02 if `set_aside` → `204 No Content`.
+- Errors: `401`; `403 NOT_OWNER`; `404`; `409 HOLD_CLOSED`.
+
+**SUC-3 `GET /v1/holds/{holdId}`** (status for the web page). Input: `holdId` must exist and belong to the caller.
+- Processing and output: `200` `{holdId, status, position, setAsideUntil}`; position is 1-based among `waiting` holds, else null; `setAsideUntil` is set only when `set_aside`.
+- Errors: `401`; `403 NOT_OWNER`; `404`.
+
+## 4. Activity Diagrams
+```mermaid
+flowchart TD
+  A([Place hold]) --> B{Item on loan?}
+  B -- no --> R1[409 ITEM_AVAILABLE]
+  B -- yes --> C{Caller has loan or open hold?}
+  C -- loan --> R2[409 ON_LOAN_TO_CALLER]
+  C -- open hold --> R3[409 HOLD_EXISTS]
+  C -- neither --> D([Waiting hold added, 201])
+```
+```mermaid
+flowchart TD
+  A([Cancel]) --> B{Caller owns hold?}
+  B -- no --> R1[403 NOT_OWNER]
+  B -- yes --> C{Hold open?}
+  C -- no --> R2[409 HOLD_CLOSED]
+  C -- yes --> D[Mark cancelled] --> E{Was set_aside?}
+  E -- yes --> F[Apply BR-02] --> G([204])
+  E -- no --> G
+```
+```mermaid
+flowchart TD
+  A([Item checked in]) --> B{Waiting hold?}
+  B -- no --> C([Item available])
+  B -- yes --> D[First waiting: set_aside until +72h]
+  D --> E{Holder checks out before expiry?}
+  E -- yes --> F([Hold fulfilled])
+  E -- no --> G[Hold expired] --> B
+```
+
+## 5. Acceptance Criteria
+```gherkin
+Scenario Outline: Reject a hold request (BR-06, BR-07, BR-08)
+  Given <state>
+  When the caller places a hold
+  Then the response is 409 <code>
+  Examples:
+    | state                               | code              |
+    | the item is on the shelf            | ITEM_AVAILABLE    |
+    | the caller already has an open hold | HOLD_EXISTS       |
+    | the caller has the item on loan     | ON_LOAN_TO_CALLER |
+Scenario: Cancelling a set-aside hold passes the item on (BR-10, BR-02)
+  Given Ben's hold is "set_aside" and Cara's hold is "waiting"
+  When Ben cancels his hold
+  Then Cara's hold is "set_aside"
+Scenario: Non-owner cannot cancel (BR-11)
+  Given Cara's hold is "waiting"
+  When Ben cancels Cara's hold
+  Then the response is 403 NOT_OWNER
+Scenario: Check-in with empty queue makes the item available (BR-05)
+  Given no "waiting" hold exists for the item
+  When the item is checked in
+  Then the item is available
+Scenario: Holder checks out within the window (BR-03, BR-09)
+  Given Ben's hold is "set_aside"
+  When Ben checks the item out before expiry
+  Then Ben's hold is "fulfilled"
+Scenario: Unclaimed hold expires after 72 hours (BR-04, BR-02)
+  Given Ben's hold is "set_aside" and Cara's hold is "waiting"
+  When 72 hours pass without checkout
+  Then Ben's hold is "expired" and Cara's hold is "set_aside"
+```

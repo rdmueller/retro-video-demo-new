@@ -1,0 +1,72 @@
+# Backlog: Lending System
+
+## Epic UC-1: Place a hold
+
+- **BL-1.1** Search the catalog by title, author, or item ID.
+  - AC: Results show availability status. Search returns matches for partial titles.
+- **BL-1.2** Member places a hold on an item.
+  - AC: Hold is recorded with member ID, item ID, and timestamp. A member cannot hold the same item twice.
+- **BL-1.3** Holds are queued first-in, first-out per item.
+  - AC: Each hold shows its queue position. Member sees position after placing the hold.
+- **BL-1.4** Member cancels a hold.
+  - AC: Cancelled hold leaves the queue. Remaining positions update.
+
+## Epic UC-2: Hand out an item (checkout)
+
+- **BL-2.1** Counter looks up a member and an item.
+  - AC: Lookup by member card or ID. Unknown member or item shows a clear error.
+- **BL-2.2** Refuse checkout if the member has any overdue item.
+  - AC: Refusal names the overdue item(s) and due date(s). No loan is created. Refusal is logged.
+- **BL-2.3** Refuse checkout if the item is not available.
+  - AC: Item on loan, under inspection, or withdrawn cannot be handed out.
+- **BL-2.4** Create the loan and calculate the due date.
+  - AC: Loan record holds member, item, checkout date, and due date. Due date follows the loan-period rule (see open questions).
+- **BL-2.5** Print or show a receipt with the due date.
+  - AC: Receipt shows item title, ID, and due date.
+
+## Epic UC-3: Take an item back (return and inspection)
+
+- **BL-3.1** Counter checks in a returned item.
+  - AC: Loan is closed with return timestamp. Item moves to "awaiting inspection," not "available."
+- **BL-3.2** Record the inspection result.
+  - AC: Inspector records pass or fail with an optional note.
+- **BL-3.3** Pass makes the item available again.
+  - AC: Status becomes "available." If a hold is queued, the first hold is notified (see open questions).
+- **BL-3.4** Fail removes the item from circulation.
+  - AC: Status becomes "under repair" or "withdrawn." Item cannot be checked out. Reason is stored.
+- **BL-3.5** Late returns are recorded with their overdue days.
+  - AC: Overdue days are stored on the closed loan.
+
+## Epic UC-4: Due-date reminder e-mail
+
+- **BL-4.1** Daily job finds loans due exactly two days from today.
+  - AC: Job runs at a fixed time. Uses the library's time zone.
+- **BL-4.2** Send one e-mail per loan.
+  - AC: Re-running the job does not send duplicates. Each send is logged.
+- **BL-4.3** E-mail content.
+  - AC: Contains member name, item title, and due date. Gives a contact or renewal instruction.
+- **BL-4.4** Handle delivery failures.
+  - AC: Failed sends are retried a set number of times, then flagged for staff.
+
+## Epic UC-5: Annual report of never-lent items
+
+- **BL-5.1** Yearly job lists items with no loan in the reporting period.
+  - AC: Report lists item ID, title, acquisition date, and shelf location. Items acquired within the period are excluded or marked separately.
+- **BL-5.2** Board can view and export the report.
+  - AC: Export as CSV or PDF. Report is stored by year for comparison.
+- **BL-5.3** Report generation is logged.
+  - AC: Log records who generated or viewed the report and when.
+
+## Non-functional
+
+- **BL-N.1** Only staff can perform checkout, return, and inspection actions.
+- **BL-N.2** All loan, hold, and inspection changes are audit-logged.
+- **BL-N.3** Member personal data (including e-mail) is visible only to staff and the member.
+
+## Open questions for the product owner
+
+1. What is the loan period, and can it differ by item type?
+2. Does a returned item go to the next hold automatically, and does that member get notified?
+3. Can members renew loans? If so, can they renew with overdue items?
+4. Is "never lent" measured over the calendar year or the last 365 days?
+5. Can members opt out of reminder e-mails?

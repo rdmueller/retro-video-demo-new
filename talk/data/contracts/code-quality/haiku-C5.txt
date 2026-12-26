@@ -1,0 +1,77 @@
+```java
+// ToolLibrary.java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public final class ToolLibrary {
+
+    public record Member(String name) {}
+    public record Warden(String name) {}
+    public record Item(String id) {}
+    public record Deposit(Member member, Item item, BigDecimal amount) {}
+    public record Loan(Member member, Item item, Deposit deposit) {}
+    public record Inspection(Item item, Warden warden, boolean passed) {}
+
+    public enum Location { SHELF, ON_LOAN, INSPECTION, WORKSHOP }
+
+    /** Port for the money side, kept outside the library. */
+    public interface Cashbox {
+        void hold(Deposit deposit);
+        void refund(Deposit deposit);
+    }
+
+    private final Cashbox cashbox;
+    private final Map<Item, Location> locations = new HashMap<>();
+    private final Map<Item, Loan> openLoans = new HashMap<>();
+    private final Map<Item, Deposit> heldDeposits = new HashMap<>();
+
+    public ToolLibrary(Cashbox cashbox) {
+        this.cashbox = Objects.requireNonNull(cashbox);
+    }
+
+    public void stock(Item item) {
+        locations.putIfAbsent(item, Location.SHELF);
+    }
+
+    public Loan borrow(Member member, Item item, BigDecimal depositAmount) {
+        requireAt(item, Location.SHELF);
+        Deposit deposit = new Deposit(member, item, depositAmount);
+        cashbox.hold(deposit);
+        heldDeposits.put(item, deposit);
+        Loan loan = new Loan(member, item, deposit);
+        openLoans.put(item, loan);
+        locations.put(item, Location.ON_LOAN);
+        return loan;
+    }
+
+    public void returnItem(Item item) {
+        requireAt(item, Location.ON_LOAN);
+        openLoans.remove(item); // the loan is closed
+        locations.put(item, Location.INSPECTION);
+    }
+
+    public Inspection inspect(Warden warden, Item item, boolean passed) {
+        requireAt(item, Location.INSPECTION);
+        if (passed) {
+            cashbox.refund(heldDeposits.remove(item));
+            locations.put(item, Location.SHELF);
+        } else {
+            locations.put(item, Location.WORKSHOP);
+        }
+        return new Inspection(item, warden, passed);
+    }
+
+    private void requireAt(Item item, Location expected) {
+        if (locations.get(item) != expected) {
+            throw new IllegalStateException(item + " is not " + expected);
+        }
+    }
+}
+```
+
+Design notes:
+- **Ubiquitous language:** the names (`Loan`, `Deposit`, `Inspection`, `Warden`, `Shelf`, `Workshop`) match the specification's terms.
+- **Dependency inversion:** the library depends on the `Cashbox` interface, not a concrete payment implementation.
+- **Unspecified decisions:** a failed item keeps its deposit held until it leaves the workshop, since the spec only refunds on a pass. `stock` is added so items can exist on the shelf.

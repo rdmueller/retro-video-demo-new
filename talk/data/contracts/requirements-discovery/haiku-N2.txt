@@ -1,0 +1,45 @@
+# Draft Requirements: Member App for the Tool Library
+
+**Problem (PRD):** 400 members must find and borrow from 900 items through manual processes. *Open question: What is the biggest pain today? Searching, availability, or returns?*
+
+## Impact Map
+- **Goal:** Members borrow more easily and the library spends less staff time on routine requests.
+  - **Actor: Member** → Finds items quickly, knows availability, returns on time
+    - Deliverables: search, availability view, reminders
+  - **Actor: Volunteer/Staff** → Fewer phone/email requests, fewer overdue items
+    - Deliverables: admin view, automated notices
+
+## User Story Map
+**Backbone:** Discover → Borrow → Return → Manage Account → Administer
+
+| Activity | Must-have stories | Later |
+|---|---|---|
+| Discover | Browse and search 900 items by category, keyword | Recommendations |
+| Discover | See real-time availability | Waitlist |
+| Borrow | Reserve an item for pickup | Self-checkout |
+| Return | See due dates; get reminder before due | Renew online |
+| Manage account | Log in, view active loans and history | Membership payment |
+| Administer | Add/edit items; mark loans returned | Reporting dashboard |
+
+## Requirements (MECE by functional area)
+Areas do not overlap, and together they cover the scope:
+1. **Catalog:** item records (name, category, condition, photo, location), search, filters
+2. **Availability & Loans:** status (available/on loan/reserved/maintenance), reservations, due dates
+3. **Accounts:** registration limited to members, login, membership status
+4. **Notifications:** reservation ready, due soon, overdue (email at minimum)
+5. **Administration:** item CRUD, loan check-in/out, member management
+6. **Non-functional:** mobile-friendly, accessible (WCAG AA), 400 users so modest load, data privacy for member records
+
+## Out of Scope (for now)
+- Payments, public (non-member) access, multi-branch inventory
+
+## Socratic Questions for You
+1. What happens today when a member wants an item that's already out?
+2. Who manages the catalog and loans day to day, and what tools do they use now?
+3. Do members pay fees or deposits? Does that need to be in the app?
+4. How do you handle damaged or late items?
+5. Is there an existing system (spreadsheet, library software) we must migrate from or integrate with?
+6. What defines success in six months? (For example: fewer emails, a percentage of items borrowed.)
+7. Do you need native apps, or is a responsive web app enough?
+
+Answer these and I'll tighten the PRD, add acceptance criteria to the top stories, and prioritize them into a first release.

@@ -1,0 +1,77 @@
+# Tool Library System Architecture
+
+## Overview
+Small-scale lending system (900 items, 400 members) supporting member reservations via web and volunteer check-in/out via counter tablet. Deployed on a single server with PostgreSQL. The counter must remain fully operational without internet connectivity.
+
+## Components
+
+**Member Web App**
+- Progressive Web App (SPA) requiring internet
+- Functions: browse catalog, reserve items, view history
+- Communicates via REST API over HTTPS
+
+**Counter Tablet App (Offline-First)**
+- Native or PWA on tablet with local **SQLite** database
+- Pre-loads full catalog (900 items) and member list (400 records) when online
+- Records all check-in/out operations locally with timestamps and UUIDs
+- **Outbox pattern**: queues operations locally; syncs to server in batches when connectivity returns
+- Pulls updated reservation status from server on startup/periodically to avoid lending reserved items
+
+**API Server**
+- Single application process behind Nginx (TLS termination)
+- Endpoints: `POST /reservations`, `POST /sync` (tablet), `GET /catalog`
+- Validates business rules (availability, membership status)
+- Triggers emails asynchronously
+
+**PostgreSQL**
+- Single database instance on the same server
+- Tables: `items`, `members`, `reservations`, `loans`, `sync_operations`
+- Source of truth; daily `pg_dump` backups to external storage
+
+**Email Provider**
+- External transactional service (e.g., SES, SendGrid) via HTTPS API
+- Used for reservation confirmations, due reminders, overdue notices
+- Retry logic via database queue if API calls fail
+
+## Data Flow
+
+**Reservation (online)**
+1. Web app → API → PostgreSQL (insert reservation, update availability)
+2. API → Email provider (async confirmation)
+
+**Check-out at Counter (offline-capable)**
+1. Tablet scans item + member → writes to local SQLite `pending_ops`
+2. Tablet updates local item status to "on-loan"
+3. When online: tablet sends batch to `/api/sync` with client UUIDs
+4. Server validates (rejects if item reserved/conflicting), commits to PostgreSQL
+5. Server returns canonical state; tablet reconciles and clears synced ops
+
+**Check-in**
+- Similar flow; marks item available, calculates late fees
+
+## Deployment
+```
+Internet ──┬── Member Web (HTTPS)
+           │
+           └── Nginx ──► API Server ──┬── PostgreSQL (local)
+                                      └── Email API (outbound)
+Counter Tablet ◄──(WiFi/4G when available)──► API Server
+           └── Local SQLite (offline operation)
+```
+
+## Offline Strategy (Critical)
+- **Local state**: Tablet maintains complete item/member dataset; operations work without network
+- **Sync protocol**: Idempotent batch upload with UUID deduplication; server authoritative on conflicts
+- **Consistency**: Eventual consistency for counter ops; strong consistency for reservations (DB is single source of truth)
+- **Recovery**: If tablet lost/broken, reinstall app and sync from server (full reload)
+
+## Non-Functional Requirements
+- **Scale**: 900 items / 400 members; single server handles load easily (no sharding/caching layer needed)
+- **Availability**: Counter 100% offline-capable; member web requires internet
+- **Security**: TLS 1.3, API authentication (sessions for web, device tokens for tablet), encrypted tablet storage
+- **Backup**: Daily PostgreSQL dumps; tablet data resynced from server if device fails
+
+## Failure Modes
+- **Internet down**: Counter tablet continues full check-in/out; sync queued until reconnect; web reservations pause
+- **Server down**: Counter works offline; web app unavailable; no data loss (queued on tablet)
+- **Email failure**: Messages queued in DB for retry; core lending unaffected

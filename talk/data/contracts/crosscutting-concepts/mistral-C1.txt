@@ -1,0 +1,56 @@
+## 8. Crosscutting Concepts
+
+### 8.1 Threat Model
+STRIDE analysis of the tool library system yields:
+
+| ID | Category | Threat | Affected Component |
+|----|----------|--------|-------------------|
+| T-001 | Spoofing / Elevation of Privilege | Attacker impersonates member or volunteer | Web app, tablet API |
+| T-002 | Tampering | Forged reservation, check-out, or check-in records | Database, tablet local store |
+| T-003 | Repudiation | Volunteer denies performing a loan transaction | Audit trail, logs |
+| T-004 | Information Disclosure | Exposure of member PII, contact details, or loan history | PostgreSQL, logs, backups |
+| T-005 | Denial of Service | Server or database overload, blocking counter operations | Server, PostgreSQL |
+| T-006 | Information Disclosure / Elevation | Lost or stolen tablet exposes queued offline operations and member data | Tablet |
+
+### 8.2 Security
+Every mitigation references the threat IDs it closes:
+
+- **Transport**: HTTPS/TLS 1.3 with HSTS for web and tablet↔server communication (closes T-004, T-002 in transit).
+- **Authentication**: Members authenticate via email + password (bcrypt hashed); volunteers via separate credentials with TOTP 2FA; short-lived JWT sessions (closes T-001).
+- **Authorization**: RBAC enforced server-side: members may only execute UC-1; volunteers only UC-2 and UC-3 (closes T-001, T-006).
+- **Input handling**: All database access via parameterized queries; JSON schema validation on tablet sync payloads (closes T-002).
+- **Encryption at rest**: PostgreSQL transparent data encryption; tablet local database encrypted via OS keystore (closes T-004, T-006).
+- **Audit**: Immutable, append-only audit log for UC-2/UC-3 capturing volunteer ID, member ID, item ID, timestamp (closes T-003).
+- **Abuse control**: Rate limiting (token bucket) on authentication and state-changing endpoints (closes T-005).
+
+### 8.3 Test
+Testing pyramid with explicit traceability to Use Cases (UC) and Business Rules (BR):
+
+- **Unit tests** (base): Domain invariants—item availability (BR-1), maximum active loans per member (BR-2), reservation expiry (BR-3), sync conflict resolution logic.
+- **Integration tests**: Repository layer against PostgreSQL via Testcontainers; external email provider stubbed; tablet sync engine tested against local SQLite.
+- **System / E2E tests** (top): Browser tests (Playwright) for UC-1 on the web app; tablet PWA tests for UC-2/UC-3 including offline→online synchronization; contract tests (Pact) for the email provider API.
+- **Traceability**: Every E2E and integration test carries tags `UC-1`, `UC-2`, `UC-3`, and/or `BR-x`; CI fails if any UC lacks coverage.
+
+### 8.4 Observability
+Four pillars span server, web client, and tablet:
+
+- **Logs**: Structured JSON logs with a `correlationId` propagated from web → server → PostgreSQL and from tablet → sync service; INFO level for UC completions, WARN/ERROR for failures.
+- **Metrics**: Prometheus counters—`reservations_created_total`, `checkouts_total`, `checkins_total`, `sync_queue_depth`, `email_send_failures_total`; histograms for UC-1/2/3 latency.
+- **Traces**: OpenTelemetry spans for each UC request and for tablet sync batches; sampling 100% for UC-2/UC-3.
+- **Audit trails**: Dedicated append-only (WORM) audit store for UC-2/UC-3, separate from operational logs, queryable by item, member, or volunteer (closes T-003).
+
+### 8.5 Error Handling
+Resilience patterns for external dependencies and transient faults:
+
+- **Retry**: Exponential backoff with jitter for email provider calls (max 5 attempts); idempotency keys ensure duplicate sends are suppressed.
+- **Circuit breaker**: After 5 consecutive email API failures the circuit opens for 60 s; reservation notifications are queued locally and flushed on recovery.
+- **Fallback**: UC-1 completes successfully even if email delivery fails—status "notification pending"; the member sees the reservation immediately in the web UI.
+- **Recovery**: UC-2/UC-3 run in atomic database transactions with rollback on partial failure. The tablet continues operating offline (see 8.6); upon reconnect the sync queue drains and reconciles.
+
+### 8.6 Persistence & Offline Synchronization
+The counter must remain functional without internet access:
+
+- **Server**: PostgreSQL 16 as the single source of truth; ACID transactions for UC-2/UC-3; encrypted daily backups; connection pooling sized for 400 members + tablet clients.
+- **Tablet**: Progressive Web App with an encrypted local SQLite mirror of item availability and member loan status; full UC-2/UC-3 functionality offline.
+- **Sync protocol**: Tablet assigns each local UC-2/UC-3 a client-generated UUID and enqueues it; on reconnect it pushes the batch, and the server applies operations idempotently (UUID as idempotency key).
+- **Conflict resolution**: If an item was reserved online (UC-1) but is physically checked out at the counter (UC-2), the counter action wins; the reservation is cancelled and the member is notified by email.

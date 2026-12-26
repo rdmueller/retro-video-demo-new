@@ -1,0 +1,212 @@
+# Architecture Documentation: Tool Library Lending System
+
+Format: arc42 · Notation: C4, ADR (Nygard), Pugh Matrix, Quality Attribute Scenarios
+Status: Draft v1
+
+---
+
+## 1. Introduction and Goals
+
+The system lends 900 items to 400 members. Members reserve items in a web app. Volunteers check items out and in at the counter on a tablet.
+
+**Top quality goals**
+
+1. **Counter availability:** check-out and check-in keep working without internet.
+2. **Integrity:** an item is never recorded as lent to two members.
+3. **Simplicity:** a small volunteer team can run and maintain the system.
+
+**Stakeholders:** members, counter volunteers, library administrators, development team.
+
+## 2. Constraints
+
+| ID | Constraint |
+|----|------------|
+| C1 | One server with one PostgreSQL database |
+| C2 | E-mails are sent through an external provider |
+| C3 | The counter must work when the internet is down |
+| C4 | The counter runs in a browser on a tablet |
+| C5 | Team conventions: arc42, C4, Nygard ADRs, Pugh matrices, QAS |
+
+Scale (900 items, 400 members) is small. Load is not the main design concern.
+
+## 3. Context and Scope (C4 Level 1)
+
+```mermaid
+C4Context
+  Person(member, "Member", "Browses and reserves items")
+  Person(volunteer, "Counter volunteer", "Checks items out and in")
+  System(lib, "Library Lending System", "Catalogue, reservations, loans")
+  System_Ext(mail, "E-mail provider", "Sends transactional mail")
+  Rel(member, lib, "Uses", "HTTPS")
+  Rel(volunteer, lib, "Uses", "HTTPS, tablet")
+  Rel(lib, mail, "Sends notifications", "API")
+```
+
+## 4. Solution Strategy
+
+- **One application, one database, one server** (C1, ADR-001).
+- **Offline-first counter PWA:** the tablet keeps a local copy of catalogue and reservations, records transactions locally, and syncs when online (C3, ADR-002).
+- **Server is the source of truth.** Offline check-outs are provisional until synced. Conflicts go to staff (ADR-004).
+- **E-mail via transactional outbox:** mails are written in the same transaction as the business change and sent by a background worker. Provider outages never block the counter (C2, ADR-003).
+
+## 5. Building Block View
+
+### Level 2: Containers
+
+```mermaid
+C4Container
+  Person(member, "Member")
+  Person(volunteer, "Volunteer")
+  System_Boundary(lib, "Library Lending System") {
+    Container(web, "Web app and API", "Server-side web app", "Catalogue, reservations, sync endpoint")
+    Container(counter, "Counter PWA", "Browser app, IndexedDB", "Offline check-out and check-in")
+    Container(worker, "Mail worker", "Background job", "Sends outbox e-mails")
+    ContainerDb(db, "Database", "PostgreSQL", "Items, members, reservations, loans, outbox")
+  }
+  System_Ext(mail, "E-mail provider")
+  Rel(member, web, "Uses", "HTTPS")
+  Rel(volunteer, counter, "Uses", "Tablet")
+  Rel(counter, web, "Syncs", "HTTPS, when online")
+  Rel(web, db, "Reads and writes")
+  Rel(worker, db, "Reads outbox")
+  Rel(worker, mail, "Sends", "API")
+```
+
+The server has three internal components: **Catalogue and Reservation**, **Loan** (check-out and check-in rules), and **Sync** (accepts queued tablet transactions and detects conflicts).
+
+## 6. Runtime View
+
+**A. Check-out while online**
+1. Volunteer scans item and member card on the tablet.
+2. The PWA sends the transaction to the Loan component.
+3. The server checks that the item is free, writes the loan, and adds an outbox row, all in one transaction.
+4. The tablet shows "done". The worker sends the receipt e-mail later.
+
+**B. Check-out while offline (C3)**
+1. The PWA checks the local copy, records the loan as *provisional* with a device-generated UUID, and shows "done".
+2. The transaction is stored in the local queue.
+3. On reconnect, the queue is sent to Sync. Each UUID is applied once (idempotent).
+
+**C. Sync conflict**
+1. Sync finds that an item is already loaned to another member.
+2. Both transactions are kept. The later one is flagged as a conflict.
+3. The next time a volunteer opens the counter, the conflict appears in a review list. The physical item decides which record stands.
+
+## 7. Deployment View
+
+- **Server:** one virtual machine running the web app, the mail worker, and PostgreSQL. Hosting provider and size are open decisions.
+- **Backups:** daily encrypted database backup to a separate location. Restore is tested at least once per quarter.
+- **Tablet:** a browser PWA installed on the home screen. The service worker caches the app shell, so the app starts without internet. Persistent storage is requested.
+
+## 8. Crosscutting Concepts
+
+- **Authentication:** members log in with personal accounts. Volunteers use separate staff accounts. Tablet sessions are long-lived but revocable.
+- **Idempotency:** every counter transaction carries a device-generated UUID. Replays do not create duplicate loans.
+- **Time:** the device records the event time. The server records receipt time. Both are stored.
+- **Privacy:** only necessary member data is stored. E-mail addresses leave the system only via the mail provider.
+
+## 9. Architecture Decisions
+
+### Pugh Matrix: How does the counter work offline?
+
+Baseline (reference) is Option A. "+" means better than A, "S" same, "−" worse. Constraint C1 is a gate: options that break it are rejected before scoring.
+
+| Criterion | A: Offline PWA with sync (baseline) | B: Local counter box with own DB | C: Paper log, entered later |
+|-----------|------|------|------|
+| Works offline | 0 | S | − |
+| Data correctness (no double loans) | 0 | − | − |
+| Single database (C1) | 0 | **gate fail** | S |
+| Volunteer effort | 0 | − | − |
+| Hardware and cost | 0 | − | + |
+| Build effort | 0 | − | + |
+| **Net** | **0** | **Rejected** | **−1** |
+
+**Result:** Option A is chosen. B breaks C1. C is cheaper but gives weaker data correctness and more volunteer work.
+
+### ADR-001: One server and one PostgreSQL database
+
+- **Status:** Accepted (given constraint)
+- **Context:** Scale is small (900 items, 400 members). The client requires one server and one database.
+- **Decision:** Run one application server and one PostgreSQL instance.
+- **Consequences:** Simple to operate. Single point of failure, mitigated by backups and a documented restore procedure.
+
+### ADR-002: Offline-first counter PWA with local queue
+
+- **Status:** Accepted
+- **Context:** The counter must work without internet (C3). An online-only tablet app fails this constraint.
+- **Decision:** The counter is a PWA with a local copy of catalogue data and a persistent transaction queue. It syncs when connected.
+- **Consequences:** Counter works offline. Needs conflict handling (ADR-004). Browsers may evict local storage, so queue health is monitored and a warning is shown when unsynced entries are old or numerous.
+
+### ADR-003: Transactional outbox for e-mail
+
+- **Status:** Accepted
+- **Context:** The e-mail provider is external and can be down (C2). A loan must not fail because a mail could not be sent.
+- **Decision:** Write mail requests to an outbox table in the same transaction as the business change. A worker sends them with retry and backoff.
+- **Consequences:** No lost notifications. Mails may arrive slightly late. The worker is one more process to monitor.
+
+### ADR-004: Server is authoritative; conflicts go to staff
+
+- **Status:** Accepted
+- **Context:** Offline check-outs can collide with each other or with online reservations.
+- **Decision:** The server stores all transactions, including provisional ones. On conflict, both are kept and flagged. Staff resolve them at the counter. Physical reality decides.
+- **Consequences:** No silent double lending. Rare manual work for volunteers. Conflict review screen required.
+
+## 10. Quality Requirements (Quality Attribute Scenarios)
+
+**QAS-1 Counter availability (C3)**
+- **Source:** Volunteer
+- **Stimulus:** Check-out or check-in during an internet outage of up to 4 hours
+- **Artifact:** Counter PWA
+- **Environment:** Tablet on local network without internet
+- **Response:** Transaction is stored locally and confirmed on screen
+- **Measure:** 100% of transactions stored. Confirmation under 1 s. All synced within 5 min after reconnect.
+
+**QAS-2 Integrity**
+- **Source:** Two counter devices (or one device and a web reservation)
+- **Stimulus:** The same item is checked out on both while offline
+- **Artifact:** Sync component
+- **Environment:** Reconnect after outage
+- **Response:** Conflict is flagged and shown in the review list
+- **Measure:** 0 items silently assigned to two members. 100% of conflicts visible on the next counter session.
+
+**QAS-3 Mail resilience (C2)**
+- **Source:** Member
+- **Stimulus:** Reservation made while the e-mail provider is down for 2 hours
+- **Artifact:** Web app and mail worker
+- **Environment:** Normal operation, provider outage
+- **Response:** Reservation succeeds. Mail is queued and retried.
+- **Measure:** Reservation p95 under 500 ms. 0 mails lost. Delivered within 15 min of provider recovery.
+
+**QAS-4 Performance**
+- **Source:** Members
+- **Stimulus:** Browsing and reserving with 50 concurrent users
+- **Artifact:** Web app
+- **Environment:** Peak evening load
+- **Response:** Pages render
+- **Measure:** p95 page load under 1 s.
+
+**QAS-5 Recoverability**
+- **Source:** Operator
+- **Stimulus:** Database or server failure
+- **Artifact:** Server and database
+- **Environment:** Production
+- **Response:** Restore from backup
+- **Measure:** Recovery point 24 h. Recovery time 4 h. Counter queues survive tablet restarts.
+
+## 11. Risks and Technical Debt
+
+| Risk | Mitigation |
+|------|------------|
+| Tablet is lost or reset with unsynced transactions in its queue | Sync often. Warn on old or large queues. Keep paper fallback procedure. |
+| Browser evicts local storage | Request persistent storage. Use a dedicated device. Monitor queue state. |
+| Single server is a single point of failure | Accepted for this scale. Backups and tested restore (QAS-5). |
+| Open decisions: hosting provider, framework, auth provider | Decide in the next sprint. Record each as an ADR. |
+
+## 12. Glossary
+
+- **Item:** a lendable tool, one physical unit.
+- **Reservation:** a member's claim on an item for a future pickup.
+- **Loan:** an item currently with a member.
+- **Provisional loan:** a loan recorded offline, not yet synced.
+- **Conflict:** two records claim the same item.
+- **Outbox:** table of e-mails waiting to be sent.

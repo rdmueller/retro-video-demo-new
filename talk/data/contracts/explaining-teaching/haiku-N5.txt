@@ -1,0 +1,33 @@
+An index speeds up reads by keeping a second, sorted structure that points back to the table rows. That structure has to be kept up to date, and the cost of that upkeep is what makes writes slower.
+
+**The analogy**
+
+Think of a library. The books are on the shelves in acquisition order, which is cheap to add to. The card catalog is sorted by author. Finding every book by an author is fast with the catalog and slow without it. But when a new book arrives, you must shelve it *and* file a card in the right place in the catalog. With ten catalogs, you file ten cards for every book.
+
+**What happens on each write**
+
+When you `INSERT` a row, the database must:
+
+1. **Write the row** to the table's heap or data pages.
+2. **Insert an entry into each index** on the table. Each index is typically a B-tree, so the database descends the tree to find the correct leaf page and inserts there.
+3. **Handle page splits.** If the leaf page is full, it splits into two pages, and the parent may split too, possibly up to the root. This means extra page writes.
+4. **Log everything.** Each index change goes into the write-ahead log, so that the database can recover after a crash. That adds more bytes to write.
+5. **Take locks or latches** on the index pages it touches, which can contend with other concurrent writers.
+
+So one logical `INSERT` becomes several physical writes, one per index plus the table.
+
+**Why it can be worse than it looks**
+
+- **Random keys cause scattered writes.** If an index is on a random value, such as a UUIDv4, each new entry lands on a random leaf page. Those pages may not be in memory, so you get random disk I/O. Sequential keys like timestamps or auto-increment IDs always land at the right edge of the tree and are much cheaper.
+- **Updates can be expensive too.** If you update an indexed column, the old index entry must be marked dead and a new one inserted. In MVCC systems like PostgreSQL, even updates to non-indexed columns can create new index entries, unless the database can use an optimization such as HOT (heap-only tuples), which only works when no indexed column changes.
+- **Dead entries accumulate.** Deletes and updates leave dead index entries that must be cleaned up later (vacuum in PostgreSQL). That is background work competing with your writes.
+- **Cache pressure.** Index pages compete with table pages for the buffer pool. Heavy write workloads can evict pages that reads need.
+- **Bulk loads multiply the cost.** Inserting a million rows into a table with five indexes means five million index insertions, and each one may cause splits. Dropping the indexes, loading the data, and then rebuilding them is often much faster.
+
+**The trade-off in one sentence**
+
+Every index is a bet that you will read by that column more often than you will write to it. Each index adds a fixed tax to every write, so the cost grows with the number of indexes and the randomness of their keys.
+
+**A check on your understanding**
+
+Suppose a table has an index on `created_at` and an index on `email`, and you are loading a batch of rows where `created_at` is always the current time but `email` values are random. Which index do you expect to be more expensive to maintain during the load, and why? If you can answer that and explain what would change if `email` were sequential, you have the core mechanism.

@@ -1,0 +1,165 @@
+# Specification: Item Holds
+
+**Assumptions** (not stated in the brief; confirm before build)
+- A1: The set-aside period is 72 hours from the return timestamp.
+- A2: A member may hold a given item at most once.
+- A3: Holds can only be placed on items that are currently on loan.
+- A4: Members may cancel their own holds at any time before collection.
+
+## 1. Use Case UC-1: Place a Hold and Collect a Returned Item
+
+- **Primary Actor:** Member
+- **Stakeholders:** Member (reliable access to the item); Library (fair queue, item not left idle)
+- **Trigger:** Member clicks "Place hold" on a lent-out item.
+- **Preconditions:** Member is signed in and active.
+- **Main Success Scenario:**
+  1. Member opens the item page, which shows the item is on loan.
+  2. Member clicks "Place hold".
+  3. System appends member to the queue and shows their position (BR-02, BR-10).
+  4. Item is returned; system sets it aside for the queue head (BR-05).
+  5. Member collects the item within 72 hours (BR-07).
+- **Extensions:**
+  - 2a. Item is not on loan: hold rejected (BR-04).
+  - 3a. Member already holds the item: rejected, existing position shown (BR-03).
+  - 3b. Member is not active: rejected (BR-11).
+  - 4a. Queue is empty at return: item becomes available (BR-08).
+  - 5a. Set-aside expires uncollected: member removed, item set aside for next member (BR-06).
+  - 5b. Member cancels before collecting: removed; if set aside, item passes on (BR-09).
+- **Postconditions:** Success: member holds the item on loan and the hold is closed. Failure: queue is unchanged.
+
+## 2. Rules
+
+- BR-01 [Ubiquitous] The system shall keep one hold queue per item, ordered by placement time. *Source: brief*
+- BR-02 [Event] When a member places a hold on a lent-out item, the system shall append the member to that item's queue. *Source: brief*
+- BR-03 [Unwanted] If the member already holds the item, then the system shall reject the placement with 409. *Source: A2*
+- BR-04 [Unwanted] If the item is not on loan, then the system shall reject the placement with 409. *Source: A3*
+- BR-05 [Event] When a lent-out item is returned and its queue is non-empty, the system shall set the item aside for the queue head with an expiry 72 hours after return. *Source: brief, A1*
+- BR-06 [Event] When a set-aside expiry passes without collection, the system shall remove that member from the queue and apply BR-05 to the next member. *Source: brief*
+- BR-07 [Event] When the set-aside member collects the item, the system shall remove that member from the queue and close the hold. *Source: derived*
+- BR-08 [Event] When a lent-out item is returned and its queue is empty, the system shall make the item available for loan. *Source: derived*
+- BR-09 [Event] When a member cancels a hold, the system shall remove them from the queue; if they were set aside the item, the system shall apply BR-05 to the next member. *Source: A4*
+- BR-10 [Ubiquitous] The system shall show each member their queue position and, if the item is set aside for them, the expiry time. *Source: brief*
+- BR-11 [Unwanted] If the member is not an active member, then the system shall reject the placement with 403. *Source: brief*
+- BR-12 [Ubiquitous] The system shall serialise queue changes per item so concurrent placements and returns never duplicate or reorder positions. *Source: derived*
+
+## 3. Activity Diagrams
+
+**Placement**
+```mermaid
+flowchart TD
+  A[Place hold] --> B{Active member?}
+  B -- no --> E403[403]
+  B -- yes --> C{Item on loan?}
+  C -- no --> E409a[409 NOT_ON_LOAN]
+  C -- yes --> D{Already holds?}
+  D -- yes --> E409b[409 ALREADY_HELD]
+  D -- no --> F[Append to queue]
+```
+
+**Return, expiry, and cancellation**
+```mermaid
+flowchart TD
+  R[Item returned] --> Q{Queue empty?}
+  Q -- yes --> AV[Available]
+  Q -- no --> SA[Set aside for head, expiry +72h]
+  SA --> X{Event}
+  X -- collected --> CL[Remove head, close hold]
+  X -- expiry or head cancels --> NX[Remove head]
+  NX --> Q2{Queue empty?}
+  Q2 -- yes --> AV
+  Q2 -- no --> SA
+```
+
+## 4. System Use Cases (REST)
+
+**SUC-1: `POST /api/items/{itemId}/holds`**
+- Input: session required; no body. Validation: item exists; member is active.
+- Processing: BR-02, BR-03, BR-04, BR-11, BR-12.
+- Output: `201 {"holdId", "position", "setAsideUntil": null}`
+- Errors: `401` no session; `403` not active; `404` unknown item; `409` `ALREADY_HELD` or `NOT_ON_LOAN`; `500`.
+
+**SUC-2: `DELETE /api/items/{itemId}/holds/{holdId}`**
+- Input: session required. Validation: hold belongs to caller.
+- Processing: BR-09, BR-12.
+- Output: `204`.
+- Errors: `401`; `404` hold not found or not the caller's; `409` `HOLD_CLOSED` if already collected or expired; `500`.
+
+**SUC-3: `GET /api/items/{itemId}/holds/me`**
+- Input: session required.
+- Output: `200 {"position", "setAsideUntil"}` (`setAsideUntil` is null unless set aside; BR-10).
+- Errors: `401`; `404` no active hold for caller.
+
+## 5. Hold State Machine
+
+| From | Event | To | Rule |
+|---|---|---|---|
+| — | Hold placed | Queued | BR-02 |
+| Queued | Item returned, member is head | SetAside | BR-05 |
+| SetAside | Member collects | Collected (terminal) | BR-07 |
+| SetAside | Expiry passes | Expired (terminal) | BR-06 |
+| SetAside | Member cancels | Cancelled (terminal) | BR-09 |
+| Queued | Member cancels | Cancelled (terminal) | BR-09 |
+
+## 6. Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: Item holds
+
+  Scenario: Place a hold on a lent-out item          # proves BR-02
+    Given Ana is an active member and item 42 is on loan with Ben
+    And Cy already holds item 42
+    When Ana places a hold on item 42
+    Then the response is 201 with position 2
+
+  Scenario: Reject a duplicate hold                  # proves BR-03
+    Given Ana already holds item 42
+    When Ana places a hold on item 42
+    Then the response is 409 ALREADY_HELD
+
+  Scenario: Reject a hold on an available item       # proves BR-04
+    Given item 42 is on the shelf
+    When Ana places a hold on item 42
+    Then the response is 409 NOT_ON_LOAN
+
+  Scenario: Reject a hold from an inactive member    # proves BR-11
+    Given Dee's membership is lapsed
+    When Dee places a hold on item 42
+    Then the response is 403
+
+  Scenario: Return sets the item aside for the head  # proves BR-05, A1
+    Given Ana is first and Cy second in the queue for item 42
+    When item 42 is returned at 2026-12-26T10:00:00Z
+    Then item 42 is set aside for Ana until 2026-12-29T10:00:00Z
+
+  Scenario: Return with an empty queue               # proves BR-08
+    Given the queue for item 42 is empty
+    When item 42 is returned
+    Then item 42 is available for loan
+
+  Scenario: Expired set-aside passes to next member  # proves BR-06
+    Given item 42 is set aside for Ana until 2026-12-29T10:00:00Z and Cy is queued
+    When the clock passes 2026-12-29T10:00:00Z
+    Then Ana's hold is Expired
+    And item 42 is set aside for Cy until 2027-01-01T10:00:00Z
+
+  Scenario: Collection closes the hold               # proves BR-07
+    Given item 42 is set aside for Ana
+    When Ana collects item 42
+    Then Ana's hold is Collected and Ana is removed from the queue
+
+  Scenario: Cancelling a set-aside hold passes it on # proves BR-09
+    Given item 42 is set aside for Ana and Cy is queued
+    When Ana cancels her hold
+    Then the response is 204
+    And item 42 is set aside for Cy with a new 72-hour expiry
+
+  Scenario: Concurrent placements get distinct positions  # proves BR-12
+    Given item 42 is on loan and the queue is empty
+    When Ana and Cy place holds at the same instant
+    Then they receive positions 1 and 2 in some order with no duplicates
+
+  Scenario: Member sees their own position          # proves BR-10
+    Given Ana holds position 2 on item 42
+    When Ana requests GET /api/items/42/holds/me
+    Then the response is 200 with position 2 and setAsideUntil null
+```

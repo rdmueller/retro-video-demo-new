@@ -1,0 +1,113 @@
+## Branch
+```
+git checkout -b feat/issue-17-uc3-late-fee
+```
+
+## Code — `src/main/java/library/checkin/LateFeeCalculator.java`
+```java
+package library.checkin;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee for a returned item. */
+public final class LateFeeCalculator {
+
+    static final int CENTS_PER_DAY = 50;
+    static final int MAX_CENTS = 20_00; // 20 euros
+
+    /** Fee in cents: 50 per begun day after the due date, capped at 20 EUR. On time: 0. */
+    public int centsFor(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (daysLate <= 0) return 0;
+        return (int) Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+
+## Tests — `src/test/java/library/checkin/LateFeeCalculatorTest.java`
+```java
+package library.checkin;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+    private static final LocalDate DUE = LocalDate.of(2025, 1, 10);
+
+    // UC-3: on-time and early returns cost nothing
+    @Test void uc3_onTimeCostsNothing() {
+        assertEquals(0, calc.centsFor(DUE, DUE));
+        assertEquals(0, calc.centsFor(DUE, DUE.minusDays(5)));
+    }
+
+    // UC-3: 50 cents for every day begun after the due date
+    @Test void uc3_perBegunDay() {
+        assertEquals(50, calc.centsFor(DUE, DUE.plusDays(1)));
+        assertEquals(150, calc.centsFor(DUE, DUE.plusDays(3)));
+    }
+
+    // UC-3: fee capped at 20 euros
+    @Test void uc3_cappedAt20Euros() {
+        assertEquals(2000, calc.centsFor(DUE, DUE.plusDays(40)));
+        assertEquals(2000, calc.centsFor(DUE, DUE.plusDays(400)));
+    }
+
+    // UC-3 invariant: fee = min(50 * fullDaysLate, 2000); fails if units (cents->euros),
+    // granularity (days->hours), or cardinality (per-day->flat) of inputs change
+    @Test void uc3_invariant_feeEqualsMin50PerDayCapped() {
+        for (int d = -10; d <= 100; d++) {
+            int expected = d <= 0 ? 0 : Math.min(50 * d, 2000);
+            assertEquals(expected, calc.centsFor(DUE, DUE.plusDays(d)), "offset " + d + " days");
+        }
+    }
+
+    // UC-3 invariant: over any range of return dates the fee is non-decreasing,
+    // never negative, never above 2000 cents, and a multiple of 50 cents
+    @Test void uc3_invariant_monotonicBoundedMultipleOf50() {
+        int prev = -1;
+        for (int d = -5; d <= 60; d++) {
+            int fee = calc.centsFor(DUE, DUE.plusDays(d));
+            assertTrue(fee >= 0 && fee <= 2000 && fee % 50 == 0, "day " + d);
+            assertTrue(fee >= prev, "day " + d);
+            prev = fee;
+        }
+    }
+}
+```
+
+## Commit messages (Conventional Commits, TDD order)
+```
+test(checkin): add UC-3 late-fee tests for returned items (#17)
+
+Example tests (on time, per begun day, cap) plus invariant tests over
+-10..100 day offsets; all reference use case UC-3.
+
+feat(checkin): calculate late fee on item return, UC-3 (#17)
+
+50 cents per begun day after the due date, capped at 20 EUR; on-time
+returns cost 0. Closes #17.
+```
+
+## Pull request
+**Title:** `feat(checkin): late fee on item return (UC-3) — #17`
+
+**Body:**
+```
+Implements UC-3 "take an item back": late fee = 50 cents per begun day
+after the due date, max 20 EUR, 0 if returned on time or early.
+
+Merge risk per effect:
+- New class LateFeeCalculator: two-way door. A revert deletes one new file;
+  nothing else references it, so a revert leaves nothing behind.
+- New test class LateFeeCalculatorTest: two-way door, same as above.
+
+Blast radius (observed): no existing file modified; no existing call site
+or behavior changes. Only additive.
+
+Nobody has checked: wiring into the check-in flow, persistence of the fee,
+display formatting (cents vs EUR), behavior with time-zone-aware timestamps
+(LocalDate only), and whether the 20 EUR cap is per item or per loan.
+```

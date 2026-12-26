@@ -1,0 +1,235 @@
+# Architecture Documentation: Tool Library Lending System
+
+Structure follows arc42. Diagrams use C4, decisions use Nygard ADRs, option choices use a Pugh matrix, and quality requirements use Quality Attribute Scenarios (QAS).
+
+**Assumptions:** The server is hosted remotely (not on the counter LAN), so the counter depends on the internet for sync. The counter uses one or a few tablets, and the web app runs in a standard browser.
+
+---
+
+## 1. Introduction and Goals
+
+The system lets 400 members reserve from a catalogue of 900 tools. Volunteers check items out and in at the counter on a tablet. Transactional e-mails go out through an external provider.
+
+| Goal | Description |
+|---|---|
+| Reservation | Members reserve available items in a web app |
+| Lending | Volunteers check items out and in on a tablet |
+| Notification | Members receive e-mails for reservations and due dates |
+| Resilience | The counter keeps working during an internet outage |
+
+**Top quality goals:**
+1. Counter availability, including during internet outages
+2. Correctness of item state (no item lent twice)
+3. Simplicity of operation for a small volunteer team
+
+**Stakeholders:** members, counter volunteers, library board (operator), maintainers (developers).
+
+## 2. Constraints
+
+- Exactly one application server and one PostgreSQL database (given).
+- E-mails are sent through an external provider (given).
+- The counter must work without internet access (given).
+- Small scale: 900 items, 400 members, low concurrency. No horizontal scaling needed.
+- Volunteers are non-technical, so the tablet UI must be simple.
+
+## 3. Context and Scope
+
+**C4 Level 1: System Context**
+
+```mermaid
+flowchart LR
+  M[Member] -->|reserves via browser| S[Tool Library System]
+  V[Volunteer] -->|check in/out on tablet| S
+  S -->|sends e-mail via HTTPS API| E[External E-mail Provider]
+```
+
+**Out of scope:** payments, fines, inventory purchasing, and the provider's internal operation.
+
+## 4. Solution Strategy
+
+| Concern | Strategy | Decision |
+|---|---|---|
+| Structure | One deployable web application plus one background worker on one server | Keep operations simple |
+| Data | PostgreSQL as the single source of truth, with integrity enforced by constraints | ADR-004 |
+| Counter offline | Tablet PWA with local cache and durable outbox; idempotent sync | ADR-002 |
+| E-mail | Transactional outbox in PostgreSQL, sent by a worker with retries | ADR-003 |
+| Hosting | Single server, single database, daily backups | ADR-001 |
+
+## 5. Building Block View
+
+**C4 Level 2: Containers**
+
+```mermaid
+flowchart TB
+  subgraph Browser
+    W[Member Web App]
+  end
+  subgraph Tablet
+    T[Counter PWA<br/>local cache + outbox]
+  end
+  subgraph Server
+    A[Web API]
+    J[Mail Worker]
+  end
+  DB[(PostgreSQL)]
+  E[External E-mail Provider]
+  W -->|HTTPS| A
+  T -->|HTTPS, when online| A
+  A --> DB
+  J --> DB
+  J -->|HTTPS API| E
+```
+
+| Building block | Responsibility |
+|---|---|
+| Member Web App | Browse catalogue, reserve items, view own reservations |
+| Counter PWA | Check out and check in; works offline; syncs queued events |
+| Web API | Authentication, catalogue, reservations, loans, validation |
+| Mail Worker | Reads outbox, sends e-mails, retries on failure |
+| PostgreSQL | Items, members, reservations, loans, outbox |
+
+**Key entities:** Item, Member, Reservation, Loan, OutboxMessage.
+
+## 6. Runtime View
+
+**Scenario 1: Reservation (online)**
+1. Member selects an item in the web app.
+2. The API opens a transaction, checks availability, and inserts the reservation.
+3. A partial unique index rejects a second active reservation for the same item.
+4. The confirmation e-mail is written to the outbox in the same transaction.
+5. The API responds to the member.
+6. The mail worker later sends the e-mail.
+
+**Scenario 2: Check-out during an outage**
+1. A volunteer scans the item and the member card on the tablet.
+2. The PWA checks the local cache for item status and member eligibility.
+3. The PWA stores a Loan event with a client-generated ID and timestamp in the local outbox (IndexedDB) and confirms to the volunteer ("pending sync").
+4. When the connection returns, the PWA sends queued events in order. The API applies each event idempotently, keyed by the client ID.
+5. If the item was lent elsewhere in the meantime, the event is flagged as a conflict and a volunteer resolves it.
+
+## 7. Deployment View
+
+- **Server:** one host running the API, the mail worker, and PostgreSQL. Daily encrypted backups, with a restore test each quarter.
+- **Tablet:** a browser app installed to the home screen. The cache refreshes whenever the device is online.
+- **Network:** the counter LAN connects to the internet link. The link is a single point of failure for remote access, sync, and e-mail, but not for counter operation.
+
+## 8. Crosscutting Concepts
+
+- **Security:** HTTPS everywhere; member login by password or magic link; separate volunteer role; secrets in environment variables, never in code.
+- **Data integrity:** transactions, row locks at checkout, idempotency keys for sync, timestamps in UTC.
+- **Error handling:** exponential-backoff retries for e-mail and sync; the UI shows pending and failed states.
+- **Audit:** every loan and return records the volunteer and the time.
+- **Privacy:** store only the personal data needed; support deletion on request.
+- **Logging:** structured logs with request IDs.
+
+## 9. Architecture Decisions
+
+### ADR-001: Single server with a single PostgreSQL database
+
+- **Status:** Accepted
+- **Context:** The workload is small (900 items, 400 members, low concurrency). The team is small. The constraint is given.
+- **Decision:** Run one application server and one PostgreSQL database. PostgreSQL is the single source of truth.
+- **Consequences:** Operation and backup stay simple. The server is a single point of failure, which the library accepts. Scaling up the host is sufficient.
+
+### ADR-002: Offline-capable counter client with a local outbox
+
+- **Status:** Accepted
+- **Context:** The counter must work when the internet is down. The server is remote, so the counter cannot reach it during an outage.
+- **Decision:** The counter is a PWA on the tablet. It keeps a local cache of items and members and a durable local outbox of lending events. Events are synced idempotently when online.
+- **Consequences:** The local cache can be stale, so some check-outs will conflict and need a resolution screen. The API must support idempotent writes. The client is more complex.
+
+### ADR-003: Transactional outbox for e-mails
+
+- **Status:** Accepted
+- **Context:** The e-mail provider is external and may be slow or unavailable. A reservation must not fail because an e-mail failed.
+- **Decision:** Write each e-mail to an outbox table in the same transaction as the business change. A worker sends the messages and retries on failure.
+- **Consequences:** Delivery is eventual, not immediate. Duplicate sends are possible and are prevented with message IDs sent to the provider. The schema gains one table.
+
+### ADR-004: Enforce reservation and loan integrity in the database
+
+- **Status:** Accepted
+- **Context:** Concurrent requests could reserve or lend the same item twice.
+- **Decision:** Use a partial unique index so each item has at most one active reservation or loan. Lock the item row during checkout.
+- **Consequences:** Losing requests get a clear error and must retry. This gives the strongest guarantee at the lowest code complexity.
+
+## 10. Quality Requirements
+
+### Pugh Matrix: Offline strategy for the counter
+
+Scores are relative to the baseline (online-only). Scale: `++` = +2, `+` = +1, `0` = 0, `-` = -1, `--` = -2. The baseline fails the must-have "works offline", so it is excluded even though its sum is 0.
+
+| Criterion | A: Online-only (baseline) | B: PWA with local outbox | C: On-site edge server | D: Paper fallback |
+|---|---|---|---|---|
+| Works offline (must-have) | 0 (fails) | + | + | + |
+| Implementation complexity | 0 | - | -- | 0 |
+| Data consistency | 0 | 0 | - | -- |
+| Running cost | 0 | 0 | -- | + |
+| Staff effort | 0 | + | 0 | -- |
+| **Sum** | 0 | **+1** | -4 | -2 |
+
+**Result:** Option B is chosen (ADR-002). Option C is the strongest alternative and is the fallback if conflicts prove frequent.
+
+### Quality Attribute Scenarios
+
+**QAS-1: Counter availability during outage**
+
+| Element | Value |
+|---|---|
+| Source | Volunteer at the counter |
+| Stimulus | Internet is down for 4 hours during opening hours |
+| Artifact | Counter tablet: check-out and check-in |
+| Environment | Normal operation |
+| Response | Transactions are stored locally and shown as "pending sync" |
+| Response measure | 100% of transactions recorded; 0 lost; all synced within 5 min of reconnection |
+
+**QAS-2: Reservation response time**
+
+| Element | Value |
+|---|---|
+| Source | 50 members at peak |
+| Stimulus | Submit a reservation |
+| Artifact | Web API and PostgreSQL |
+| Environment | Normal operation |
+| Response | Reservation confirmed |
+| Response measure | p95 under 1 s |
+
+**QAS-3: No double lending**
+
+| Element | Value |
+|---|---|
+| Source | Two users |
+| Stimulus | Reserve the same item at the same moment |
+| Artifact | Reservation logic and database |
+| Environment | Normal operation |
+| Response | Exactly one succeeds; the other receives a clear message |
+| Response measure | 0 double reservations in testing |
+
+**QAS-4: E-mail provider outage**
+
+| Element | Value |
+|---|---|
+| Source | E-mail provider |
+| Stimulus | Provider is unavailable for 1 hour |
+| Artifact | Mail worker and outbox |
+| Environment | Normal operation |
+| Response | Messages queue and send after recovery |
+| Response measure | 0 messages lost; delivered within 15 min of recovery |
+
+## 11. Risks and Technical Debt
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Offline conflicts are frequent | Volunteer time, member frustration | Monitor conflict rate; escalate to option C if it exceeds an agreed threshold |
+| Server is a single point of failure | Remote service down | Daily backups, tested restore, documented recovery steps |
+| Tablet loses its local data | Pending events lost | Keep the outbox in durable storage; show unsynced count on screen |
+| Provider changes or outage | E-mails delayed | Outbox with retries; provider adapter isolates the change |
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| Check-out / Check-in | Lending an item to a member / returning it |
+| Reservation | A member's claim on an available item, before pickup |
+| Outbox | Table or queue of pending side effects written in the same transaction as the change |
+| PWA | Progressive Web App: a web app that runs offline in the browser |
+| Idempotent | Applying the same request more than once has the same effect as applying it once |

@@ -1,0 +1,144 @@
+# Spec: Hold Queue for Lent Items
+
+## 1. Use Cases (Fully Dressed, user goal)
+
+**UC-1 Place a hold on a lent item**
+- Primary actor: Member (signed in, web page). Trigger: "Place hold" clicked on an item shown as "On loan".
+- Main success scenario:
+  1. Member clicks "Place hold"; page calls SUC-1.
+  2. System appends the hold to the end of the item's queue (BR-01); page shows the member's position.
+- Extensions:
+  - 1a. Item is available: 409 `ITEM_AVAILABLE`; page offers "Borrow" (BR-08).
+  - 1b. Member already holds the item: 409 `ALREADY_HELD`; page shows existing position (BR-07).
+  - 1c. No session: 401; page redirects to sign-in (BR-10).
+- Postconditions: Success: hold queued. Failure: no hold created.
+
+**UC-2 Withdraw a hold**
+- Primary actor: Member. Trigger: "Cancel hold" clicked.
+- Main success scenario:
+  1. Page calls SUC-2; hold is removed.
+  2. If the hold was set aside, the item passes to the next member (BR-09).
+- Extensions:
+  - 1a. Hold already fulfilled, lapsed or withdrawn: 409 `HOLD_CLOSED`; page refreshes (BR-11).
+  - 1b. Hold belongs to another member: 403 (BR-11).
+- Postconditions: Success: hold withdrawn.
+
+## 2. Rules (EARS)
+
+- BR-01 When a member places a hold on an item on loan, the system shall add the hold to the end of that item's queue. [Brief]
+- BR-02 When an item on loan is returned and its queue is not empty, the system shall set the item aside for the member at the front of the queue. [Brief]
+- BR-03 While an item is set aside, the system shall refuse checkout to any member other than its set-aside member. [Brief, A4]
+- BR-04 When a set-aside period ends without checkout to its member, the system shall remove that hold and set the item aside for the next queued member. [Brief]
+- BR-05 If an item is returned and its queue is empty, then the system shall mark the item available. [Brief]
+- BR-06 When an item is checked out to its set-aside member, the system shall fulfil and remove that hold. [Derived, A4]
+- BR-07 If a member already holds an item, then the system shall reject a further hold from that member with 409 `ALREADY_HELD`. [Derived]
+- BR-08 If an item is available, then the system shall reject a hold request with 409 `ITEM_AVAILABLE`. [Derived]
+- BR-09 When the set-aside member withdraws, the system shall offer the item to the next queued member immediately. When a queued member withdraws, the system shall only remove that hold. [A3]
+- BR-10 If a request has no valid session, then the system shall reject it with 401. [Derived]
+- BR-11 If a withdrawal is not made by the hold's owner, then the system shall reject it with 403. If the hold is closed, then the system shall reject it with 409 `HOLD_CLOSED`. [Derived]
+- BR-12 When an item is set aside, the system shall set the period to 72 hours in UTC from that moment. [Brief, A1]
+- BR-13 If a set-aside period ends and the queue is empty, then the system shall mark the item available. [Derived]
+- BR-14 The system shall not disclose other members' identities or queue positions through any interface. [Derived]
+
+**Assumptions**
+- A1 "Three days" means 72 hours, measured from return or offer.
+- A2 Membership standing is out of scope; any signed-in member may hold.
+- A3 Withdrawn or lapsed members leave the queue; there is no automatic re-entry.
+- A4 Checkout is performed by the existing lending system, which emits a checkout event with item and member IDs.
+- Open: maximum holds per member.
+
+## 3. System Use Cases
+
+**SUC-1 `POST /items/{itemId}/holds`**
+- Input: path `itemId`; session; no body. Validation: item exists.
+- Processing, in order: session (BR-10), item exists, on loan (BR-08), not already held (BR-07), append (BR-01).
+- Output: `201 {holdId, position}`. Errors: 401; 404 unknown item; 409 `ITEM_AVAILABLE`; 409 `ALREADY_HELD` with `position`.
+
+**SUC-2 `DELETE /holds/{holdId}`**
+- Input: path `holdId`; session. Validation: hold exists.
+- Processing: owner and state checks (BR-11), then withdraw (BR-09).
+- Output: `204`. Errors: 401; 403 (BR-11); 404 unknown hold; 409 `HOLD_CLOSED` (BR-11).
+
+**SUC-3 `GET /items/{itemId}/holds`** (item page)
+- Input: path `itemId`; session optional. Validation: item exists.
+- Output: `200 {state: ON_LOAN|SET_ASIDE|AVAILABLE, setAsideUntil, queueLength, yourPosition}`. `yourPosition` is null without a session (BR-14).
+- Errors: 404 unknown item.
+
+## 4. Activity Diagrams
+
+```mermaid
+flowchart TD
+  A[POST hold] --> B{Session?} -- no --> E1[401]
+  B -- yes --> C{Item exists?} -- no --> E2[404]
+  C -- yes --> D{On loan?} -- no --> E3[409 ITEM_AVAILABLE]
+  D -- yes --> F{Already held?} -- yes --> E4[409 ALREADY_HELD]
+  F -- no --> G[Append to queue] --> H[201 position]
+```
+
+```mermaid
+flowchart TD
+  R[Item returned] --> Q{Queue empty?} -- yes --> AV[AVAILABLE]
+  Q -- no --> SA[Set aside for head, 72 h] --> EV{First event}
+  EV -- checkout to head --> FU[Fulfil, remove head]
+  EV -- head withdraws --> RM[Remove head] --> Q
+  EV -- 72 h pass --> LA[Head lapses, removed] --> Q
+```
+
+## 5. Acceptance Criteria (Gherkin)
+
+```gherkin
+Feature: Hold queue
+
+  Scenario Outline: Invalid hold or withdrawal is refused
+    Given <precondition>
+    When <action>
+    Then the response is <status> <code>
+
+    Examples:
+      | precondition            | action                     | status | code           | rule                 |
+      | "Dune" is AVAILABLE     | Cy holds "Dune"            | 409    | ITEM_AVAILABLE | BR-08 (UC-1 1a)      |
+      | Ann holds "Dune"        | Ann holds "Dune" again     | 409    | ALREADY_HELD   | BR-07 (UC-1 1b)      |
+      | no session              | a hold is posted on "Dune" | 401    |                | BR-10 (UC-1 1c)      |
+      | Ben holds "Dune"        | Ann withdraws Ben's hold   | 403    |                | BR-11 (UC-2 1b)      |
+      | Ann's hold has lapsed   | Ann withdraws it           | 409    | HOLD_CLOSED    | BR-11 (UC-2 1a)      |
+
+  Scenario: Return with a queue sets item aside for the head (BR-02, BR-12)
+    Given "Dune" is on loan and Ann then Ben hold it
+    When "Dune" is returned at 2026-12-26T10:00Z
+    Then "Dune" is set aside for Ann until 2026-12-29T10:00Z
+
+  Scenario: Return with an empty queue (BR-05)
+    Given "Dune" is on loan and nobody holds it
+    When "Dune" is returned
+    Then "Dune" is AVAILABLE
+
+  Scenario: Set-aside item refused to others (BR-03)
+    Given "Dune" is set aside for Ann
+    When Cy attempts to check out "Dune"
+    Then checkout is refused
+
+  Scenario: Checkout to set-aside member fulfils hold (BR-06)
+    Given "Dune" is set aside for Ann
+    When Ann checks out "Dune" at 2026-12-27T09:00Z
+    Then Ann's hold is fulfilled and removed
+
+  Scenario: Lapse passes item to next member (BR-04, BR-12)
+    Given "Dune" is set aside for Ann until 2026-12-29T10:00Z and Ben is queued
+    When 2026-12-29T10:00Z passes without checkout
+    Then Ann's hold is removed and "Dune" is set aside for Ben until 2027-01-01T10:00Z
+
+  Scenario: Lapse with an empty queue (BR-13)
+    Given "Dune" is set aside for Ann and no one else is queued
+    When Ann's set-aside period ends
+    Then "Dune" is AVAILABLE
+
+  Scenario: Set-aside member withdraws, item passes on (BR-09)
+    Given "Dune" is set aside for Ann and Ben is queued
+    When Ann withdraws her hold at 2026-12-27T09:00Z
+    Then "Dune" is set aside for Ben until 2026-12-30T09:00Z
+
+  Scenario: Status hides other members (BR-14)
+    Given Ben and Cy hold "Dune"
+    When Ann calls GET /items/dune/holds
+    Then queueLength is 2, yourPosition is null, and no member identity appears
+```

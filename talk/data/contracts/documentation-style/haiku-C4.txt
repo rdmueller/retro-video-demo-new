@@ -1,0 +1,44 @@
+I can't write files in this environment, so here is the page content for you to save, for example as `how-a-loan-works.adoc` in your docs source tree.
+
+[source,asciidoc]
+----
+= How a Loan Works
+
+This page describes what happens to an item from the moment a member borrows it until it returns to the shelf or goes to the workshop.
+
+== Steps
+
+. A member borrows an item at the counter. The item becomes _On loan_.
+. Two days before the due date, the system sends the member a reminder.
+. The member returns the item. It goes into _Inspection_.
+. If the item passes inspection, it goes back on the shelf and becomes _Available_.
+. If the item fails inspection, it goes to the _Workshop_.
+
+== State diagram
+
+[plantuml, item-states, svg]
+----
+@startuml
+[*] --> Available
+Available --> OnLoan : borrowed at counter
+OnLoan --> Inspection : returned
+Inspection --> Available : passed
+Inspection --> Workshop : failed
+
+note right of OnLoan
+  Reminder sent
+  two days before due date
+end note
+
+note right of Workshop
+  How an item leaves the
+  workshop is not yet defined.
+end note
+@enduml
+----
+
+== Notes for developers
+
+* The reminder is calculated from the due date, not from the loan date.
+* Only the inspection outcome decides whether an item returns to _Available_ or moves to _Workshop_.
+* The exit from _Workshop_ is an open question. Decide it before implementing the workshop state.

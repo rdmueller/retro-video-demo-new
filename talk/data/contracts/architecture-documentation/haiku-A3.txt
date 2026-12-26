@@ -1,0 +1,161 @@
+# Architecture: Tool Library Lending System
+
+## 1. Purpose and scope
+
+The tool library lends about 900 items to about 400 members. Members reserve items in a web app. Volunteers at the counter check items out and in on a tablet. The counter must keep working during internet outages. This document covers the components, data flow, offline behavior, and operational concerns. It does not cover the UI design or the member onboarding process.
+
+## 2. Context
+
+```
+ Member browser ──HTTPS──┐
+                         ▼
+                 ┌──────────────────┐        ┌────────────────────┐
+ Counter tablet ─┤  App server      ├───────▶│ PostgreSQL         │
+ (PWA, LAN/web)  │  (web + API +    │        │ (single instance)  │
+                 │   job worker)    │        └────────────────────┘
+                 └────────┬─────────┘
+                          │ HTTPS
+                          ▼
+                 ┌──────────────────┐
+                 │ E-mail provider  │  (external, SMTP/API)
+                 └──────────────────┘
+```
+
+External actors:
+- **Members**: reserve items, receive e-mails.
+- **Volunteers**: operate the tablet at the counter.
+- **E-mail provider**: sends transactional mail.
+
+## 3. Components
+
+### 3.1 Web application and API (app server)
+- Serves the member web app and the JSON API.
+- Serves the counter tablet app, which is a Progressive Web App (PWA).
+- Handles authentication for members and volunteers.
+- Enforces business rules: reservation limits, availability, and item state transitions.
+- Runs as one process (or one process plus a worker thread) on one host.
+
+### 3.2 Background job worker
+- Runs in the same deployment as the app server, as a separate process.
+- Reads queued jobs from a `jobs` table in PostgreSQL (no separate message broker).
+- Sends e-mails, expires unclaimed reservations, and sends overdue reminders.
+- Retries failed jobs with exponential backoff.
+
+### 3.3 PostgreSQL
+- Single instance, the system of record for items, members, reservations, loans, and jobs.
+- Daily encrypted backups, with at least one copy off the host.
+
+### 3.4 Counter tablet client
+- A PWA that caches the data it needs locally in IndexedDB:
+  - the item catalog and current item states,
+  - active reservations,
+  - member lookup data (name, membership status, card or code).
+- Holds an **outbox**: an append-only local queue of counter actions (checkout, return, reservation pickup).
+- Keeps working with no network connection. Actions are applied to the local cache immediately and queued in the outbox.
+- Syncs the outbox to the server when connectivity returns.
+
+### 3.5 E-mail provider
+- Receives messages from the job worker through its API or SMTP.
+- Not on the critical path. A provider outage delays e-mails but never blocks the counter or reservations.
+
+## 4. Key data model (summary)
+
+| Entity | Notes |
+|---|---|
+| `item` | Catalog entry (one row per physical item, ~900). Has `status`: available, reserved, on_loan, maintenance, lost. |
+| `member` | ~400 rows. Has `membership_status` and a `card_code` for counter lookup. |
+| `reservation` | Member requests an item for a time window. States: pending, ready, picked_up, expired, cancelled. |
+| `loan` | One checkout. Has `member_id`, `item_id`, `checked_out_at`, `due_at`, `returned_at`. |
+| `counter_event` | Append-only log of counter actions, each with a client-generated UUID and client timestamp. |
+| `jobs` | Queue for e-mails and scheduled tasks. |
+
+Constraints that matter:
+- A partial unique index allows at most one open loan per item (`WHERE returned_at IS NULL`).
+- `counter_event.client_id` is unique, which makes replayed outbox entries idempotent.
+
+## 5. Primary flows
+
+### 5.1 Reservation (online)
+1. Member selects an item in the web app.
+2. The API checks availability and member limits inside a transaction, using `SELECT ... FOR UPDATE` on the item row.
+3. The API creates a reservation and enqueues a confirmation e-mail job.
+4. The worker sends the e-mail.
+
+### 5.2 Pickup at the counter (online or offline)
+1. The volunteer looks up the member on the tablet and selects the reserved item.
+2. The tablet applies the change to its local cache and appends a `checkout` event to the outbox, carrying a fresh UUID.
+3. When the tablet is online, it posts the outbox to the server.
+4. The server applies each event in a transaction, creates the loan, and marks the reservation as picked up.
+5. Duplicate events (same UUID) are ignored.
+
+### 5.3 Return (online or offline)
+Same pattern as pickup, with a `return` event. The server closes the loan and sets the item back to available.
+
+### 5.4 Overdue reminders
+A scheduled job runs daily, finds loans past `due_at`, and enqueues reminder e-mails. Duplicate suppression uses a `last_reminded_at` timestamp.
+
+## 6. Offline operation (counter)
+
+This is the main design constraint, so it is stated explicitly.
+
+**Principle:** the counter never waits on the network to complete a lending action. The server is the source of truth, but the tablet can record and display actions while disconnected.
+
+**Mechanics:**
+- **Cache freshness:** the tablet refreshes its cache from the server every time it is online, and at the start of each opening session. It stores the cache timestamp and shows it in the UI ("Data as of 14:05").
+- **Local validation:** the tablet enforces the rules it can check from the cache (item is not already on loan, reservation belongs to this member). It refuses actions it cannot validate locally.
+- **Outbox sync:** events are sent in order, with retries. The server returns an accepted, duplicate, or rejected status for each event.
+- **Conflicts:** if the server rejects an event (for example, the item was checked out at another counter in the meantime), the volunteer sees a conflict in a review list. Conflicts are rare because there is one counter. They are resolved by a human, not automatically.
+- **Power or browser loss:** the outbox lives in IndexedDB and survives reloads. It is cleared only after the server acknowledges each event.
+- **Device loss:** events not yet synced are lost with the tablet. Mitigation: sync as soon as connectivity returns, and keep the tablet charged. A paper fallback sheet is kept at the counter for extended outages.
+
+**Network topology note:** the tablet must not depend on the public internet. The following two options satisfy the requirement, and this document assumes the first:
+1. **Local-first:** the tablet works fully from IndexedDB and syncs whenever a route to the server is available.
+2. **LAN fallback:** if the server is on-premises, the tablet also reaches it over the local network during an internet outage.
+
+Choosing between these depends on where the server is hosted. This decision is listed in section 10.
+
+**What does not work offline:** member self-service reservations, e-mails, and new member registration. These are shown as unavailable on the tablet, with the reason.
+
+## 7. Failure modes
+
+| Failure | Effect | Behavior |
+|---|---|---|
+| Internet down | Counter offline | Counter keeps working from cache and outbox. E-mails and member web app unavailable. |
+| Server down | Counter offline | Same as above. Outbox fills; syncs on recovery. |
+| PostgreSQL down | Server cannot accept writes | Server returns 503. Tablet keeps queuing. Jobs wait. |
+| E-mail provider down | E-mails delayed | Jobs retry with backoff. Counter and reservations unaffected. |
+| Worker crashed | E-mails delayed | Jobs remain in the table and are picked up on restart. |
+| Tablet lost or broken | Unsynced events lost | Mitigated by prompt sync and paper fallback. |
+| Duplicate sync | Double action | Prevented by client UUIDs on `counter_event`. |
+| Database corruption or host loss | Data loss | Restore from backup. Recovery point is the last backup. |
+
+## 8. Security
+
+- Members authenticate with passwords or magic links. Volunteers use separate accounts with a counter role.
+- The tablet session is bound to a volunteer login. Idle timeout locks the screen.
+- Cached member data on the tablet is limited to the fields needed for lending, and the cache is cleared on logout.
+- All traffic uses TLS. The PostgreSQL port is not exposed publicly.
+- E-mail provider API keys are stored as environment secrets, not in the repository.
+- Personal data (names, e-mail addresses) falls under data protection rules. Keep only what is needed and define a retention period for returned-loan history.
+
+## 9. Operations
+
+- **Deployment:** one host runs the app server, the worker, and PostgreSQL, or PostgreSQL runs on a managed instance. Deploy via a simple pipeline with a rollback path.
+- **Migrations:** applied before the new version starts. Schema changes must stay backward-compatible with a tablet still running the previous cached PWA version for a short period.
+- **Monitoring:** health check endpoint, outbox backlog size reported by the tablet, job queue depth and failure count, and disk and backup age alerts.
+- **Backups:** nightly `pg_dump` or continuous WAL archiving, copied off-host. Restore tested quarterly.
+- **Capacity:** the load is small (about 400 members and 900 items). One server and one database are sufficient. Scaling is not a current concern.
+
+## 10. Open decisions
+
+1. **Server hosting:** cloud or on-premises. This determines whether the LAN fallback is needed.
+2. **Authentication for members:** passwords or magic links via e-mail (the latter depends on the e-mail provider being up).
+3. **Reservation hold period:** how long a ready reservation waits for pickup before it expires.
+4. **Conflict review:** who reviews rejected outbox events, and how quickly.
+5. **Data retention:** how long returned loans and member records are kept.
+
+## 11. Glossary
+
+- **Outbox:** local queue on the tablet of actions not yet confirmed by the server.
+- **Client UUID:** an identifier generated on the tablet for each counter action, used to make retries idempotent.
+- **PWA:** a web app installable on the tablet that can run from local storage without a network connection.

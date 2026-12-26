@@ -1,0 +1,162 @@
+I couldn't run anything here, so **the code and tests are uncompiled and unrun**. I had no access to your repository either, so the package, `Loan` and `Loans` are my assumptions.
+
+## Code
+
+```java
+// src/main/java/library/LateFee.java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public final class LateFee {
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static int cents(LocalDate dueDate, LocalDate returnedOn) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnedOn);
+        return Math.clamp(daysLate, 0, MAX_CENTS / CENTS_PER_DAY) * CENTS_PER_DAY;
+    }
+}
+// src/main/java/library/Loan.java
+package library;
+public record Loan(String itemId, java.time.LocalDate dueDate) {}
+
+// src/main/java/library/Loans.java
+package library;
+public interface Loans {
+    java.util.Optional<Loan> findOpen(String itemId);
+    void close(Loan loan, java.time.LocalDate returnedOn, int feeCents);
+}
+// src/main/java/library/ReturnItem.java
+package library;
+
+import java.time.Clock;
+import java.time.LocalDate;
+
+public final class ReturnItem {
+    private final Loans loans;
+    private final Clock clock; // its zone must be the library's zone
+
+    public ReturnItem(Loans loans, Clock clock) {
+        this.loans = loans;
+        this.clock = clock;
+    }
+
+    public int takeBack(String itemId) {
+        Loan loan = loans.findOpen(itemId).orElseThrow();
+        LocalDate today = LocalDate.now(clock);
+        int fee = LateFee.cents(loan.dueDate(), today);
+        loans.close(loan, today, fee);
+        return fee;
+    }
+}
+```
+
+## Tests
+
+```java
+// src/test/java/library/LateFeeTest.java  (Chicago: real objects, check results)
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.time.LocalDate;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+    @ParameterizedTest
+    @CsvSource({"2026-03-09,0", "2026-03-10,0", "2026-03-11,50", "2026-04-18,1950",
+                "2026-04-19,2000", "2026-04-20,2000"})
+    void chargesPerDayUpToTheCap(LocalDate returnedOn, int expected) {
+        assertEquals(expected, LateFee.cents(LocalDate.parse("2026-03-10"), returnedOn));
+    }
+}
+// src/test/java/library/LateFeePropertyTest.java
+package library;
+
+import java.time.LocalDate;
+import net.jqwik.api.*;
+import net.jqwik.api.constraints.IntRange;
+
+class LateFeePropertyTest {
+    private static final LocalDate DUE = LocalDate.of(2026, 3, 10);
+
+    @Property
+    boolean inTimeIsFree(@ForAll @IntRange(min = 0, max = 10_000) int daysEarly) {
+        return LateFee.cents(DUE, DUE.minusDays(daysEarly)) == 0;
+    }
+
+    @Property
+    boolean eachFurtherDayAddsFiftyOrNothingAtTheCap(
+            @ForAll @IntRange(min = 0, max = 10_000) int daysLate) {
+        int today = LateFee.cents(DUE, DUE.plusDays(daysLate));
+        int tomorrow = LateFee.cents(DUE, DUE.plusDays(daysLate + 1));
+        return tomorrow - today == (today < 2_000 ? 50 : 0) && tomorrow <= 2_000;
+    }
+}
+// src/test/java/library/ReturnItemTest.java  (London: mock the port, check interactions)
+package library;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+class ReturnItemTest {
+    private final Loans loans = mock(Loans.class);
+    // 23:30 UTC on the due date is already the next day in Berlin
+    private final ReturnItem returnItem = new ReturnItem(loans,
+        Clock.fixed(Instant.parse("2026-03-10T23:30:00Z"), ZoneId.of("Europe/Berlin")));
+
+    @Test
+    void closesTheLoanWithTheFee() {
+        Loan loan = new Loan("book-1", LocalDate.parse("2026-03-10"));
+        when(loans.findOpen("book-1")).thenReturn(Optional.of(loan));
+        assertEquals(50, returnItem.takeBack("book-1"));
+        verify(loans).close(loan, LocalDate.parse("2026-03-11"), 50);
+    }
+
+    @Test
+    void rejectsAnItemThatIsNotOnLoan() {
+        when(loans.findOpen("book-2")).thenReturn(Optional.empty());
+        assertThrows(NoSuchElementException.class, () -> returnItem.takeBack("book-2"));
+        verify(loans, never()).close(any(), any(), anyInt());
+    }
+}
+```
+
+## Commit messages
+
+Each gets the two trailers below. The first covers `LateFee` and its tests, the second the rest.
+
+```
+feat(returns): calculate the late fee
+feat(returns): charge the late fee when an item comes back
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request
+
+**feat(returns): late fee on item return (UC-3)**
+
+Closes #17. Costs 50 cents per day after the due date, at most 20 euros; returns in time are free.
+
+- **Assumptions:** due dates are calendar dates in the library's time zone. Weekends and holidays count.
+- **Dependencies (test):** needs `junit-jupiter` (including params), `mockito-core` and `jqwik`.
+- **Doors:** the calculation is a two-way door. Fees already charged are harder to undo, since that means corrections or refunds.
+- **Blast radius:** every item return. A wrong date zone or fee rule would charge borrowers wrongly. `Loans` still needs a real adapter and wiring.
+- **Definition of Done:**
+  - [ ] Code compiles and tests pass (not run yet)
+  - [ ] TDD red/green cycle (not performed, as nothing could be run)
+  - [ ] Adapter for `Loans` connected
+  - [ ] Review
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7

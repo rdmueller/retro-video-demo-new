@@ -1,0 +1,185 @@
+Here's the slice, organized so dependencies point inward (`web → application → domain ← infrastructure`). Domain entities never cross a boundary — only records/DTOs and port interfaces do — and the payment provider is shielded by an Anti-Corruption Layer that owns its wire format (`amt`/`cur`/`cust_ref` → `st`/`auth_cd`). ~119 lines of code.
+
+**Domain (core)**
+```java
+// domain/Money.java
+package toollibrary.domain;
+public record Money(long cents, String currency) {}
+```
+```java
+// domain/Member.java
+package toollibrary.domain;
+public record Member(String id, String name) {}
+```
+```java
+// domain/Item.java
+package toollibrary.domain;
+public record Item(String id, String title, Money deposit) {}
+```
+```java
+// domain/Loan.java
+package toollibrary.domain;
+import java.util.UUID;
+public record Loan(String id, String memberId, String itemId, Status status, String depositAuthCode) {
+    public enum Status { PENDING_DEPOSIT, ACTIVE }
+    public static Loan pending(String memberId, String itemId) {
+        return new Loan(UUID.randomUUID().toString(), memberId, itemId, Status.PENDING_DEPOSIT, null);
+    }
+    public Loan authorized(String authCode) { return new Loan(id, memberId, itemId, Status.ACTIVE, authCode); }
+}
+```
+```java
+// domain/DepositReservation.java
+package toollibrary.domain;
+public record DepositReservation(Status status, String authorizationCode) {
+    public enum Status { AUTHORIZED, DECLINED }
+    public boolean isAuthorized() { return status == Status.AUTHORIZED; }
+}
+```
+```java
+// domain/DepositGateway.java  (port — outward dependency inverts here)
+package toollibrary.domain;
+public interface DepositGateway { DepositReservation reserve(Money deposit, String memberId); }
+```
+```java
+// domain/MemberRepository.java
+package toollibrary.domain;
+import java.util.Optional;
+public interface MemberRepository { Optional<Member> findById(String id); }
+```
+```java
+// domain/ItemRepository.java
+package toollibrary.domain;
+import java.util.Optional;
+public interface ItemRepository { Optional<Item> findById(String id); }
+```
+```java
+// domain/LoanRepository.java
+package toollibrary.domain;
+public interface LoanRepository { Loan save(Loan loan); }
+```
+
+**Application**
+```java
+// application/LendItemCommand.java
+package toollibrary.application;
+public record LendItemCommand(String memberId, String itemId) {}
+```
+```java
+// application/LoanResult.java
+package toollibrary.application;
+public record LoanResult(String loanId, String status, String depositAuthCode) {}
+```
+```java
+// application/NotFoundException.java
+package toollibrary.application;
+public class NotFoundException extends RuntimeException {
+    public NotFoundException(String message) { super(message); }
+}
+```
+```java
+// application/LendItemService.java
+package toollibrary.application;
+import toollibrary.domain.*;
+public class LendItemService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    public LendItemService(MemberRepository m, ItemRepository i, LoanRepository l, DepositGateway d) {
+        members = m; items = i; loans = l; deposits = d;
+    }
+
+    public LoanResult lend(LendItemCommand cmd) {
+        var member = members.findById(cmd.memberId()).orElseThrow(() -> new NotFoundException("member " + cmd.memberId()));
+        var item = items.findById(cmd.itemId()).orElseThrow(() -> new NotFoundException("item " + cmd.itemId()));
+        var loan = loans.save(Loan.pending(member.id(), item.id()));
+        var reservation = deposits.reserve(item.deposit(), member.id());
+        if (reservation.isAuthorized()) loan = loans.save(loan.authorized(reservation.authorizationCode()));
+        return new LoanResult(loan.id(), loan.status().name(), loan.depositAuthCode());
+    }
+}
+```
+
+**Web (explicit DTO mapping at the seam)**
+```java
+// web/LoanController.java
+package toollibrary.web;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import toollibrary.application.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    public record LendItemRequest(String memberId, String itemId) {}
+    public record LoanResponse(String loanId, String status, String depositAuthCode) {}
+    private final LendItemService service;
+    public LoanController(LendItemService service) { this.service = service; }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(LendItemRequest req) {
+        var r = service.lend(new LendItemCommand(req.memberId(), req.itemId()));
+        return ResponseEntity.ok(new LoanResponse(r.loanId(), r.status(), r.depositAuthCode()));
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Void> notFound() { return ResponseEntity.notFound().build(); }
+}
+```
+
+**Infrastructure — Anti-Corruption Layer for the payment provider**
+```java
+// infrastructure/payment/ProviderReserveRequest.java
+package toollibrary.infrastructure.payment;
+// record component names intentionally match the provider's wire format
+public record ProviderReserveRequest(long amt, String cur, String cust_ref) {}
+```
+```java
+// infrastructure/payment/ProviderReserveResponse.java
+package toollibrary.infrastructure.payment;
+public record ProviderReserveResponse(String st, String auth_cd) {}
+```
+```java
+// infrastructure/payment/PaymentProviderClient.java
+package toollibrary.infrastructure.payment;
+public interface PaymentProviderClient { ProviderReserveResponse reserve(ProviderReserveRequest req); }
+```
+```java
+// infrastructure/payment/HttpPaymentProviderClient.java
+package toollibrary.infrastructure.payment;
+import org.springframework.web.client.RestClient;
+public class HttpPaymentProviderClient implements PaymentProviderClient {
+    private final RestClient http;
+    public HttpPaymentProviderClient(String baseUrl) { http = RestClient.create().baseUrl(baseUrl).build(); }
+    @Override public ProviderReserveResponse reserve(ProviderReserveRequest req) {
+        return http.post().uri("/reservations").body(req).retrieve().body(ProviderReserveResponse.class);
+    }
+}
+```
+```java
+// infrastructure/payment/PaymentProviderDepositGateway.java  (ACL: implements the domain port)
+package toollibrary.infrastructure.payment;
+import toollibrary.domain.*;
+public class PaymentProviderDepositGateway implements DepositGateway {
+    private final PaymentProviderClient client;
+    public PaymentProviderDepositGateway(PaymentProviderClient client) { this.client = client; }
+
+    @Override public DepositReservation reserve(Money deposit, String memberId) {
+        return toReservation(client.reserve(toRequest(deposit, memberId)));
+    }
+    private ProviderReserveRequest toRequest(Money d, String memberId) {
+        return new ProviderReserveRequest(d.cents(), d.currency(), "m-" + memberId);
+    }
+    private DepositReservation toReservation(ProviderReserveResponse r) {
+        return "OK".equals(r.st())
+            ? new DepositReservation(DepositReservation.Status.AUTHORIZED, r.auth_cd())
+            : new DepositReservation(DepositReservation.Status.DECLINED, null);
+    }
+}
+```
+
+Notes:
+- `new ProviderReserveRequest(2500, "EUR", "m-17")` serializes to exactly `{"amt":2500,"cur":"EUR","cust_ref":"m-17"}`, and `{"st":"OK","auth_cd":"A81"}` maps to `DepositReservation(AUTHORIZED, "A81")` — the foreign vocabulary never leaks past the ACL.
+- JPA implementations of the repository ports and bean wiring (base URL etc.) are intentionally omitted per "no configuration". A declined reservation leaves the loan in `PENDING_DEPOSIT` with a `null` auth code in the response.

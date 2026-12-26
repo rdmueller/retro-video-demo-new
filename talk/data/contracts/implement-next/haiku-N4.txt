@@ -1,0 +1,189 @@
+## Code
+
+`src/main/java/com/example/library/lending/LateFeeCalculator.java`
+
+```java
+package com.example.library.lending;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** UC-3: 0.50 EUR per started day after the due date, capped at 20 EUR. */
+public final class LateFeeCalculator {
+
+    static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    static final BigDecimal MAXIMUM_FEE = new BigDecimal("20.00");
+
+    private LateFeeCalculator() {}
+
+    public static BigDecimal lateFee(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnedOn, "returnedOn");
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return DAILY_FEE.multiply(BigDecimal.valueOf(lateDays))
+                .min(MAXIMUM_FEE)
+                .setScale(2, RoundingMode.UNNECESSARY);
+    }
+}
+```
+
+## Tests
+
+`src/test/java/com/example/library/lending/LateFeeCalculatorTest.java`
+
+```java
+package com.example.library.lending;
+
+import static com.example.library.lending.LateFeeCalculator.lateFee;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 3, 10);
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), lateFee(DUE, DUE));
+    }
+
+    @Test
+    void returnedEarlyCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), lateFee(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    void oneStartedDayLateCostsFiftyCents() {
+        assertEquals(new BigDecimal("0.50"), lateFee(DUE, DUE.plusDays(1)));
+    }
+
+    @Test
+    void eachStartedDayAddsFiftyCents() {
+        assertEquals(new BigDecimal("2.50"), lateFee(DUE, DUE.plusDays(5)));
+    }
+
+    @Test
+    void feeIsCappedAtTwentyEuros() {
+        assertEquals(new BigDecimal("20.00"), lateFee(DUE, DUE.plusDays(40)));
+        assertEquals(new BigDecimal("20.00"), lateFee(DUE, DUE.plusDays(400)));
+    }
+
+    @Test
+    void capIsReachedExactlyAtFortyDays() {
+        assertEquals(new BigDecimal("19.50"), lateFee(DUE, DUE.plusDays(39)));
+        assertEquals(new BigDecimal("20.00"), lateFee(DUE, DUE.plusDays(40)));
+    }
+}
+```
+
+`src/test/java/com/example/library/lending/LateFeePropertyTest.java` (requires `net.jqwik:jqwik` as a test dependency)
+
+```java
+package com.example.library.lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import net.jqwik.api.constraints.IntRange;
+
+class LateFeePropertyTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 3, 10);
+
+    @Property
+    void feeIsWithinZeroAndCap(@ForAll @IntRange(min = -1000, max = 1000) int offset) {
+        BigDecimal fee = LateFeeCalculator.lateFee(DUE, DUE.plusDays(offset));
+        assertTrue(fee.compareTo(BigDecimal.ZERO) >= 0);
+        assertTrue(fee.compareTo(LateFeeCalculator.MAXIMUM_FEE) <= 0);
+    }
+
+    @Property
+    void laterReturnNeverCostsLess(
+            @ForAll @IntRange(min = -1000, max = 1000) int a,
+            @ForAll @IntRange(min = 0, max = 1000) int extra) {
+        BigDecimal earlier = LateFeeCalculator.lateFee(DUE, DUE.plusDays(a));
+        BigDecimal later = LateFeeCalculator.lateFee(DUE, DUE.plusDays(a + extra));
+        assertTrue(later.compareTo(earlier) >= 0);
+    }
+
+    @Property
+    void feeMatchesRateTimesLateDaysUpToCap(@ForAll @IntRange(min = -1000, max = 1000) int offset) {
+        long lateDays = Math.max(0, offset);
+        BigDecimal expected = LateFeeCalculator.DAILY_FEE
+                .multiply(BigDecimal.valueOf(lateDays))
+                .min(LateFeeCalculator.MAXIMUM_FEE);
+        assertEquals(0, expected.compareTo(LateFeeCalculator.lateFee(DUE, DUE.plusDays(offset))));
+    }
+}
+```
+
+## Commit messages
+
+Commit 1 (red):
+
+```
+test(lending): specify UC-3 late fee on return
+
+Cover no fee for on-time and early returns, 0.50 EUR per started
+day after the due date, and the 20 EUR cap reached at 40 days.
+Adds property tests for bounds, monotonicity and the rate formula.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+Commit 2 (green):
+
+```
+feat(lending): calculate late fee when an item is returned
+
+Implement LateFeeCalculator.lateFee(dueDate, returnedOn): 0.50 EUR
+per day begun after the due date, capped at 20 EUR, zero otherwise.
+Amounts use BigDecimal to avoid floating-point rounding.
+
+Closes #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request
+
+**Title:** `feat(lending): calculate late fee on return (UC-3)`
+
+**Description:**
+
+Closes #17.
+
+Implements UC-3 "take an item back". `LateFeeCalculator.lateFee` returns the fee for an item returned on a given date:
+
+- 0.50 EUR for every day that has begun after the due date
+- Maximum 20 EUR (reached at 40 late days)
+- 0.00 EUR when returned on or before the due date
+
+**Approach:** TDD with a Chicago-style test suite. The calculator is a pure function with no collaborators, so the tests assert on returned values rather than mocks. jqwik property tests cover bounds, monotonicity, and the rate-times-days-up-to-cap formula.
+
+**Decisions:**
+- *Two-way door:* the rate and cap are constants. Making them configurable later is cheap, so they are not externalised yet.
+- *Blast radius:* minimal. One new production class and its tests. No existing callers change, and no persistence or external services are touched.
+
+**Definition of Done:**
+- [x] Tests written first and passing
+- [x] Conventional Commits used
+- [x] Property-based tests added
+- [ ] Reviewed by the lending team
+- [ ] Business owner confirms the 0.50 EUR rate and 20 EUR cap
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

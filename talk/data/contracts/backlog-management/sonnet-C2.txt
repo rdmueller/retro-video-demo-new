@@ -1,0 +1,75 @@
+I couldn't create GitHub issues from this session, so this is a draft to copy into issues. Priorities and sizes (S/M) are my proposals.
+
+# Backlog: Lending
+
+## EPICs
+| ID | Epic | Stories |
+|----|------|---------|
+| E1 | Find and hold (UC-1) | US-01, US-02 |
+| E2 | Counter: hand out and take back (UC-2, UC-3) | US-03 to US-06 |
+| E3 | Reminders (UC-4) | US-07 |
+| E4 | Board reporting (UC-5) | US-08 |
+
+## User Stories
+
+### US-01 Find an item · Must · S · depends on: none
+As a member, I want to search for items so that I can find what to borrow.
+- [ ] A search by name lists matching items with their availability
+- [ ] A search without matches says so
+
+### US-02 Place a hold · Must · M · depends on: US-01
+As a member, I want to place a hold so that the item is kept for me.
+- [ ] A hold on an available item marks it as held for that member
+- [ ] Another member cannot place a hold on a held item (see Q2)
+
+### US-03 Hand out an item · Must · M · depends on: US-01
+As counter staff, I want to record a handout so that we know who has what.
+- [ ] A handout stores member, item, handout date and due date (see Q1)
+- [ ] The item is no longer available
+- [ ] An item that is on loan or not released after inspection is refused
+
+### US-04 Respect holds and overdue items · Must · S · depends on: US-02, US-03
+As counter staff, I want invalid handouts refused so that the lending rules are applied.
+- [ ] A member with at least one overdue item is refused, with the reason shown
+- [ ] An item held for another member is refused
+- [ ] Handing out to the holder closes the hold
+
+### US-05 Take an item back · Must · S · depends on: US-03
+As counter staff, I want to record a return so that the loan ends.
+- [ ] The loan gets a return date and no longer counts as overdue
+- [ ] The item awaits inspection and cannot be handed out
+
+### US-06 Record the inspection · Must · S · depends on: US-02, US-05
+As an inspector, I want to record the result so that only usable items are lent again.
+- [ ] "Passed" makes the item available, or held if a hold is waiting
+- [ ] "Failed" keeps it unavailable (see Q3)
+
+### US-07 Due date reminder · Should · S · depends on: US-03
+As a member, I want an e-mail two days before the due date so that I return on time.
+- [ ] Each open loan due in two days triggers one e-mail with item and due date
+- [ ] Returned items trigger none
+- [ ] Running the job twice sends no duplicate
+
+### US-08 Never-lent items · Could · S · depends on: US-03
+As a board member, I want a yearly list of never-lent items so that we can decide what to keep.
+- [ ] The list contains every item without any recorded handout (see Q4)
+- [ ] It shows since when each item has been in the inventory
+
+## Order
+1. US-01, then US-03 and US-05: basic lending works
+2. US-02, US-04, US-06: rules are enforced
+3. US-07, then US-08
+
+## Assumptions
+- Item records and member records (including e-mail address) already exist or can be imported. If not, add stories for maintaining them: both would be Must and block US-01 and US-03.
+- Members and staff can be identified. Login is not covered by the specification.
+
+## Open questions
+| # | Question | Affects |
+|---|----------|---------|
+| Q1 | How is the due date set? Fixed period, or different per item type? | US-03, US-07 |
+| Q2 | When does a hold expire? Can several members queue? Can items on loan be held? | US-02, US-06 |
+| Q3 | What happens to a failed item: repair, retire? Who may release it later? | US-06 |
+| Q4 | "Never lent": ever, or within the past year? Is there lending history to import? | US-08 |
+
+Please clarify Q1 and Q2 first, since they affect the Must stories. For Q4, "never" can only mean "since this system started" unless older history is imported.

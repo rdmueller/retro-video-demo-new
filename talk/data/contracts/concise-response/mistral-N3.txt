@@ -1,0 +1,15 @@
+Store the photos on the file system. Store only the file paths in PostgreSQL.
+
+**Why**
+- 900 photos is small. Even at 5 MB each, that is roughly 4.5 GB — trivial for one server.
+- Files are easier to serve, resize, and replace than database blobs.
+- Your nightly backup already captures files. If the photos live in PostgreSQL, your database dump grows by gigabytes and restores more slowly.
+- You gain nothing from database storage here. You have one server, so you do not need the database to keep files in sync.
+
+**How**
+- Save each photo to a directory such as `/srv/tool-photos/`.
+- Add a `photo_path` column (text) to your tools table.
+- Have the application read the path and serve the file.
+
+**Backup**
+- Include the photo directory in your nightly backup alongside the database dump.

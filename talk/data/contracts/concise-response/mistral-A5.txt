@@ -1,0 +1,51 @@
+For **900 photos on a single server**, store them on the **file system** and keep only the file path (plus metadata) in PostgreSQL.
+
+Here is why, and how to do it safely with your nightly backup:
+
+### Why the file system wins here
+1. **Performance** – PostgreSQL is not optimized for serving large binaries. Streaming BLOBs through the DB uses more memory and CPU than letting Nginx/Apache serve the file directly.
+2. **Backup speed & size** – A nightly backup of the DB stays small and fast. If the photos live in the DB, every backup includes all image data, and the database can suffer from TOAST bloat over time (PostgreSQL stores large objects in a separate heap that bloats easily and is hard to reclaim).
+3. **Future scaling** – If you ever add a second server, a load balancer, or move to S3/object storage, files on disk are trivial to replicate or sync; BLOBs are not.
+4. **Operations** – You can compress, resize, or archive old photos with standard tools (`find`, `rsync`, `tar`) without touching the database.
+
+### The one trade-off: consistency
+With files on disk, you lose the automatic transactional guarantee that “photo + database record” always stay in sync. A crash could leave a file on disk with no DB row, or a DB row pointing to a missing file.
+
+**Mitigation for 900 items:** This is a manageable risk. Use a simple “write file first, then insert DB row” pattern, and run a weekly cleanup job to delete orphaned files.
+
+### Recommended setup
+| Component | Where it lives |
+|-----------|----------------|
+| Tool metadata (name, specs, etc.) | PostgreSQL |
+| Photo binary | File system, e.g. `/var/lib/tool-photos/{tool_id}/{filename}.jpg` |
+| Photo path + checksum + dimensions | PostgreSQL column, e.g. `photo_path TEXT` |
+
+**Schema sketch:**
+```sql
+CREATE TABLE tools (
+    id SERIAL PRIMARY KEY,
+    name TEXT NOT NULL,
+    photo_path TEXT,          -- e.g. '/var/lib/tool-photos/123/front.jpg'
+    photo_checksum CHAR(64), -- SHA-256, to detect drift
+    photo_size_bytes BIGINT,
+    updated_at TIMESTAMPTZ DEFAULT now()
+);
+```
+
+### Backup strategy (critical with a nightly job)
+Because you have one server and one nightly backup, make sure your backup captures **both** the database and the photo directory in a consistent state:
+
+1. **Snapshot-based backup (best):** If you use LVM, ZFS, or cloud volumes (EBS/GCE persistent disk), take a snapshot of the volume, then back up both the DB dump and the photos from that frozen snapshot. This guarantees the DB and files match exactly.
+2. **Script-based backup:** If you use `pg_dump` + `tar`, run them back-to-back in the same job:
+   ```bash
+   # Nightly cron
+   pg_dump -Fc mydb > /backup/db_$(date +%F).dump
+   tar -czf /backup/photos_$(date +%F).tar.gz /var/lib/tool-photos/
+   ```
+   The small time gap is acceptable for a nightly backup; just ensure your app writes the file *before* committing the DB transaction so you never have a DB row pointing to a non-existent file (orphaned files are harmless and can be cleaned up).
+
+### When you *would* choose PostgreSQL instead
+Only if you **must** have strict ACID guarantees (e.g., the photo must be rolled back if the tool record is rolled back in the same transaction) **and** the images are small (web-optimized JPEGs < 500 KB). At 900 items that is ~450 MB max, which PostgreSQL can handle, but you will still pay the backup and maintenance cost described above.
+
+### Bottom line
+Put the photos on the file system, store the path in PostgreSQL, and make your nightly backup include both the DB dump and the photo directory (ideally from the same snapshot). This keeps your database lean, your backups fast, and your app responsive.

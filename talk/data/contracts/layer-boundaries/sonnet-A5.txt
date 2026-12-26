@@ -1,0 +1,114 @@
+```java
+// LoanController.java
+@RestController
+class LoanController {
+    private final LoanService service;
+    LoanController(LoanService service) { this.service = service; }
+
+    record LoanRequest(long memberId, long itemId) {}
+    record LoanResponse(long loanId, LoanStatus status) {}
+
+    @PostMapping("/loans")
+    @ResponseStatus(HttpStatus.CREATED)
+    LoanResponse lend(@RequestBody LoanRequest request) {
+        Loan loan = service.lend(request.memberId(), request.itemId());
+        return new LoanResponse(loan.id, loan.status);
+    }
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail concurrentChange() { return ProblemDetail.forStatus(HttpStatus.CONFLICT); }
+}
+// LoanService.java
+@Service
+class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+    private final TransactionTemplate tx;
+
+    LoanService(MemberRepository members, ItemRepository items, LoanRepository loans,
+                DepositGateway deposits, TransactionTemplate tx) {
+        this.members = members; this.items = items; this.loans = loans;
+        this.deposits = deposits; this.tx = tx;
+    }
+    // No database transaction is open while the payment provider is being called.
+    Loan lend(long memberId, long itemId) {
+        record Pending(Loan loan, int depositCents) {}
+        Pending pending = tx.execute(s -> {
+            Member member = members.findById(memberId).orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+            Item item = items.findById(itemId).orElseThrow(() -> error(HttpStatus.NOT_FOUND));
+            if (!item.available) throw error(HttpStatus.CONFLICT);
+            item.available = false;
+            return new Pending(loans.save(new Loan(member.id, item.id)), item.depositCents);
+        });
+        Loan loan = pending.loan();
+        // If this throws, the outcome is unknown: the loan stays PENDING for reconciliation.
+        var result = deposits.reserve(memberId, pending.depositCents());
+        if (result.isEmpty()) {
+            tx.executeWithoutResult(s -> {
+                loan.status = LoanStatus.REJECTED;
+                loans.save(loan);
+                items.findById(itemId).orElseThrow().available = true;
+            });
+            throw error(HttpStatus.PAYMENT_REQUIRED);
+        }
+        loan.status = LoanStatus.ACTIVE;
+        loan.depositAuthorization = result.get();
+        return loans.save(loan);
+    }
+    private static ResponseStatusException error(HttpStatus status) {
+        return new ResponseStatusException(status);
+    }
+}
+// DepositGateway.java
+interface DepositGateway {
+    /** Returns the authorization code, or empty if the reservation was declined. */
+    Optional<String> reserve(long memberId, int amountCents);
+}
+// PaymentProviderDepositGateway.java: the only place that knows the provider's format
+@Component
+class PaymentProviderDepositGateway implements DepositGateway {
+    private final RestClient client;
+    PaymentProviderDepositGateway(RestClient.Builder builder, @Value("${payment.url}") String url) {
+        client = builder.baseUrl(url).build();
+    }
+    private record Request(int amt, String cur, @JsonProperty("cust_ref") String customerReference) {}
+    private record Reply(String st, @JsonProperty("auth_cd") String authorizationCode) {}
+
+    @Override
+    public Optional<String> reserve(long memberId, int amountCents) {
+        Reply reply = client.post().uri("/reservations")
+                .body(new Request(amountCents, "EUR", "m-" + memberId))
+                .retrieve().body(Reply.class);
+        if (reply == null) throw new IllegalStateException("Empty reply from payment provider");
+        return "OK".equals(reply.st()) ? Optional.of(reply.authorizationCode()) : Optional.empty();
+    }
+}
+// Domain and repositories
+enum LoanStatus { PENDING, ACTIVE, REJECTED }
+@Entity class Member { @Id Long id; }
+@Entity class Item { @Id Long id; @Version long version; boolean available; int depositCents; }
+@Entity class Loan {
+    @Id @GeneratedValue Long id;
+    @Version Long version;
+    Long memberId, itemId;
+    @Enumerated(EnumType.STRING) LoanStatus status = LoanStatus.PENDING;
+    String depositAuthorization;
+    protected Loan() {}
+    Loan(Long memberId, Long itemId) { this.memberId = memberId; this.itemId = itemId; }
+}
+interface MemberRepository extends JpaRepository<Member, Long> {}
+interface ItemRepository extends JpaRepository<Item, Long> {}
+interface LoanRepository extends JpaRepository<Loan, Long> {}
+```
+
+Imports and package declarations are left out to stay within the line limit. The `// File.java` comments mark where the files start.
+
+**Assumptions to check**
+- The provider path `/reservations` is a placeholder, as you didn't give one.
+- `amt` is in cents, so 2500 means 25.00 EUR.
+- Any `st` other than `"OK"` counts as a decline.
+
+**Still open for production**
+- A loan can stay `PENDING` after a timeout, a provider error, or a failed final save. The item then stays blocked until a reconciliation job or a person resolves it. That job is not included.
+- Before retrying a reservation, check whether the provider supports an idempotency key. Otherwise a retry could reserve the deposit twice.

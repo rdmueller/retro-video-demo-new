@@ -1,0 +1,48 @@
+# Let Your AI Agent Read the Logs
+
+Most developers skim error logs. You scroll to the bottom, find the stack trace, and guess at the cause. An AI agent can read the 400 lines above the crash without losing interest, so it can find the cause you would have missed.
+
+## A bug report leaves out the sequence
+
+A bug report says "checkout fails." The logs record what happened first. Here is a trace from one failed order:
+
+```
+2026-12-24T14:02:09Z WARN  payment-client  timeout after 5000ms      order=8841
+2026-12-24T14:02:10Z WARN  payment-client  retry 1/3                 order=8841
+2026-12-24T14:02:12Z ERROR order-handler   NullPointerException at    order=8841
+                                           OrderService.finalize:88
+```
+
+The last line alone points at a bug in `finalize`. The first two lines show the real cause. The payment call timed out, so order 8841 never received a payment reference. `finalize` assumed one existed and crashed. Fixing `finalize` would hide the symptom. Fixing the timeout handling addresses the cause.
+
+An agent reads the whole sequence by default. A person under deadline often reads only the last line.
+
+## Ask for evidence, not a verdict
+
+Give the agent a specific question and a rule for answering it:
+
+```
+Here are the logs from yesterday's checkout failures in logs/checkout-2024-12-24.log.
+Group the errors by root cause. For each group, quote the first log line in the
+sequence and name the source file and line that produced it. Don't propose fixes yet.
+```
+
+The rule to quote lines does the real work. Each claim now points at text you can check in seconds. Without it, you get a fluent summary that you have to take on faith.
+
+## Verify before you act
+
+The agent can still be wrong. It may link two unrelated errors because they happened at the same second. Treat every claim without a quoted line as a guess. Check the cited lines yourself, and only then ask the agent to write a fix.
+
+## Start with one request
+
+Don't feed the agent a day of logs. A large volume of traffic buries the failing request, and the agent will summarize instead of reading closely. Pull one failing request by its correlation ID and trace it end to end:
+
+```bash
+grep 'order=8841' logs/*.log
+```
+
+One request gives the agent a story with a beginning, a middle, and an end. Once that analysis holds up, you can run the same prompt on the next incident.
+
+## Let the agent read, and you decide
+
+Let the agent do the reading. It is good at following a sequence through hundreds of lines, and it doesn't skip the boring ones. You keep the decision about what to change, because you own the system and its consequences.

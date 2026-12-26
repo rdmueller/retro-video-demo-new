@@ -1,0 +1,32 @@
+A **database index** is a separate data structure that helps the database find rows without reading the whole table. It works like the index at the back of a book: you look up a term and jump to the right page.
+
+Most indexes are **B-trees**. They keep the values of one or more columns in sorted order, with pointers to the matching rows. Finding one value among millions takes only a few steps.
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+SELECT * FROM users WHERE email = 'ann@example.com';
+```
+
+Without the index, the database checks every row. With it, it goes almost straight to the match. Indexes can also speed up range filters, joins and `ORDER BY`.
+
+## Why an index can make things slower
+
+**1. Writes cost more.** Every `INSERT` and `DELETE` must also update the table's indexes, and so must an `UPDATE` that touches indexed columns (sometimes others too, depending on the database). A table with ten indexes does much more work per write than a table with one.
+
+**2. Lookups have overhead.** An index often gives only the row's location, so the database must then fetch the row itself. If a query matches a large share of the table, say 40%, jumping around like this can be slower than reading the table from start to end.
+
+**3. The planner can choose badly.** The database estimates which plan is cheapest. With outdated statistics or unevenly distributed data, it may use an index where a full scan would have been better.
+
+**4. Space and memory.** Indexes take up disk space and compete with table data for cache. They also make backups and maintenance slower.
+
+**5. Upkeep.** Heavy updates and deletes can leave indexes bloated or fragmented. Building a new index on a large table takes time and, depending on how you do it, can block writes.
+
+## Rules of thumb
+
+- Index columns you often filter or join on, especially if each value matches few rows.
+- Be wary of indexing columns with few distinct values, such as `is_active`, on their own. A *partial index* can help if you only search for the rare value.
+- Column order matters: an index on `(last_name, first_name)` helps searches by `last_name`, but usually not by `first_name` alone.
+- Remove unused and duplicate indexes, unless they enforce a constraint such as uniqueness.
+- Measure instead of guessing: `EXPLAIN ANALYZE` (in PostgreSQL and MySQL) shows what a query actually does. It really runs the query, so take care with statements that change data.
+
+**In short:** an index trades extra work on writes, plus storage, for faster reads. It pays off only when the reads it speeds up matter more than that cost.

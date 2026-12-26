@@ -1,0 +1,107 @@
+# Tool Library Architecture
+
+## 1. Introduction & Goals (arc42)
+**Stakeholders**: Members (reserve), Volunteers (lend/return), Admins (manage).
+**Top Goals**:
+1. Counter works without internet (availability)
+2. Simple operations (one server)
+3. Fast member reservations
+
+## 2. Constraints
+- One server, PostgreSQL only; no microservices
+- External email provider only (no local SMTP)
+- Counter tablet must function offline
+- Scale: ≤900 items, ≤400 members
+
+## 3. Context & Scope (C4 Level 1)
+```
+[Member] --HTTPS--> [Tool Library System] --API--> [Email Provider]
+[Volunteer] --HTTPS--> [Tool Library System]
+                           |
+                      [PostgreSQL]
+```
+
+## 4. Solution Strategy
+- **Offline-first counter**: Tablet PWA with IndexedDB, background sync when online
+- **Monolithic API**: Single deployable unit on one server
+- **REST API** between clients and server
+
+## 5. Building Block View (C4 Level 2: Containers)
+- **Member Web App**: Browser SPA (reserve items)
+- **Counter App**: Tablet PWA, offline-capable (check in/out)
+- **API Server**: REST API, business logic, single process
+- **PostgreSQL**: Single database on same host
+- **Email Gateway**: External provider SDK
+
+## 6. Deployment View
+- Single Linux host (VM/bare metal)
+- API Server as systemd service/Docker container
+- PostgreSQL bound to localhost
+- Nginx reverse proxy for HTTPS termination
+- Tablets: Browser with service worker caching assets
+
+## 7. Runtime View (Key Scenarios)
+1. **Reserve (Online)**: Member → Web App → API → DB → Email
+2. **Check-out (Offline)**: Volunteer → Tablet (local write) → [sync] → API → DB
+3. **Check-in (Online)**: Volunteer → Tablet → API → DB → Email
+
+## 8. Cross-cutting Concepts
+- **Offline-first**: Local-first data (IndexedDB), mutation queue, background sync; conflict resolution: server wins for item status, last-write-wins for metadata
+- **Security**: HTTPS only, HttpOnly session cookies, API rate limiting
+- **Observability**: Structured JSON logs, daily off-site DB backup
+
+## 9. Architecture Decisions (ADR Nygard)
+
+### ADR-001: Offline-First Counter Application
+**Status**: Accepted
+**Context**: Counter WiFi unreliable; volunteers must process loans immediately without connectivity.
+**Decision**: Counter app is a PWA storing state in IndexedDB; syncs to server when connectivity returns.
+**Consequences**:
++ Counter 100% available during outages
+- Eventual consistency; manual conflict resolution sometimes needed
+- Higher client-side complexity
+
+**Alternatives (Pugh Matrix)**:
+| Criterion (weight) | PWA+Sync | Native App | Paper Backup | Always-Online |
+|---|---|---|---|---|
+| Offline capability (5) | 5 | 5 | 3 | 0 |
+| Simplicity (3) | 4 | 2 | 5 | 5 |
+| Consistency (4) | 3 | 3 | 1 | 5 |
+| Cost (2) | 5 | 2 | 5 | 5 |
+| **Weighted Total** | **55** | **42** | **39** | **35** |
+
+### ADR-002: Single Server Monolith
+**Status**: Accepted
+**Context**: 900 items/400 members; small volunteer team; need minimal operational overhead.
+**Decision**: Deploy API + PostgreSQL on one server; no load balancers or replication.
+**Consequences**:
++ Low cost, trivial backup/restore (pg_dump to off-site)
+- Single point of failure for new reservations (accepted risk)
+
+## 10. Quality Attribute Scenarios
+
+### QAS-1: Offline Check-out Availability
+- **Source**: Volunteer at counter
+- **Stimulus**: Records item check-out during internet outage
+- **Environment**: Tablet offline, local storage available
+- **Artifact**: Counter PWA
+- **Response**: Transaction saved locally, UI confirms immediately
+- **Response Measure**: 100% success rate; <2s UI response; sync completed <60s after reconnection
+
+### QAS-2: Reservation Performance
+- **Source**: Member via web browser
+- **Stimulus**: Reserves an available item
+- **Environment**: Normal operation, peak 10 concurrent users
+- **Artifact**: API Server + PostgreSQL
+- **Response**: Reservation persisted, confirmation email queued
+- **Response Measure**: <500ms p95 API latency; email delivered within 5s
+
+## 11. Risks & Technical Debt
+- **SPOF**: Server downtime blocks new reservations (mitigated by backups; counter continues via offline mode)
+- **Sync conflicts**: Rare double-booking possible during reconnection; resolved by volunteer review in UI
+- **Tech Debt**: No automated horizontal scaling if membership grows beyond ~5,000
+
+## 12. Glossary
+- **Item**: Lendable tool (900 total)
+- **Member**: Library user (400 total)
+- **PWA**: Progressive Web App

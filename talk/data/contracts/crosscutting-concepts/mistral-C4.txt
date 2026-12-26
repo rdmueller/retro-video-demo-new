@@ -1,0 +1,87 @@
+Here is Chapter 8, following the required 8.1–8.5 order, with persistence and configuration added as 8.6–8.7 (the only extra concerns this system actually has). ~72 lines.
+
+```markdown
+# 8. Crosscutting Concepts
+
+Scope: one server + one PostgreSQL, member web app, volunteer tablet, external e-mail provider.
+Performance, i18n and accessibility are deliberately not sections: not a concern at 400 members / 900 items.
+
+## 8.1 Threat Model
+
+STRIDE over the trust boundaries (member browser, volunteer tablet, server/DB, e-mail provider).
+Assets: member PII, integrity of reservations/loans, availability of UC-1/UC-2/UC-3.
+
+| ID | STRIDE | Threat |
+| --- | --- | --- |
+| T-001 | Spoofing | Stolen or forged member/volunteer credentials or session |
+| T-002 | Tampering | Reservation/loan data altered in transit or at rest |
+| T-003 | Tampering | Offline operation queue on the tablet altered, duplicated, or replayed at sync |
+| T-004 | Repudiation | A check-out/check-in cannot be attributed to a volunteer |
+| T-005 | Info disclosure | Member PII or loan history exposed to other users or the e-mail provider |
+| T-006 | DoS | Server/DB down, e-mail provider down, or internet outage at the counter halts UC-1/UC-2/UC-3 |
+| T-007 | Elevation | Volunteer escalates to admin; member edits another member's reservation |
+
+## 8.2 Security
+
+Each mitigation lists the T-IDs it closes.
+
+- HTTPS everywhere (web app, tablet↔server, HSTS) → closes T-002 (in transit).
+- Argon2id password hashing, server-side expiring sessions, login rate limit → closes T-001.
+- RBAC (`member`, `volunteer`, `admin`); authorization enforced server-side on every request → closes T-007.
+- Append-only `audit_log`: every UC-1/UC-2/UC-3 action stores actor, member, item, timestamp, device → closes T-004.
+- Data minimization (name + e-mail only), least-privilege DB role, encrypted backups → closes T-005 (at rest).
+- E-mail provider called over TLS with API key from config and minimal payload → closes T-005 (third party).
+- Tablet queue signed with volunteer credentials; sync endpoint verifies signatures and is idempotent → closes T-003.
+- Input validation + per-IP rate limiting on all endpoints → contributes to T-006.
+
+## 8.3 Test
+
+Testing pyramid. Tests trace to Use Cases (UC-1 reserve, UC-2 check out, UC-3 check in) and Business
+Rules: BR-1 an item is lendable only if not currently out; BR-2 a reservation expires after 7 days;
+BR-3 at most 3 open reservations per member.
+
+- Unit (base): domain logic — BR-1, BR-2, BR-3, availability calculation, sync conflict resolution.
+- Integration: repositories against real PostgreSQL (Testcontainers); API tests incl. authorization;
+  e-mail provider contract test with mock; outbox; sync endpoint.
+- E2E (top): UC-1 via web app; UC-2/UC-3 on the tablet online and offline (queue → reconnect → sync);
+  negatives: quota exceeded, item already out, tampered queue (T-003).
+- Manual: counter workflow on a real tablet over a flaky connection.
+
+## 8.4 Observability
+
+- Logs: structured JSON, correlation ID per request, level via config (8.7); tablet logs queue/sync locally.
+- Metrics: UC-1/UC-2/UC-3 counts per hour, offline queue length + sync lag, e-mail success/failure,
+  auth failures, DB latency; exposed on `/metrics`.
+- Traces: OpenTelemetry tablet/web → API → PostgreSQL; spans for UC-1, UC-2, UC-3, sync, e-mail send.
+- Audit trail: `audit_log` (8.2) is the authoritative record for UC-1/UC-2/UC-3; readable by admins only,
+  never mutable via the API; retained 7 years.
+- Alerts: offline queue growth, repeated e-mail failures, auth-failure spikes, sync conflicts.
+
+## 8.5 Error Handling
+
+- All outbound calls (DB, e-mail provider) have timeouts.
+- Retry: e-mail sends use exponential backoff + jitter plus an idempotency key per message.
+- Circuit breaker around the e-mail provider: when open, UC-1/UC-2/UC-3 never block — mails go to the
+  `outbox` table and flush when the breaker closes → closes T-006 (e-mail).
+- Fallback: server unreachable → tablet switches to local mode: UC-2/UC-3 run against the local copy
+  and are queued; the web app shows last-known availability with a "stale data" notice → closes T-006 (counter).
+- Recovery: on reconnect the tablet replays the queue in order; each operation is idempotent and
+  re-validated against BR-1…BR-3; conflicts (e.g., item already returned) are rejected, audit-logged and
+  shown to the volunteer; unrecoverable operations go to a dead-letter list. A server restart resumes
+  the outbox from the database.
+
+## 8.6 Persistence
+
+- Single PostgreSQL on the one server; all mutations in ACID transactions; versioned schema migrations.
+- Tables: `member`, `item`, `reservation`, `loan`, `audit_log` (append-only), `outbox`, plus
+  idempotency keys for sync operations.
+- Tablet: local SQLite copy of `member`/`item` plus the append-only operation queue.
+- Backup: nightly `pg_dump` to encrypted off-site storage; restore drill quarterly.
+
+## 8.7 Configuration
+
+- One config file per environment plus environment variables for secrets (DB password, e-mail API key);
+  no secrets in the repository or in DB dumps.
+- Settings: e-mail endpoint/key, BR-2/BR-3 parameters, TLS certificates, log level, sync batch size.
+- Reload by restart only (single server); documented in the runbook.
+```

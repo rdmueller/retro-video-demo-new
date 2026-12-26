@@ -1,0 +1,155 @@
+## Code
+
+**`src/main/java/library/loans/LateFeeCalculator.java`**
+```java
+package library.loans;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee = 0.50 EUR per day begun after the due date, capped at 20 EUR. */
+public final class LateFeeCalculator {
+
+    static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    static final BigDecimal MAXIMUM_FEE = new BigDecimal("20.00");
+
+    public BigDecimal calculate(LocalDate dueDate, LocalDate returnedOn) {
+        if (dueDate == null || returnedOn == null) {
+            throw new IllegalArgumentException("dueDate and returnedOn must not be null");
+        }
+        if (!returnedOn.isAfter(dueDate)) {
+            return new BigDecimal("0.00");
+        }
+        long lateDays = ChronoUnit.DAYS.between(dueDate, returnedOn);
+        return DAILY_FEE.multiply(BigDecimal.valueOf(lateDays)).min(MAXIMUM_FEE);
+    }
+}
+```
+
+**`src/test/java/library/loans/LateFeeCalculatorTest.java`**
+```java
+package library.loans;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 3, 10);
+    private static final BigDecimal MAX = new BigDecimal("20.00");
+
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    @Test
+    void returnedBeforeDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), fee(DUE.minusDays(1)));
+    }
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"), fee(DUE));
+    }
+
+    @Test
+    void oneDayLateCostsFiftyCents() {
+        assertEquals(new BigDecimal("0.50"), fee(DUE.plusDays(1)));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0,0.00", "1,0.50", "3,1.50", "39,19.50", "40,20.00", "41,20.00", "400,20.00"})
+    void feeMatchesDaysLate(long daysLate, String expected) {
+        assertEquals(new BigDecimal(expected), fee(DUE.plusDays(daysLate)));
+    }
+
+    @Test
+    void feeIsNeverNegativeNeverAboveCapAndNeverDecreasesAsDaysGrow() {
+        BigDecimal previous = BigDecimal.ZERO;
+        for (long days = -30; days <= 400; days++) {
+            BigDecimal current = fee(DUE.plusDays(days));
+            assertTrue(current.signum() >= 0, "negative fee for day offset " + days);
+            assertTrue(current.compareTo(MAX) <= 0, "fee above cap for day offset " + days);
+            assertTrue(current.compareTo(previous) >= 0, "fee decreased at day offset " + days);
+            previous = current;
+        }
+    }
+
+    @Test
+    void rejectsNullDates() {
+        assertThrows(IllegalArgumentException.class, () -> calculator.calculate(null, DUE));
+        assertThrows(IllegalArgumentException.class, () -> calculator.calculate(DUE, null));
+    }
+
+    private BigDecimal fee(LocalDate returnedOn) {
+        return calculator.calculate(DUE, returnedOn);
+    }
+}
+```
+
+## Commit messages
+
+Commit 1 (red, written first):
+```
+test(loans): specify late fee for item returns (UC-3)
+
+Covers on-time returns, 0.50 EUR per late day, the 20 EUR cap,
+monotonicity over a range of offsets, and null input.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+Commit 2 (green):
+```
+feat(loans): calculate capped late fee on item return (UC-3)
+
+Fee is 0.50 EUR per day begun after the due date, capped at 20 EUR.
+Returns on or before the due date cost nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+## Pull request
+
+**Title:** `feat(loans): calculate capped late fee on item return (UC-3)`
+
+**Body:**
+```
+Closes #17
+
+## Summary
+Adds `LateFeeCalculator`, which computes the UC-3 late fee when an item is returned:
+- 0.50 EUR for each day that has begun after the due date
+- capped at 20 EUR
+- 0.00 EUR for returns on or before the due date
+
+## Decisions
+- **Day counting (two-way door):** dates are `LocalDate`, so any return on the day after the due date counts as one late day. Time of day is ignored. Easy to change later if the business wants timestamps.
+- **Money:** `BigDecimal` with scale 2, not `double`.
+- **Testing style:** state-based tests (Chicago school). The calculator has no collaborators, so there is nothing to mock.
+- **Blast radius:** one new class and its test. No existing code changes and no callers yet.
+
+## Testing
+- Example-based tests for the boundaries (on time, one day late, the cap).
+- Parameterized table of day offsets.
+- Property-style check across offsets -30 to 400: fee is never negative, never above the cap, and never decreases as days grow.
+
+## Definition of Done
+- [x] Tests written first and seen failing (red), then passing (green)
+- [x] Conventional Commits
+- [x] Covers acceptance criteria of UC-3 / #17
+- [x] No new warnings
+- [ ] Reviewed by a teammate
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```

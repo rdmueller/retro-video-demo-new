@@ -1,0 +1,56 @@
+**Store the photos on the file system, and store only the path (plus metadata like filename, size, checksum, and upload date) in PostgreSQL.**
+
+At 900 photos, either approach will work, but the file system is the better long-term choice—especially with a nightly backup.
+
+### Why the file system wins for your setup
+
+| Factor | Filesystem + DB path | PostgreSQL BLOB |
+|--------|---------------------|-----------------|
+| **Backup size & speed** | Your DB backup stays small (metadata only). Photo backup is a separate, compressible stream. | Every nightly `pg_dump`/snapshot includes all image bytes. 900 photos × 3–5 MB ≈ 3–4.5 GB added to every backup, making backups slower and restores longer. |
+| **Serving speed** | Nginx/Apache can serve files directly with `sendfile` (kernel-level, zero-copy). No DB connection overhead per image. | Every image request hits PostgreSQL, adding latency and connection pool pressure. |
+| **Future-proofing** | If you later move to S3/MinIO or a CDN, you just point the path column at the new URL. | Extracting BLOBs to migrate to object storage is painful. |
+| **Maintenance** | `VACUUM`, index rebuilds, and schema changes stay fast. | Large BLOBs live in the TOAST table; frequent updates/deletes can bloat the DB and slow maintenance. |
+
+### The one place BLOBs make sense
+If you need **strict transactional consistency**—e.g., you insert a tool record and its photo in one transaction, and you absolutely cannot have a DB row without its image—then BLOBs guarantee atomicity. With 900 tools on a single server, this is rarely a practical concern; you can enforce consistency with application logic and a nightly orphan-cleanup job.
+
+### How to do it right with your single-server/nightly-backup setup
+
+1. **Directory layout**
+   Store photos *outside* the PostgreSQL data directory, e.g.:
+   ```
+   /var/lib/tool-photos/
+   ├── ab/
+   │   └── ab12cd34...jpg   (use content hash as filename to avoid collisions)
+   └── ...
+   ```
+
+2. **Database schema**
+   ```sql
+   CREATE TABLE tool_photos (
+       id           BIGSERIAL PRIMARY KEY,
+       tool_id      BIGINT REFERENCES tools(id) ON DELETE CASCADE,
+       storage_path TEXT NOT NULL,        -- relative path, e.g. 'ab/ab12cd34...jpg'
+       checksum     TEXT,                 -- sha256 for integrity checks
+       mime_type    TEXT,
+       size_bytes   BIGINT,
+       uploaded_at  TIMESTAMPTZ DEFAULT now()
+   );
+   ```
+
+3. **Critical: your nightly backup must cover both**
+   Since you have one server and one nightly backup, ensure the backup script snapshots **both** the PostgreSQL data directory (or `pg_dump`) **and** the photo directory.
+   - If you use **VM snapshots** or **LVM snapshots**, both are captured atomically—ideal.
+   - If you use `pg_dump` + `tar`/`rsync`, run them in the same backup job so they are consistent with each other (ideally with a brief read-only lock or by backing up the DB first, then the files, and noting the timestamp).
+
+4. **Integrity check**
+   Since files and DB are separate, add a nightly job that verifies every `storage_path` exists on disk and matches the `checksum`. This catches any drift between the two.
+
+### If you still prefer BLOBs (for simplicity)
+It’s acceptable at 900 photos, but be aware:
+- Use the `bytea` type (not the deprecated `lo` large objects).
+- Your nightly backup will grow by the total size of all photos (JPEGs don’t compress well, so expect the full size).
+- Test a restore early—restoring a multi-GB DB is slower than restoring a small DB plus a file archive.
+- Keep individual photos under ~1 GB (PostgreSQL’s TOAST limit per field is ~1 GB; practically, keep them under 100 MB).
+
+**Bottom line:** Put the images on the file system under a dedicated directory, keep metadata in PostgreSQL, and make sure your nightly backup job captures both. This keeps your database lean, your backups fast, and your web server happy.

@@ -1,0 +1,96 @@
+# 8. Crosscutting Concepts
+
+These rules apply to UC-1 (reserve), UC-2 (check out) and UC-3 (check in).
+Items marked **[A]** are assumptions to be confirmed.
+
+## 8.1 Domain model
+
+| Term | Meaning |
+|---|---|
+| Item | One physical tool with a unique number, printed on its label **[A]** |
+| Member | A person entitled to reserve and borrow |
+| Reservation | A member's claim on a specific item for a range of days |
+| Loan | Opened by check-out, closed by check-in |
+| Event | A recorded fact from the counter: `CheckedOut` or `CheckedIn` |
+
+- An item has at most one open loan.
+- Reservations for the same item never overlap.
+- Availability is derived from reservations, loans and item condition. It is not stored separately.
+
+## 8.2 Authority over data
+
+The server and its PostgreSQL database hold the authoritative state.
+The tablet holds a copy, plus the events it has not yet delivered.
+
+- **Reservations** are decided by the server only. UC-1 therefore needs a connection.
+- **Check-out and check-in** are physical facts. The server records them even if they contradict a reservation.
+
+## 8.3 Offline operation at the counter
+
+**[A]** The server is hosted outside the library, so an internet outage cuts the tablet off from it.
+
+- The counter app is installable and starts without a network.
+- The tablet stores all items, members, open loans and reservations for the next 30 days.
+- UC-2 and UC-3 always write to local storage first, then synchronize. Online and offline use the same code path.
+- The screen always shows the time of the last synchronization and the number of pending events.
+- The app is not closed or reset while events are pending, and logout does not delete them.
+
+## 8.4 Synchronization and conflicts
+
+- Each event has a UUID created on the tablet, a tablet ID, a sequence number and the local time.
+- The tablet sends events in sequence order and keeps each one until the server confirms it.
+- The server ignores a UUID it has already stored, so resending is safe.
+- After sending, the tablet fetches the current data. At this data size a full copy is acceptable.
+
+| Conflict | Handling |
+|---|---|
+| Item was handed out although reserved for someone else | Record the loan, flag the reservation, notify its member |
+| Check-out of an item that has an open loan | Record it, close the older loan as "return not recorded", flag for review |
+| Check-in of an item with no open loan | Record the event, flag for review |
+
+Flags appear in a list that a volunteer works through. Nothing is discarded silently.
+
+**[A]** Members cannot reserve an item for the current day. This limits conflicts during short outages.
+Outages that last past midnight can still cause them.
+
+## 8.5 Consistency and time
+
+- A PostgreSQL exclusion constraint on item and date range prevents overlapping reservations, including concurrent requests.
+- Each event and its effect on loans are stored in one transaction.
+- Timestamps are stored in UTC. Reservation and due dates are calendar days in the library's time zone.
+- Events keep both the tablet time and the server's receipt time. Order per tablet follows the sequence number, not the clock.
+
+## 8.6 E-mail
+
+- A business transaction writes the message into an outbox table. It never calls the provider directly.
+- A background job sends pending messages and retries with increasing delays.
+- A provider failure never blocks UC-1, UC-2 or UC-3.
+- Delivery is at least once, so a member may occasionally receive a duplicate.
+- After repeated failure a message is marked as failed and shown to an administrator.
+- Messages triggered by offline events are sent after synchronization. Outdated reminders are dropped.
+
+## 8.7 Security and privacy
+
+- All traffic uses HTTPS.
+- Roles are *member*, *volunteer* and *administrator*. The server checks them on every request.
+- The tablet is registered as a device with a revocable token.
+- Volunteers identify themselves at the tablet with a PIN, which also works offline **[A]**.
+- The tablet stores only the member data the counter needs: name, member number and borrowing status.
+- The tablet uses device encryption and a screen lock.
+- A revoked tablet may still hold unsent events. An administrator reviews them before they are accepted.
+- Logs contain IDs, not names or e-mail addresses.
+
+## 8.8 Errors, logging and operation
+
+- Messages to users say what happened and what to do next. Being offline is shown as a state, not as an error.
+- Invalid input is rejected where it is entered and checked again on the server.
+- An event that the server cannot process is kept, flagged and reported. It does not block later events.
+- The server writes structured logs. Each request and event can be traced by its ID.
+- The database is backed up daily to a separate location, and restoring is tested regularly **[A]**.
+- After a restore, events already confirmed to the tablet may be missing. The tablet therefore keeps confirmed events for 7 days so they can be resent **[A]**.
+
+## 8.9 Testing
+
+- The rules in 8.1 and each conflict in 8.4 have automated tests.
+- Offline tests cover: restart while offline, lost server confirmation, and duplicate delivery.
+- Concurrent reservation requests are tested against a real PostgreSQL database.

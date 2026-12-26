@@ -1,0 +1,8 @@
+Store photos on the file system. Keep file paths in PostgreSQL.
+
+Why:
+- **Speed.** Databases stream large binaries poorly. Use nginx or your app server to serve files directly from disk.
+- **Backups.** Your nightly database dump stays small and fast. Add the photo directory to the same backup job.
+- **Simplicity.** One server means one folder to manage.
+
+Use PostgreSQL only if a photo must commit atomically with a database row. For 900 tool photos, you do not need that.

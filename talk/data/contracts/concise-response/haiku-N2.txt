@@ -1,0 +1,9 @@
+**Store the photos on the file system and keep only their paths in PostgreSQL.**
+
+With 900 tools and one server, the file system is simpler and faster to serve. Database rows stay small, and a web server can send the images directly without loading them through the application. The database stores each photo's path, file name, and metadata, which keeps the link between a tool and its photo in one place.
+
+Your nightly backup works for both designs, but with files you must back up the database and the photo directory together. If they come from different moments, a row can point to a file that doesn't exist, or a new file can have no row. Run the database dump and the directory copy in the same backup job, and keep the photo directory out of any cleanup that could delete files still referenced by the database.
+
+Storing photos in the database (as `bytea`) makes the backup a single file and keeps everything transactional. The cost is a larger database, slower backups and restores, and more work to serve images. At this scale, that trade-off rarely pays off.
+
+Choose the database option only if you need every photo change to be atomic with the database change, or if you expect to add more servers soon. In that case, consider object storage such as S3 instead.

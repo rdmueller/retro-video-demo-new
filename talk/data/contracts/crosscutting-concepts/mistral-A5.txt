@@ -1,0 +1,41 @@
+**System-wide Concepts**
+
+**Domain Language**
+The system is built around four core entities:
+- **Item** – A lendable tool (900 in catalog) with a unique barcode/ID, status (`available`, `reserved`, `loaned`), and metadata.
+- **Member** – A registered user (400 total) with credentials and loan history.
+- **Reservation** – A hold placed by a member (UC-1) linking a Member to an Item, with an expiry.
+- **Loan** – A custody record (UC-2/UC-3) linking Member, Item, check-out time, and due date; closed on check-in.
+
+**Topology**
+The architecture is a **single-server monolith**. One application server exposes a REST API and serves the member web app; all state lives in one PostgreSQL database. Three clients consume the API:
+- *Member Web App* – Browser client used for reservations (UC-1).
+- *Counter Tablet App* – Volunteer client used for check-in/out (UC-2, UC-3).
+- *Server* – Central coordinator and single source of truth.
+
+At this scale (≤900 items, ≤400 members) no clustering, sharding, or microservices are required.
+
+**Offline Resilience at the Counter**
+The tablet must keep working when the internet is down. It uses a **local-first, sync-later** pattern:
+- The tablet caches the item catalog and member lookup data locally.
+- UC-2/UC-3 operations are written to a local outbox and applied to the local state immediately, so the volunteer sees instant feedback.
+- When connectivity returns, queued operations are pushed to the server. The server remains authoritative; conflicts (e.g., an item reserved online while the tablet was offline) are resolved by a server-wins policy on the affected fields.
+- Read operations (search, availability) run against the local cache when offline.
+
+**Data & Integrity**
+PostgreSQL provides ACID transactions for all writes. Check-out and check-in are atomic: an item’s status flips in a single transaction, preventing double loans. No external cache or message broker is needed.
+
+**External Integration**
+E-mails (reservation confirmations, overdue reminders) are sent asynchronously through an external provider API. The server queues e-mail jobs; delivery failures are logged and retried but never block UC-1/UC-2/UC-3.
+
+**Security & Roles**
+Two roles with distinct rights:
+- **Member** – Authenticated web session; may reserve items (UC-1) and view own history.
+- **Volunteer** – Staff credentials on the tablet; may perform UC-2 and UC-3 for any member.
+
+All client-server traffic uses TLS. The tablet never stores member passwords.
+
+**Use Case Mapping**
+- **UC-1 Reserve** – Member Web App → Server → DB. Creates a `Reservation`, sets `Item.status=reserved`.
+- **UC-2 Check out** – Tablet (online or offline queue) → Server → DB. Creates a `Loan` (from a reservation or ad-hoc), sets `Item.status=loaned`.
+- **UC-3 Check in** – Tablet → Server → DB. Closes the `Loan`, sets `Item.status=available`, and notifies the next reservation holder if applicable.

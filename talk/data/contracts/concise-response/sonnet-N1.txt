@@ -1,0 +1,22 @@
+**Store the photos in PostgreSQL.** At 900 tools, one backup that keeps each tool record and its photo together is worth more than the file system's speed.
+
+**Why**
+
+- **Size is small.** At one photo per tool and 1–5 MB each, you have about 1–5 GB.
+- **Records and photos stay in step.** One transaction saves or deletes both, so you get no missing or orphaned files.
+- **Restoring is simpler.** You restore one thing, not a database and a folder taken at different moments.
+
+**How**
+
+- Put the photos in a separate table, such as `tool_photo(tool_id, mime_type, data bytea)`, so ordinary tool queries stay lean.
+- Shrink photos on upload. About 2000 pixels on the long side is usually enough to identify a tool.
+- Let the browser cache the images, so the database does not serve the same photo again and again.
+
+**Check your backup**
+
+- Use `pg_dump` or another PostgreSQL backup tool. A plain copy of the running database's files may not restore.
+- Keep a copy off the server.
+- Test a restore at least once.
+- Accept that a nightly backup can lose up to a day of changes.
+
+**When to choose the file system instead:** if you expect many large photos or videos (tens of gigabytes), or if a full nightly dump takes too long or fills the backup disk. Then store the files on disk, keep their paths in the database, and back up both.

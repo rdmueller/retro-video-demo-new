@@ -1,0 +1,53 @@
+```asciidoc
+= How a loan works
+:toc:
+
+This page tells developers of the tool library what happens to an item
+from the moment a member borrows it until it is ready again.
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On shelf" as Shelf
+state "On loan" as Loan
+state "In inspection" as Inspection
+state "In workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : member borrows at counter
+Loan --> Inspection : item comes back
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+@enduml
+----
+
+== The loan, step by step
+
+. *Borrow.* A member borrows an item at the counter.
+  The item changes from _On shelf_ to _On loan_.
+. *Remind.* Two days before the due date, a reminder goes out.
+  The item stays _On loan_.
+. *Return.* The item comes back and goes into inspection.
+. *Inspect.* An item that passes returns to the shelf.
+  An item that fails goes to the workshop.
+
+== Rules for developers
+
+* A returned item never goes straight to the shelf. It must pass inspection first.
+* The reminder depends on the due date and does not change the item's state.
+
+== Open questions
+
+* Where does an item go after the workshop: to inspection, to the shelf,
+  or out of the inventory?
+* What happens when an item is not back by the due date?
+* How is the due date set, and who receives the reminder through which channel?
+```
+
+The page is AsciiDoc with an inline PlantUML diagram and stays within 60 lines. I haven't rendered it. To build it, add it to a docToolchain project that has the `dtcw` wrapper and `docToolchainConfig.groovy`.
+
+Your description doesn't say what happens after the workshop, so the diagram has no arrow out of that state. I listed this under "Open questions" with the other gaps. Once you have the answers, add the transitions and remove the questions.

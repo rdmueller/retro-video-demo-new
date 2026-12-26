@@ -1,0 +1,29 @@
+A database index slows down writes because **every write to the table must also be written to the index**—and keeping that index structurally valid is expensive.
+
+Here is the breakdown:
+
+### 1. Write Amplification
+When you `INSERT`, `UPDATE`, or `DELETE` a row, the database doesn’t just modify the table (the heap/clustered data). It must also update **every index** that covers that row.
+- **One logical write → multiple physical writes.** If a table has 5 indexes, a single insert becomes 6 disk writes (1 for the table + 5 for the indexes).
+- **Random I/O.** Table data is often written sequentially (append-only in many storage engines), but index entries are inserted into specific positions within B-tree pages. This turns efficient sequential writes into slower random I/O, which is much more costly on disks (and even SSDs).
+
+### 2. Index Structure Maintenance
+Most indexes are B-trees (or variants). Inserting a key into a B-tree is not just “add to the end”:
+- **Page splits:** If a leaf page is full, it must split into two pages. This may cascade up the tree, potentially splitting internal nodes and even the root.
+- **Rebalancing:** The tree must stay balanced. A split requires updating parent pointers, which means those parent pages must also be written to disk.
+- **Deletes/Updates:** An `UPDATE` on an indexed column often behaves like a `DELETE` + `INSERT` in the index (remove the old key, insert the new one). A `DELETE` must also locate and remove the entry from every index.
+
+All of this consumes CPU cycles and dirty pages in the buffer pool, increasing the amount of data that eventually must be flushed to disk.
+
+### 3. Locking and Contention
+Index pages, especially near the root of the tree or in hot spots (e.g., auto-incrementing keys all going to the rightmost leaf), become bottlenecks. Multiple transactions trying to insert into the same index range may block each other, causing lock waits that directly slow down write throughput.
+
+### 4. The Analogy
+Think of a textbook:
+- **Without an index:** To find a topic, you flip through every page (full table scan) — slow to read, but adding a new chapter is easy; you just append it at the end.
+- **With an index:** You can jump straight to the right page (fast reads), but now every time you add a chapter, you must also update the index at the back of the book. If the book has 10 different indexes (by topic, by author, by date…), you must update all 10 of them before you can call the “write” complete.
+
+### Practical Consequence
+This is why bulk-loading tools often **disable indexes during the load** and rebuild them afterward. It’s faster to build the indexes once from sorted data than to maintain them incrementally for millions of individual inserts.
+
+**Bottom line:** Indexes trade write speed for read speed. Every index you add makes reads faster but makes every insert/update/delete slower and more I/O-intensive.

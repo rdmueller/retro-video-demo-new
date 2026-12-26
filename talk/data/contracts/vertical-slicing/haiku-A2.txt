@@ -1,0 +1,52 @@
+# Plan: First Five Increments
+
+**Assumptions:** 900 items, 400 members, low concurrency (a few volunteers at one counter, dozens of members reserving at a time). The offline question is open, so increment 1 answers it before increment 4 depends on it.
+
+## Increment 1: Skeleton, data model, offline spike
+- Repo, CI, and deployment of a "hello" web app to the single server with PostgreSQL and a health check.
+- Schema: `member`, `item`, `loan`, `reservation`, `volunteer`. Loans are append-only events (checked out / checked in), so item status is derived, not edited.
+- Database constraint: at most one open loan per item.
+- Import script for the 900 items and 400 members from CSV, run twice without duplicates.
+- **Spike (time-boxed, 2 days):** Can the tablet keep working offline and sync later? Test a PWA (service worker + IndexedDB) and, if relevant, the tablet's native options. Test with airplane mode for at least 30 minutes, record a check-out, reconnect, and confirm it reaches the server once.
+- Output: a short decision record (offline on tablet: yes/no/partial) that sets the approach for increment 4.
+- **Done when:** the app deploys, data imports, and the spike decision is written down.
+
+## Increment 2: Counter check-out and check-in (online only)
+- Volunteer login (simple accounts, sessions, roles).
+- Tablet screen: scan item barcode and member card or ID, then check out or check in.
+- Each action carries a client-generated request ID so double taps and retries do not create duplicate loans.
+- Every action records the volunteer and timestamp.
+- Clear errors: item already out, member unknown, item not lent.
+- **Done when:** a full loan cycle works on the tablet against the server, with no duplicate loans under repeated requests.
+
+## Increment 3: Member reservations and email
+- Member sign-in (magic link is simplest) and catalogue search with live availability.
+- Reserve an item with rules: per-member limit, pickup window, automatic expiry.
+- Reservations are protected by a database transaction and constraint, so two members cannot reserve the same slot.
+- Counter view lists reservations for pickup; checking out a reserved item closes the reservation.
+- E-mail via an outbox table in PostgreSQL and a worker that sends through the provider, with retries. Provider sits behind an interface, and a fake is used in tests.
+- Emails: reservation confirmed, ready for pickup, reservation expired.
+- **Done when:** a member reserves online, receives an email, and the volunteer completes the pickup at the counter. A provider outage does not lose emails.
+
+## Increment 4: Offline counter mode (scope depends on spike result)
+- **If the tablet can work offline:** cache items and members locally, queue check-outs and check-ins, and sync to a server endpoint that accepts events idempotently by request ID. Sync runs automatically when the connection returns.
+- **If it cannot:** add a local fallback device at the counter (small box on the local network running the same app and a replica or snapshot), or a printed daily list with a paper log that is entered later. Choose one based on the spike.
+- Conflict rule: if an item was lent elsewhere while offline, record both events and flag the conflict for a volunteer to resolve. Never block the counter.
+- Reconciliation screen to review flagged conflicts.
+- **Done when:** a drill with the internet disconnected for an hour completes check-outs and check-ins, and all events appear on the server after reconnect with no duplicates.
+
+## Increment 5: Overdue reminders and operations
+- Scheduled job for due-date reminders and overdue notices, with a sent-log so no one gets the same email twice.
+- Handle bounces and unsubscribes from the email provider.
+- Automated nightly PostgreSQL backup, plus a tested restore on a separate machine.
+- Monitoring and alerts: server down, outbox backlog, failed sync events.
+- Load test at 400 members and 900 items with bursts of reservations.
+- Minimal personal data policy: store only what lending needs, define retention, and document access.
+- Written runbook: what volunteers do when the internet or server is down.
+- **Done when:** a restore from backup is verified, alerts fire in a test, and the runbook has been walked through with volunteers.
+
+## Open questions to resolve early
+- Does the counter have a stable local network or only internet access?
+- What tablet model and OS are in use, and can it install a PWA or native app?
+- Who owns the email provider account and domain (SPF/DKIM setup)?
+- Are member IDs or cards already in use?

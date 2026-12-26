@@ -1,0 +1,37 @@
+# How a loan works
+
+This page describes the life of a loan, from the member borrowing an item at the counter until the item is back on the shelf or in the workshop.
+
+## States of an item
+
+```mermaid
+stateDiagram-v2
+    [*] --> OnShelf
+    OnShelf --> Borrowed: borrowed at counter
+    Borrowed --> Inspection: returned
+    Inspection --> OnShelf: passed
+    Inspection --> Workshop: failed
+```
+
+| State | Meaning |
+|---|---|
+| OnShelf | Available for borrowing. |
+| Borrowed | With a member. Has a due date. |
+| Inspection | Returned, waiting to be checked. |
+| Workshop | Failed inspection, waiting for repair. |
+
+## Steps
+
+1. **Borrow.** A member borrows the item at the counter. The item moves from `OnShelf` to `Borrowed` and receives a due date.
+2. **Remind.** Two days before the due date, a reminder is sent to the member. The item stays `Borrowed`.
+3. **Return.** The member returns the item. It moves to `Inspection`, not directly to the shelf.
+4. **Inspect.**
+   - If it passes, it moves to `OnShelf`.
+   - If it fails, it moves to `Workshop`.
+
+## Rules for developers
+
+- Only the transitions in the diagram are valid. Any other state change should be rejected.
+- A returned item must never be set to `OnShelf` without passing through `Inspection`.
+- The reminder does not change the item's state. It only notifies the member.
+- The diagram does not cover how an item leaves `Workshop`. That is handled separately.

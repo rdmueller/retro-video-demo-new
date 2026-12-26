@@ -1,0 +1,24 @@
+An index is a separate, sorted copy of some of your data, and the database has to keep it in step with the table. A write that would touch only the table now has to touch every affected index too.
+
+Think of a book with an index at the back. Adding a paragraph is easy, but you also have to add entries in the right places in the index, and keep it in order. With five indexes, that's five extra lists to maintain.
+
+**What happens on each write**
+
+- **Insert:** the row goes into the table, and an entry goes into each index (partial indexes only if the row matches their condition).
+- **Delete:** the matching index entries have to be removed or marked dead, either right away or during later cleanup.
+- **Update:** if an indexed column changes, the old entry is retired and a new one is added in a different position. Some databases do extra index work even when the column isn't indexed. PostgreSQL writes a new row version on every update, and unless it can use its HOT optimization, every index gets a new entry.
+
+**Why that extra work can be expensive**
+
+- **Finding the spot:** most indexes are B-trees, so the database walks down the tree to the right page. If that page isn't in memory, it must be read from disk before it can be written.
+- **Random access:** new rows can often be appended near each other in the table, but their index entries may be scattered. Random UUIDs are a classic example, while ever-increasing IDs keep landing at the same end of the tree.
+- **Page splits:** when an index page is full, it is split in two, which means writing several pages and leaving them partly empty.
+- **Logging:** index changes are also recorded in the write-ahead or redo log for crash recovery, so more bytes must be flushed.
+- **Locking and contention:** concurrent writers can queue up for the same index page. Unique indexes also need a check for duplicates.
+- **Memory:** indexes compete with table data for cache space, which can cause more disk reads.
+
+**The trade-off**
+
+You pay a little on each write to save a lot on reads. That's usually worth it for columns you often filter, join or sort on. Indexes can even speed up an `UPDATE` or `DELETE`, because they help find the rows to change.
+
+The waste comes from indexes that no query uses, or that duplicate others. For example, an index on `(a)` is often redundant if you already have one on `(a, b)`. Check your database's index usage statistics before dropping any. For large bulk loads, it can also be faster to drop secondary indexes and rebuild them afterwards.

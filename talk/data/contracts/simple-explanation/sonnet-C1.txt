@@ -1,0 +1,35 @@
+# What is a database index?
+
+Imagine a **1,000-page cookbook** and you want every recipe with lemons.
+
+- **Without an index:** you flip through all 1,000 pages. A database calls this a *full table scan*.
+- **With an index:** you turn to the back, find "Lemon: pages 12, 87, 430" and jump straight there.
+
+A database index is that back-of-the-book list. It is a **separate, sorted copy** of one or more columns, with pointers to the matching rows. Because it is sorted, the database can find a value quickly without reading everything.
+
+```sql
+CREATE INDEX idx_recipe_ingredient ON recipes (main_ingredient);
+```
+
+# Why can it make things slower?
+
+**1. Every change means extra work.**
+You add a new recipe. Now you must write the page *and* update the list at the back. With five indexes, that's five lists to update. So `INSERT` and `DELETE` get slower, as does any `UPDATE` that touches indexed data.
+
+**2. Sometimes jumping around is worse than reading straight through.**
+Suppose 900 of your 1,000 recipes use salt. Looking up "salt" and then flipping back and forth 900 times is slower than just reading the book from front to back. Databases usually notice this and ignore the index, but they can guess wrong and pick the slow way.
+
+**3. Indexes take up space.**
+More lists make a thicker book. In a database, they use disk space and compete with your data for memory. Backups can get bigger and slower too.
+
+# When should you add one?
+
+| Usually helpful | Usually not worth it |
+|---|---|
+| You often search or join on the column | The table is tiny |
+| The search returns only a few rows | The column has few values (e.g. yes/no) |
+| You read much more than you write | You write constantly and rarely search |
+
+The yes/no case has exceptions: if only a handful of rows say "yes" and you search for those, an index can help a lot.
+
+**Rule of thumb:** an index makes *finding* faster and *changing* slower. Add one for a real, slow query, then measure (for example with `EXPLAIN`) to check that it helped.

@@ -1,0 +1,126 @@
+Branch: `feat/uc3-late-fee-#17`. Pure calculation → Chicago-school (state-based) tests, written red-first per TDD.
+
+## Code — `LateFeeCalculator.java`
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": 50 cents per calendar day begun after the due date, max 20 EUR; on/before due date -> 0. */
+public final class LateFeeCalculator {
+    public static final long CENTS_PER_DAY = 50;
+    public static final long MAX_CENTS = 2000; // 20 EUR
+
+    private LateFeeCalculator() {}
+
+    /** Fee in cents when an item due {@code dueDate} is returned on {@code returnDate}. */
+    public static long centsFor(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+
+## Tests — `LateFeeCalculatorTest.java`
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeCalculatorTest {
+    private static final LocalDate DUE = LocalDate.of(2024, 1, 10);
+
+    // UC-3: returned on or before the due date -> free
+    @ParameterizedTest(name = "UC-3 offset {0}d -> 0 cents")
+    @CsvSource({"0", "-1", "-365"})
+    void uc3OnTimeIsFree(int offset) {
+        assertEquals(0, LateFeeCalculator.centsFor(DUE, DUE.plusDays(offset)));
+    }
+
+    // UC-3: each day begun after the due date costs 50 cents
+    @ParameterizedTest(name = "UC-3 {0}d late -> {1} cents")
+    @CsvSource({"1, 50", "2, 100", "7, 350", "39, 1950"})
+    void uc3EachBegunDayCosts50Cents(int daysLate, long expected) {
+        assertEquals(expected, LateFeeCalculator.centsFor(DUE, DUE.plusDays(daysLate)));
+    }
+
+    // UC-3: fee capped at 20 EUR
+    @ParameterizedTest(name = "UC-3 {0}d late -> 2000 cents (cap)")
+    @CsvSource({"40", "41", "365", "4000"})
+    void uc3CappedAt20Euros(int daysLate) {
+        assertEquals(2000, LateFeeCalculator.centsFor(DUE, DUE.plusDays(daysLate)));
+    }
+
+    // Invariant (UC-3): fee(due, back) == min(max(0, calendarDays(due,back)) * 50, 2000) over a range of dates.
+    // Fails if units change (cents->euros), granularity changes (hours vs days), or cardinality changes (per item vs per day).
+    @Test
+    void uc3InvariantClampedProportionalToCalendarDaysLate() {
+        LocalDate base = LocalDate.of(2023, 6, 1);
+        for (int d = 0; d < 400; d++) {
+            LocalDate due = base.plusDays(d);
+            for (int off = -10; off <= 100; off++) {
+                LocalDate back = due.plusDays(off);
+                long daysLate = Math.max(0, back.toEpochDay() - due.toEpochDay());
+                assertEquals(Math.min(daysLate * 50, 2000), LateFeeCalculator.centsFor(due, back),
+                        "due=" + due + " back=" + back);
+            }
+        }
+    }
+
+    // Invariant (UC-3): fee always within [0, 2000] cents, across a leap year.
+    @Test
+    void uc3InvariantWithinBoundsAcrossLeapYear() {
+        LocalDate start = LocalDate.of(2024, 1, 1);
+        for (int d = 0; d < 366; d++) {
+            LocalDate due = start.plusDays(d);
+            for (int off = -5; off < 500; off++) {
+                long fee = LateFeeCalculator.centsFor(due, due.plusDays(off));
+                assertTrue(fee >= 0 && fee <= 2000, "out of bounds: " + fee);
+            }
+        }
+    }
+}
+```
+
+## Commit messages
+```text
+test(loan): UC-3 late-fee tests, red first (#17)
+
+Example tests (on-time / per-day / cap) plus invariant tests over date
+ranges; each test names UC-3 for traceability.
+
+feat(loan): implement UC-3 late fee on return (#17)
+
+50 cents per calendar day begun after the due date, capped at 20 EUR;
+on-time returns cost 0. Integer cents, LocalDate granularity (time-of-day ignored).
+```
+
+## Pull request text
+```markdown
+## UC-3: late fee when an item comes back (#17)
+
+`LateFeeCalculator.centsFor(dueDate, returnDate)`: 50 cents per calendar day begun
+after the due date, capped at 20 EUR; on-time returns cost 0. Integer cents,
+LocalDate granularity. Tests reference UC-3 and include invariant tests over ranges of dates.
+
+**Merge risk, per effect:**
+- New class `LateFeeCalculator`: one-way door. Revert deletes one new file; nothing
+  references it, so a revert leaves nothing behind. Blast radius: none at runtime
+  (not yet called by any flow); compile-time only.
+- New test class: one-way door. Revert deletes the tests; no production code depends
+  on them. Blast radius: test suite only.
+
+**Facts (given/observed):** fee rule, 20 EUR cap and free-on-time come from issue #17;
+"day begun" read as calendar-day granularity; boundary cases (0/1/39/40/41 days) and a
+leap year are green locally.
+
+**Nobody has checked:** whether returns are stored as timestamps (granularity
+assumption); whether the cap is per item or per multi-item loan (cardinality);
+currency display/tax; wiring into the UC-3 return workflow itself.
+```

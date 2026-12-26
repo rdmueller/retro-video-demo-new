@@ -1,0 +1,22 @@
+**Increment 1: Data Foundation & Core API**
+- Set up PostgreSQL on the single server: tables for `members`, `items`, `loans`, `reservations`, `outbox` (for email), and `sync_log` (audit trail).
+- Build REST API: authentication (member login, volunteer PIN), CRUD for items/members, and business logic for reserve/checkout/check-in.
+- Deploy via Docker with automated nightly backups; verify 900-item dataset loads cleanly.
+
+**Increment 2: Offline-First Counter Tablet (De-risk Unknown)**
+- Prototype on the actual tablet to determine if a PWA (service worker + IndexedDB) can store the full catalog locally; if not, switch to a lightweight native app with SQLite.
+- Implement local checkout/check-in: tablet holds a local copy of members/items (900 items ≈ small dataset), writes transactions to a local queue when offline.
+- Build sync engine: when connectivity returns, push queued operations to server idempotently, then pull fresh data; show clear "Offline / Synced" status to volunteers.
+
+**Increment 3: Member Reservation Web App**
+- Build responsive web UI for the 400 members: browse items, see availability calendar, reserve time slots.
+- Connect to the API (online-only is acceptable for members); show reservation history and current loans.
+
+**Increment 4: Email Notifications via External Provider**
+- Integrate external email API (e.g., Resend, SendGrid, or Mailgun) using the server’s `outbox` table processed by a background worker.
+- Trigger emails: reservation confirmation, due-date reminder (3 days before), overdue notice. Include retry logic for failed sends.
+
+**Increment 5: Sync Hardening & Admin Operations**
+- Implement conflict resolution for races (e.g., member reserves while tablet was offline): last-write-wins with server timestamp, logged in `sync_log` for manual review.
+- Build admin dashboard: monitor tablet sync status, resolve conflicts, view reports (overdue items, popular tools).
+- Add operational safeguards: alert if tablet hasn’t synced in >24 h, monitor server disk/backup health, and document the offline recovery procedure for volunteers.

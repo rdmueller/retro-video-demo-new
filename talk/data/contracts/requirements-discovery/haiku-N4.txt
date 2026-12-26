@@ -1,0 +1,62 @@
+# Tool Library App: Requirements Discovery
+
+**Goal (draft):** Let members find, reserve, and manage loans of the library's 900 items without staff help.
+
+## Socratic Questions (MECE by area)
+
+**Users & Value**
+1. Who are the primary users: borrowers, volunteers, or staff?
+2. What's the most frequent task today, and what currently makes it painful?
+
+**Items & Inventory**
+3. Do items have unique IDs, barcodes, or only titles?
+4. Is there a catalog already (spreadsheet, another system) we must import?
+5. Which item states matter: available, on loan, reserved, damaged, lost?
+
+**Loans & Rules**
+6. What are the loan period, renewal rules, and late fees, if any?
+7. Is there a cap on how many items one member can hold?
+
+**Membership**
+8. How do members join, pay dues, and get access today?
+9. Do memberships expire, and does that affect current loans?
+
+**Operations & Constraints**
+10. Who manages overdue follow-up, and how (email, phone, in person)?
+11. Budget, hosting preference, and a launch date?
+
+## Impact Map (draft)
+
+- **Why:** Reduce staff time spent answering availability and loan questions.
+- **Who:** Members (self-service), volunteers (check-in/out), admins (oversight).
+- **How they change:**
+  - Members browse and reserve items online.
+  - Volunteers process loans and returns quickly.
+  - Admins see overdue items and usage.
+- **Deliverables:** Catalog search, reservations, loan history, overdue notices.
+
+## User Story Map (draft)
+
+| Activity: Find | Activity: Borrow | Activity: Return | Activity: Manage |
+|---|---|---|---|
+| Search catalog | Reserve item | See my loans | Add/edit items |
+| Filter by availability | Pick up reservation | Renew loan | View overdue list |
+| View item details | Get due-date reminder | Report return | Manage members |
+
+**Walking skeleton (MVP):** Search → Reserve → See my loans, plus a staff-facing item list.
+
+## PRD Outline (to fill after answers)
+
+1. **Problem:** Members can't self-serve availability and loans.
+2. **Users & Personas:** [from Q1]
+3. **Scope (in):** Catalog search, reservations, member account, loan history.
+4. **Scope (out, for now):** Payments, integrations, mobile-native apps.
+5. **Functional requirements:** derived from story map, numbered and testable.
+6. **Business rules:** loan periods, limits, renewals (from Q6–Q7).
+7. **Non-functional:** 400 members, 900 items, low cost, simple hosting.
+8. **Success metrics:** e.g., 50% of loans self-initiated within 3 months.
+9. **Open questions:** remaining answers from above.
+
+## Next Step
+
+Please answer questions 1–11, or the ones you can. I'll then refine the impact map, complete the story map, and draft the PRD.

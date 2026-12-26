@@ -1,0 +1,130 @@
+I couldn't compile or run these in this environment, so please run `./gradlew test` (or your Maven equivalent) before merging.
+
+**`src/main/java/library/LateFeeCalculator.java`**
+
+```java
+package library;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/**
+ * UC-3 "take an item back": late fee calculation.
+ * 0.50 EUR for every calendar day that has begun after the due date,
+ * capped at 20.00 EUR. Items returned on or before the due date cost nothing.
+ */
+public final class LateFeeCalculator {
+
+    static final BigDecimal FEE_PER_DAY = new BigDecimal("0.50");
+    static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    public BigDecimal calculate(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate must not be null");
+        Objects.requireNonNull(returnedOn, "returnedOn must not be null");
+
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        BigDecimal fee = FEE_PER_DAY.multiply(BigDecimal.valueOf(lateDays));
+        return fee.min(MAX_FEE);
+    }
+}
+```
+
+**`src/test/java/library/LateFeeCalculatorTest.java`**
+
+```java
+package library;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    @Test
+    void returnedBeforeDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"),
+                calculator.calculate(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(new BigDecimal("0.00"),
+                calculator.calculate(DUE, DUE));
+    }
+
+    @Test
+    void firstStartedDayAfterDueDateCostsFiftyCents() {
+        assertEquals(new BigDecimal("0.50"),
+                calculator.calculate(DUE, DUE.plusDays(1)));
+    }
+
+    @Test
+    void feeAccumulatesPerStartedDay() {
+        assertEquals(new BigDecimal("1.50"),
+                calculator.calculate(DUE, DUE.plusDays(3)));
+    }
+
+    @Test
+    void feeIsCappedAtTwentyEuros() {
+        assertEquals(new BigDecimal("20.00"),
+                calculator.calculate(DUE, DUE.plusDays(100)));
+    }
+
+    @Test
+    void exactlyReachingTheCapIsNotExceeded() {
+        // 40 days * 0.50 = 20.00
+        assertEquals(new BigDecimal("20.00"),
+                calculator.calculate(DUE, DUE.plusDays(40)));
+    }
+
+    @Test
+    void rejectsMissingDates() {
+        assertThrows(NullPointerException.class,
+                () -> calculator.calculate(null, DUE));
+        assertThrows(NullPointerException.class,
+                () -> calculator.calculate(DUE, null));
+    }
+}
+```
+
+**Commit message**
+
+```
+Calculate late fee on item return (UC-3)
+
+Add LateFeeCalculator: 0.50 EUR per calendar day that has begun after
+the due date, capped at 20.00 EUR. Items returned on or before the due
+date cost nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request**
+
+Title: `Calculate late fee on item return (UC-3)`
+
+```
+Closes #17
+
+## Summary
+- Adds `library.LateFeeCalculator`, which computes the late fee for UC-3 "take an item back".
+- Fee: 0.50 EUR for every calendar day that has begun after the due date, capped at 20.00 EUR. Items returned on or before the due date cost 0.00 EUR.
+- Uses `BigDecimal` for money and `LocalDate` for dates.
+
+## Tests
+JUnit 5 tests cover: early return, return on the due date, first late day, multiple late days, the 20 EUR cap, the exact cap boundary (40 days), and null input.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```

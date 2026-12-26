@@ -1,0 +1,62 @@
+# Backlog: Lending System
+
+**Format:** Epics → User Stories (INVEST) · **Priority:** MoSCoW · **Deps:** marked inline & summarized below
+*Grooming note:* Review priorities and dependencies at each sprint planning; split any story that grows beyond 1 sprint.
+
+---
+
+## EPIC-1: Catalog & Holds (UC-1)
+- **US-1.1** [Must] As a *member*, I want to **search items** by title/author/keyword so that I can locate stock.
+  *Test:* Results filter correctly; empty state on no match. **Dep:** —
+- **US-1.2** [Must] As a *member*, I want to **place a hold** on an available item so that it is reserved for me.
+  *Test:* Hold created; item marked “on hold”; blocked for others. **Dep:** US-1.1
+- **US-1.3** [Should] As a *member*, I want to **view & cancel my holds** so that I control my queue.
+  *Test:* List shows status; cancel frees the item. **Dep:** US-1.2
+
+## EPIC-2: Counter Checkout (UC-2)
+- **US-2.1** [Must] As *counter staff*, I want to **check out a held item** to a member, recording the due date.
+  *Test:* Loan created; due date auto-calculated; item “on loan”. **Dep:** US-1.2, Member profile
+- **US-2.2** [Must] As the *system*, I want to **refuse checkout if the member has any overdue item**.
+  *Test:* Checkout blocked with clear error when overdue exists; passes when clear. **Dep:** US-2.1, Overdue logic
+- **US-2.3** [Should] As *counter staff*, I want to **see overdue details** when blocked so I can inform the member.
+  *Test:* Modal lists overdue title/days late. **Dep:** US-2.2
+
+## EPIC-3: Returns & Inspection (UC-3)
+- **US-3.1** [Must] As *counter staff*, I want to **return an item** to close the active loan.
+  *Test:* Loan closed; member cleared; item status updated. **Dep:** US-2.1
+- **US-3.2** [Must] As *counter staff*, I want to **flag a return for inspection** so it is temporarily unavailable.
+  *Test:* Status = “Inspection pending”; cannot be lent. **Dep:** US-3.1
+- **US-3.3** [Must] As *counter staff*, I want to **complete inspection** and set status Available / Damaged / Withdrawn.
+  *Test:* Available items re-enter the lendable pool. **Dep:** US-3.2
+- **US-3.4** [Should] As the *system*, I want to **auto-set Available on return** unless inspection is flagged.
+  *Test:* Default path skips inspection step. **Dep:** US-3.1
+
+## EPIC-4: Due Date Reminders (UC-4)
+- **US-4.1** [Should] As a *member*, I want an **automated email 2 days before the due date** so I return on time.
+  *Test:* Email dispatched at T‑2 days; logged in notification history. **Dep:** US-2.1, Email provider
+- **US-4.2** [Could] As an *admin*, I want to **configure the reminder offset** (e.g., 2 → 3 days).
+  *Test:* Config change applies to future schedules. **Dep:** US-4.1
+
+## EPIC-5: Annual Reporting (UC-5)
+- **US-5.1** [Could] As a *board member*, I want an **annual report of items never lent in the last 12 months**.
+  *Test:* Report lists only zero-loan items; runnable on demand or yearly schedule. **Dep:** Loan history (US-2.1, US-3.1)
+- **US-5.2** [Could] As a *board member*, I want to **export the report** as PDF/CSV.
+  *Test:* Download contains correct rows. **Dep:** US-5.1
+
+---
+
+### Dependency Graph
+```
+US-1.1 → US-1.2 → US-2.1 → { US-2.2, US-3.1, US-4.1 }
+US-2.2 → US-2.3
+US-3.1 → US-3.2 → US-3.3
+US-3.1 → US-3.4
+US-4.1 → US-4.2
+US-2.1 + US-3.1 → US-5.1 → US-5.2
+```
+
+### MoSCoW Legend
+- **Must** – Core lending loop (search → hold → checkout → return) + overdue guard + inspection status
+- **Should** – Hold management, overdue detail view, auto-availability, due-date email
+- **Could** – Configurable reminder lead time, annual never-lent report + export
+- **Won’t (this release)** – Real-time board dashboard, member self-service checkout (outside UC-1…5 scope)

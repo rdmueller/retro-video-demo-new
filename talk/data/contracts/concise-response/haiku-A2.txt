@@ -1,0 +1,21 @@
+**Store the files on the file system and keep the metadata in PostgreSQL.** At 900 photos, the database-versus-disk choice matters less than the backup setup, so I'd also check that.
+
+**Why the file system:**
+- **Smaller database.** Even at 3-5 MB per photo, that's roughly 3-5 GB. Storing it as `bytea` makes every `pg_dump` and restore carry that data and slows routine queries and vacuuming.
+- **Simpler serving.** Nginx or Apache can serve files directly with caching, range requests, and `Content-Type` handling, without loading them through the application.
+- **Easy to inspect and move.** You can view, replace, or resize files with ordinary tools.
+
+**Why the database is still useful:** The table holds the tool ID, file path, content hash (SHA-256), MIME type, dimensions, and upload time. This lets you check that files exist and haven't changed, and it keeps the link between tools and photos in a transaction.
+
+**Storing in the database is also reasonable** if you want one artifact to back up and transactional consistency between a photo and its row. At this volume it works fine. Just expect a bigger dump and slower restores.
+
+**Backup considerations, which matter more than this choice:**
+- **Back up both together.** A nightly `pg_dump` plus a file copy taken at different times can leave a row pointing to a missing file or a file with no row. Run them in the same job, or stop writes briefly during the backup.
+- **Use content-addressed or ID-based filenames** (for example, `photos/ab/cd/<sha256>.jpg`). This avoids collisions and makes orphans easy to find.
+- **One server with one nightly backup is a single point of failure.** Keep a copy off the machine, ideally in a second location or object storage such as S3 or Backblaze B2. Follow the 3-2-1 rule: three copies, two media types, one off-site. Test restores periodically, since an untested backup isn't reliable.
+- **Retention:** Keep several days or weeks of backups so you can recover from accidental deletion or corruption that goes unnoticed for a day.
+
+**Suggested setup:**
+1. Store originals in `/var/lib/yourapp/photos/` with hashed names, and store metadata in a `tool_photos` table.
+2. Generate thumbnails at upload time and serve them for lists.
+3. Back up the database dump and the photo directory in one scheduled job, then sync the result off-site.

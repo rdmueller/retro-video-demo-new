@@ -1,0 +1,37 @@
+A database index speeds up reads, but every write has to update it too. The index is a separate data structure, usually a B-tree, that maps column values to row locations. Keeping it correct costs extra work on every change.
+
+**What happens on an INSERT**
+
+Without an index, inserting a row means writing it to the table's heap or data pages. With one index, the database also has to:
+
+1. **Find the right leaf page** in the B-tree by walking down from the root, which means several page reads, often random ones.
+2. **Insert the new key** into that leaf page, keeping keys sorted.
+3. **Split the page** if it's full. A split allocates a new page, moves half the entries, and updates the parent, which can cascade up the tree.
+4. **Log the change** to the write-ahead log so it survives a crash. Index page changes generate log records just like table changes do.
+
+With five indexes on a table, one insert can turn into six or more page modifications plus their log records, not one.
+
+**Why it's especially costly**
+
+- **Random I/O.** Table rows often arrive in roughly time order, so appending to the table is sequential. Index keys like emails, UUIDs, or random hashes land all over the B-tree, touching many different pages. That defeats caching and forces random disk writes.
+- **Write amplification.** One logical change becomes several physical writes: table page, each index page, WAL records, and sometimes full-page images after a checkpoint.
+- **Locking and latch contention.** Concurrent writers can contend for the same hot index pages, such as the rightmost leaf when keys increase monotonically.
+- **Bloat and maintenance.** In MVCC databases like PostgreSQL, an UPDATE usually writes a new row version and updates the index entries, and old versions must later be cleaned up by VACUUM. Indexes accumulate dead entries and can bloat over time.
+- **Lost optimizations.** Some engines can do "HOT" (heap-only tuple) updates when no indexed column changes, skipping index writes entirely. Updating an indexed column forfeits that shortcut.
+- **Constraint checks.** UNIQUE and foreign key indexes require a lookup before every insert to check for conflicts, which adds reads to the write path.
+- **Bulk loads.** Loading millions of rows into an indexed table can be far slower than loading them into an unindexed table and building the index afterward, because the index is rebuilt in one sorted pass instead of updated row by row.
+
+**Why it's a trade-off**
+
+Each index makes some queries faster and all writes slower. The read speedup is worth it when the index serves frequent queries. An index that's rarely used is pure overhead.
+
+**Practical mitigations**
+
+- Remove unused indexes. Most databases can tell you which ones are never scanned (for example, `pg_stat_user_indexes` in PostgreSQL).
+- Batch inserts into multi-row statements or transactions to amortize per-statement costs.
+- For large loads, drop non-essential indexes first, load the data, then recreate them.
+- Use partial indexes (`WHERE status = 'active'`) so only relevant rows are indexed.
+- Choose narrower keys and consider a lower fillfactor on write-heavy indexes so pages have room to grow without splitting.
+- Prefer sequential or time-ordered keys where possible, since they keep inserts localized and reduce page splits.
+
+In short, an index is a second copy of part of your data that the database must keep in sync, and that sync work is the write-side cost.

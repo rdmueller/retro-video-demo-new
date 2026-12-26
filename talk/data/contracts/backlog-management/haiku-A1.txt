@@ -1,0 +1,82 @@
+# Backlog: Library Lending
+
+Source: specification UC-1 to UC-5. Priorities: P1 = must have, P2 = should have.
+
+## Epic A: Holds (UC-1)
+
+**A1. Search catalogue for items (P1)**
+- Member can search by title, author, or ID.
+- Results show each item's current status (on shelf, on loan, on hold, under inspection).
+
+**A2. Place a hold on an item (P1)**
+- Member can place a hold on an item that is on loan or otherwise unavailable.
+- Member can place a hold on an available item, if the spec allows it (see Q1).
+- Each hold records member, item, and time placed.
+- A member cannot hold the same item twice.
+
+**A3. Hold queue (P1)**
+- Holds on an item are served in first-come, first-served order.
+- Member sees their active holds and their position in the queue.
+
+## Epic B: Checkout (UC-2)
+
+**B1. Counter checkout (P1)**
+- Counter staff identify the member and scan the item.
+- On success, the loan is recorded with a due date.
+- Item status changes to on loan.
+
+**B2. Block checkout for overdue members (P1)**
+- Checkout is refused if the member has at least one overdue item.
+- The refusal message names the overdue item and its due date.
+- Refusal is logged.
+
+**B3. Honour holds at checkout (P2)**
+- If the item has a hold and the member is next in the queue, checkout fulfils that hold.
+- If another member holds the item, checkout is refused or warns the staff member (see Q2).
+
+## Epic C: Return and Inspection (UC-3)
+
+**C1. Counter return (P1)**
+- Counter staff scan the returned item.
+- The loan is closed, and the return date is recorded.
+- Item status changes to under inspection. It is not available yet.
+
+**C2. Inspection decision (P1)**
+- Inspector records a result: pass (item becomes available) or fail (item is withdrawn or sent for repair).
+- Only a pass returns the item to the shelf or to the next hold.
+- Inspection result and inspector are recorded.
+
+**C3. Overdue on return (P2)**
+- A late return is recorded with the number of days late, so B2 can apply to that member.
+
+## Epic D: Due-Date Reminders (UC-4)
+
+**D1. Reminder job (P1)**
+- A scheduled job runs daily and finds loans due in exactly two days.
+- Each loan triggers at most one e-mail, even if the job runs more than once.
+
+**D2. E-mail content (P1)**
+- E-mail shows the item title, due date, and renewal or return instructions.
+- E-mail is sent to the member's registered address.
+
+**D3. Delivery failures (P2)**
+- Failed sends are retried a limited number of times and then logged for staff.
+
+## Epic E: Annual Never-Lent Report (UC-5)
+
+**E1. Define "never lent" (P1)**
+- An item is "never lent" if it has no loan record at any time.
+- Items withdrawn before the report date are excluded from the report.
+
+**E2. Yearly report (P1)**
+- Report lists item ID, title, acquisition date, and current status for each never-lent item.
+- Report runs once a year on a set date and can be run on demand by staff.
+- Output is a file the board can open (CSV or PDF; see Q3).
+
+## Open Questions
+
+- **Q1:** Can members hold items that are currently available?
+- **Q2:** If a held item is checked out to someone other than the next in queue, is that refused or only flagged?
+- **Q3:** What format does the board need for the annual report?
+- **Q4:** Does a failed inspection affect the item's hold queue, and who is notified?
+- **Q5:** Is there a grace period before a loan counts as overdue?

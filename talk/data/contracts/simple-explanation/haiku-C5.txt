@@ -1,0 +1,36 @@
+## What is a database index?
+
+Imagine a big cookbook with 1,000 recipes, and you want every recipe that uses **eggs**. Without help, you'd flip through every page and check each one. That's a **full table scan**.
+
+An **index** is like the list at the back of the book:
+
+```
+Eggs ........ pages 12, 87, 203, 415
+Flour ........ pages 3, 12, 88, 150
+Sugar ........ pages 9, 44, 87
+```
+
+Now you check the list, jump straight to pages 12, 87, 203, and 415, and skip the rest. The database does the same thing: it keeps a sorted lookup table for a column, so it can find matching rows quickly instead of reading everything.
+
+## Why can an index make things slower?
+
+The index is a second copy of information that has to stay up to date. Every change costs extra work.
+
+**1. Writing gets slower.**
+Adding a recipe means writing it into the book *and* updating every index list. Adding a row to a table with 5 indexes means updating 5 lists too.
+
+**2. Extra storage.**
+Each index takes up disk space, sometimes a lot. Large indexes also take more memory, so less of the useful data fits in cache.
+
+**3. Indexes you don't need are pure cost.**
+An index on a column nobody searches by is like a back-of-book list for a cookbook nobody ever looks things up in. It still gets updated on every change.
+
+**4. Bad indexes don't help much.**
+If a column has only two values (like `is_active = true/false`), the index still points to about half the book. Reading the list and then jumping around the pages can be *slower* than just scanning straight through.
+
+**5. Jumping around is expensive.**
+Following an index means many small, scattered reads. Reading the whole book in order is often faster when you need a large share of the rows.
+
+## The rule of thumb
+
+Indexes are like the back of a book: great when you look things up often and only need a few entries, a burden when you constantly rewrite the book or rarely use the list. Add them for the searches that actually matter, and check whether they're being used.

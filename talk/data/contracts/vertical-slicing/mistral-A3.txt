@@ -1,0 +1,9 @@
+1. **Core data & API** – Design the PostgreSQL schema (items, members, loans, reservations) and a REST API on the single server. Add a small admin UI or import script to load the initial 900 items and 400 members.
+
+2. **Member web app** – Public site where members log in, browse the catalog, and create or cancel reservations. The server validates availability in the central DB and returns confirmation.
+
+3. **Offline-first counter app** – Tablet app with a local SQLite database mirroring items and members. Check-in/check-out works with zero connectivity; every action is appended to a local outbox queue and flagged “unsynced” in the UI.
+
+4. **Sync engine** – When the tablet reconnects, run a bidirectional sync: push the outbox entries (loans) to the server and pull deltas (new reservations, item status). Implement server-side conflict resolution (e.g., block check-out of an item reserved while offline; last-write-wins for loan status).
+
+5. **Notifications & reporting** – Wire the external e-mail provider (API/SMTP) to send reservation-ready, due-date, and overdue notices. Add a simple volunteer dashboard for searching members/items and viewing circulation stats.

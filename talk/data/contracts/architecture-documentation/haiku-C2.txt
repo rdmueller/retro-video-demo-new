@@ -1,0 +1,180 @@
+# Architecture Documentation: Tool Lending Library
+
+## 1. Introduction and Goals
+
+A tool library lends 900 items to 400 members. Members reserve items in a web app. Volunteers check items in and out at the counter on a tablet. The counter must keep working when the internet is down.
+
+### 1.2 Quality Goals
+
+| Priority | Goal | Scenario |
+|---|---|---|
+| 1 | Counter works during internet outages | QAS-01 |
+| 2 | Reservations respond quickly and never double-book | QAS-02 |
+| 3 | Members and staff receive e-mails reliably | QAS-03 |
+
+## 2. Constraints
+
+- One application server and one PostgreSQL database.
+- E-mail is sent through an external provider.
+- Counter operations must not depend on internet connectivity.
+- Scale: 900 items, 400 members.
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Checks items in and out at the counter")
+System(library, "Lending Library System", "Inventory, reservations, loans")
+System_Ext(email, "E-mail Provider", "Delivers notifications")
+Rel(member, library, "Reserves items", "HTTPS, web app")
+Rel(volunteer, library, "Checks in and out", "HTTPS, tablet")
+Rel(library, email, "Sends e-mails", "HTTPS API")
+@enduml
+```
+
+## 4. Solution Strategy
+
+- A single application server backed by a single PostgreSQL instance fits the scale (ADR-003 is not needed at this size).
+- The counter tablet runs a client with a local store and a sync queue, so it keeps working offline (ADR-001).
+- E-mail goes through an outbound port with an adapter for the external provider (ADR-002).
+
+## 5. Building Block View
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Counter duty")
+System_Boundary(lib, "Lending Library System") {
+  Container(web, "Web App", "Browser SPA", "Search and reserve items")
+  Container(counter, "Counter Client", "Tablet app, local store", "Check in and out; works offline")
+  Container(app, "Application Server", "Application service", "Business logic, API, sync endpoint, e-mail outbox")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, reservations, loans, outbox")
+}
+System_Ext(email, "E-mail Provider", "Delivers notifications")
+Rel(member, web, "Uses")
+Rel(volunteer, counter, "Uses")
+Rel(web, app, "API calls", "HTTPS")
+Rel(counter, app, "Syncs queued events", "HTTPS, when online")
+Rel(app, db, "Reads and writes", "SQL")
+Rel(app, email, "Sends e-mails", "HTTPS API")
+@enduml
+```
+
+## 6. Runtime View
+
+### 6.1 Checkout during an outage
+
+1. The volunteer scans an item. The counter client validates it against its local copy of inventory and member status.
+2. The client writes the loan to its local store with a client-generated UUID and marks it pending.
+3. When connectivity returns, the client posts queued events to the sync endpoint. The server applies each event idempotently by UUID.
+4. Conflicts, such as an item reserved by someone else in the meantime, are flagged for staff review.
+
+### 6.2 Reservation
+
+The member reserves an item in the web app. The server checks availability and records the reservation in PostgreSQL in one transaction. The e-mail confirmation is written to the outbox and sent by the adapter.
+
+## 7. Deployment
+
+- One application server runs the API, sync endpoint, and e-mail worker.
+- One PostgreSQL instance on the same server, with scheduled backups.
+- Counter tablets connect over the local network. They talk to the server when online and operate from local storage otherwise.
+- Outbound HTTPS to the e-mail provider.
+
+## 8. Crosscutting Concepts
+
+- **Idempotent sync:** every counter event carries a client-generated UUID, so replayed events are harmless.
+- **Server as source of truth:** the tablet's local data is provisional until the server accepts it.
+- **Outbox:** e-mails are written to a PostgreSQL table in the same transaction as the business change, then sent with retries.
+- **Offline authentication:** volunteers' tablet sessions use cached credentials that expire (details to be confirmed).
+
+## 9. Architecture Decisions
+
+### ADR-001: Offline-capable counter client with queued sync
+
+- **Status:** Accepted
+- **Context:** The counter must work without internet. The single server is reachable only online.
+- **Decision:** The counter tablet keeps a local store and a sync queue. The server reconciles events on reconnect.
+- **Consequences:** Conflicts can occur and need a review path. Event IDs and a reconciliation endpoint are required.
+
+Pugh matrix (baseline: A, online-only, scored 0 by definition; `+` better, `0` same, `-` worse):
+
+| Criterion | A: Online-only (baseline) | B: Local store + queued sync | C: Local server at counter |
+|---|---|---|---|
+| Offline operation (gate) | fails gate | + | + |
+| Operational complexity | 0 | 0 | - |
+| Build effort | 0 | 0 | - |
+| Data consistency | 0 | 0 | 0 |
+| **Total** | 0 | **+1** | -1 |
+
+Option A fails the offline gate, so it is excluded even though it scores neutrally. Option B is chosen.
+
+### ADR-002: E-mail through an external provider behind an outbound port
+
+- **Status:** Accepted
+- **Context:** The system must send e-mails, and running a mail server is costly to operate.
+- **Decision:** Call the provider only through an `EmailSender` port with a provider adapter and a PostgreSQL outbox.
+- **Consequences:** An adapter must be written. Switching providers is limited to the adapter.
+
+Pugh matrix (baseline: A, self-hosted SMTP):
+
+| Criterion | A: Self-hosted SMTP (baseline) | B: Provider behind port | C: Provider called directly |
+|---|---|---|---|
+| Deliverability | 0 | + | + |
+| Operational burden | 0 | + | + |
+| Replaceability | 0 | 0 | - |
+| Setup effort | 0 | + | + |
+| **Total** | 0 | **+3** | +2 |
+
+## 10. Quality Requirements
+
+**QAS-01 Offline checkout**
+- **Source:** Volunteer at the counter tablet
+- **Stimulus:** Checks out an item while the internet is unavailable
+- **Artifact:** Counter client
+- **Environment:** Normal operation, internet down for up to 8 hours
+- **Response:** Records the loan locally, confirms it on screen, syncs when online
+- **Response Measure:** Checkout confirmed within 2 s at p95; 100% of local transactions synced after reconnect with no loss; sync completes within 5 min of connectivity returning
+
+**QAS-02 Reservation responsiveness**
+- **Source:** Member using the web app
+- **Stimulus:** Submits a reservation for an available item
+- **Artifact:** Web app and application server
+- **Environment:** Normal operation, 400 members, 900 items
+- **Response:** Reservation is confirmed or rejected with a reason
+- **Response Measure:** Server response within 500 ms at p95; zero items reserved twice
+
+**QAS-03 E-mail delivery**
+- **Source:** Application server
+- **Stimulus:** A reservation is confirmed or an item is due
+- **Artifact:** E-mail adapter and outbox
+- **Environment:** Provider reachable, or down temporarily
+- **Response:** Queues the message and retries until delivered
+- **Response Measure:** 99% delivered within 10 min while the provider is up; after a 24-hour provider outage, all queued messages are sent within 1 hour of recovery
+
+## 11. Risks and Technical Debt
+
+**Risks**
+- **R-01 Double lending after an outage:** Offline checkouts can conflict with web reservations. Mitigation: staff review queue, reservation holds (see ADR-001).
+- **R-02 Single point of failure:** One server and one database. Mitigation: scheduled backups and a tested restore procedure.
+- **R-03 Provider dependency:** Provider outage or pricing change affects notifications. Mitigation: outbox and port (see ADR-002).
+
+**Technical debt**
+- **TD-01 Manual conflict resolution:** Conflicts are reviewed by hand, with no automatic merge.
+- **TD-02 Tablet credentials:** Offline session expiry policy is not yet defined or rotated.
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| Loan | An item checked out to a member |
+| Reservation | A member's claim on an item for a future date |
+| Counter client | The tablet application used by volunteers |
+| Sync queue | Locally stored events waiting to be sent to the server |
+| Outbox | Database table of e-mails waiting to be sent |
+
+---
+
+Note: I couldn't load the arc42-documentation skill in this session because I have no file or skill access here. I followed the AGENTS.md conventions directly. The skill's scaffolding templates, cross-section traceability rules, and quality-goal marking were not applied, so you may want to run the skill to check the structure against them.

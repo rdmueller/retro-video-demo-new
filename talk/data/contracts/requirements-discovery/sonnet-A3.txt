@@ -1,0 +1,38 @@
+Let's start with a first draft for you to correct. I've **assumed** how your library works, so please challenge anything that's wrong.
+
+**Goal (assumed):** Members can see what's available, reserve it and return it on time, with less work for your volunteers.
+
+**Users:** members, volunteers at the desk, administrators
+
+**Must have (first release)**
+- M1 Search and browse the 900 items, with photo, category and availability
+- M2 Reserve an item for a pickup date, and cancel a reservation
+- M3 See my loans, due dates and reservations
+- M4 Get a reminder before the due date and when an item is overdue
+- V1 Check items out and in quickly (e.g. by scanning a QR label)
+- V2 Record damage or missing parts, and block the item until it's repaired
+- A1 Manage items and members
+
+**Should have (later)**
+- Waiting list, loan renewal, fees and deposits online
+- Safety instructions and manuals per item
+- Proof of a safety briefing before borrowing risky tools
+- Usage statistics
+
+**Quality requirements (proposed)**
+- Works on common phones and on the desk computer
+- A member can find and reserve a tool in under 1 minute
+- Personal data is kept to a minimum and can be exported or deleted (GDPR, if you're in the EU)
+- Volunteers can learn the desk functions in 15 minutes
+
+**Before building anything**
+Existing lending software such as myTurn or Lend Engine may cover much of this. It's worth comparing them with the list above, since custom software needs someone to maintain it for years.
+
+**Questions, most important first**
+1. What annoys members and volunteers most today? Please give one or two real examples.
+2. How do you track loans now (paper, spreadsheet, software)?
+3. Can members reserve ahead, or is it first come, first served? Any limits on loan length or number of items?
+4. Who would run and maintain the app, and what budget do you have per year?
+5. Do you charge membership fees, loan fees or deposits?
+
+Short answers are fine, and "don't know" is useful too. With questions 1–3 answered, I can revise the list and write user stories with acceptance criteria for the must-haves.

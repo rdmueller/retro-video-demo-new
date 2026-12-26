@@ -1,0 +1,11 @@
+**Inc 1 — Walking skeleton (deployable end-to-end).** Provision the one server + one PostgreSQL database (assume it sits on the library LAN). Schema: `members`, `items`, `loans`. One API, two screens: a web page listing items, and a counter page that records a check-out. A deploy script brings the whole slice up. It does almost nothing else.
+
+**Spike (timeboxed, before Inc 4) — offline tablet.** Throwaway experiment on the real tablet: can the counter UI keep working with no internet and sync later (local queue + background sync)? Keep only the lesson, discard the code.
+
+**Inc 2 — Reserve an item.** A member reserves an available item in the web app → reservation row with status → confirmation e-mail via the external provider. Thin slice through UI → API → DB → e-mail.
+
+**Inc 3 — Counter check-out / check-in (online).** On the tablet, a volunteer looks up the member/reservation, checks the item out (loan opened) and later back in (loan closed), plus a loan history. Online-only for now.
+
+**Inc 4 — Offline counter.** Based on the spike's lesson: check-in/out keeps working when the internet is down — changes queued on the tablet, synced to PostgreSQL on reconnect, with a simple per-item conflict flag for volunteer review.
+
+**Inc 5 — Availability & notifications.** The web app shows only reservable items; the external provider sends "ready for pickup" and "overdue" e-mails.

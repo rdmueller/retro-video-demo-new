@@ -1,0 +1,49 @@
+Here is the page as an AsciiDoc file, ready to drop into `src/docs/asciidoc/how-a-loan-works.adoc` (the `dtcw` wrapper / `docToolchainConfig.groovy` setup will render the PlantUML block automatically):
+
+```asciidoc
+= How a Loan Works
+
+This page explains what happens to an item from the moment a member borrows
+it until it is back on the shelf.
+
+. The member borrows the item at the counter. The system records the loan
+  and sets a due date.
+. Two days before the due date, the system sends the member a reminder.
+. The member returns the item, and it goes into inspection:
+.. If the item passes, it goes back on the shelf.
+.. If it fails, it goes to the workshop. After the workshop repairs it,
+   the item returns to the shelf.
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On the shelf" as Shelf
+state "On loan" as Loan
+state "In inspection" as Inspection
+state "In the workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : borrowed at the counter
+Loan : due date set at checkout
+Loan --> Loan : reminder sent (due date - 2 days)
+Loan --> Inspection : returned
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+Workshop --> Shelf : repaired
+@enduml
+----
+
+The reminder does not change the state of the item. It is an event that
+happens while the item is on loan.
+```
+
+Notes:
+
+- **38 lines** — well under the 60-line limit.
+- The state diagram is a PlantUML block (`[plantuml, item-states, svg]`), so it renders as SVG under docToolchain.
+- The reminder is modeled as a self-transition on *On loan*, since it fires while the item is borrowed and does not move it to a new state.
+- Text follows plain English: short sentences, active voice, concrete words.

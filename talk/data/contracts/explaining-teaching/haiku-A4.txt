@@ -1,0 +1,28 @@
+A database index is a separate data structure that the database must keep in sync with the table. That maintenance is what makes writes slower.
+
+**1. Every write touches every index.** A table with no indexes stores rows in a heap, and an insert appends to it. Each index on the table is its own B-tree (or hash, or other structure) keyed on one or more columns. When you insert a row, the database must:
+- Write the row to the table.
+- Insert a new entry into every index on the table, each in its correct sorted position.
+
+With five indexes, one `INSERT` becomes six or more writes, and each one may need its own page reads and writes.
+
+**2. Updates can be more expensive than they look.** An `UPDATE` only needs index changes if it touches an indexed column. But in many engines, especially those using MVCC (PostgreSQL, for example), an update writes a new version of the row. That new version may need new index entries pointing to it, even when the indexed values didn't change. PostgreSQL has optimizations such as HOT (heap-only tuples) that avoid this, but they only apply under certain conditions.
+
+**3. Deletes leave index work behind.** Deleting a row must remove or mark its entries in every index. Often the physical cleanup happens later (vacuum or garbage collection), which adds background work.
+
+**4. Random inserts cause page splits and fragmentation.** Index entries are kept in sorted order. If new keys land in the middle of the tree instead of at the end (for example, random UUIDs as keys), the database often has to split full pages, move data, and leave partially filled pages behind. That costs more I/O and makes the index larger and less cache-friendly. Monotonically increasing keys like auto-incrementing integers or time-ordered IDs avoid most of this.
+
+**5. Write amplification and logging.** Each index change generates write-ahead log (WAL) or redo records, and it may dirty more buffer pages that must be flushed to disk. Under heavy write load, this adds I/O and can make checkpoints more expensive.
+
+**6. Locking and contention.** Index updates take latches and locks on index pages. Under concurrent writes, especially on a hot index such as one on a timestamp or a status column, this can become a point of contention.
+
+**7. Constraints add checks.** Unique and foreign-key indexes must be checked on every write to enforce the constraint, which means a lookup before the insert can succeed.
+
+**Why it's still usually worth it:** Indexes make reads dramatically faster, often turning a full table scan into a lookup that touches a handful of pages. For read-heavy workloads, that trade-off is strongly favorable. For write-heavy workloads, such as logging, bulk ingest, or high-frequency event tables, each extra index is a real cost.
+
+**Practical guidance:**
+- Index for the queries you actually run, not for every column.
+- Remove unused indexes. Tools like PostgreSQL's `pg_stat_user_indexes` show which ones are never scanned.
+- For bulk loads, consider dropping non-essential indexes, loading the data, then rebuilding them. Rebuilding in one pass is usually much faster than maintaining the index row by row.
+- Prefer sequential or time-ordered keys when you have a choice.
+- Measure. The cost depends heavily on the engine, hardware, and workload.

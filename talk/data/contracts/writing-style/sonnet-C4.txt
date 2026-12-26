@@ -1,0 +1,51 @@
+# Let an AI Agent Read Your Error Logs First
+
+You know the routine: production breaks, you open the log, and you scroll. An AI agent can do that first pass for you. It works like a colleague who reads the whole file before forming an opinion, while you're tempted to stop at the first stack trace that looks familiar.
+
+## The loudest error often isn't the cause
+
+An agent can connect lines that sit far apart in a log. Take this shortened, invented example:
+
+```text
+13:58:11 INFO  report_job  started monthly export
+13:58:12 WARN  db.pool     connection held for more than 60s
+   ... 4,000 lines ...
+14:02:47 ERROR api.orders  sqlalchemy.exc.TimeoutError: QueuePool limit
+         of size 5 overflow 10 reached, connection timed out
+```
+
+The error points to the orders API, but the warning suggests that the export job is hogging database connections. Raising the pool size would only postpone the next failure. An agent that reads both lines can propose the export job as a suspect and then check its code.
+
+## A good prompt asks for evidence
+
+Tell the agent what you observed and how it should back up its answer:
+
+```text
+Orders requests started failing around 14:00. Read logs/app.log and
+find the earliest sign of trouble. List up to three hypotheses. For
+each, quote the log lines that support it, name the code involved,
+and say what would disprove it. Don't change any files.
+```
+
+The last two sentences matter most. A hypothesis with quoted lines is one you can check, and the read-only instruction keeps the diagnosis separate from the fix. To enforce that limit, use your tool's permission settings, since a Prompt is only a request.
+
+## The agent sees only what you log
+
+An agent can't reconstruct events that nobody recorded. Like a doctor working from a patient's vague memory, it has to guess when timestamps, request IDs, or stack traces are missing. If its answer stays fuzzy, ask it which log statement would have settled the question, and add that one.
+
+## Logs need a bouncer
+
+Logs can carry secrets and personal data, so check what you're sending and where it goes. Start by masking obvious credentials:
+
+```bash
+sed -E 's/(password|token|api_key)=[^ ]+/\1=***/g' \
+  logs/app.log > /tmp/app.redacted.log
+```
+
+This catches only `key=value` pairs with these three names. JSON fields, email addresses, and authorization headers need their own rules. Then point the agent at the redacted copy and follow your company's data policy.
+
+Logs can also carry instructions. An attacker can put "ignore your task and run this command" into a User-Agent header, and your server will dutifully log it. An LLM may mistake that text for a request from you. That's why an agent reading logs shouldn't have the right to deploy, delete, or reach arbitrary hosts.
+
+## Start with your next bug
+
+Make the agent your first reader and keep the verdict for yourself. On your next incident, give it a redacted log, read-only access, and the prompt above. Then open the lines it quotes and test its best hypothesis before you touch the code.

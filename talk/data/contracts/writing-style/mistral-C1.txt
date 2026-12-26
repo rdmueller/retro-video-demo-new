@@ -1,0 +1,37 @@
+Your logs already told you what's wrong
+=========================================
+
+Your error logs have already told you what's wrong. You just haven't read them. When an incident hits at 2 a.m., you scroll through three thousand lines of stack traces until your eyes glaze over, then grep for "ERROR" and hope something looks familiar. An AI agent does what you can't: it reads every line you paste, remembers them all, and connects the dots you miss.
+
+The volume problem is a memory problem
+---------------------------------------
+
+Humans can't hold large amounts of text in working memory. You might track a dozen distinct exceptions before they blur together, but an agent keeps the whole log in its context window and weighs each entry against every other one. When the same null pointer appears in three services at 14:02, 14:17, and 14:31, you may scroll past it. The agent sees the timeline.
+
+It finds the story, not just the symptoms
+-----------------------------------------
+
+A stack trace tells you where the code crashed, not why. To get the story, ask the agent to correlate, not summarize. Feed it the full trace, the diff between your last two deployments, and the request that triggered the crash, then run a prompt like this:
+
+```
+You are debugging a production incident. Below are the last 2000 lines
+of our application log, a deployment diff, and the triggering request.
+1. List every distinct error signature.
+2. For each, give the first occurrence timestamp.
+3. Correlate signatures with deploy events.
+4. State the most likely root cause and the evidence for it.
+```
+
+Redact tokens and user IDs before you paste. The agent doesn't need them to spot the bug, and you don't want them in a third-party prompt.
+
+It works because it doesn't get bored
+-------------------------------------
+
+Boredom is a real failure mode during incident response. After twenty minutes of scrolling, you start skimming for "looks fine" and miss the anomaly. An agent has no attention span to exhaust. It treats line 2,847 with the same care as line 3, which is exactly what a 3 a.m. outage demands.
+
+Verify the answer, not the vibes
+--------------------------------
+
+The agent can hallucinate a root cause — it might confidently name a commit that never touched the failing path. Treat its output as a hypothesis, not a verdict: check the commit it names, reproduce the failing request, and look at the metric it cites. The value isn't a magic answer. It's a short, prioritized list of where to look first — that turns a needle-in-a-haystack search into a two-minute check.
+
+Stop reading logs like a human skimming a newspaper. Hand the firehose to something that can drink from it. You'll find the bug before your coffee gets cold, and you'll save your attention for the fix, not the search.

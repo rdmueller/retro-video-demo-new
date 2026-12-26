@@ -1,0 +1,33 @@
+**Impact Map**
+Goal: [to clarify] e.g., “Cut checkout time & boost tool utilization”
+- Members: how should behavior change? (self-service vs. staff-assisted)
+- Librarians: what manual work should disappear? (spreadsheets, phone tag)
+- Volunteers: check-in/out duties?
+
+**MECE: Six Lifecycle Buckets** (mutually exclusive, collectively exhaustive)
+1. **Discovery** – search/filter by category, location, availability; photos vs. list?
+2. **Reservation & Queue** – hold items, waitlists, loan-period rules?
+3. **Checkout/Pickup** – QR self-service, staffed desk, ID scan? Offline mode needed?
+4. **Return & Inspection** – condition reports, damage workflow, late fees?
+5. **Account** – borrowing history, membership status, notifications (due/overdue)?
+6. **Admin** – CRUD on 900 items, maintenance flags, usage analytics, member management?
+
+**User Story Map Backbone**
+Activities: Browse → Reserve → Collect → Use → Return → Administer
+
+**Socratic Kickoff — answer any 3 to start:**
+1. What is the #1 pain today: finding tools, checking out, or returning them?
+2. Is workshop WiFi reliable, or must the app work fully offline?
+3. Who runs the library—one librarian or a rotating team of volunteers?
+4. Walk-in borrowing or advance reservation (or both)?
+5. Are fines/payments in scope, or is this purely inventory + tracking?
+
+**PRD Outline** (we fill this once answers land)
+1. Context & Goals
+2. Personas (Member, Librarian, Volunteer)
+3. User Stories (mapped to backbone above)
+4. Functional Requirements (the six MECE buckets)
+5. Non-Functional (concurrency for 400 users, offline sync, security)
+6. Success Metrics (adoption rate, avg checkout time, overdue %, lost-item rate)
+
+Which bucket should we drill into first?

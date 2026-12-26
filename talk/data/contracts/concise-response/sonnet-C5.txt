@@ -1,0 +1,12 @@
+**Store them in PostgreSQL**, in a `bytea` column. At 900 tools, one backup and consistent data matter more than file-serving speed.
+
+- **One backup:** `pg_dump` covers data and photos. They can't drift apart.
+- **Transactions:** No orphaned files or broken paths.
+- **Size:** At one photo per tool and 0.2–3 MB each, you get about 0.2–3 GB.
+
+**Do this:**
+- Resize photos on upload (e.g. 1600 px long edge).
+- Put them in a separate `tool_photo` table, so normal tool queries stay lean.
+- Test a restore once.
+
+**Switch to the file system** if you add many photos or videos per tool, or if the nightly backup gets too slow or large.

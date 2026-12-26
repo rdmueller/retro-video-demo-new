@@ -1,0 +1,22 @@
+An index is a separate data structure that the database has to keep in sync with the table, so every write can mean several writes.
+
+Think of a book with an index at the back. Adding a paragraph is easy, but you also have to update every index entry it affects, and possibly renumber pages. A database table with five indexes is like a book with five such indexes: one inserted row means one write to the table plus five index updates.
+
+**Where the extra cost comes from**
+
+- **Finding the spot:** Most indexes are B-trees, which keep keys in sorted order. For each index, the database has to walk down the tree to find where the new entry belongs, which may mean reading pages from disk before it can write anything.
+- **Page splits:** If the target page is full, it is split in two and the parent page is updated, sometimes cascading further up the tree.
+- **Random I/O:** New rows can often be appended near each other, but their index entries may land all over the tree. Random values such as UUIDv4 keys are a classic example. More distinct pages get modified, and fewer of them stay cached.
+- **Logging:** Index changes also go into the write-ahead or redo log for crash recovery, so there is more to flush and replicate.
+- **Concurrency:** Transactions updating the same index pages have to take turns briefly. With ever-increasing keys, everyone competes for the last page.
+
+**Updates and deletes**
+
+- An **update** to an indexed column usually means removing or marking the old entry and inserting a new one. Updating a non-indexed column can often leave the indexes alone, though this varies by database. In PostgreSQL, an update creates a new row version, which may require new entries in *all* indexes unless the HOT optimization applies.
+- A **delete** must eventually clean up the entry in every index, either immediately or later in the background.
+
+Indexes can also *speed up* an `UPDATE` or `DELETE`, because they help find the rows to change. `DELETE FROM orders WHERE id = 42` is far faster with an index on `id` than with a full table scan.
+
+**The practical upshot**
+
+You are trading slower writes and more storage for faster reads. That is usually worthwhile for columns you often filter, join or sort on. It is wasteful for indexes that no query uses, or that duplicate another index, such as one on `(a)` when you already have one on `(a, b)`. For large bulk loads, it is often faster to drop the secondary indexes, load the data and then rebuild them.

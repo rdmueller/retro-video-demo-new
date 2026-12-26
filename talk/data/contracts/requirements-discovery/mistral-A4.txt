@@ -1,0 +1,49 @@
+**Tool Library App – Requirements Working Draft**
+Scope: 400 members, 900 items. Goal: streamline lending, cut admin overhead, enable self-service.
+
+**Roles**
+• Member: browse/reserve/borrow, account self-management, notifications
+• Staff: inventory, loans, members, reports, overdue handling
+• Volunteer (optional): limited checkout rights?
+
+**Member Features**
+• Catalog search (photos, specs, manuals, real-time availability)
+• Reserve/hold with queue position + “ready” alerts
+• Checkout: self-scan QR/barcode at kiosk, or staff-assisted
+• Dashboard: current loans, due dates, renewal requests, history
+• Digital ID card; profile & contact prefs
+• Notifications: due soon, overdue, hold available (SMS/email/push)
+
+**Staff/Admin Features**
+• Inventory CRUD: condition, location, maintenance log, photos
+• Loan lifecycle: check-out/in, condition checks, damage reports, extensions
+• Member management: approval, deposits, notes, comms history
+• Reservation queue: approve/deny, reorder priority
+• Automations: overdue reminders, fine calculation, auto-suspend at limit
+• Reports: utilization, popular items, member activity, maintenance needs
+
+**Business Rules to Decide**
+• Loan periods per category? Max items per member? Renewal limits?
+• Late fees vs replacement cost? Grace period length?
+• Deposits for high-value items? How handled (card hold/cash)?
+• Return inspection mandatory? Condition checklist?
+• Reservation priority: FIFO, membership tier, or staff discretion?
+
+**Technical & Ops**
+• Platform: native apps, PWA, or mobile web? Both iOS/Android?
+• Hardware: barcode scanners at kiosk? Member phone camera scanning?
+• Offline mode for staff tablets?
+• Integrations: existing member DB? Email/SMS gateway? Payment processor?
+• Security: auth method (password/SSO/2FA), role-based access, audit logs
+• Compliance: GDPR/CCPA, digital liability waivers, data retention
+
+**Key Questions for You**
+1. Self-service kiosk or staff-only checkout?
+2. Biggest current pain point with your tracking system?
+3. Track items by serial number or just SKU/quantity?
+4. Waitlist needed when popular tools are out?
+5. Categories needing special rules (power tools, PPE, chemicals)?
+6. Budget range: no-code (Glide/Softr) vs custom dev? Hosting preference?
+
+**Next Steps**
+Answer the questions above; we’ll refine into user stories and wireframes.

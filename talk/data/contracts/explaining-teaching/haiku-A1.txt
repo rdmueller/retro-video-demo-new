@@ -1,0 +1,36 @@
+A database index is a separate data structure that the database must keep in sync with the table. Every write that touches an indexed column therefore does extra work, and that extra work is why writes can get slower.
+
+**1. Each index must be updated on every relevant write**
+- **INSERT:** The new row goes into the table, and a new entry must be added to every index on that table. A table with five indexes needs six structure updates per insert instead of one.
+- **UPDATE:** If an indexed column changes, the old index entry must be removed and the new one inserted. Updating a non-indexed column may avoid this work, depending on the engine.
+- **DELETE:** The row is removed from the table, and its entries must be removed from every index.
+
+**2. Index maintenance involves tree operations**
+Most indexes are B-trees (or variants like B+trees). Inserting a key means:
+- Traversing from the root to the correct leaf page, which takes several page reads.
+- Inserting the key into that leaf in sorted order.
+- Splitting pages when a page is full, which can cascade up the tree and allocate new pages.
+- Rebalancing or merging pages after deletes, in some engines.
+
+Each of these can touch multiple pages, so one logical write can turn into many physical page reads and writes.
+
+**3. Random I/O and cache pressure**
+Indexes on values like UUIDs or random hashes scatter inserts across the tree, touching many different leaf pages. Those pages may not be in memory, causing random disk reads and writes. Sequential keys, such as auto-increment IDs or timestamps, usually append to the rightmost leaf and are much cheaper. Indexes also consume buffer pool memory that could otherwise hold table data.
+
+**4. Write-ahead logging and durability costs**
+Each change to an index page generates log records, and those records must be flushed to disk for durability. More indexes mean more log volume, more fsyncs or group commits, and more checkpoint work.
+
+**5. Locking and concurrency**
+Index updates take latches or locks on index pages. More indexes mean more places where concurrent transactions can contend, and more chances for deadlocks.
+
+**6. Storage and bloat**
+Indexes take disk space, and heavily updated indexes can become fragmented or bloated, which makes later operations slower until they are rebuilt or vacuumed.
+
+**Why reads still benefit**
+The cost is a trade-off. Without an index, a query may scan the whole table, which is far more expensive than a few extra page writes per insert. Indexes make selective reads fast, so the goal is to add indexes that your real queries need and avoid indexes that nothing uses.
+
+**Practical guidance**
+- Write-heavy tables (logs, event streams, bulk imports) should have few indexes. Consider dropping indexes before a bulk load and rebuilding them afterward.
+- Check for unused indexes (for example, `pg_stat_user_indexes` in PostgreSQL) and remove them.
+- Prefer sequential or monotonic keys for high-insert tables when the design allows it.
+- Measure with your real workload. The impact depends heavily on the engine, the hardware, and how much fits in memory.

@@ -1,0 +1,144 @@
+```java
+// LoanController.java
+package com.toollib.loan;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+public record LoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}
+public record LoanResponse(UUID loanId, String authCode) {}
+
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+    private final LoanService loanService;
+
+    LoanController(LoanService loanService) { this.loanService = loanService; }
+
+    @PostMapping
+    ResponseEntity<LoanResponse> lend(@Valid @RequestBody LoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(new LoanResponse(loan.getId(), loan.getDepositAuthCode()));
+    }
+}
+```
+
+```java
+// LoanService.java
+package com.toollib.loan;
+
+import com.toollib.item.*;
+import com.toollib.member.*;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    LoanService(MemberRepository members, ItemRepository items,
+                LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items;
+        this.loans = loans; this.deposits = deposits;
+    }
+
+    // If the deposit call throws, the transaction rolls back and the loan is not stored.
+    @Transactional
+    Loan lend(UUID memberId, UUID itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new NoSuchElementException("member " + memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new NoSuchElementException("item " + itemId));
+
+        Loan loan = loans.save(new Loan(member, item));
+        String authCode = deposits.reserve(
+                member.getCustomerRef(), item.getDepositCents(), item.getCurrency());
+        loan.attachDeposit(authCode);
+        return loan;
+    }
+}
+```
+
+```java
+// DepositGateway.java
+package com.toollib.loan;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+interface DepositGateway {
+    String reserve(String customerRef, int amountMinor, String currency);
+}
+
+@Component
+class HttpDepositGateway implements DepositGateway {
+    private final RestClient client;
+
+    HttpDepositGateway(RestClient paymentClient) { this.client = paymentClient; }
+
+    @Override
+    public String reserve(String customerRef, int amountMinor, String currency) {
+        ReserveResponse res = client.post()
+                .uri("/deposits")
+                .body(new ReserveRequest(amountMinor, currency, customerRef))
+                .retrieve()
+                .body(ReserveResponse.class);
+        if (res == null || !"OK".equals(res.status())) {
+            throw new IllegalStateException("Deposit rejected for " + customerRef);
+        }
+        return res.authCode();
+    }
+
+    record ReserveRequest(@JsonProperty("amt") int amount,
+                          @JsonProperty("cur") String currency,
+                          @JsonProperty("cust_ref") String customerRef) {}
+
+    record ReserveResponse(@JsonProperty("st") String status,
+                           @JsonProperty("auth_cd") String authCode) {}
+}
+```
+
+```java
+// Loan.java
+package com.toollib.loan;
+
+import com.toollib.item.Item;
+import com.toollib.member.Member;
+import jakarta.persistence.*;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+@Entity
+public class Loan {
+    @Id @GeneratedValue
+    private UUID id;
+    @ManyToOne(optional = false) private Member member;
+    @ManyToOne(optional = false) private Item item;
+    private String depositAuthCode;
+
+    protected Loan() {}
+    Loan(Member member, Item item) { this.member = member; this.item = item; }
+
+    void attachDeposit(String authCode) { this.depositAuthCode = authCode; }
+    public UUID getId() { return id; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+
+public interface LoanRepository extends JpaRepository<Loan, UUID> {}
+```
+
+Assumptions:
+- The provider path `/deposits` is a guess, since the spec didn't give one. Adjust it to the real endpoint.
+- `amt` is in minor units, so 2500 means €25.00. `item.getDepositCents()` is assumed to return that value.
+- `Member.getCustomerRef()` returns `"m-17"`, and `Item` has `getDepositCents()` and `getCurrency()`. The `Member`/`Item` repositories and a `RestClient` bean named `paymentClient` are assumed to exist.
+- The provider call runs inside the transaction. A rejected or failed reservation rolls back the loan. If the commit fails after a successful reservation, the deposit is left orphaned at the provider, so a compensating release call may be worth adding later.

@@ -1,0 +1,32 @@
+## Why it matters
+
+You add an index to speed up a slow query, and then imports or inserts get slower. That is the price of the faster reads.
+
+## What is going on
+
+Think of a cookbook with an alphabetical index at the back. Finding "lasagne" is quick. But every time you **add a recipe**, you write the recipe *and* update the index. With three indexes (by name, ingredient and country), you do four writes instead of one.
+
+A database index is a separate, **sorted** copy of some column values, with pointers to the rows. The database keeps it correct as part of every write.
+
+## How it costs time
+
+For an `INSERT`, the database writes the row and then, for each index:
+
+1. **Finds the right spot.** Most indexes are B-trees, so it walks from the root down to the matching leaf page. If that page isn't in memory, it has to be read from disk.
+2. **Inserts the entry.** The order has to be preserved.
+3. **Splits the page if it is full.** Half the entries move to a new page, and the parent page needs updating too.
+4. **Logs the change.** Index changes are generally recorded in the write-ahead log as well, so they survive a crash.
+
+`DELETE` also affects indexes, since their entries must be removed or later cleaned up. `UPDATE` depends on the database and the column. Changing an indexed value means moving its entry, while changing a non-indexed value can sometimes skip index work altogether.
+
+An index can also *help* a write: `UPDATE users SET active = false WHERE email = ?` is much faster if `email` is indexed, because the database finds the row without scanning the whole table.
+
+## What if
+
+- **You have many indexes?** The maintenance cost adds up with each one.
+- **The keys are random**, such as UUIDv4? Inserts land all over the tree, so more pages must be loaded and split. Increasing keys mostly append at one end.
+- **You bulk load millions of rows?** It is often faster to drop secondary indexes and rebuild them afterwards. This has a catch: queries lose them in the meantime, and unique indexes also stop guarding against duplicates.
+
+## Check your understanding
+
+A table has indexes on `email` and `last_login`. `last_login` changes on every sign-in, while `email` almost never changes. Which index costs you more on writes, and what would you want to know before removing it?

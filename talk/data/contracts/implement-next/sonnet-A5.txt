@@ -1,0 +1,116 @@
+I couldn't access a repository or run anything here, so **the code and tests have not been compiled or run**. The package `library.loan` and the file paths are placeholders.
+
+`src/main/java/library/loan/LateFee.java`
+
+```java
+package library.loan;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** Late fee for a returned item (UC-3 "take an item back"). */
+public final class LateFee {
+
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {
+    }
+
+    /**
+     * Returns the fee in euro cents: 50 for each calendar day begun after
+     * the due date, at most 2000. Both dates are in the library's local time.
+     */
+    public static int inCents(LocalDate dueDate, LocalDate returnDate) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnDate, "returnDate");
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return (int) Math.min(MAX_CENTS, daysLate * CENTS_PER_DAY);
+    }
+}
+```
+
+`src/test/java/library/loan/LateFeeTest.java`
+
+```java
+package library.loan;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+
+    @ParameterizedTest(name = "due {0}, returned {1}: {2} cents")
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0", // early
+        "2026-03-10, 2026-03-10,    0", // on the due date
+        "2026-03-10, 2026-03-11,   50", // first day late
+        "2026-03-10, 2026-03-12,  100",
+        "2026-03-10, 2026-04-18, 1950", // 39 days, below the cap
+        "2026-03-10, 2026-04-19, 2000", // 40 days, reaches the cap
+        "2026-03-10, 2026-04-20, 2000", // 41 days, capped
+        "2026-03-10, 2036-03-10, 2000", // very late
+        "2026-12-31, 2027-01-01,   50", // across a year boundary
+        "2028-02-28, 2028-03-01,  100"  // across a leap day
+    })
+    void chargesPerDayUpToTheCap(LocalDate due, LocalDate returned, int cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+
+    @Test
+    void rejectsMissingDates() {
+        LocalDate date = LocalDate.of(2026, 3, 10);
+        assertThrows(NullPointerException.class, () -> LateFee.inCents(null, date));
+        assertThrows(NullPointerException.class, () -> LateFee.inCents(date, null));
+    }
+}
+```
+
+**Commit message** (one commit, code and tests together)
+
+```
+Add late fee calculation for returned items (#17)
+
+UC-3 "take an item back": charge 50 cents for each calendar day begun
+after the due date, at most 20 euros. Returns on or before the due date
+are free.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```
+
+**Pull request**
+
+Title: `UC-3: calculate the late fee when an item comes back (#17)`
+
+```markdown
+Closes #17.
+
+Adds `LateFee.inCents(dueDate, returnDate)` for UC-3 "take an item back":
+50 cents for each day begun after the due date, at most 20 euros.
+
+**Interpretation to check**
+- "Day" means calendar day. An item is on time for the whole due date, and
+  the first fee applies on the next day, whatever the hour.
+- Weekends and holidays count, since the issue names no exceptions.
+
+**Scope**
+- Only the calculation is added. It is not yet called from a return workflow.
+- The caller determines the return date in the library's time zone.
+- The fee is an `int` in cents, which avoids floating-point rounding.
+
+**Testing**
+JUnit 5 tests cover early and on-time returns, the first late day, the cap,
+year and leap-day boundaries, and missing dates. They have not been run yet.
+The parameterized test needs `junit-jupiter-params`.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+https://claude.ai/code/session_01USvGj6SKVieZHepDibC1J7
+```

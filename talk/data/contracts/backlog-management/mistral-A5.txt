@@ -1,0 +1,31 @@
+# Product Backlog: Library Circulation System
+
+## Epic UC-1 — Member finds an item & places a hold
+1. **UC1-1 Search & Hold** — As a member, I search the catalog and place a hold on an available item, so it is reserved for me.
+   - AC: Only available items are holdable; hold shows in “My Holds” with status *Active*.
+2. **UC1-2 Hold validation** — System enforces max 5 active holds per member and rejects holds on already-held/loaned items.
+3. **UC1-3 Hold notification & expiry** — Member receives email when the held item becomes ready; hold auto-cancels after 3 days if not collected.
+
+## Epic UC-2 — Counter hands an item out (checkout)
+4. **UC2-1 Checkout transaction** — As counter staff, I scan member card + item; system creates a loan and calculates the due date (rules by item type, e.g. 14 days).
+5. **UC2-2 Overdue refusal** — Checkout is blocked if the member has any loan with `due_date < today`; UI displays “Member has overdue item”.
+6. **UC2-3 Receipt & audit** — Print receipt with item, member, due date; record loan in transaction history.
+
+## Epic UC-3 — Counter takes an item back (return + inspection)
+7. **UC3-1 Return processing** — As staff, I scan the returned item; system records return date and computes overdue fine if late.
+8. **UC3-2 Inspection queue** — Returned item enters *Under Inspection* status and is **not** lendable yet.
+9. **UC3-3 Inspection decision** — Staff marks the item **Available / Damaged / In-Repair**; only *Available* restores lendability.
+
+## Epic UC-4 — Due-date reminder email
+10. **UC4-1 Reminder scan** — Daily job selects loans where `due_date = today + 2 days`.
+11. **UC4-2 Email dispatch** — System sends a template email to the member (item title, due date) and logs the send to prevent duplicates.
+
+## Epic UC-5 — Annual board report: never-lent items
+12. **UC5-1 Never-lent query** — Identify items with zero loan records in the trailing 12 months.
+13. **UC5-2 Yearly report** — Board views the report once a year (auto-generated Jan 1); export as CSV/PDF.
+
+## Enablers / Technical
+14. **TECH-1** Domain model: Member, Item, Hold, Loan, Inspection, Notification, AuditLog.
+15. **TECH-2** AuthN/AuthZ with roles: Member (self-service), Counter Staff, Board.
+16. **TECH-3** Transactional email service integration.
+17. **TECH-4** Job scheduler for daily reminders and the annual report.

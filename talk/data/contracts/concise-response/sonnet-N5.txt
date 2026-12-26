@@ -1,0 +1,15 @@
+**Store the photos in PostgreSQL.** At 900 tools the data is small, and one database backup captures both the records and their photos in a consistent state.
+
+**Why**
+- **One backup.** With files, you must back up two things and keep them in step. A restore can leave records without photos, or photos without records.
+- **Simple updates.** A photo and its tool record are saved or deleted in one transaction, so no orphaned files remain.
+- **Manageable size.** Assuming one photo per tool, 900 photos at 3 MB each come to about 2.7 GB. Resized to 300 KB, they come to about 270 MB.
+
+**How**
+- Use a `bytea` column in a separate `tool_photo` table, so that ordinary queries on tools don't load image data.
+- Resize photos on upload. Keep the originals only if you need them.
+- Check that your nightly backup includes this table, and test a restore.
+
+**When to use the file system instead:** choose it if you expect many large photos or videos, if the web server must serve images directly under heavy load, or if repeated full copies of the photos would make your backups too large or slow. Then store only the file path in the database and add the photo folder to the nightly backup.
+
+**One risk remains either way:** if the backup stays on the same server, a disk failure or break-in can destroy both. Keep a copy elsewhere.

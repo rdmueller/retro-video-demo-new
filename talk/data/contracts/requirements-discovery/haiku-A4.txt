@@ -1,0 +1,46 @@
+# Tool Library App: Draft Requirements
+
+**Scope:** ~400 members, ~900 items, one lending library.
+
+## Members
+- Sign up, log in, and reset password (email-based)
+- Profile with name, contact details, and membership status (active, expired, suspended)
+- Browse and search the catalog by name, category, tag, and availability
+- View own current loans, due dates, and loan history
+- Reserve an item that is currently on loan (join a waitlist)
+- Receive reminders before and after due dates
+
+## Items
+- Fields: name, category, description, photo, condition, storage location, serial or asset number
+- Status: available, on loan, reserved, under repair, retired
+- Optional notes: usage instructions, safety warnings, required skill level
+
+## Loans and Returns
+- Check out and return items (admin or self-service, to be decided)
+- Configurable loan period per item or category
+- Limit on simultaneous loans per member
+- Late-return tracking, with optional fees or suspension rules
+- Condition notes recorded at return
+
+## Admin
+- Add, edit, and retire items; bulk import from CSV
+- Manage members, memberships, and roles (admin, volunteer, member)
+- Dashboard: overdue items, popular items, utilization
+- Export reports (CSV)
+
+## Non-Functional
+- Mobile-friendly web app; native app only if needed
+- Data privacy: members see only their own data; GDPR-compliant if applicable
+- Availability: low-stakes, but loans must not be lost
+- Hosting and budget to be decided
+
+## Open Questions
+1. Do members check items out themselves (scan or click), or do volunteers handle it?
+2. Do you charge membership fees or late fees? If so, which payment tool?
+3. Do you need barcodes or QR codes on items? Do you already have any?
+4. What language(s) do members speak?
+5. Is there an existing system (spreadsheet, other software) to migrate from?
+6. Do you need a waitlist, or is "ask a volunteer" enough?
+7. Who will maintain the app after launch?
+
+Once you answer these, I can turn this into a prioritized spec with a first-release scope.

@@ -1,0 +1,155 @@
+```java
+// LoanController.java
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+
+    private final LoanService loans;
+
+    LoanController(LoanService loans) {
+        this.loans = loans;
+    }
+
+    @PostMapping
+    ResponseEntity<LoanResponse> create(@RequestBody @Valid CreateLoanRequest request) {
+        Loan loan = loans.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanResponse.from(loan));
+    }
+}
+
+// Dtos.java
+record CreateLoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}
+
+record LoanResponse(UUID id, UUID memberId, UUID itemId, Instant lentAt, String depositAuthCode) {
+    static LoanResponse from(Loan loan) {
+        return new LoanResponse(loan.id(), loan.memberId(), loan.itemId(), loan.lentAt(), loan.depositAuthCode());
+    }
+}
+
+// Domain.java
+record Member(UUID id, String paymentRef, boolean active) {}
+
+record Item(UUID id, String name, long depositCents, boolean available) {
+    Item withAvailable(boolean value) {
+        return new Item(id, name, depositCents, value);
+    }
+}
+
+record Loan(UUID id, UUID memberId, UUID itemId, Instant lentAt, String depositAuthCode) {}
+
+// Repositories.java
+interface MemberRepository {
+    Optional<Member> findById(UUID id);
+}
+
+interface ItemRepository {
+    Optional<Item> findById(UUID id);
+    Item save(Item item);
+}
+
+interface LoanRepository {
+    Loan save(Loan loan);
+}
+
+// DepositPaymentProvider.java
+interface DepositPaymentProvider {
+    DepositAuthorization reserveDeposit(DepositRequest request);
+}
+
+record DepositRequest(long amountCents, String currency, String customerRef) {}
+
+record DepositAuthorization(String status, String authCode) {}
+
+// HttpDepositPaymentProvider.java
+@Component
+class HttpDepositPaymentProvider implements DepositPaymentProvider {
+
+    // Path is an assumption; the base URL comes from the RestClient bean's configuration.
+    private static final String RESERVE_PATH = "/reserve";
+
+    private final RestClient http;
+
+    HttpDepositPaymentProvider(RestClient paymentRestClient) {
+        this.http = paymentRestClient;
+    }
+
+    @Override
+    public DepositAuthorization reserveDeposit(DepositRequest request) {
+        WireResponse response = http.post()
+                .uri(RESERVE_PATH)
+                .body(new WireRequest(request.amountCents(), request.currency(), request.customerRef()))
+                .retrieve()
+                .body(WireResponse.class);
+
+        if (response == null || !"OK".equals(response.st())) {
+            throw new DepositDeclinedException(response == null ? "no response" : response.st());
+        }
+        return new DepositAuthorization(response.st(), response.authCd());
+    }
+
+    private record WireRequest(
+            @JsonProperty("amt") long amt,
+            @JsonProperty("cur") String cur,
+            @JsonProperty("cust_ref") String custRef) {}
+
+    private record WireResponse(
+            @JsonProperty("st") String st,
+            @JsonProperty("auth_cd") String authCd) {}
+}
+
+// LoanService.java
+@Service
+class LoanService {
+
+    private static final String DEPOSIT_CURRENCY = "EUR";
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositPaymentProvider payments;
+
+    LoanService(MemberRepository members, ItemRepository items,
+                LoanRepository loans, DepositPaymentProvider payments) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.payments = payments;
+    }
+
+    @Transactional
+    Loan lend(UUID memberId, UUID itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new NotFoundException("member " + memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new NotFoundException("item " + itemId));
+
+        if (!member.active()) {
+            throw new IllegalStateException("member " + memberId + " is not active");
+        }
+        if (!item.available()) {
+            throw new IllegalStateException("item " + itemId + " is not available");
+        }
+
+        DepositAuthorization auth = payments.reserveDeposit(
+                new DepositRequest(item.depositCents(), DEPOSIT_CURRENCY, member.paymentRef()));
+
+        items.save(item.withAvailable(false));
+        return loans.save(new Loan(UUID.randomUUID(), member.id(), item.id(), Instant.now(), auth.authCode()));
+    }
+}
+
+// Exceptions.java
+class NotFoundException extends RuntimeException {
+    NotFoundException(String message) { super(message); }
+}
+
+class DepositDeclinedException extends RuntimeException {
+    DepositDeclinedException(String status) { super("deposit declined: " + status); }
+}
+```
+
+Notes on the design:
+- `amt` is sent as `depositCents`, so `2500` means €25.00. This assumes the provider takes minor units; if it takes whole euros, the mapping needs to change.
+- `cust_ref` comes from `Member.paymentRef()` (for example `"m-17"`).
+- The provider call happens inside the `@Transactional` method. If the loan insert fails after the deposit is reserved, the reservation is left orphaned. In production you'd usually reserve the deposit first and then persist, or add a compensating release call. I kept the simpler order here.
+- Imports and the package declarations are omitted to stay within the 120-line limit. The `RESERVE_PATH` value is a placeholder because the provider's endpoint path wasn't specified.

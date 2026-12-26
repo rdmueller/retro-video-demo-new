@@ -1,0 +1,56 @@
+**Feature Specification: Hold Queue for Lent-Out Tools**
+
+**1. Purpose**
+Allow members to place a hold on a tool that is currently lent out. When the tool is returned it is set aside (“reserved”) for the first member in the queue for three days; if unclaimed, the offer passes to the next member for another three days, and so on. Members interact through a web page that calls the REST API below.
+
+**2. Definitions**
+- **Hold** – a member’s request to receive a tool when it next becomes available.
+- **Queue** – FIFO list of active holds for a single tool, ordered by `created_at`.
+- **Reservation window** – 3 calendar days during which a returned tool is set aside for one member.
+
+**3. Data Model**
+- `Tool`: `id`, `name`, `status` ∈ {`available`, `lent`, `reserved`}, `current_borrower_id`, `reserved_for_member_id`, `reserved_until`
+- `Hold`: `id`, `tool_id`, `member_id`, `created_at`, `status` ∈ {`queued`, `reserved`, `fulfilled`, `cancelled`, `expired`}, `reserved_until`
+- Constraint: at most one active (`queued` or `reserved`) hold per (`tool_id`, `member_id`).
+
+**4. Business Rules**
+1. A hold may be placed only while `Tool.status = lent`.
+2. On tool return, if the queue is non-empty the oldest `queued` hold becomes `reserved`, `reserved_until = now + 3 days`, and `Tool.status = reserved` with `reserved_for_member_id` set; otherwise the tool becomes `available`.
+3. If `reserved_until` passes without checkout, the hold becomes `expired` and rule 2 is re-applied for the next hold (or the tool becomes `available`).
+4. When the reserved member checks the tool out, the hold becomes `fulfilled` and the tool becomes `lent` to that member.
+5. A member may cancel their own `queued` hold; cancelling a `reserved` hold immediately re-applies rule 2.
+6. A background job (hourly) or lazy check on read enforces rule 3.
+
+**5. REST API**
+Base URL: `/api`
+
+- `POST /tools/{toolId}/holds`
+  Place a hold. Auth: member token.
+  `201` → `{ "holdId": "...", "position": 3 }`
+  `409` if tool not lent or member already has an active hold on it.
+
+- `DELETE /holds/{holdId}`
+  Cancel own hold. `204` on success; `404`/`403` otherwise.
+
+- `GET /tools/{toolId}/holds`
+  Queue snapshot. `200` → `[{ "memberId": "...", "position": 1, "status": "reserved", "reservedUntil": "..." }]`
+
+- `GET /members/me/holds`
+  Caller’s holds. `200` → list of `{ holdId, toolId, toolName, status, position, reservedUntil? }`
+
+- `POST /tools/{toolId}/return`  *(staff)*
+  Mark tool returned; triggers rule 2. `200` → `{ "status": "reserved"|"available", "reservedFor": memberId? }`
+
+- `POST /holds/{holdId}/checkout`
+  Reserved member checks out the set-aside tool; fulfills hold (rule 4). `200` → loan object. `409` if no longer reserved.
+
+**6. Web Page Behavior**
+- Tool detail page: if lent and user has no active hold, show **Place Hold**; otherwise show queue position/status.
+- “My Holds” page: lists each hold with status (`Queued #n`, `Reserved until <date>`, etc.).
+- Page polls `GET /members/me/holds` (or uses server-push) to refresh status.
+
+**7. Edge Cases**
+- Return with empty queue → tool `available`.
+- Member cancels reserved hold early → next queued hold promoted immediately.
+- Multiple returns/expiries in same tick are processed atomically per tool.
+- Holds on `available` or `reserved` tools are rejected (`409`).
