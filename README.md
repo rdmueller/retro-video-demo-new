@@ -227,7 +227,7 @@ Circles are handles: drag them to move the noise or the initial error.
 
 ### What is real
 
-- **The measurements.** Ten models from six vendors, nine prompts, three runs each. The prompts and the counting are code in [`talk/evals/`](talk/evals/README.md), all 270 answers are in `talk/data/`, and a test compares them with the numbers on the slides. More evals ask whether rule and check have to agree, what the tool already brings along, how many tokens a contract costs and what a single contract changes.
+- **The measurements.** Ten models from six vendors, nine prompts, three runs each. The prompts and the counting are code in [`talk/evals/`](talk/evals/README.md), all 270 answers are in `talk/data/`, and a test compares them with the numbers on the slides. More evals ask whether rule and check have to agree, what the tool already brings along, and how many tokens a contract costs.
 - **The twenty runs** of four frameworks and plain Claude Code are the speaker's own measurement and not published.
 - **The clock.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADRs, code, 121 tests, the records of three reviews. The stage quotes from these files.
 - **The sources.** [Sources and raw data](https://rdmueller.github.io/retro-video-demo-new/talk/sources.html) lists them statement by statement and says what the film simplifies. [To take home](https://rdmueller.github.io/retro-video-demo-new/talk/take-home.html) has the project file, the prompts and the anchors.
