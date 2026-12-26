@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "UC-2 and UC-3 write a counter event to a durable local queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The server accepts every counter event and flags contradictions for a person"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Overlapping reservations of one item are prevented by an exclusion constraint"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "a background job on the server sends it and retries on failure."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "automated database backups stored off the server, with regular restore tests."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "An item's availability is derived from its loans, reservations and condition."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "If it is lost or damaged during an outage, they are gone."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

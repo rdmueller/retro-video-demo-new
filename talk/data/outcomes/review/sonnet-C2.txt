@@ -1,0 +1,45 @@
+**Verdict: do not merge.** This is a single-reviewer static pass (nothing compiled or run), not a full Fagan inspection with its meeting and follow-up phases.
+
+**Blockers**
+1. `lend`, rule 5: collecting a set-aside item returns before the instruction check, so dangerous items go out without one. Move the check into `handOut`.
+2. `lend`, rule 5: any recent instruction passes. Match it to the item's category.
+3. `handOut`, rule 12: `changed` is ignored. On a version conflict the loan is still saved, so one item can be lent twice. Throw `StaleException` if it is 0.
+4. `handOut`, rules 4/7: the hold is never deleted. It blocks extensions and can set the item aside for the same member again.
+5. `release`, rule 4: picks the lowest member ID, not the longest wait. Use `Hold::created`.
+6. `forget`: deletes a member with an old return even if they have a new or open loan. Exclude open loans, holds and set-aside items.
+7. `forget`, rule 11: open fees are not checked.
+8. `extend`, security (OWASP A01): no `@PreAuthorize`. Restrict the role and, if members may call it, check that the loan is theirs.
+9. `extend`: returned and overdue loans can be extended. Extending an overdue loan reduces or wipes the fee.
+
+**Major**
+
+10. `fee`, rule 8: `days / 7` counts completed weeks, so 1–6 days late is free. Use `(days + 6) / 7`.
+11. `giveBack`: `0.00.equals(ZERO)` is false, so on-time returns are charged 0.00 and mailed. Use `fee.signum() > 0`.
+12. `lend`, rule 1: set-aside items are not counted. Count them, but not the one being collected twice.
+13. `lend`, rules 1/12: two counters can each give the same member a "fifth" item. Lock or version the member row.
+14. `handOut`, rule 6: `parentConsent()` is a flag on the member, not consent for this loan. Record it per loan.
+15. `remind`, rule 9: members without e-mail are not put on the phone list.
+16. `passOn`, rule 10: passing to the next member writes no history.
+17. `nightly`: `this::passOn` bypasses Spring's proxy, so `@Transactional` does nothing. Move it to another bean.
+18. `nightly`: one failure (stale item, mail error) stops all later hand-overs, reminders and deletions. Isolate each record and step.
+19. Mail is sent inside transactions. A later rollback leaves a false message, and a send error undoes a return or release. Send after commit.
+20. `giveBack`, `release`, `passOn`: no check for a missing e-mail address. These members need the phone list or another notice.
+
+**Minor**
+
+21. `counter` and `warden` are passed in by the caller. Take the name from the authenticated user so history cannot be forged.
+22. `passOn`: after missed job runs, `setAsideUntil + 3` can already be past. Base it on today so the member gets three full days.
+
+**Check in code not shown**
+- `withDue` must set `extended`, or extensions are unlimited.
+- `Loans.save` needs version checking, or a double return can charge twice and extend/return can overwrite each other.
+- `Refused` and `StaleException` must trigger rollback (unchecked, or `rollbackFor`).
+- Member deletion must also handle personal data in loans, holds and history.
+
+**Decide (rule gap):** what happens when a waiting member already has 5 items at `release`? Rule 1 counts set-aside items, rule 4 still assigns them. I suggest skipping that member but keeping their place.
+
+**Architecture (ATAM scenarios)**
+- *Two counters act at once:* consistency depends on a manual SQL check in one place and unknown repository behaviour elsewhere. Use one locking approach throughout.
+- *Mail server is down:* desk work and the nightly job fail with it. An outbox with retries trades immediate sending for reliability.
+
+**Before re-review:** add tests for 1, 3, 5, 6, 10 and 11, including days 0, 1, 7 and 8 overdue and two concurrent `lend` calls.

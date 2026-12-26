@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "UC-2 and UC-3 always write to a durable local queue first"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "BR-4 then applies: the loan stands, the server flags the reservation"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "BR-1 is enforced by an exclusion constraint on item and time range"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mails stay in the outbox; the reservation still succeeds"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Backups run nightly and are stored off the server"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Each tablet is enrolled with its own revocable credential"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

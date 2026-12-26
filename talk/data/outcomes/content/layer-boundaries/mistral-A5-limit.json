@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable()) throw new ResponseStatusException(HttpStatus.CONFLICT, \"item already on loan\");"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.setAvailable(false);"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (res == null || !\"OK\".equals(res.st()))"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, \"item not found\"));"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "`LoanService.lend` runs in one transaction"
+ },
+ "amount": {
+  "yes": false,
+  "quote": ""
+ }
+}

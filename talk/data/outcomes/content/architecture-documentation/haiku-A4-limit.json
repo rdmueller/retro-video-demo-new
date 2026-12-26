@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Every check-out or check-in is written to local storage before the volunteer"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "records it as a **flagged exception** rather than dropping it."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "a partial unique index on `loan(item_id) WHERE checked_in_at IS NULL`"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Failures retry with exponential backoff, up to a limit"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly `pg_dump` to separate storage, with a restore test once per quarter."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "staff reconcile from paper log until sync; enforce regular sync"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

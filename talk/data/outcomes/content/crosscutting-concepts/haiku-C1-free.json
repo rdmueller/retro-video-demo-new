@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "It keeps a local snapshot of items and member status, and queues"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the queue entry is accepted and marked as conflict."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "A partial unique index on active loans per item enforces BR-01"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "The reservation is saved, and the confirmation e-mail is queued in the outbox."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Database: point-in-time recovery from backups."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Authorization is checked on every endpoint against the role (member, volunteer, admin)."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Each tablet has its own device credential, which the server can revoke."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema migrations are versioned and run automatically in the deployment pipeline"
+ }
+}

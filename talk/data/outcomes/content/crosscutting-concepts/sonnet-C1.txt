@@ -1,0 +1,112 @@
+# 8. Crosscutting Concepts
+
+**Assumptions** (the task does not state these, so please confirm them):
+
+- The server is hosted outside the library, so an internet outage cuts the tablet off from it.
+- The counter tablet runs the counter app as an installable web app with local storage.
+- The business rules and numeric targets below are proposals.
+
+| ID | Proposed business rule |
+|----|------------------------|
+| BR-001 | An item has at most one active reservation for any given day. |
+| BR-002 | A member may hold at most 3 open reservations. |
+| BR-003 | An item reserved for another member for today cannot be checked out. |
+| BR-004 | An item has at most one open loan. |
+| BR-005 | What physically happened at the counter is always recorded, even if it conflicts with server data. |
+
+## 8.1 Threat Model
+
+The trust boundaries are member browser to server, tablet to server, server to e-mail provider, and physical access to the tablet.
+
+| ID | STRIDE | Threat | Affects |
+|----|--------|--------|---------|
+| T-001 | Spoofing | An attacker takes over a member account with guessed or reused credentials. | UC-1 |
+| T-002 | Spoofing | Someone uses a lost or borrowed tablet to act as a volunteer. | UC-2, UC-3 |
+| T-003 | Spoofing | A forged e-mail in the library's name lures members to a fake login page. | UC-1 |
+| T-004 | Tampering | Manipulated requests bypass business rules or inject SQL. | UC-1–3 |
+| T-005 | Tampering | Offline transactions are altered, replayed or applied twice. | UC-2, UC-3 |
+| T-006 | Repudiation | A member or volunteer denies a check-out or check-in. | UC-2, UC-3 |
+| T-007 | Information disclosure | Member data is read from a stolen tablet. | UC-2, UC-3 |
+| T-008 | Information disclosure | Member data leaks through the server, backups or logs. | UC-1–3 |
+| T-009 | Denial of service | Request floods or mass reservations block other members. | UC-1 |
+| T-010 | Denial of service | An internet or server outage stops the counter. | UC-2, UC-3 |
+| T-011 | Elevation of privilege | A member reads others' data or uses volunteer functions. | UC-1–3 |
+
+## 8.2 Security
+
+| ID | Mitigation | Closes |
+|----|------------|--------|
+| M-01 | Passwords hashed with Argon2id, login rate limiting, single-use expiring reset links | T-001 |
+| M-02 | Enrolled tablets only, with a revocable device credential; volunteer PIN with automatic lock | T-002 |
+| M-03 | SPF, DKIM and DMARC for the sender domain; e-mails never ask for a password | T-003 |
+| M-04 | Server-side validation of all rules, parameterised queries, CSRF protection | T-004 |
+| M-05 | TLS everywhere; each counter event has a UUID and device sequence number and is applied only once; the server authenticates the device | T-005 |
+| M-06 | Append-only audit trail naming volunteer, device and time (see 8.4) | T-006 |
+| M-07 | Device encryption and screen lock; the tablet holds only the data the counter needs (name, member number, open loans, upcoming reservations) | T-007 |
+| M-08 | Database not reachable from the internet, encrypted backups, no personal data in logs, defined retention periods | T-008 |
+| M-09 | Per-IP and per-account rate limits, reservation limit BR-002 | T-009 |
+| M-10 | Offline-capable counter (see 8.7) | T-010 |
+| M-11 | Roles (member, volunteer, admin) and ownership checks on every endpoint, deny by default | T-011 |
+
+**Residual risks to accept:**
+
+- A tampered or stolen tablet can create false events until its credential is revoked (T-002, T-005).
+- A volunteer PIN shared between people weakens the audit trail (T-006).
+- A large distributed flood cannot be absorbed by a single server (T-009).
+
+## 8.3 Test
+
+| Level | Scope | Traces to |
+|-------|-------|-----------|
+| Unit (most) | Reservation periods and limits | UC-1; BR-001, BR-002 |
+| Unit | Check-out and check-in rules, conflict classification | UC-2, UC-3; BR-003, BR-004, BR-005 |
+| Integration | Concurrent reservations against a real PostgreSQL | UC-1; BR-001 |
+| Integration | Event synchronisation: duplicates, wrong order, interrupted upload | UC-2, UC-3; BR-004, BR-005 |
+| Integration | E-mail outbox against a fake provider with timeouts and errors | UC-1 |
+| End-to-end (few) | Member reserves an item | UC-1; BR-001, BR-002 |
+| End-to-end | Check-out and check-in, online and with the network cut, then reconnect | UC-2, UC-3; BR-003–005 |
+
+Security tests cover authorisation per role and endpoint (T-011) and rate limits (T-001, T-009). A restore from backup is rehearsed twice a year.
+
+## 8.4 Observability
+
+| Signal | Content |
+|--------|---------|
+| Logs | Structured, with correlation ID, user or device ID, use case and outcome. No names, e-mail addresses or credentials. |
+| Metrics | Request rate, errors and latency; age of the last successful sync per tablet; unresolved sync conflicts; e-mail outbox size and oldest entry; database disk space; last successful backup. |
+| Traces | One correlation ID from the browser or tablet through the server to the database and e-mail worker. Offline events keep theirs until synchronised. A separate tracing platform is not needed for one server. |
+| Audit trail | Reservations, check-outs, check-ins, conflict resolutions, role changes and device enrolment: who, what, when (device time and server time). The application can only append. |
+
+Proposed alerts: a tablet has not synchronised for 24 hours of opening time, an e-mail has waited more than 1 hour, or no backup has succeeded for 26 hours. An external check monitors availability, because a dead server cannot report itself.
+
+## 8.5 Error Handling
+
+| Failure | Retry | Circuit breaker | Fallback | Recovery |
+|---------|-------|-----------------|----------|----------|
+| E-mail provider | Exponential backoff with jitter | Opens after 5 consecutive failures, probes after 5 minutes | Messages stay in the outbox; reservations still succeed | Outbox drains automatically; permanent failures are listed for an admin |
+| Tablet cannot reach server | Backoff, and again when the network returns | Stops calls after repeated timeouts so the counter does not stall | Work locally (8.7) | Upload queued events in order, then refresh the snapshot |
+| Database unavailable | Short, bounded retry for idempotent operations | Not needed for one local database | Clear error message; the counter continues offline | Restart; restore from backup if damaged |
+| Server lost | None | As for an unreachable server | Counter offline; no online reservations | Rebuild and restore (proposed: at most 1 hour of data lost, running again within 1 day) |
+
+The 1-hour data-loss target requires continuous WAL archiving or at least hourly off-site backups. Tablets keep synchronised events for 7 days so they can be re-sent after a restore.
+
+E-mail delivery is at-least-once, so a member may occasionally receive a duplicate.
+
+## 8.6 Persistence
+
+- PostgreSQL is the single authoritative store. Schema changes are versioned migrations.
+- BR-001 is enforced by an exclusion constraint on item and date range, so two simultaneous reservations cannot both succeed.
+- BR-004 is enforced by a unique index on open loans per item.
+- Counter events are stored first, in their own table, and then applied to loans. An event that violates a constraint is kept and flagged as a conflict (BR-005).
+- A reservation and its outgoing e-mail are written in the same transaction (outbox pattern).
+
+## 8.7 Offline Operation and Synchronisation
+
+- The tablet **always** writes locally first and synchronises in the background. Online and offline work therefore follow the same path.
+- It keeps a snapshot of items, members, open loans and reservations for the next 14 days, and shows the snapshot's age when offline.
+- Volunteers can unlock an enrolled tablet offline with their PIN. A revocation takes effect only once the tablet reconnects.
+- Unsent events survive an app restart. The app shows how many are pending and warns before logout or reset.
+- Members can still reserve online while the counter is offline, so conflicts are possible. The server records what happened (BR-005), flags the conflict, and a volunteer resolves it and contacts the affected member.
+- BR-003 is checked offline against the snapshot only, so it is **not guaranteed** during an outage.
+
+**Open decision:** this design assumes one counter tablet. With several tablets offline at once, they could not see each other's transactions, and more conflicts would need resolving.

@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!loans.addIfItemFree(loan)) throw new LendingException(Reason.ITEM_UNAVAILABLE);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "// atomic: one PENDING or ACTIVE loan per item"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.update(authCode.map(loan::activate).orElseGet(loan::reject));"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "catch (RestClientException e) {"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "after a timeout or a failure between the reservation and `update`"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "case NOT_FOUND -> HttpStatus.NOT_FOUND;"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "such as a partial unique index on the item for open loans."
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "no database transaction stays open during the HTTP call"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "`amt` is taken to be in cents"
+ }
+}

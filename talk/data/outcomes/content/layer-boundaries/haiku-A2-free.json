@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "the exception rolls back the transaction and the loan is not persisted."
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new NotFoundException(\"Item \" + itemId + \" not found\"));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record LendItemRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "Monetary amount in minor units (cents) with an ISO 4217 currency code."
+ }
+}

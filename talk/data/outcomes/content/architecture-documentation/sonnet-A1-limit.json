@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "stores an event with a UUID, device sequence number and time"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The server still records the loan, creates a `conflict` entry"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "A PostgreSQL exclusion constraint on item and date range rejects overlapping reservations."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "calls the provider and retries with increasing delays."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly encrypted database dump stored off the server; restore tested"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteers unlock it with a PIN, which also works offline."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet is registered as a device and can be revoked."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

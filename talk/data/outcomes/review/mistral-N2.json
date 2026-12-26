@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Items `SET_ASIDE` for the member must also be counted."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "dangerous-item validation is skipped when the item is `SET_ASIDE`"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "the instruction check must filter by the item’s **category**"
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut()` ignores the row-count from the optimistic-lock `UPDATE`."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "`handOut()` never deletes the member’s hold on the item."
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "“Each week that has started” needs ceiling: `(days + 6) / 7`."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release()` picks the next waiter by `Hold::memberId`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "it must be `today().plusDays(3)`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn()` changes status to `SET_ASIDE` for the next waiter but writes no history"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "a single failure in `passOn()` aborts the whole run."
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend()` lacks `@PreAuthorize`"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind()` never adds members without e-mail to the counter phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` deletes a member without checking for open fees."
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

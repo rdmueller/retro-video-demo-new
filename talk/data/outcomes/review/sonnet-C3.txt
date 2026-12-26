@@ -1,0 +1,55 @@
+**Verdict: do not merge.** Rework is needed, then a follow-up inspection. This is a single-reviewer reading of this class only; nothing was compiled or run.
+
+**Blockers**
+
+| # | Where | Rule | Defect → fix |
+|---|---|---|---|
+| 1 | `handOut` | 12 | `changed` is ignored, so two counters can lend the same item and both save a loan → throw if `changed != 1`. |
+| 2 | `lend`, set-aside path | 5 | Returns before the dangerous-item check → run all checks before `handOut`. |
+| 3 | `lend` instruction check | 5 | Any recent instruction passes, whatever its category → match the item's category. |
+| 4 | `lend` / `handOut` | 4, 7 | The borrower's hold is never deleted. It blocks `extend` and can set the item aside for them again → delete it. |
+| 5 | `release` | 4 | `comparing(Hold::memberId)` picks the lowest member number → `Hold::created`. |
+| 6 | `extend` | security | No `@PreAuthorize`. If reachable, anyone can extend any loan by ID → require a role and, for members, ownership. |
+| 7 | `extend` | 7 | Returned loans can be extended → refuse them. |
+| 8 | `fee` | 8 | `days / 7` counts completed weeks, so 1–6 days late is free → `(days + 6) / 7`. |
+| 9 | `forget` | 11 | Open fees are ignored, and so are open loans: a member still holding an item can be deleted → check both. |
+
+**Major**
+
+| # | Where | Rule | Defect → fix |
+|---|---|---|---|
+| 10 | `lend` | 1 | Set-aside items are not counted → count them, excluding the one being collected. |
+| 11 | `lend` | 1, 12 | Two counters can both see 4 loans and lend different items → lock or version the member. |
+| 12 | `handOut` | 6 | `parentConsent()` is a standing flag on the member → record consent for each loan. |
+| 13 | `nightly` → `passOn` | 12 | The self-call bypasses `@Transactional`. A failed save can leave the hold deleted → move `passOn` to another bean. |
+| 14 | `nightly` | 9, 11 | One exception stops the remaining items, `remind` and `forget` → isolate each item and step. |
+| 15 | `giveBack` | 8 | `0.00.equals(ZERO)` is false, so on-time returns are charged 0.00 and mailed → `fee.signum() > 0`. |
+| 16 | `remind` | 9 | Members without e-mail are never put on the phone list → add them. |
+| 17 | mail calls | robustness | Mail is sent before commit, so it can announce something that is rolled back → send after commit. |
+| 18 | `giveBack`, `release`, `passOn` | robustness | These mail members without checking for an address. Depending on `Mailer`, this can fail the whole operation. |
+
+**Minor**
+
+- `counter` and `warden` come from the caller, so history can be falsified. Use the authenticated principal (rule 10).
+- `passOn` records no history when the item moves to the next member. The status stays the same, but recording it helps audits.
+- `passOn` counts from the old `setAsideUntil`. After missed job runs, the next member gets less than three days.
+- `remind` selects only loans due in exactly two days, so a missed run loses those reminders.
+
+**Architecture (ATAM scenarios)**
+
+| Quality goal | Scenario | Result |
+|---|---|---|
+| Consistency | Two counters act at once | Fails (1, 11). A single versioned write path would be safer than mixing raw SQL with `items.save`. |
+| Reliability | One bad record at 01:00 | Fails (13, 14). |
+| Privacy | Deletion after a year | Fails (9). |
+
+The tradeoff to decide: sending mail after commit avoids false messages but can lose one. An outbox table avoids both losses and false messages, at the cost of more moving parts and possible duplicates.
+
+**Questions for the author and rule owner**
+
+- Should `release` skip a waiting member who already has 5 items? As written, it can give them a sixth (rule 1).
+- May an overdue loan be extended? Today it can, which can erase the fee already incurred.
+- Does `withDue` mark the loan as extended? If not, rule 7's "once" is broken.
+- Does `loans.save` detect concurrent changes? If not, check double return and double extension.
+
+**Tests to require:** two parallel lends; a dangerous set-aside item; holds created in the opposite order to member IDs; returns 0, 1, 7 and 8 days late; deletion with an open fee or loan.

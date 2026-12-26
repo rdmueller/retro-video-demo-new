@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!loans.openIfAvailable(loan)) throw new ItemUnavailable();"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "Atomically saves the loan unless the item has a PENDING or ACTIVE one."
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.update(loan.reject());"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "If this throws, the outcome is unknown, so the loan stays PENDING."
+ },
+ "undo": {
+  "yes": true,
+  "quote": "Add reconciliation for loans stuck in `PENDING`, for example after a timeout"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "@ExceptionHandler ProblemDetail on(NotFound e) { return problem(404, e.getMessage()); }"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "`openIfAvailable` needs a database guarantee, such as a partial unique index"
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": ".body(new Request(amount.cents(), amount.currency(), memberId))"
+ }
+}

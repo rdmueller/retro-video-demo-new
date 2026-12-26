@@ -1,0 +1,16 @@
+**Fagan-style review – `LendingDesk` (rules 1‑12, OWASP, ATAM)**  
+
+1. **[R1, R12]** The 5‑item limit counts only open loans, not set‑aside items; the check is also non‑atomic (two counters can both pass with 4 items). → Count `loans.openOf + holds.forMember` and guard with a lock or atomic update.  
+2. **[R4]** `release()` picks the hold with smallest `memberId`, not the longest‑waiting member. → Use `min(comparing(Hold::created))`.  
+3. **[R4]** `passOn()` sets the next set‑aside to `setAsideUntil().plusDays(3)` instead of `today().plusDays(3)`, shortening the 3‑day window if the nightly job runs late. → Use `today().plusDays(3)`.  
+4. **[R5]** The dangerous‑item check is skipped entirely when the item is `SET_ASIDE` (early return before the check), and it never verifies that the instruction matches the item’s category. → Move the check before the `SET_ASIDE` branch and filter by `item.category()`.  
+5. **[R6]** Parent consent is a single member‑level boolean, not a per‑loan consent. → Record consent for each loan.  
+6. **[R8]** Fee uses `days / 7` (floor), but the rule says *each week that has started* → use `ceil(days/7)` i.e. `(days + 6) / 7`.  
+7. **[R9]** `remind()` sends e‑mail only to members with an address; members without e‑mail are never put on the phone list. → Add them to the counter’s phone list.  
+8. **[R10]** `passOn()` does not write a history entry when it sets the item aside for the next waiting member. → `history.add(itemId, SET_ASIDE, "nightly job")`.  
+9. **[R11]** `forget()` deletes a member one year after last return without checking for an open fee. → Skip deletion if any unpaid fee exists.  
+10. **[R12, integrity]** `handOut()` ignores the return value of `db.update`; on a stale version (`changed == 0`) the loan is saved but the item is not updated, leaving inconsistent state. → `if (changed != 1) throw new StaleException();`  
+11. **[OWASP A01]** `extend()` and `passOn()` have no `@PreAuthorize`; any authenticated caller can extend loans or force set‑asides. → Add `@PreAuthorize("hasRole('COUNTER')")` to `extend`; restrict `passOn` to the scheduled job only.  
+12. **[R12, ATAM]** `release()` and `passOn()` mutate the item via `items.save` without a version guard, so concurrent warden/nightly actions can overwrite status. → Apply optimistic locking consistently to every item status change.  
+
+**Recommendation:** block merge until items 1‑5, 8‑11 are fixed; 6, 7, 12 should also be corrected before release.

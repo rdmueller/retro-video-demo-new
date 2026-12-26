@@ -1,0 +1,350 @@
+I couldn't load the `arc42-documentation` skill because I have no file or skill tools here. This follows the conventions quoted from AGENTS.md. The with-help template's guidance text is not included, and the Chapter 11 layout, the risk-ID wiring and the ★ quality-goal marking are my own approximations. Please check those against the skill.
+
+---
+
+# Tool Library Lending System: Architecture Documentation (arc42)
+
+**Status:** Draft. Items marked *(A)* are assumptions or proposals to confirm.
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+
+A tool library lends 900 items to 400 members.
+
+| ID | Requirement |
+|---|---|
+| F-1 | Members reserve items in a web app. |
+| F-2 | Volunteers check items out and in on a tablet at the counter. |
+| F-3 | The system sends e-mails through an external provider *(A: confirmations, due and overdue reminders)*. |
+| F-4 | Check-out and check-in keep working when the internet is down. |
+
+### 1.2 Quality Goals
+
+| Priority | ID | Quality goal | Meaning |
+|---|---|---|---|
+| 1 | QG-1 | Availability of the counter | Lending does not stop when the internet does. |
+| 2 | QG-2 | Data integrity | No check-out or check-in is lost or applied twice. |
+| 3 | QG-3 | Operability | Volunteers can run it without IT knowledge, and one part-time maintainer can look after it *(A)*. |
+
+### 1.3 Stakeholders
+
+| Role | Expectation |
+|---|---|
+| Member | Reliable reservations and timely reminders |
+| Counter volunteer | Fast, obvious check-out and check-in, online or not |
+| Library coordinator *(A)* | Correct stock and loan overview, conflicts made visible |
+| Maintainer *(A)* | Few moving parts, restorable from backup |
+
+## 2. Architecture Constraints
+
+| ID | Constraint |
+|---|---|
+| C-1 | One server with one PostgreSQL database |
+| C-2 | E-mail is sent through an external provider |
+| C-3 | The counter must work without internet |
+| C-4 | Counter device is a tablet |
+| C-5 *(A)* | The server is hosted outside the library, so an internet outage separates the tablet from it |
+| C-6 *(A)* | There is one counter tablet |
+| C-7 *(A)* | Personal data is subject to the GDPR |
+
+## 3. Context and Scope
+
+### 3.1 Business Context
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves tools")
+Person(volunteer, "Volunteer", "Checks tools in and out")
+System(tls, "Tool Library System", "Reservations, loans, reminders")
+System_Ext(mail, "E-mail Provider", "Delivers e-mail")
+Rel(member, tls, "Browses and reserves")
+Rel(volunteer, tls, "Checks out and in")
+Rel(tls, mail, "Hands over messages")
+Rel(mail, member, "Delivers e-mail")
+@enduml
+```
+
+### 3.2 Technical Context
+
+| Interface | Protocol | Behaviour without library internet |
+|---|---|---|
+| Member browser to server | HTTPS | Unaffected for members elsewhere |
+| Tablet to server | HTTPS, JSON sync API | Tablet works locally and syncs later |
+| Server to e-mail provider | Provider API or SMTP with TLS *(A)* | Unaffected |
+
+## 4. Solution Strategy
+
+| Goal | Approach |
+|---|---|
+| QG-1 | The counter app is an offline-first progressive web app (PWA) with a local copy of the data (ADR-001). |
+| QG-2 | The tablet records immutable events with unique IDs, and the server applies each one once. Physical hand-overs take precedence over reservations (ADR-002). |
+| QG-3 | One server application and one database. E-mail is queued in the database, with no broker (ADR-003). |
+
+The counter **always** writes locally first, even when online. This gives one code path, so offline operation is exercised every day.
+
+## 5. Building Block View
+
+### 5.1 Level 1: Containers
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(mail, "E-mail Provider")
+System_Boundary(tls, "Tool Library System") {
+  Container(web, "Member Web App", "Browser", "Catalogue and reservations")
+  Container(counter, "Counter App", "PWA with service worker", "Check-out and check-in")
+  ContainerDb(local, "Local Store", "IndexedDB", "Data snapshot and event outbox")
+  Container(api, "Server Application", "HTTP API and scheduled jobs", "Business rules, sync, e-mail dispatch")
+  ContainerDb(db, "Database", "PostgreSQL", "Members, items, reservations, loans, events, mail outbox")
+}
+Rel(member, web, "Uses")
+Rel(volunteer, counter, "Uses")
+Rel(web, api, "Calls", "HTTPS")
+Rel(counter, local, "Reads and writes")
+Rel(counter, api, "Syncs", "HTTPS/JSON")
+Rel(api, db, "Reads and writes", "SQL")
+Rel(api, mail, "Sends", "HTTPS or SMTP")
+@enduml
+```
+
+### 5.2 Level 2: Server Application
+
+```plantuml
+@startuml
+!include <C4/C4_Component>
+ContainerDb(db, "Database", "PostgreSQL")
+Container(web, "Member Web App", "Browser")
+Container(counter, "Counter App", "PWA")
+System_Ext(mail, "E-mail Provider")
+Container_Boundary(api, "Server Application") {
+  Component(res, "Reservations", "Module", "Availability and booking rules")
+  Component(sync, "Counter Sync", "Module", "Applies events, serves snapshots")
+  Component(loan, "Lending", "Module", "Loan state and conflicts")
+  Component(notify, "Notifications", "Module and job", "Reminders and mail outbox")
+}
+Rel(web, res, "Reserves", "HTTPS")
+Rel(counter, sync, "Pushes events, pulls snapshot", "HTTPS")
+Rel(sync, loan, "Applies events")
+Rel(loan, res, "Fulfils or flags reservations")
+Rel(res, notify, "Requests confirmation")
+Rel(loan, notify, "Reports conflicts")
+Rel(res, db, "Uses", "SQL")
+Rel(loan, db, "Uses", "SQL")
+Rel(sync, db, "Stores events", "SQL")
+Rel(notify, db, "Uses outbox", "SQL")
+Rel(notify, mail, "Sends")
+@enduml
+```
+
+## 6. Runtime View
+
+### 6.1 Check-out during an outage, then sync
+
+```plantuml
+@startuml
+!include <C4/C4_Dynamic>
+Person(volunteer, "Volunteer")
+Container(counter, "Counter App", "PWA")
+ContainerDb(local, "Local Store", "IndexedDB")
+Container(api, "Server Application", "HTTP API")
+ContainerDb(db, "Database", "PostgreSQL")
+Rel(volunteer, counter, "Checks out an item")
+Rel(counter, local, "Saves event and new item state in one transaction")
+Rel(counter, api, "When reachable: pushes pending events in order")
+Rel(api, db, "Applies each new event ID once, records conflicts")
+Rel(api, counter, "Acknowledges events and returns a fresh snapshot")
+Rel(counter, local, "Removes acknowledged events, updates snapshot")
+@enduml
+```
+
+A lost acknowledgement causes a resend. The server recognises the event ID and acknowledges without applying it again.
+
+### 6.2 Reservation
+
+1. The member picks an item and a period.
+2. The server checks availability. A PostgreSQL exclusion constraint prevents overlapping reservations for the same item.
+3. The server stores the reservation and the confirmation message in one transaction.
+4. The notification job sends the message.
+
+### 6.3 Overdue reminder
+
+The job sends an overdue reminder only if the tablet has synced completely since the end of the due date. Otherwise a return may still be waiting on the tablet. If the tablet has not synced for 72 hours *(A)*, the coordinator is e-mailed.
+
+## 7. Deployment View
+
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(home, "Member device", "Phone or PC") {
+  Container(web, "Member Web App", "Browser")
+}
+Deployment_Node(tablet, "Counter tablet", "Library premises") {
+  Container(counter, "Counter App", "Installed PWA")
+  ContainerDb(local, "Local Store", "IndexedDB")
+}
+Deployment_Node(host, "Server", "Hosted, one machine") {
+  Container(api, "Server Application", "HTTP API and jobs")
+  ContainerDb(db, "Database", "PostgreSQL")
+}
+Deployment_Node(prov, "Provider", "External") {
+  System_Ext(mail, "E-mail Provider")
+}
+Rel(web, api, "HTTPS")
+Rel(counter, api, "Sync", "HTTPS")
+Rel(counter, local, "Local access")
+Rel(api, db, "SQL")
+Rel(api, mail, "HTTPS or SMTP")
+@enduml
+```
+
+The database is backed up nightly to storage off the server *(A)*.
+
+## 8. Crosscutting Concepts
+
+**Domain model.** A *Reservation* is an intention (member, item, period). A *Loan* is a fact (member, item, out, due, returned). A *CounterEvent* (ID, device sequence number, type, item, member, device time) is the record from which loan changes are made.
+
+**Synchronisation.** The snapshot holds all items, active members, open loans and future reservations. At this size it can be transferred in full, so no delta protocol is needed. Events are pushed before the snapshot is pulled. Order follows the device sequence number, not the tablet clock.
+
+**Conflicts.** The server does not reject a hand-over that has already happened. It records it and raises a conflict for the coordinator:
+
+| Situation | Handling |
+|---|---|
+| Item lent although reserved by someone else | Keep the loan, flag it, notify the affected member |
+| Check-out of an item that still has an open loan | Close the old loan as "return not recorded", open the new one, flag it |
+| Check-in without an open loan | Store the event, flag it |
+
+**Reservation lead time** *(A, needs the library's approval)*. Online reservations start no earlier than the next day. This reduces the chance that the tablet lacks a reservation that matters today. A long outage can still cause it.
+
+**Security and privacy.** The tablet holds only member number and name, with no e-mail or postal addresses. It uses a revocable device token, a screen lock and a volunteer PIN that works offline. Member login to the web app uses e-mailed sign-in links *(A)*.
+
+**User feedback.** The counter app always shows the time of the last sync and the number of unsent events.
+
+## 9. Architecture Decisions
+
+Pugh scale: **+1** better than the baseline, **0** same, **−1** worse. Criteria are unweighted.
+
+### ADR-001: Offline-first PWA for the counter
+
+**Status:** Proposed
+
+**Context:** The counter must work without internet (C-3), and the server is assumed to be remote (C-5).
+
+| Criterion | A: online app with paper fallback (baseline) | B: offline-first PWA | C: server on library premises |
+|---|---|---|---|
+| Counter works offline (QG-1) | 0 | +1 | +1 |
+| Data integrity (QG-2) | 0 | +1 | +1 |
+| Operability (QG-3) | 0 | −1 | −1 |
+| Member access during library outage | 0 | 0 | −1 |
+| **Total** | **0** | **+1** | **0** |
+
+**Decision:** B. The counter app stores a snapshot and an event outbox on the tablet and syncs when the server is reachable.
+
+**Consequences:** Lending continues during outages and C-1 is kept. We must build sync and conflict handling. Unsynced events exist only on the tablet (R-1), and offline data can be stale (R-2).
+
+### ADR-002: Counter events take precedence over reservations
+
+**Status:** Proposed
+
+**Context:** The server and an offline tablet can change the same item independently.
+
+| Criterion | A: server rejects conflicting events (baseline) | B: accept and flag | C: stop online reservations while the tablet is unreachable |
+|---|---|---|---|
+| Records match physical reality (QG-2) | 0 | +1 | +1 |
+| Effort for volunteers (QG-3) | 0 | +1 | +1 |
+| Members can always reserve | 0 | 0 | −1 |
+| **Total** | **0** | **+2** | **+1** |
+
+**Decision:** B.
+
+**Consequences:** No hand-over is discarded. Some members will find their reserved item already lent (R-2), and someone must work through the conflict list (R-4). C would also stop reservations whenever the tablet is merely switched off, unless it can tell that apart from an outage.
+
+### ADR-003: E-mail through an outbox table in PostgreSQL
+
+**Status:** Proposed
+
+**Context:** The external provider can be slow or unavailable, and a reservation must not fail because of it.
+
+| Criterion | A: send within the request (baseline) | B: outbox table and job | C: message broker |
+|---|---|---|---|
+| Survives provider outage | 0 | +1 | +1 |
+| Operability (QG-3) | 0 | 0 | −1 |
+| Implementation effort | 0 | −1 | −1 |
+| Response time for members | 0 | +1 | +1 |
+| **Total** | **0** | **+1** | **0** |
+
+**Decision:** B, with retries and increasing delays.
+
+**Consequences:** No extra infrastructure. Delivery is at least once, so a rare duplicate e-mail is possible. Permanently failing messages need monitoring (R-5).
+
+## 10. Quality Requirements
+
+### 10.1 Quality Tree
+
+- **Availability:** QAS-1 ★ (QG-1)
+- **Data integrity:** QAS-2 ★ (QG-2), QAS-4
+- **Operability:** QAS-3 ★ (QG-3)
+- **Performance:** QAS-5
+- **Recoverability:** QAS-6
+
+★ marks a scenario for a quality goal from 1.2. All response measures are proposals *(A)*.
+
+### 10.2 Quality Attribute Scenarios
+
+| ID | Source | Stimulus | Artifact | Environment | Response | Response Measure |
+|---|---|---|---|---|---|---|
+| QAS-1 ★ | Volunteer | Checks out an item | Counter App | Internet down for 72 h, app restarted | Records the loan locally | 100 % of check-outs and check-ins succeed, each confirmed within 1 s |
+| QAS-2 ★ | Network | Connection returns, then breaks during sync | Counter Sync | 200 pending events | Resumes and applies events | 0 events lost, 0 applied twice, all applied within 60 s of a stable connection |
+| QAS-3 ★ | New volunteer | Performs a first check-out | Counter App | After a 10-minute introduction | Guides through the steps | Completed without help in at most 60 s |
+| QAS-4 | Two members | Reserve the same item for overlapping periods at once | Reservations | Normal operation | Accepts one, declines the other | 0 overlapping reservations stored |
+| QAS-5 | Member | Searches the catalogue | Member Web App | 900 items, 20 concurrent users | Shows results with availability | 95 % of responses within 1 s |
+| QAS-6 | Hardware fault | Server disk fails | Database | Normal operation | Maintainer restores from backup | At most 24 h of server data lost, service restored within 8 h |
+
+## 11. Risks and Technical Debts
+
+### 11.1 Risks
+
+| ID | Risk | Probability / Impact | Mitigation | Source |
+|---|---|---|---|---|
+| R-1 | Tablet is lost or broken, or the browser clears storage, before sync | Low / High | Install the PWA, request persistent storage, sync at once when online, paper slip procedure | ADR-001 |
+| R-2 | Stale offline data leads to lending a reserved item | Medium / Medium | Lead time rule, show last sync time, notify the member | ADR-001, ADR-002 |
+| R-3 | Single server fails; reservations and reminders stop | Low / Medium | Tested restore, monitoring; counter continues offline | C-1 |
+| R-4 | Nobody handles conflicts | Medium / Medium | Name an owner, send a daily digest | ADR-002 |
+| R-5 | E-mails fail or land in spam without anyone noticing | Medium / Low | Alert on failed outbox entries, set up SPF, DKIM and DMARC | ADR-003 |
+
+QAS-6 does not cover counter events already acknowledged and removed from the tablet but not yet backed up. A server restore can lose them. Keeping acknowledged events on the tablet for 48 h, with a way to resend them, would close this gap *(A, not yet in the design)*.
+
+### 11.2 Technical Debts
+
+These are deliberate shortcuts in the proposed design. No code exists yet.
+
+| ID | Debt | Consequence | Repay when |
+|---|---|---|---|
+| TD-1 | Sync supports only one tablet | A second counter device needs new ordering and conflict rules | Before adding a device |
+| TD-2 | Full snapshot on every sync | Transfer grows with the data | Sync regularly takes more than 10 s |
+
+## 12. Glossary
+
+| Term | Definition |
+|---|---|
+| Item | One physical, lendable tool |
+| Member | Person entitled to reserve and borrow |
+| Volunteer | Person operating the counter |
+| Reservation | Planned loan of an item for a period |
+| Loan | Actual hand-over of an item until its return |
+| Counter event | Immutable record of a check-out or check-in |
+| Outbox | Queue of records not yet delivered (events on the tablet, e-mails on the server) |
+| Snapshot | Copy of server data held on the tablet |
+| Conflict | Counter event that contradicts server data |
+
+---
+
+**Please confirm these first**, because they can change the design:
+
+1. **Where is the server (C-5)?** If it is in the library, ADR-001 needs to be redone.
+2. **How many counter tablets are there (C-6)?**
+3. **Is next-day reservation acceptable to the library?**
+4. **Does "internet down" ever mean a power cut too?** The design assumes the tablet stays charged.

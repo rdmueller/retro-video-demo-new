@@ -1,0 +1,44 @@
+**Verdict: do not merge.** This is a read-through only; nothing was run, and the entities and repositories weren't shown.
+
+## Critical
+1. `handOut`: `changed` is ignored. Two counters can both lend the same item and create two loans (rule 12). Throw `StaleException` if it is 0.
+2. `lend`: the set-aside branch returns before the instruction check, so a reserved dangerous item goes out without one (rule 5).
+3. `lend`: any recent instruction counts. Also match `item.category()` (rule 5).
+4. `handOut`: the hold is never deleted on pickup. `extend` is then always refused, and the borrower can get the item set aside again after its return.
+5. `forget`: it deletes members with open fees (rule 11), and also members with current loans or holds whose last return is over a year old.
+
+## Major
+6. `release`: picks the lowest member ID, not the longest wait. Use `comparing(Hold::created)` (rule 4).
+7. `fee`: `days / 7` rounds down, so 1–6 days late are free. Use `(days + 6) / 7` (rule 8).
+8. `giveBack`: `0.00` does not `equals(ZERO)`, so every on-time return is "charged" and mailed. Use `fee.signum() > 0`.
+9. `lend`: the limit ignores set-aside items (rule 1). Don't count the item being picked up twice.
+10. `lend`: two counters can each pass the limit check for one member (rules 1, 12). Lock or version the member.
+11. `handOut`: `parentConsent()` is stored on the member, but consent is needed for each loan (rule 6). Pass it into `lend` and record it.
+12. `nightly`: `this::passOn` bypasses the Spring proxy, so there is no transaction. A stale item leaves its hold deleted and stops the remaining items, reminders and deletions. Call it through another bean and catch errors per item.
+13. `remind`: there is no phone list for members without e-mail (rule 9).
+14. Mail is sent inside transactions. A rollback can't unsend it, and a mail error can undo a return or release. Send after commit, handle a missing address, and isolate failures per recipient.
+15. `extend`: returned loans can be extended. Reject them.
+
+## Security (OWASP)
+16. A01: `extend` has no `@PreAuthorize`. If members may call it, also check that the loan is theirs.
+17. A01: `passOn` is public with no authorization. Move it to an internal job component.
+18. A09: history trusts the `counter` and `warden` parameters. Take the name from the authenticated principal (rule 10).
+
+## Check in code not shown
+- `withDue` must mark the loan as extended, or it can be extended forever.
+- `StaleException` must trigger rollback; a checked exception does not by default.
+- `Loans.save` should be versioned, especially for simultaneous extensions.
+- `dueOn` must exclude returned loans.
+- `members.delete` must also remove or anonymize related personal data.
+
+## Decide with the rule owner
+- May an overdue loan be extended? It currently can, which removes the fee accrued so far.
+- What happens if the next person waiting already has 5 items?
+- Does the release day count as one of the three days? The code gives that day plus three more.
+
+## Architecture (ATAM view)
+- **Consistency:** raw SQL in `handOut` and versioned `items.save` elsewhere are two paths for the same rule. Use one.
+- **Reliability:** the nightly job depends on every run succeeding. A missed day loses reminders, and `passOn` can set a deadline already in the past.
+
+## Before re-inspection
+Add tests for items 1–8, including two counters lending at once and returns 0, 1, 7 and 8 days late.

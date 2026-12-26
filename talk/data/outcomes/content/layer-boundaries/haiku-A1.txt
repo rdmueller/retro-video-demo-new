@@ -1,0 +1,313 @@
+Here are the classes and interfaces, grouped by package. I've assumed amounts are in minor units (2500 = €25.00), the provider path is `/deposits`, and the deposit amount and currency live on `Item`. Adjust those if your domain differs.
+
+### `com.toollib.loan`
+
+```java
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> create(@Valid @RequestBody CreateLoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity
+                .created(URI.create("/loans/" + loan.getId()))
+                .body(LoanResponse.from(loan));
+    }
+}
+
+public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+
+public record LoanResponse(Long id, Long memberId, Long itemId, Instant lentAt, String depositAuthCode) {
+
+    public static LoanResponse from(Loan loan) {
+        return new LoanResponse(
+                loan.getId(),
+                loan.getMember().getId(),
+                loan.getItem().getId(),
+                loan.getLentAt(),
+                loan.getDepositAuthCode());
+    }
+}
+```
+
+```java
+@Service
+public class LoanService {
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositPayments depositPayments;
+
+    public LoanService(MemberRepository members,
+                       ItemRepository items,
+                       LoanRepository loans,
+                       DepositPayments depositPayments) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.depositPayments = depositPayments;
+    }
+
+    @Transactional
+    public Loan lend(long memberId, long itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+
+        item.ensureAvailable();
+
+        DepositAuthorization auth = depositPayments.reserveDeposit(new DepositRequest(
+                item.getDepositMinorUnits(),
+                item.getDepositCurrency(),
+                member.getPaymentCustomerRef()));
+
+        item.markOnLoan();
+        return loans.save(new Loan(member, item, Instant.now(), auth.authCode()));
+    }
+}
+```
+
+```java
+@Entity
+@Table(name = "loans")
+public class Loan {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    private Member member;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    private Item item;
+
+    @Column(nullable = false)
+    private Instant lentAt;
+
+    @Column(nullable = false)
+    private String depositAuthCode;
+
+    protected Loan() {
+    }
+
+    public Loan(Member member, Item item, Instant lentAt, String depositAuthCode) {
+        this.member = member;
+        this.item = item;
+        this.lentAt = lentAt;
+        this.depositAuthCode = depositAuthCode;
+    }
+
+    public Long getId() { return id; }
+    public Member getMember() { return member; }
+    public Item getItem() { return item; }
+    public Instant getLentAt() { return lentAt; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+```
+
+```java
+public interface LoanRepository extends JpaRepository<Loan, Long> {
+}
+```
+
+```java
+@ResponseStatus(HttpStatus.NOT_FOUND)
+public class MemberNotFoundException extends RuntimeException {
+    public MemberNotFoundException(long memberId) {
+        super("Member not found: " + memberId);
+    }
+}
+```
+
+```java
+@ResponseStatus(HttpStatus.NOT_FOUND)
+public class ItemNotFoundException extends RuntimeException {
+    public ItemNotFoundException(long itemId) {
+        super("Item not found: " + itemId);
+    }
+}
+```
+
+### `com.toollib.member`
+
+```java
+@Entity
+@Table(name = "members")
+public class Member {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private String paymentCustomerRef;
+
+    protected Member() {
+    }
+
+    public Long getId() { return id; }
+    public String getPaymentCustomerRef() { return paymentCustomerRef; }
+}
+```
+
+```java
+public interface MemberRepository extends JpaRepository<Member, Long> {
+}
+```
+
+### `com.toollib.item`
+
+```java
+@Entity
+@Table(name = "items")
+public class Item {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private long depositMinorUnits;
+
+    @Column(nullable = false, length = 3)
+    private String depositCurrency;
+
+    @Column(nullable = false)
+    private boolean onLoan;
+
+    protected Item() {
+    }
+
+    public void ensureAvailable() {
+        if (onLoan) {
+            throw new ItemUnavailableException(id);
+        }
+    }
+
+    public void markOnLoan() {
+        ensureAvailable();
+        this.onLoan = true;
+    }
+
+    public Long getId() { return id; }
+    public long getDepositMinorUnits() { return depositMinorUnits; }
+    public String getDepositCurrency() { return depositCurrency; }
+}
+```
+
+```java
+@ResponseStatus(HttpStatus.CONFLICT)
+public class ItemUnavailableException extends RuntimeException {
+    public ItemUnavailableException(Long itemId) {
+        super("Item is already on loan: " + itemId);
+    }
+}
+```
+
+```java
+public interface ItemRepository extends JpaRepository<Item, Long> {
+}
+```
+
+### `com.toollib.payment`
+
+```java
+public interface DepositPayments {
+
+    DepositAuthorization reserveDeposit(DepositRequest request);
+}
+```
+
+```java
+public record DepositRequest(long amountMinorUnits, String currency, String customerRef) {}
+```
+
+```java
+public record DepositAuthorization(String authCode) {}
+```
+
+```java
+@Component
+class HttpDepositPayments implements DepositPayments {
+
+    private static final String OK_STATUS = "OK";
+
+    private final RestClient restClient;
+
+    HttpDepositPayments(RestClient paymentRestClient) {
+        this.restClient = paymentRestClient;
+    }
+
+    @Override
+    public DepositAuthorization reserveDeposit(DepositRequest request) {
+        ProviderReservationRequest body = new ProviderReservationRequest(
+                request.amountMinorUnits(),
+                request.currency(),
+                request.customerRef());
+
+        ProviderReservationResponse response;
+        try {
+            response = restClient.post()
+                    .uri("/deposits")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(body)
+                    .retrieve()
+                    .body(ProviderReservationResponse.class);
+        } catch (RestClientException e) {
+            throw new PaymentProviderException("Deposit reservation request failed", e);
+        }
+
+        if (response == null || !OK_STATUS.equals(response.st())) {
+            throw new DepositNotAuthorizedException(response == null ? null : response.st());
+        }
+        return new DepositAuthorization(response.authCd());
+    }
+}
+```
+
+```java
+record ProviderReservationRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef) {
+}
+```
+
+```java
+record ProviderReservationResponse(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd) {
+}
+```
+
+```java
+public class PaymentProviderException extends RuntimeException {
+    public PaymentProviderException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+```java
+@ResponseStatus(HttpStatus.PAYMENT_REQUIRED)
+public class DepositNotAuthorizedException extends RuntimeException {
+    public DepositNotAuthorizedException(String providerStatus) {
+        super("Deposit was not authorized, provider status: " + providerStatus);
+    }
+}
+```
+
+**Notes**
+
+- `HttpDepositPayments` expects a `RestClient` bean named `paymentRestClient` with the provider's base URL set. Since you asked for no configuration, I haven't defined it.
+- The payment call happens inside the transaction, before the loan is saved. If the commit fails after the deposit is authorized, the hold is orphaned. If that matters, add a compensating void call on rollback, or move the external call outside the transaction.

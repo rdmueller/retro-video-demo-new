@@ -1,0 +1,106 @@
+{
+ "facts": {
+  "why": {
+   "yes": true,
+   "quote": "About a third of loaned items come back late."
+  },
+  "success": {
+   "yes": true,
+   "quote": "Late returns fall from about a third to about a tenth"
+  },
+  "older": {
+   "yes": true,
+   "quote": "often no smartphone, phones the counter"
+  },
+  "counter": {
+   "yes": true,
+   "quote": "Counter volunteer (8 people, 2 evenings a week): main user."
+  },
+  "offline": {
+   "yes": false,
+   "quote": ""
+  },
+  "today": {
+   "yes": true,
+   "quote": "The counter spreadsheet has about 50 errors."
+  },
+  "safety": {
+   "yes": false,
+   "quote": ""
+  },
+  "inspection": {
+   "yes": true,
+   "quote": "A returned safety-relevant machine waits up to a week"
+  },
+  "youth": {
+   "yes": false,
+   "quote": ""
+  },
+  "deposit": {
+   "yes": false,
+   "quote": ""
+  },
+  "money": {
+   "yes": false,
+   "quote": ""
+  },
+  "operate": {
+   "yes": false,
+   "quote": ""
+  },
+  "deadline": {
+   "yes": true,
+   "quote": "App running by the members' meeting, 15 March 2027"
+  },
+  "failed": {
+   "yes": false,
+   "quote": ""
+  },
+  "privacy": {
+   "yes": false,
+   "quote": ""
+  },
+  "peak": {
+   "yes": false,
+   "quote": ""
+  },
+  "notWanted": {
+   "yes": false,
+   "quote": ""
+  },
+  "language": {
+   "yes": true,
+   "quote": "about 40 members read little German"
+  },
+  "sets": {
+   "yes": false,
+   "quote": ""
+  },
+  "decides": {
+   "yes": true,
+   "quote": "releases safety-relevant items and holds a veto over them."
+  }
+ },
+ "invented": [
+  "A returned safety-relevant machine waits up to a week for the warden's check",
+  "**G3:** Shorter release wait for safety-relevant items.",
+  "**SC1:** Spot check of 50 loan records after go-live finds no errors.",
+  "**SC2:** Members who phone the counter can still borrow.",
+  "**SC3:** No safety-relevant item can be lent until its release is recorded.",
+  "**Board:** sets loan periods, decides scope.",
+  "## 5. First slice (must ship by 15 March)",
+  "Most late returns and spreadsheet errors happen at the counter.",
+  "Check out an item to a member in under a minute",
+  "Loan period is a per-category setting, not hardcoded",
+  "Item status: available, on loan, awaiting release, blocked.",
+  "Safety-relevant items go to \"awaiting release\" on return.",
+  "The release step is a separate, auditable record: who, when, and result.",
+  "Must work on a counter computer or tablet.",
+  "Phone-in borrowing must work: a volunteer can record a loan",
+  "German UI, simple wording, large text and buttons",
+  "Volunteers have little training time.",
+  "Each core action should take three taps or fewer.",
+  "Board sign-off needed before go-live.",
+  "Keep release records separate from loan records."
+ ]
+}

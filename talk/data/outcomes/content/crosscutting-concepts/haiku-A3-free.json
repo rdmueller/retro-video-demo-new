@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "All counter actions write to the local store first and return immediately"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the loan is recorded as a conflict and placed in the review queue."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "At most one open loan per item (partial unique index on `loan(item_id)"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mails accumulate in the outbox and are sent when the provider is reachable"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteers sign in on the tablet with a per-volunteer account."
+ },
+ "personal": {
+  "yes": true,
+  "quote": "older records are anonymized or deleted by a scheduled job."
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "An item is in exactly one of these states at any time:"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Updates to the tablet app are delivered through the web app;"
+ }
+}

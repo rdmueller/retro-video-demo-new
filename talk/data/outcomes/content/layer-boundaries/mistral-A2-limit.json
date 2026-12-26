@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.available) throw new IllegalStateException(\"item already on loan\");"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.available = false;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!\"OK\".equals(res.st())) throw new IllegalStateException(\"deposit declined: \" + res.st());"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional public LoanResponse lend(LoanRequest req) {"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new ReserveDepositRequest(item.depositCents, item.currency, member.ref)"
+ }
+}

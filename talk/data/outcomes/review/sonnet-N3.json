@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items aren't counted"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The set-aside path returns before the instruction check"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a member flag, not per loan"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored, so two counters can lend one item"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false, so on-time returns are charged 0 and mailed"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down: 1 to 6 days late is free"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`min(memberId)` picks the lowest number, not the longest wait"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil + 3` gives the next member less than three days"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "The handover to the next member isn't recorded"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the proxy, so there is no transaction."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One exception stops all later items, reminders and deletions"
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "no method-level check on who extends which loan"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "There is no phone list for members without e-mail"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Open fees are ignored"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "A member with an old return and a **current loan** is deleted"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent before commit, so a rollback leaves a false message"
+ }
+}

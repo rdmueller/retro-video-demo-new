@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Checkouts and check-ins are stored as events in the local outbox"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The server accepts it and records the conflict instead of refusing it."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Concurrent reservations for the same item are prevented by a conditional update"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "On failure, it retries with backoff (for example, 1, 5, 30 minutes,"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly full backup, kept 30 days, stored off the server."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "status (available, reserved, on_loan, maintenance, lost)"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "A spare tablet can be provisioned from the same server."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Database migrations are run with the app and kept backward-compatible for one release"
+ }
+}

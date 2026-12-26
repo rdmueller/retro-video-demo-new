@@ -1,0 +1,145 @@
+# 8. Crosscutting Concepts
+
+This chapter describes the concepts that apply across the whole system: the web app for members, the counter tablet for volunteers, the single server, the PostgreSQL database, and the external e-mail provider. Business rules that are not yet confirmed by the team are marked **(proposed)**.
+
+## 8.1 Threat Model
+
+**Method:** STRIDE (Spoofing, Tampering, Repudiation, Information disclosure, Denial of service, Elevation of privilege).
+
+**Assets:** member personal data (name, e-mail, postal address), reservation and loan records, item inventory (900 items), volunteer credentials, the system's ability to send e-mails from the library's domain.
+
+| ID | STRIDE | Threat | Affected element |
+|---|---|---|---|
+| T-001 | S | An attacker logs in as a member and reserves items in that member's name. | Web app |
+| T-002 | S | A shared or guessed counter login lets unauthorized people check items out or in. | Counter tablet |
+| T-003 | S | Phishing e-mails pretend to come from the library, using the library's sender name. | E-mail provider, sending domain |
+| T-004 | T | A crafted API request changes another member's reservation or loan (for example, by manipulating IDs). | Server API |
+| T-005 | T | Concurrent requests create two active loans or reservations for the same item. | Server, PostgreSQL |
+| T-006 | T | Someone edits the tablet's offline queue before it syncs, falsifying check-outs or check-ins. | Counter tablet, sync |
+| T-007 | R | A volunteer denies having checked an item out or in; no reliable record shows who did it. | Server, audit trail |
+| T-008 | I | Member personal data leaks through over-broad API responses or through log files. | Server, logs |
+| T-009 | I | A lost or stolen tablet exposes cached member and loan data. | Counter tablet |
+| T-010 | I | Personal data sent to the e-mail provider exceeds what is needed, or the provider is breached. | E-mail provider |
+| T-011 | D | Bots flood reservations, blocking items and overloading the server. | Web app, server |
+| T-012 | D | An internet outage or server or database failure stops counter operations. | Server, network |
+| T-013 | D | An e-mail provider outage or exhausted quota blocks the reservation flow. | E-mail provider |
+| T-014 | E | A member gains volunteer functions (check-out, check-in) through role manipulation or direct object references. | Web app, server |
+| T-015 | E | A compromised tablet performs check-outs for arbitrary members without a volunteer present. | Counter tablet |
+| T-016 | I | Database or provider credentials leak from configuration or source code. | Server, deployment |
+
+## 8.2 Security
+
+Each mitigation lists the threats it closes. Threats marked as accepted have no technical mitigation; see the residual risk notes below the table.
+
+| Mitigation | Closes |
+|---|---|
+| Member passwords are hashed with Argon2id. Login sessions use secure, HttpOnly, SameSite cookies, and CSRF tokens protect state-changing requests. | T-001 |
+| Volunteers have individually named accounts. No shared logins are allowed. Counter sessions time out after inactivity. | T-002, T-007 |
+| Every API request checks authorization on the server. Members may act only on their own reservations. Volunteer functions require the volunteer role, and the server enforces it, not the client. | T-004, T-014 |
+| All inputs are validated against a schema. Database access uses parameterized queries only. | T-004 |
+| The database enforces integrity: a partial unique index allows at most one active loan per item, and reservations and loan state changes run in transactions with row locking. | T-005, T-004 |
+| Offline queue entries carry a client-generated UUID, a sequence number, and an HMAC signed with a per-device key. The server rejects entries with invalid signatures and re-validates every business rule when syncing. | T-006 |
+| TLS 1.2 or higher on all connections, including tablet-to-server. Disks are encrypted at rest on the server and on the tablet. | T-008, T-009, T-016 |
+| The tablet is protected by a device PIN and auto-lock. It caches only the item status and the member's name and member ID, never e-mail addresses or postal addresses. The team can remotely wipe the device. | T-009, T-015 |
+| Rate limits and CAPTCHA on registration and reservation. A per-member limit on active reservations. | T-011 |
+| SPF, DKIM, and DMARC are configured for the sending domain. Messages are signed by the provider. | T-003 |
+| Only the data needed for delivery is sent to the provider (recipient address, template name, and template fields). A data processing agreement is in place with the provider. | T-010 |
+| The application database role has no DDL rights and no update or delete rights on the audit table. | T-007, T-016 |
+| Secrets are stored in a secrets manager and injected at runtime. They are never stored in source code or in the repository. | T-016 |
+| Log filters mask e-mail addresses and other personal fields before they are written. | T-008 |
+| Volunteer check-outs require the volunteer to re-enter their PIN. A compromised tablet session cannot silently continue. | T-015 |
+
+**Residual risk:**
+- **T-012 (outage):** Accepted at the security level. Availability is addressed by the offline mode in 8.5, not by security controls.
+- **T-013 (e-mail outage):** Accepted at the security level. Availability is addressed by the outbox and circuit breaker in 8.5.
+
+## 8.3 Test
+
+**Testing pyramid:**
+- **Unit tests** (base, most tests): domain rules as pure functions, without database or network.
+- **Integration tests:** server with a real PostgreSQL (containerized), the e-mail adapter against a fake provider, and the tablet's local queue and sync logic.
+- **Contract tests:** the e-mail provider API contract and the tablet-to-server sync protocol.
+- **End-to-end tests** (top, fewest): UC-1, UC-2, and UC-3 through the web app and the counter UI.
+- **Offline scenario tests:** tablet with simulated network loss during check-out and check-in, followed by reconnection and sync.
+- **Security tests:** authorization tests per endpoint (T-004, T-014), signature tampering tests on the queue (T-006), and concurrency tests for double loans (T-005).
+
+**Business rules (proposed, to be confirmed by the team):**
+- **BR-01:** A member holds at most N active reservations (N to be set).
+- **BR-02:** An item has at most one active loan at a time.
+- **BR-03:** Only items with status "available" can be reserved.
+- **BR-04:** A reservation is held at the counter for X days before it expires (X to be set).
+- **BR-05:** Check-out requires an active membership and no overdue loans.
+- **BR-06:** Check-in ends the loan. The item becomes available, or goes to the next reservation in the queue.
+
+**Traceability:**
+
+| Use case | Business rules | Example tests |
+|---|---|---|
+| UC-1 Reserve item | BR-01, BR-03, BR-04 | Unit: limit check. Integration: concurrent reservations for the same item (T-005). E2E: reservation through the web app. |
+| UC-2 Check out | BR-02, BR-03, BR-05 | Unit: membership and overdue check. Integration: double-loan constraint. Offline: check-out with network down, then sync. |
+| UC-3 Check in | BR-06 | Unit: state transition. Integration: next reservation is activated. Offline: check-in queued, then synced. |
+
+Every use case must have at least one E2E test, and every business rule must have at least one unit test.
+
+## 8.4 Observability
+
+- **Logs:** Structured JSON logs with levels, written by the server and the tablet. Every request carries a correlation ID that travels from the web app through the server to the database and the e-mail call. Personal data is masked (see T-008).
+- **Metrics:** Reservations and loans per day; check-out and check-in latency; error rates; outbox depth and oldest outbox age; e-mail send failures; circuit breaker state; tablet sync backlog; database connection pool usage.
+- **Traces:** OpenTelemetry spans for the server request path, including database and e-mail provider calls. Tablet traces are buffered locally and uploaded when the device is online.
+- **Audit trail:** An append-only table `audit_event` records each check-out, check-in, and reservation change. Each record contains the acting volunteer or member, the item, the member, the action, the device ID, the server timestamp, the device timestamp, and an "offline" flag. The application role cannot update or delete these records (T-007). Retention period: to be defined with the library.
+- **Alerts:** Sync backlog older than a threshold; outbox age above a threshold; circuit breaker open; external health check failing (server or database down).
+
+## 8.5 Error Handling
+
+**Principles:**
+- The counter keeps working when the internet is down.
+- Web users never see a false success. If a reservation is not saved, the user is told so.
+- An e-mail failure never fails a use case.
+
+**Retry:**
+- E-mails are written to a transactional outbox in the same transaction as the reservation. A worker sends them with exponential backoff and jitter, up to a maximum number of attempts. Each message has an idempotency key, so retries do not produce duplicate e-mails.
+- Database serialization failures are retried once within the request.
+
+**Circuit breaker:**
+- Wraps the e-mail provider client. It opens after a set number of consecutive failures and stays open for a cooldown period. While it is open, the outbox keeps accumulating messages.
+
+**Fallback:**
+- **E-mail provider down:** UC-1 completes. The confirmation e-mail stays in the outbox and is sent later.
+- **Server or database down (web):** The web app shows "service temporarily unavailable" and accepts no reservations.
+- **Internet down (counter):** The tablet switches to offline mode for UC-2 and UC-3 (see below).
+
+**Offline mode at the counter (UC-2, UC-3):**
+- While online, the tablet refreshes a local snapshot of item status and loan state.
+- Check-outs and check-ins are written to a local, encrypted, persistent queue. Each entry has a client-generated UUID, a sequence number, a device timestamp, and an HMAC.
+- Volunteer login uses a cached session token that is valid for a bounded offline window (for example, 12 hours; to be decided). After that, the tablet requires an online login.
+- Reservations cannot be made offline. They require the web app.
+
+**Conflicts on sync:**
+- The physical state of an item takes precedence. If the counter has an item in hand that the server now shows as reserved or lent, the counter transaction is accepted, and the server flags a conflict for volunteer or admin review. This rule must be confirmed by the team (see open questions).
+- Duplicate entries are ignored by UUID, which makes sync idempotent.
+
+**Recovery:**
+- The local queue survives reboots and app crashes.
+- After reconnection, the sync replays the queue in sequence order and re-validates business rules on the server.
+- A reconciliation job on the server compares the audit trail with the loan state and reports differences.
+- Database recovery targets (RPO and RTO) are to be defined. They are not yet stated.
+
+**User-facing errors:** Volunteers see short, non-technical messages with an error code, for example "Saved offline, will sync when connected." Members see plain-language messages in the web app.
+
+## 8.6 Persistence
+
+The system uses one PostgreSQL database on one server.
+
+- **Schema changes** are versioned migrations, applied in order and reviewed like code.
+- **Integrity** is enforced in the database through constraints, indexes (including the unique active-loan index in 8.2), and transactions.
+- **Backups:** Daily full backups plus point-in-time recovery. Restores are tested regularly.
+- **Tablet storage:** The local queue and snapshot are encrypted and limited to the data needed for counter work (see 8.2).
+- **Retention and deletion:** Personal data is deleted or anonymized when a membership ends, except where a legal retention obligation applies. The audit trail follows its own retention period (see 8.4).
+
+## Open questions
+
+1. Confirm or change the proposed business rules BR-01 to BR-06, including N and X.
+2. Decide the conflict rule for offline check-outs (physical state wins, or server state wins).
+3. Set the maximum offline login window on the tablet.
+4. Define RPO, RTO, and audit trail retention.
+5. Decide whether the web app must meet accessibility requirements, and whether it needs multiple languages. The current brief gives no evidence for either, so neither concept is included yet.

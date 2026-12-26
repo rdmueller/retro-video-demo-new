@@ -1,0 +1,580 @@
+Quick note before the document: the `arc42-documentation` skill referenced in AGENTS.md isn't loaded in this session, so I'm applying the conventions you quoted directly — arc42 chapter structure, C4 diagrams via `!include <C4/...>` stdlib includes, Nygard ADRs with 3-point Pugh matrices (−1 / 0 / +1), six-part Quality Attribute Scenarios with literal response measures, and ADR↔risk ID wiring in Chapter 11.
+
+---
+
+# Architecture Documentation — Tool Library Lending System ("ToolLib")
+
+| | |
+|---|---|
+| **Status** | Draft for review |
+| **Version** | 0.9 |
+| **Scope** | 900 items, 400 members, web reservations, counter check-in/out on tablet, single server + PostgreSQL, external e-mail provider, offline-capable counter |
+
+**Traceability conventions used in this document:** quality goals `QG-1…QG-6` are introduced in §1.2 and detailed as six-part scenarios (`QAS-…`) in §10; decisions `ADR-001…ADR-005` live in §9 and are referenced from §4, §8 and §11; risks `R-…` and technical debt `TD-…` in §11 are wired back to ADR and QG IDs.
+
+---
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+
+ToolLib lends ~900 tools/items to ~400 registered members.
+
+| ID | Requirement |
+|---|---|
+| FR-1 | Members reserve items in a web app (see availability, own reservations, cancel reservations). |
+| FR-2 | Volunteers check items out to members and check them back in at the counter on a tablet. |
+| FR-3 | The system tracks loans, due dates and item availability; an item can have at most one open loan. |
+| FR-4 | E-mails (reservation confirmations, due-date reminders, overdue notices) go out via an external e-mail provider. |
+| FR-5 | The counter must keep working when the internet connection is down (offline operation with later synchronization). |
+| FR-6 | Administrators manage items, members and volunteers. |
+| FR-7 | Every lending action is recorded in an audit log. |
+
+Non-functional drivers: the counter's offline capability (FR-5) and the "never lend the same item twice" invariant (FR-3) dominate the architecture.
+
+### 1.2 Quality Goals
+
+| ID | Quality goal | Priority | Detailed in |
+|---|---|---|---|
+| QG-1 | **Availability at the counter:** check-in/check-out works without internet | High (hard) | §10, QAS-1 |
+| QG-2 | **Data integrity:** no item is ever lent out twice, even across online/offline races | High (hard) | §10, QAS-2 |
+| QG-3 | **Performance:** web reservation responsive during opening-hours peak | Medium | §10, QAS-3 |
+| QG-4 | **Scalability:** 2× items/members without redesign | Low | §10, QAS-4 |
+| QG-5 | **Security & data protection:** member data and lending actions protected | High (hard) | §10, QAS-5 |
+| QG-6 | **Usability:** volunteers (non-technical, occasional users) complete check-out quickly | Medium | §10, QAS-6 |
+
+### 1.3 Stakeholders
+
+| Stakeholder | Interest |
+|---|---|
+| Members (400) | Reserve items easily; receive reliable e-mails; their personal data protected (QG-5) |
+| Volunteers at the counter | Fast, foolproof check-in/out — also without internet (QG-1, QG-6) |
+| Library administration | Item/member management, audit trail, low operating effort (one server) |
+| IT operator | Simple deployment, backup/restore, few moving parts |
+| External e-mail provider | Contractual API usage, no direct SMTP from our server |
+
+---
+
+## 2. Architecture Constraints
+
+| ID | Constraint | Consequence |
+|---|---|---|
+| C-1 | **One server** hosts application and database | No HA/failover by design (accepted as TD-01, see ADR-001) |
+| C-2 | **Internet may be down at the counter** | Counter app must be offline-first (ADR-002) |
+| C-3 | Tablet devices at the counter (Android/iPadOS, volunteer-owned or library-owned) | Counter app is a PWA with local storage; no local server at the counter |
+| C-4 | **E-mail only via external provider** (no own SMTP relay) | API-based sending with outbox + retry (ADR-004) |
+| C-5 | Small volunteer team, no dedicated ops staff | Favor boring, well-understood technology; monolith (ADR-001) |
+| C-6 | Member personal data is processed | Data minimization, Argon2id password hashing, RBAC, audit log (QG-5) |
+| C-7 | Modest scale: 900 items / 400 members | Single PostgreSQL instance is sufficient; no sharding, no event-sourcing needed |
+
+---
+
+## 3. System Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+
+title System Context — Tool Library Lending System
+
+Person(member, "Member", "Reserves items in the web app")
+Person(volunteer, "Volunteer", "Checks items in/out on a tablet at the counter")
+System(toollib, "ToolLib — Tool Library System", "Reservations, lending, inventory, notifications, offline sync")
+System_Ext(email, "E-mail Provider", "External SaaS, sends all e-mails via HTTPS API")
+
+Rel(member, toollib, "Reserves / cancels, views loans", "HTTPS (browser)")
+Rel(volunteer, toollib, "Check-in/out; works offline, syncs when online", "HTTPS / local queue")
+Rel(toollib, email, "Sends notification e-mails", "HTTPS API (via outbox)")
+
+@enduml
+```
+
+**In scope:** web app for members, counter app for volunteers, API server, PostgreSQL, e-mail dispatch, offline synchronization.
+**Out of scope:** payment/fines, supplier management, cataloguing of new items beyond admin CRUD, a native mobile app (PWA is sufficient).
+
+---
+
+## 4. Solution Strategy
+
+| Driver | Strategy | Decision |
+|---|---|---|
+| C-1, C-5, C-7 (one server, small team, small scale) | Modular monolith on the single server; PostgreSQL as the only datastore | ADR-001 |
+| C-2 (counter must work offline) | Offline-first counter PWA: local operation queue, syncs to server when online | ADR-002 |
+| QG-2 (never lend twice, even offline) | Server-authoritative sync with idempotent operation log + DB constraint | ADR-003 |
+| C-4 (external e-mail only), C-2 | Transactional outbox in PostgreSQL + retrying worker calling the provider API | ADR-004 |
+| C-6, 400 members, no external IdP wanted | Self-managed accounts, Argon2id, server-side sessions, RBAC | ADR-005 |
+
+---
+
+## 5. Building Block View
+
+### 5.1 Level 2 — Containers
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+
+title Container View — ToolLib
+
+Person(member, "Member", "400 registered members")
+Person(volunteer, "Volunteer", "Counter staff")
+
+System_Boundary(toollib, "ToolLib — Tool Library System") {
+  Container(web, "Web App", "JavaScript SPA (served by API server)", "Member UI: browse items, reserve, view own loans")
+  Container(counter, "Counter App", "Tablet PWA + local SQLite store", "Check-in/out at the counter; offline-first with operation queue")
+  Container(api, "API Server", "Modular monolith (one deployable)", "REST API: auth, reservations, lending, sync, outbox worker")
+  ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "Members, items, reservations, loans, outbox, audit, applied sync ops")
+}
+
+System_Ext(email, "E-mail Provider", "External SaaS")
+
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses (online and offline)", "HTTPS / local queue")
+Rel(web, api, "Calls", "JSON / HTTPS")
+Rel(counter, api, "Calls + syncs queued operations", "JSON / HTTPS")
+Rel(api, db, "Reads / writes (transactions)", "SQL")
+Rel(api, email, "Sends via outbox worker", "HTTPS API")
+
+@enduml
+```
+
+| Container | Responsibility | Technology notes |
+|---|---|---|
+| Web App | Member-facing reservation UI | Static SPA + JSON API; session cookie auth |
+| Counter App | Check-in/out, offline-first | PWA; local item/member cache + operation queue; sync client |
+| API Server | All business logic | Single process; modules per bounded context (see §5.2) |
+| PostgreSQL | All persistent state | Single DB; transactional outbox lives here |
+
+### 5.2 Level 3 — Components of the API Server
+
+```plantuml
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+
+title Component View — API Server (monolith)
+
+Container_Boundary(api, "API Server") {
+  Component(gateway, "Gateway / Routing", "HTTP layer", "TLS termination via proxy, routing, rate limiting, request validation")
+  Component(auth, "Auth & Accounts", "Security", "Login, sessions (HttpOnly cookies), roles: member / volunteer / admin, Argon2id")
+  Component(res, "Reservations", "Domain", "Create/cancel reservations, availability view, reservation → loan conversion")
+  Component(lend, "Lending", "Domain", "Check-out/check-in, due dates, one-open-loan invariant")
+  Component(sync, "Sync Endpoint", "Integration", "Applies queued offline operations idempotently; returns per-op results")
+  Component(mail, "Outbox & E-mail Worker", "Integration", "Transactional outbox, retry with backoff, calls e-mail provider")
+  Component(audit, "Audit Log", "Cross-cutting", "Immutable record of every lending/reservation action")
+}
+
+ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "All tables incl. outbox, sync_op, audit_event")
+System_Ext(email, "E-mail Provider", "External SaaS")
+
+Rel(gateway, auth, "Authenticates")
+Rel(gateway, res, "Routes")
+Rel(gateway, lend, "Routes")
+Rel(gateway, sync, "Routes")
+Rel(res, lend, "Converts reservation to loan")
+Rel(res, db, "SQL")
+Rel(lend, db, "SQL (row locks, constraints)")
+Rel(sync, lend, "Validates & applies operations")
+Rel(sync, db, "SQL (applied-op idempotency)")
+Rel(lend, mail, "Enqueues e-mail (same transaction)")
+Rel(mail, db, "Polls outbox")
+Rel(mail, email, "Sends", "HTTPS API")
+Rel(lend, audit, "Writes")
+Rel(sync, audit, "Writes")
+
+@enduml
+```
+
+### 5.3 Level 3 — Counter App (offline-first core)
+
+```plantuml
+@startuml
+!include <C4/C4_Component>
+LAYOUT_WITH_LEGEND()
+
+title Component View — Counter App (tablet PWA)
+
+Container_Boundary(counter, "Counter App") {
+  Component(ui, "Counter UI", "SPA", "3-step flow: scan/enter item → scan/enter member → confirm; shows queued vs synced state")
+  Component(localdb, "Local Store", "SQLite (device-encrypted)", "Read-only cache of items + members; write-only operation queue")
+  Component(sync, "Sync Client", "Background sync", "Batches queued ops to /sync with client-op UUIDs; applies server results; conflict display")
+  Component(net, "Connectivity Monitor", "—", "Online/offline detection; triggers sync on reconnect")
+}
+
+Container(api, "API Server", "ToolLib", "REST API")
+
+Rel(ui, localdb, "Reads cache, writes ops")
+Rel(ui, sync, "Triggers / observes")
+Rel(sync, localdb, "Reads queue, marks synced")
+Rel(net, sync, "Notifies")
+Rel(sync, api, "POST /sync (online only)", "JSON / HTTPS")
+
+@enduml
+```
+
+### 5.4 Data Model (essence)
+
+| Table | Key content | Key constraint |
+|---|---|---|
+| `member` | id, name, e-mail, status | e-mail unique |
+| `account` | member/volunteer credentials | `password_hash` Argon2id only |
+| `item` | id, barcode, name, description, status | barcode unique |
+| `reservation` | id, item_id, member_id, created_at, expires_at, status | one open reservation per (item, member) |
+| `loan` | id, item_id, member_id, reservation_id?, checked_out_at, due_at, returned_at | **partial unique index: one open loan per item** (`WHERE returned_at IS NULL`) — enforces QG-2 at DB level |
+| `sync_op` | client_op_id (UUID, PK), applied_at, result | idempotency for offline replays |
+| `outbox` | id, recipient, template, payload, status, attempts, next_attempt_at | written in the same transaction as the triggering change |
+| `audit_event` | id, actor, action, entity, timestamp, detail | append-only (no UPDATE/DELETE grants) |
+
+---
+
+## 6. Runtime View
+
+### 6.1 Member reserves an item (online)
+
+```plantuml
+@startuml
+actor Member
+participant "Web App" as Web
+participant "API Server" as API
+database "PostgreSQL" as DB
+
+Member -> Web: open item page, click "Reserve"
+Web -> API: POST /reservations {itemId} (session cookie)
+API -> DB: BEGIN; SELECT item FOR UPDATE; check availability & existing reservation
+API -> DB: INSERT reservation; INSERT audit_event; INSERT outbox (confirmation e-mail); COMMIT
+API --> Web: 201 {reservation}
+Web --> Member: "Reserved until <expiry>"
+@enduml
+```
+
+### 6.2 Check-out at the counter while offline, then sync (core scenario, QG-1 + QG-2)
+
+```plantuml
+@startuml
+actor Volunteer
+participant "Counter App" as CA
+database "Local Store" as LDB
+participant "API Server" as API
+database "PostgreSQL" as DB
+
+== Internet down ==
+Volunteer -> CA: scan item I, scan member M, confirm
+CA -> LDB: write op {clientOpId=UUID, type=checkout, item=I, member=M, ts}
+CA -> LDB: check against local cache (item available? member active?)
+CA --> Volunteer: "Checked out — pending sync (queued)"
+
+== Internet restored ==
+CA -> API: POST /sync [ops…] (idempotent, clientOpIds)
+API -> DB: BEGIN
+API -> DB: SELECT item FOR UPDATE; check one-open-loan constraint & reservations
+API -> DB: INSERT loan; INSERT sync_op(clientOpId); INSERT audit_event; INSERT outbox (receipt e-mail); COMMIT
+API --> CA: per-op results: [{clientOpId, ok}] or [{clientOpId, conflict: "item now loaned/reserved"}]
+CA -> LDB: mark ops synced / store conflicts
+CA --> Volunteer: "Synced" or "Conflict: item no longer available — see list"
+@enduml
+```
+
+Key rules (see §8.1): operations are **never applied on the tablet's authority** — the tablet only records intents; the server validates at apply time against current DB state (row locks + unique constraint), so an offline check-out cannot create a double loan. Replays are deduplicated via `sync_op.clientOpId`.
+
+### 6.3 Check-in and due-date reminder e-mail (outbox pattern)
+
+```plantuml
+@startuml
+participant "Scheduler" as Sched
+participant "Outbox Worker" as W
+database "PostgreSQL" as DB
+participant "E-mail Provider" as Mail
+
+Sched -> DB: SELECT loans due in 3 days / overdue
+DB --> Sched: rows
+Sched -> DB: INSERT outbox (reminder) in same transaction as any state change
+W -> DB: poll outbox WHERE status='pending' AND next_attempt_at <= now FOR UPDATE SKIP LOCKED
+W -> Mail: send via provider HTTPS API
+alt success
+  W -> DB: mark sent
+else failure
+  W -> DB: attempts+1, next_attempt_at = now + backoff (max 72 h, then status='failed' → admin alert)
+end
+@enduml
+```
+
+---
+
+## 7. Deployment View
+
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+LAYOUT_WITH_LEGEND()
+
+title Deployment View — ToolLib
+
+Node(server, "Library Server", "One Linux server (VM or bare metal)") {
+  Node(proxy, "Reverse Proxy", "nginx", "TLS (Let's Encrypt), static files for web app, /api → app")
+  DeploymentNode(appnode, "Application", "Docker container / systemd service") {
+    Container(api, "API Server", "Modular monolith", "All containers from §5.1 except the two clients")
+  }
+  DeploymentNode(dbnode, "Database", "PostgreSQL 16 (same host)") {
+    ContainerDb(db, "toollib DB", "SQL", "All tables; nightly pg_dump + WAL archiving to offsite storage")
+  }
+}
+
+Node(tablet1, "Counter Tablet(s)", "Android / iPadOS, browser PWA installed") {
+  Container(counter, "Counter App", "PWA + SQLite", "Local cache + operation queue; syncs via HTTPS")
+}
+
+System_Ext(email, "E-mail Provider", "External SaaS (HTTPS API)")
+
+Rel(proxy, api, "HTTP (localhost)")
+Rel(api, db, "SQL (localhost)")
+Rel(counter, proxy, "HTTPS (internet, when available)")
+Rel(api, email, "HTTPS API")
+
+@enduml
+```
+
+**Backup/restore:** nightly `pg_dump` + continuous WAL archiving to offsite storage; restore procedure documented and tested quarterly (RPO ≤ 24 h, RTO ≤ 4 h — see R-01).
+
+---
+
+## 8. Cross-Cutting Concepts
+
+### 8.1 Offline-first synchronization protocol (ADR-002, ADR-003)
+1. The counter app is the only component that works offline; it records **operations** (intents), not state: `{clientOpId (UUID v4), type: checkout|checkin, itemId, memberId, deviceId, clientTimestamp}`.
+2. Local validation against the cached catalog gives instant feedback but is advisory only.
+3. On connectivity, the sync client uploads queued ops in batches to `POST /sync`. The server applies each op in its own transaction with `SELECT … FOR UPDATE` on the item row, enforces the one-open-loan constraint, and records `clientOpId` in `sync_op` → **idempotent, exactly-once effect** even on retries.
+4. Server returns per-op results: `ok` or `conflict(reason)`. Conflicts (item loaned/reserved meanwhile) are shown to the volunteer on the tablet; the server state always wins (**server-authoritative**).
+5. Local caches (items, members) are refreshed fully on every reconnect (simple, safe at this scale; delta sync is TD-02).
+6. Queue capacity: sized for ≥ 2,000 queued operations (≈ several months of counter activity at current volume).
+
+### 8.2 Transactional outbox for e-mail (ADR-004)
+Any state change that should trigger an e-mail inserts an `outbox` row **in the same DB transaction**. A worker polls with `FOR UPDATE SKIP LOCKED`, sends via the provider's API, and retries with exponential backoff (up to 72 h) before flagging `failed` for the admin. E-mail therefore also "works" while the internet is down — messages simply wait in PostgreSQL.
+
+### 8.3 Authentication & authorization (ADR-005)
+E-mail + password, Argon2id hashes, server-side sessions (HttpOnly, Secure, SameSite=Strict cookies), CSRF tokens for state-changing requests, rate limiting + lockout on login (5 failures / 15 min). Roles: `member`, `volunteer`, `admin`; every endpoint checks role (RBAC); volunteers only access counter functions + their own data.
+
+### 8.4 Validation
+All input validated server-side (never trust the client — especially queued offline ops, which are re-validated at apply time in the sync endpoint). Failures return structured error codes the counter UI maps to user messages.
+
+### 8.5 Audit & logging
+Every reservation, check-out, check-in, sync-applied op and admin change writes an append-only `audit_event` (FR-7). Application logs contain no PII (QG-5); lending events are queryable by admin.
+
+### 8.6 Error handling
+- Client: queued ops shown as "pending sync"; sync retries with backoff; persistent failures surface a banner.
+- Server: 4xx for client errors, 5xx logged with correlation ID; DB constraint violations map to `conflict` sync results.
+
+### 8.7 Configuration & secrets
+Config via environment variables; DB credentials and e-mail provider API key in a secrets file outside version control (or OS secret store). No secrets in the tablet app (it only holds a session).
+
+---
+
+## 9. Architecture Decisions
+
+Scale for all Pugh matrices: **+1 = better than baseline, 0 = neutral, −1 = worse**. Highest total wins.
+
+### ADR-001 — Modular monolith on the single server (vs. distributed services)
+
+- **Status:** accepted · **Date:** 2025-01-15
+- **Context:** One server (C-1), 900 items / 400 members (C-7), small volunteer team without ops staff (C-5). The system must be operable, back-up-able and understandable by non-specialists.
+- **Decision:** One deployable API server (modular monolith, clear module boundaries per §5.2) + PostgreSQL on the same host. No message broker, no service mesh, no separate services.
+
+| Criterion (weight) | Monolith + 1 DB | Microservices | Serverless |
+|---|---|---|---|
+| Operational simplicity (×3) | +1 | −1 | 0 |
+| Backup/restore simplicity (×2) | +1 | −1 | 0 |
+| Dev speed for small team (×2) | +1 | −1 | 0 |
+| Fit to scale (900/400) (×2) | +1 | 0 | +1 |
+| Horizontal scalability headroom (×1) | −1 | +1 | +1 |
+| **Weighted total** | **+10** | **−9** | **+1** |
+
+- **Consequences:** + Simple ops, one backup, one deploy, transactions across all modules. − Single point of failure (accepted as TD-01); scaling beyond one server requires splitting later (module boundaries make that possible).
+
+### ADR-002 — Offline-first counter app with local operation queue (vs. online-only / local counter server)
+
+- **Status:** accepted · **Date:** 2025-01-15
+- **Context:** C-2: the internet at the counter is unreliable; lending must continue. C-3: only tablets, no local server allowed at the counter.
+- **Decision:** Counter app is an offline-first PWA: local SQLite queue of operations + cached catalog; syncs when online (protocol §8.1).
+
+| Criterion (weight) | Offline-first PWA | Online-only (fail when offline) | Local mini-server at counter |
+|---|---|---|---|
+| Works without internet (must, ×3) | +1 | −1 | +1 |
+| No double lending across sites (×3) | +1 | 0 | −1 |
+| Ops effort / cost (×2) | +1 | +1 | −1 |
+| Data consistency on reconnect (×2) | +1 | n/a (0) | −1 |
+| Hardware/robustness (×1) | +1 | +1 | −1 |
+| **Weighted total** | **+11** | **−5** | **+1** |
+
+- **Consequences:** + Lending never stops (QG-1). − Sync complexity, conflict handling needed (ADR-003), local cache can go stale during long outages (TD-02).
+
+### ADR-003 — Sync conflict resolution: server-authoritative, idempotent operation log (vs. last-write-wins / CRDTs)
+
+- **Status:** accepted · **Date:** 2025-01-20
+- **Context:** Offline ops are applied later; meanwhile the item may have been reserved or loaned online. QG-2 forbids double lending under any interleaving.
+- **Decision:** Server is the single authority. Tablet sends operations with UUIDs; server applies them transactionally with row locks + the one-open-loan unique constraint; applied UUIDs stored in `sync_op` (idempotency); conflicts rejected and reported.
+
+| Criterion (weight) | Server-authoritative op log | Last-write-wins | CRDTs |
+|---|---|---|---|
+| Never double-lend (QG-2, ×3) | +1 | −1 | 0 |
+| Simple to reason about / audit (×2) | +1 | 0 | −1 |
+| Idempotent retries (×2) | +1 | 0 | +1 |
+| Implementation complexity (×2, inverted) | +1 | +1 | −1 |
+| Handles long outages (×1) | +1 | +1 | +1 |
+| **Weighted total** | **+11** | **−1** | **+1** |
+
+- **Consequences:** + Hard integrity guarantee (DB-enforced); conflicts are explicit and visible to the volunteer. − A queued check-out can be rejected at sync time (acceptable: volunteer resolves on the spot); no peer-to-peer sync between tablets.
+
+### ADR-004 — E-mail via external provider through a transactional outbox (vs. direct SMTP / fire-and-forget)
+
+- **Status:** accepted · **Date:** 2025-01-22
+- **Context:** C-4: only an external provider may send mail. C-2: server may be offline; e-mails must not be lost or duplicated.
+- **Decision:** `outbox` table in PostgreSQL, written in the same transaction as the triggering event; background worker sends via provider HTTPS API with retries/backoff (§8.2).
+
+| Criterion (weight) | Outbox + provider API | Direct SMTP to provider | Fire-and-forget API call |
+|---|---|---|---|
+| No lost mail when server offline (×3) | +1 | −1 | −1 |
+| No duplicate mail on retry (×2) | +1 | 0 | −1 |
+| Deliverability / no own relay (C-4, ×2) | +1 | 0 | +1 |
+| Ops simplicity (×2) | +1 | +1 | +1 |
+| Observability (status per mail, ×1) | +1 | −1 | 0 |
+| **Weighted total** | **+11** | **−5** | **−2** |
+
+- **Consequences:** + Reliable, auditable mail queue inside the DB; provider outages just delay sending (R-03). − Worker must be monitored; templates currently hardcoded (TD-03).
+
+### ADR-005 — Self-managed accounts with Argon2id + session cookies (vs. external identity provider)
+
+- **Status:** accepted · **Date:** 2025-01-25
+- **Context:** 400 members + ~10 volunteers; no existing identity system; C-6 data protection; want no extra external dependency for login (only e-mail is external, per C-4).
+- **Decision:** Own `account` table, Argon2id password hashes, server-side sessions (HttpOnly/Secure/SameSite cookies), RBAC roles, rate-limited login (§8.3).
+
+| Criterion (weight) | Self-managed auth | External IdP (OIDC) |
+|---|---|---|
+| No extra external dependency at login (×2) | +1 | −1 |
+| Data minimization (C-6, ×2) | +1 | −1 |
+| Effort for 400 users / small team (×2) | +1 | 0 |
+| Password-reset & account flows (×1) | 0 | +1 |
+| Future SSO needs (×1) | −1 | +1 |
+| **Weighted total** | **+6** | **−3** |
+
+- **Consequences:** + Full control, minimal PII shared, works when only the server is up. − We own password reset, lockout and session security (mitigations in §8.3 and QAS-5); SSO can be added later behind the auth module boundary.
+
+---
+
+## 10. Quality Requirements (six-part scenarios)
+
+Each scenario: **Source, Stimulus, Artifact, Environment, Response, Response Measure** (literal).
+
+**QAS-1 — Offline counter operation (QG-1)**
+
+| Part | Content |
+|---|---|
+| Source | Volunteer at the counter |
+| Stimulus | Internet connection is down; volunteer performs a check-out (or check-in) |
+| Artifact | Counter App + local operation queue |
+| Environment | Normal counter operation, fully offline |
+| Response | Operation is accepted locally, stored in the queue, and synchronized to the server when connectivity returns |
+| Response Measure | **100% of check-out/check-in operations are accepted while offline; ≥ 95% of queued operations are synced within 5 minutes and 100% within 60 minutes of connectivity restoration** |
+
+**QAS-2 — No double lending (QG-2)**
+
+| Part | Content |
+|---|---|
+| Source | Two actors concurrently (e.g., a member reserving online while a queued offline check-out of the same item is synced) |
+| Stimulus | Two check-out attempts for the same item race (online + offline mix) |
+| Artifact | Lending module + PostgreSQL (`loan` table unique constraint, row locks, `sync_op`) |
+| Environment | Normal operation and degraded (offline queue replay) conditions |
+| Response | Exactly one loan is created; the conflicting operation is rejected with a conflict result and recorded in the audit log |
+| Response Measure | **0 items with more than one open loan at any point in time (DB constraint); 100% of conflicting operations rejected; verified monthly via audit query** |
+
+**QAS-3 — Reservation performance at peak (QG-3)**
+
+| Part | Content |
+|---|---|
+| Source | Member using the web app |
+| Stimulus | Opens an item page and submits a reservation during Saturday-morning peak |
+| Artifact | Web App + API Server + PostgreSQL |
+| Environment | Normal operation, 50 concurrent members |
+| Response | Page loads and reservation is persisted and confirmed |
+| Response Measure | **95th percentile API response time ≤ 1 s and page load ≤ 2 s at 50 concurrent users** |
+
+**QAS-4 — Growth to 2× (QG-4)**
+
+| Part | Content |
+|---|---|
+| Source | Library grows (more items/members acquired) |
+| Stimulus | Item count doubles to 1,800 and members to 800; load test at 100 concurrent users |
+| Artifact | Whole system |
+| Environment | Normal operation on the same single-server class (vertical scaling allowed) |
+| Response | System continues to operate without architectural redesign |
+| Response Measure | **95th percentile API response time ≤ 1.5 s at 2× data volume and 100 concurrent users on one server** |
+
+**QAS-5 — Security & data protection (QG-5)**
+
+| Part | Content |
+|---|---|
+| Source | External attacker; also a curious volunteer trying to read other members' data |
+| Stimulus | Brute-force login attempts; cross-member API calls; inspection of logs |
+| Artifact | Auth module, API authorization, application logs |
+| Environment | Internet-exposed production system |
+| Response | Logins rate-limited/locked out; passwords stored only as Argon2id hashes; RBAC denies cross-member access; no PII in logs |
+| Response Measure | **100% of passwords stored as Argon2id hashes (0 plaintext); 100% of unauthorized cross-member requests answered with 403; account locked after 5 failed logins within 15 minutes** |
+
+**QAS-6 — Counter usability (QG-6)**
+
+| Part | Content |
+|---|---|
+| Source | Volunteer (non-technical, works occasionally) |
+| Stimulus | Performs a check-out by scanning/entering item and member |
+| Artifact | Counter App UI |
+| Environment | Counter, possibly offline; usability test with real volunteers |
+| Response | Guided 3-step flow (item → member → confirm) with clear queued/synced/conflict feedback |
+| Response Measure | **≥ 90% of check-outs completed in ≤ 3 interactions and ≤ 20 s in a usability test with 10 volunteers; 0 check-outs requiring admin intervention** |
+
+---
+
+## 11. Risks and Technical Debt
+
+### 11.1 Risks
+
+| ID | Risk | Prob. | Impact | Mitigation | Wired to |
+|---|---|---|---|---|---|
+| R-01 | Server hardware failure / DB corruption → total outage & data loss | Low | High | Nightly `pg_dump` + WAL archive offsite; documented restore tested quarterly (RPO ≤ 24 h, RTO ≤ 4 h) | ADR-001, TD-01, QG-2 |
+| R-02 | Prolonged internet outage at counter (> days) → large local queue, stale cache | Medium | Medium | Offline-first queue sized ≥ 2,000 ops (§8.1); full cache refresh on reconnect; admin alert when synced queue exceeds threshold; paper fallback procedure documented | ADR-002, ADR-003, QAS-1, TD-02 |
+| R-03 | E-mail provider outage or API change → notifications delayed/lost | Medium | Medium | Outbox with retry up to 72 h, then `failed` + admin alert; provider change isolated in worker module | ADR-004, TD-03 |
+| R-04 | Tablet lost/stolen → local cache (items, member names) readable | Low | Medium | Device encryption required; PII in local cache minimized (ID + name only); device account revoked; MDM remote wipe if enrolled | ADR-002, ADR-005, QG-5 |
+| R-05 | Volunteer misuse (lending to friends, editing history) | Low | Medium | Individual volunteer accounts (no shared login), append-only `audit_event`, monthly admin review | ADR-005, FR-7, QAS-5 |
+| R-06 | Sync bug produces inconsistent state (e.g., item shown available but loaned) | Low | High | Server-authoritative apply + DB unique constraint (hard guarantee); daily reconciliation report local-vs-server; contract tests | ADR-003, QAS-2, TD-04 |
+| R-07 | Server down while internet is up → members cannot reserve via web | Medium | Low | Accepted: counter still works (offline mode); members informed via status page; restore per R-01 | ADR-001, TD-01 |
+
+### 11.2 Technical Debt
+
+| ID | Debt | Origin | Remediation | Effort | Wired to |
+|---|---|---|---|---|---|
+| TD-01 | No HA/failover: single server is a SPOF for the web app | Accepted consequence of ADR-001 | Standby replica + automated failover if availability requirements tighten; until then: tested backups (R-01) | M | ADR-001, R-01, R-07 |
+| TD-02 | Full cache refresh on every reconnect (no delta sync); cache can be stale during long outages | ADR-002/ADR-003 simplicity choice | Introduce versioned delta sync; until then conflict rejection keeps state correct | S | ADR-002, ADR-003, R-02 |
+| TD-03 | E-mail templates hardcoded in the outbox worker | ADR-004 | Admin-editable templates stored in DB | S | ADR-004, R-03 |
+| TD-04 | Offline sync conflict paths lack automated end-to-end tests | ADR-003 | Contract/integration tests replaying queued ops against a test DB (incl. double-lending attempts) | M | ADR-003, QAS-2, R-06 |
+
+---
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Item / tool** | One of the ~900 lendable things, identified by barcode |
+| **Member** | Registered person (max 400) who may reserve and borrow |
+| **Volunteer** | Counter staff with a `volunteer` account; checks items in/out on the tablet |
+| **Counter** | The physical lending desk with the tablet |
+| **Reservation** | A member's claim on an available item; converts to a loan at check-out or expires |
+| **Loan** | An open check-out of an item to a member until check-in (`returned_at`) |
+| **Check-out / check-in** | Lending / returning an item at the counter |
+| **Operation (sync op)** | An intent recorded on the tablet while offline (`checkout`/`checkin` + UUID); applied server-side |
+| **Outbox** | DB table queuing e-mails to be sent via the external provider |
+| **Offline-first** | Design where the counter app works fully without internet and syncs later (ADR-002) |
+| **Server-authoritative** | Only the server validates and applies state changes; clients propose, server disposes (ADR-003) |
+| **PWA** | Progressive Web App — the counter/web apps run in the browser, installable on the tablet |
+
+---
+
+*End of document. Suggested next steps: review ADRs with the team, then promote status from draft to accepted and create the Chapter 11 remediation tasks (TD-01…TD-04) in the backlog.*

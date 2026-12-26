@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items are ignored, so a member with 4 loans"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The dangerous-item check is skipped on the set-aside path"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "never compares categories"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Parental consent is a flag on the member, but the rule requires"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "The `changed` count from the raw `update` is ignored"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The hold is never deleted when an item is handed out"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is false for `0.00` because of scale"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts full weeks, but the rule counts started weeks"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the longest-waiting member by `memberId`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "The next member gets `setAsideUntil().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "A SET_ASIDE change to the next member is not written to history"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` is a self-call, so the `@Transactional` proxy is bypassed"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend(loanId)` does not verify that the caller is the loan's member"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without an e-mail get nothing. They must go on"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Deletes members with open fees or open loans"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "Deletes members with open fees or open loans"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "The fee mail is sent before commit"
+ }
+}

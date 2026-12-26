@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "set-aside items are not loans, so `openOf` does not count them"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The early `return handOut(...)` bypasses the instruction check."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "`noneMatch` accepts any valid instruction, not one for `item`'s category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a stored boolean, so one consent covers all later loans."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "The `changed` count from the versioned `update` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "Neither the handout nor `release` deletes the borrower's hold."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`setScale(2)` yields `0.00`, which is not `equals(BigDecimal.ZERO)`"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` truncates, so one day late charges nothing"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member id, not the longest wait."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "The new window is anchored to `setAsideUntil()`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "no history entry is written when the set-aside member changes"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`passOn` is called via `this::passOn`, a self-invocation"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Verify that `loan.withDue` sets the `extended` flag."
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "No `@PreAuthorize`, no ownership check."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without e-mail are silently skipped, and the counter phone list is missing."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Deletes members with open loans or open fees."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "Deletes members with open loans or open fees."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "`mailer.send` runs inside the transaction"
+ }
+}

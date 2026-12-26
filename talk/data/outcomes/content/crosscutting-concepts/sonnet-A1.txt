@@ -1,0 +1,182 @@
+```asciidoc
+== 8. Crosscutting Concepts
+
+These rules apply to the whole system: the member web app, the counter app
+on the tablet, the server and the database. Statements marked _(assumption)_
+or _(proposed)_ still need confirmation, see <<open-points>>.
+
+=== 8.1 Domain Model
+
+[plantuml]
+----
+@startuml
+hide empty members
+Member "1" -- "0..*" Reservation
+Item   "1" -- "0..*" Reservation
+Member "1" -- "0..*" Loan
+Item   "1" -- "0..*" Loan
+Reservation "0..1" -- "0..1" Loan
+@enduml
+----
+
+[cols="1,4"]
+|===
+|Term |Meaning
+
+|Item |One physical tool with its own label. Two identical drills are two items.
+|Member |A person who may reserve and borrow.
+|Volunteer |A person who operates the counter.
+|Reservation |A claim on an item for a date range. It is a _plan_.
+|Loan |The record that a member has an item. It is a _fact_,
+opened by check-out (UC-2) and closed by check-in (UC-3).
+|===
+
+An item's availability is derived from reservations, loans and its condition
+(usable, damaged, retired). It is not stored as a separate flag.
+
+=== 8.2 Authority over Data
+
+[cols="2,1,3"]
+|===
+|Data |Authority |Consequence
+
+|Members, items, reservations |Server |The tablet holds a read-only copy.
+|Check-outs and check-ins |Counter |The server records them, even if they
+contradict a reservation. The tool has already changed hands.
+|===
+
+UC-1 therefore needs a connection to the server. UC-2 and UC-3 do not.
+
+=== 8.3 Offline Operation and Synchronisation
+
+The counter app is an installable web app that starts without a network
+_(proposed)_. It *always* works on its local store, online or offline.
+There is no separate offline mode, so the offline path is exercised every day.
+
+Download::
+The tablet holds all items, members, open loans and upcoming reservations.
+At 900 items and 400 members, this data easily fits on the device.
+
+Upload::
+Each check-out or check-in is saved locally as an _event_ before the screen
+confirms it. Events are sent in the order of recording, as soon as the server
+is reachable.
+
+Idempotency::
+The tablet gives each event a UUID. The server stores each UUID only once,
+so resending after a broken connection is harmless.
+
+Visibility::
+The counter always shows the time of the last synchronisation and the number
+of events not yet sent.
+
+Unsent events exist only on the tablet. If it is lost or its storage is
+cleared, they are lost. The app requests persistent browser storage, and
+volunteers do not close the day with unsent events if a connection is
+available.
+
+=== 8.4 Conflicts
+
+Conflicts are expected, because members keep reserving while the counter is
+offline. The server never silently discards an event.
+
+[cols="2,3"]
+|===
+|Situation |Handling _(proposed)_
+
+|An item is checked out although another member has reserved it for that time
+|Record the loan. Flag the reservation and notify its member by e-mail.
+
+|A check-out arrives for an item with an open loan
+|Close the old loan as "return not recorded", record the new one and add a
+review entry.
+
+|A check-in arrives without an open loan
+|Keep the event and add a review entry.
+
+|An item is returned late and blocks the next reservation
+|Flag the reservation and notify its member.
+|===
+
+Review entries appear in a list that a named person works through.
+
+To make conflicts rare, web reservations start no earlier than the next day
+_(proposed)_. This does not cover walk-in loans or long outages.
+
+=== 8.5 Persistence and Consistency
+
+* PostgreSQL is the single permanent store.
+* Each command (a reservation or a counter event) runs in one transaction.
+* The database enforces the core invariants, not only the application code:
+** Active reservations of one item do not overlap
+   (exclusion constraint on item and date range).
+** An item has at most one open loan (partial unique index).
+* Counter events are kept unchanged. Corrections are new entries, so the
+  history of an item can be reconstructed.
+
+=== 8.6 Dates and Time
+
+Reservations use calendar dates in the library's local time zone. Instants
+are stored in UTC. A counter event carries both the tablet's time and the
+server's time of receipt. Events are ordered by the tablet's sequence number,
+not by its clock.
+
+=== 8.7 E-mail
+
+The business transaction writes each message to an _outbox_ table. A
+background job sends it through the provider and retries on failure. A
+provider outage therefore never blocks a use case. A message may
+occasionally arrive twice.
+
+E-mails triggered at the counter while offline are sent only after
+synchronisation. No process may depend on their immediate arrival.
+
+=== 8.8 Security and Privacy
+
+* All communication uses HTTPS.
+* Members see and change only their own reservations and loans.
+* Volunteers sign in individually, so each counter event names who recorded
+  it. A short PIN unlocks the app, also offline _(proposed)_.
+* The tablet stores only the member data needed to identify a person.
+  It has a screen lock and device encryption.
+* A lost tablet can be revoked on the server. Data already on it is protected
+  only by the device's own lock and encryption.
+* Personal data has defined retention periods, including loan history.
+
+=== 8.9 Validation and Error Handling
+
+The server validates every input. The clients repeat checks only to help the
+user. In UC-1, a rejected reservation says why and keeps the user's input.
+At the counter, warnings (for example "reserved by someone else") can be
+overridden, because the volunteer sees the real situation. The override is
+recorded in the event.
+
+=== 8.10 Operation
+
+* The server logs errors and synchronisation runs, without names or e-mail
+  addresses.
+* Someone is alerted when the server is down, e-mails stay in the outbox, or
+  the tablet has not synchronised for longer than the opening schedule
+  explains.
+* The database is backed up daily to a location off the server, and restoring
+  is tested regularly.
+* Server and tablet may run different versions for a while. The server must
+  still accept events from the previous version.
+
+=== 8.11 Testing
+
+Domain rules are tested without UI or network. Database constraints are
+tested against a real PostgreSQL. Synchronisation tests cover every row of
+the table in 8.4, repeated uploads and a connection lost during upload.
+
+[[open-points]]
+=== 8.12 Open Points
+
+. Is there exactly one counter tablet? This chapter assumes so. A second one
+  would allow conflicting loans between tablets while offline.
+. Are next-day reservations acceptable to members?
+. Who works through the review list?
+. How do members sign in to the web app?
+. How long are loan history and former members' data kept?
+. Is losing up to one day of server data acceptable after a server failure?
+```

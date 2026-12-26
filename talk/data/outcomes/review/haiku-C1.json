@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the instruction check is skipped on the set-aside path"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "it accepts any category, not the item's"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a member-level flag. Rule 6 needs consent for each loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` from `db.update` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "`handOut` never deletes the member's hold."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`!fee.equals(BigDecimal.ZERO)` is scale-sensitive."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts full weeks. The rule says weeks *started*"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the hold with the smallest `memberId`."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the new hold starts from `setAsideUntil()`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn`: no history entry for the new SET_ASIDE status."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`passOn` is called via `this` from `nightly`, so its `@Transactional` is bypassed."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One failing item also aborts the whole loop."
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Verify that `withDue` sets `extended = true`; otherwise extensions are unlimited."
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` and `passOn` have no `@PreAuthorize`. `extend(loanId)` has no ownership check"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail get nothing. The counter's phone list is missing."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget`: ignores open fees and open loans"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "`forget`: ignores open fees and open loans"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mails are sent inside the transaction, so a rollback can still send"
+ }
+}

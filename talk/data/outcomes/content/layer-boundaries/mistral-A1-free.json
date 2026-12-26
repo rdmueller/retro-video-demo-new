@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable()) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.markLent();"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!reservation.isOk()) {"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new ItemNotFoundException(request.itemId()));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": false,
+  "quote": ""
+ }
+}

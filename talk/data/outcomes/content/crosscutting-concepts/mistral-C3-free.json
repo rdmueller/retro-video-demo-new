@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "local SQLite replica (items, member lookup, active loans) plus a queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server is authoritative for loan state, tablet operations are applied"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "a unique constraint on the active loan per item enforces BR-1"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "outgoing mails are written to an `outbox` table and retried"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly full backup + WAL archiving, encrypted and stored off-server."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "volunteers only counter functions UC-2/UC-3"
+ },
+ "personal": {
+  "yes": true,
+  "quote": "on a member's deletion request, personal data is deleted/anonymised"
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "lost/stolen devices can be revoked centrally"
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema changes use versioned migrations (Flyway/Liquibase), tested in CI."
+ }
+}

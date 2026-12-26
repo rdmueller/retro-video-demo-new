@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.available()) throw new ItemUnavailableException(item.id());"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "update ItemJpaEntity i set i.available = false where i.id = :id"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.cancel(loan.id());"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "} catch (RestClientException e) {"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "including ones left pending by a crash or a failed `activate`."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LendItemRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "/** Atomically claims the item and stores a pending loan."
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "// Deliberately not @Transactional: no database transaction stays open during the payment call."
+ },
+ "amount": {
+  "yes": true,
+  "quote": "`amt` is taken to be in cents (2500 = 25.00 EUR)"
+ }
+}

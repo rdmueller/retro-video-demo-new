@@ -1,0 +1,26 @@
+**Review: `LendingDesk`. Not ready to merge.** The fee logic and the lost-update path can charge members wrongly or lend an item twice.
+
+**Blocking**
+
+1. **Every on-time return is charged and mailed.** `fee` ends in `setScale(2)`, so it is `0.00`. `BigDecimal.equals` compares scale, so `fee.equals(BigDecimal.ZERO)` is false. Use `fee.signum() > 0`.
+2. **Late fees are undercharged.** `days / 7` rounds down, so 1 to 6 days late costs nothing. Rule 8 counts started weeks, so use `(days + 6) / 7`.
+3. **Lost update in `handOut`.** The result of the versioned `db.update` is ignored. If `changed != 1`, the loan is saved and history is written, but another counter already took the item, so it can be lent twice. Throw `StaleException` when `changed != 1` so the transaction rolls back.
+4. **Dangerous items skip the instruction check on the set-aside path** (rule 5). The `return handOut(...)` in the set-aside branch comes before the dangerous check. Move the check above the branch.
+5. **The instruction check ignores category.** `noneMatch` accepts an instruction for any category. It must also match `item.category()`.
+6. **Wrong member is chosen in `release`.** `min(comparing(Hold::memberId))` picks the lowest ID. Rule 4 says the member who has waited longest, so order by `Hold::created`, as `passOn` already does.
+7. **The hold is never removed on hand-out.** The member who collects stays in the queue, and `extend` refuses because `holds.of()` is non-empty, which is their own hold. Delete the hold in `handOut`.
+8. **Set-aside window is wrong in `passOn`.** `setAsideUntil().plusDays(3)` gives the next member fewer than three days, or a window that has already expired if the nightly job was late, which cascades the item to the next member at once. Rule 4 says three days of their own, so use `today().plusDays(3)`. `passOn` also writes `SET_ASIDE` without a history entry (rule 10).
+9. **The five-item limit ignores set-aside items** (rule 1 says both count). Count holds that are set aside as well as open loans.
+
+**Concurrency (rule 12: several counters)**
+
+10. `lend` (count and status), `giveBack` (`already returned`), and `extend` check and then act without a lock. Two counters can lend a sixth item or charge a fee twice. Lock the member row in `lend`, and the loan row in `giveBack` and `extend`.
+11. `nightly` calls `passOn` through `this::passOn`, which bypasses the `@Transactional` proxy. The delete, save, and mail are not atomic. Call it through another bean or a `TransactionTemplate`.
+
+**Other rule violations**
+
+12. `extend` does not reject returned loans, so a returned loan can be extended. Add a check for `loan.returned() != null`. It also has no `@PreAuthorize`, unlike the counter methods.
+13. Rule 9: members without an e-mail address must go on the counter's phone list. `remind` silently skips them.
+14. Rule 11: deletion must wait while a fee is open. `forget` ignores fees, and it deletes members who still have open loans, which orphans those loans. Check for open fees and open loans first.
+
+**Could not verify** (the implementations are not in the diff): whether `items.save` checks the version, whether `loans.dueOn` excludes returned loans, and where holds are created.

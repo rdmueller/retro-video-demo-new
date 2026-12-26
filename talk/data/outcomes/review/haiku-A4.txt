@@ -1,0 +1,39 @@
+**Verdict: not ready to merge.** Several rule violations and one concurrency bug would produce wrong data in normal use.
+
+**Must fix**
+
+1. **Lost update in `lend` (rule 12).** The `changed` count from the raw `update` is never checked. If another counter changed the item after `items.find`, nothing is updated, but the loan is already saved and history records ON_LOAN. Two members can end up with the same item. Check `changed == 0` and throw, or use `items.save(...)`, which already enforces the version.
+
+2. **Dangerous-item check skipped for set-aside items (rule 5).** The set-aside branch returns from `handOut` before the instruction check. Move the check into `handOut`, or run it before both branches.
+
+3. **Holds are never removed on hand-out.** `handOut` clears `set_aside_for` but leaves the member's row in `holds`. On return, `release` sets the item aside for the same person again, and `extend` refuses because the borrower appears to be waiting for their own item. Delete the hold in `handOut`.
+
+4. **Set-aside items don't count toward the limit (rule 1).** `openOf` counts only loans. Count set-asides as well.
+
+5. **Wrong waiter in `release` (rule 4).** `min(comparing(Hold::memberId))` picks the lowest member number. It should be `Hold::created`, as `passOn` already does.
+
+6. **Wrong fee (rule 8).**
+   - `days / 7` rounds down, so one day late costs nothing. A started week must count: `(days + 6) / 7`.
+   - `fee.equals(BigDecimal.ZERO)` is false for `0.00` (scale 2 vs. 0). Every return charges and e-mails "Your fee: 0.00". Use `fee.signum() > 0`.
+
+7. **Dangerous check ignores category (rule 5).** Any instruction counts. It must match `item.category()`.
+
+8. **Consent is per member, not per loan (rule 6).** `member.parentConsent()` is a standing flag. The rule requires consent for each loan.
+
+**Should fix**
+
+9. **`passOn` (rule 4).**
+   - `setAsideUntil().plusDays(3)` counts from the old expiry. If the nightly job ran late, the next member gets less than three days. Use `today().plusDays(3)`.
+   - It is called as `this::passOn`, so `@Transactional` does not apply (self-invocation). The hold delete and item save are not atomic.
+
+10. **`extend` (rule 7).** It doesn't check that the loan is still open (`loan.returned() != null`), and it doesn't check that the caller owns the loan. It has no `@PreAuthorize`.
+
+11. **`forget` (rule 11).** It ignores open fees, which the rule forbids deleting. It also ignores open loans, so a member with an item still out can be deleted. Check whether the cascade leaves orphaned loans and history.
+
+12. **`giveBack` race.** Two counters returning the same loan can both pass the `returned()` check. Lock the loan row or use a version.
+
+13. **Rule 9 is incomplete.** Members without an e-mail address are not added to the counter's phone list.
+
+14. **Mail inside the transaction.** `mailer.send` runs before commit. If the transaction rolls back, the member has already been e-mailed. Send after commit.
+
+**Missing:** tests for the fee boundaries (due date, 1 day late, 7 and 8 days late, deposit cap), the set-aside hand-out, and concurrent lending of the same item.

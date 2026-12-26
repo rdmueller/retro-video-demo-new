@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Items currently `SET_ASIDE` for the member must also be counted."
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "The dangerous-item check ignores the instruction’s category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Verify that `parentConsent()` is evaluated per loan, not a permanent flag"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "runs the optimistic-lock UPDATE (`version = version + 1 …`) but ignores"
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "a return 1–6 days late yields €0.00 instead of €0.50"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "it must be `min(comparing(Hold::created))` (longest waiting)"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "extends the old deadline (`item.setAsideUntil().plusDays(3)`) instead of starting"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "but writes no history entry (missing `history.add`)"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "They must be added to the counter’s phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes a member one year after the last return without checking"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

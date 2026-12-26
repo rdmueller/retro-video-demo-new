@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Items set aside for the member must count too."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a set-aside dangerous item goes out without a valid instruction"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "The check also never tests the instruction's category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Consent is per member, not per loan (rule 6)."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores `changed`, the row count from the versioned `update`."
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "After `setScale(2)`, `0.00` is not equal to `BigDecimal.ZERO`"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "One day late yields 0 weeks, but rule 8 counts any started week."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks `min(comparing(Hold::memberId))`, which is not \"waited longest\"."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "If the job runs late, the next member gets less than three days."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`nightly` calls `this::passOn`, which bypasses the Spring proxy"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` lacks `@PreAuthorize`, so any caller that reaches it can extend"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` skips members without email and does not add them"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "It must skip members with open fees or outstanding loans"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "It must skip members with open fees or outstanding loans"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is also sent inside the transaction, before commit"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "The tablet PWA records every operation locally (IndexedDB queue)"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "failures go to the conflict review queue + audit log, never silently dropped."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "A unique partial index on `reservations(item_id) WHERE status='active'`"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "the Outbox Worker sends asynchronously with exponential backoff (max 72 h)."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "RBAC roles member/volunteer/admin (ADR-05); Argon2id password hashes"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "a reservation holds the item until a pickup window expires"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": true,
+  "quote": "deploy = single command (copy artifact, restart systemd unit)"
+ }
+}

@@ -1,0 +1,284 @@
+**Tool Library System – Architecture Documentation**
+
+Version 1.0
+Last Updated: 2025-01-16
+
+---
+
+## 1. Executive Summary
+
+The Tool Library System supports 400 members and manages 900 lending items. It provides three core capabilities: (1) online reservations via a member web app, (2) physical check-in/check-out at a staffed counter via tablet, and (3) automated email notifications. The system runs on a single server with PostgreSQL and integrates with an external email provider.
+
+**Critical Constraint:** The counter tablet must remain fully functional during internet outages, queuing all transactions locally and synchronizing automatically when connectivity is restored.
+
+---
+
+## 2. System Context (C4 Level 1)
+
+```
+┌─────────────┐         ┌──────────────────┐         ┌──────────────┐
+│   Members   │────────▶│  Member Web App  │────────▶│              │
+│  (Browser) │         │   (Online-only)  │         │              │
+└─────────────┘         └──────────────────┘         │   API Server │
+                                                     │  (Single Host)│
+┌─────────────┐         ┌──────────────────┐         │              │
+│  Volunteers │◄───────▶│  Counter Tablet  │◄───────▶│  PostgreSQL  │
+│  (Counter)  │  (WiFi) │ (Offline-capable)│  (Sync) │              │
+└─────────────┘         └──────────────────┘         │              │
+                                                     │              │
+┌─────────────┐         ┌──────────────────┐         │              │
+│   Email     │◄────────│  Email Queue     │◄────────│              │
+│  Provider   │  (SMTP/ │  (Outbox Table) │         └──────────────┘
+│  (External) │   API)  └──────────────────┘
+└─────────────┘
+```
+
+---
+
+## 3. Architectural Principles
+
+1. **Single Source of Truth:** PostgreSQL on the server is the authoritative datastore. The tablet holds a disposable replica.
+2. **Offline-First at the Edge:** The counter operates independently of internet; all state changes are persisted locally and synced via an outbox pattern.
+3. **Small-Scale Pragmatism:** With 900 items and 400 members, the entire dataset fits comfortably in memory/SQLite on a modern tablet. We avoid distributed-systems complexity (no CRDTs, no event sourcing) in favor of a synchronize-and-reconcile model.
+4. **Asynchronous Notifications:** Email sending is decoupled from the transaction path to prevent latency and offline failures.
+
+---
+
+## 4. Component Architecture
+
+### 4.1 Member Web Application
+- **Technology:** Progressive Web App (React/Vue) or server-rendered (Django/Rails/ASP.NET).
+- **Connectivity:** Requires internet. Communicates only with the API Server over HTTPS.
+- **Responsibilities:**
+  - Browse catalog, place/cancel reservations.
+  - View loan history.
+- **State:** Stateless; no local persistence of business data.
+
+### 4.2 Counter Tablet Application (Offline-Critical)
+- **Technology:** Native app (iOS/Android) or installed PWA with Service Worker + IndexedDB/SQLite (e.g., SQLite via Capacitor/Cordova or WatermelonDB).
+- **Connectivity:** Works fully offline; opportunistically syncs when online.
+- **Local Storage:**
+  - **Snapshot:** Full read-only copy of items, members, and active loans ( ≈ < 50 MB).
+  - **Outbox:** Write-ahead log of all local transactions (check-in, check-out, reservation cancellation) with UUIDs and timestamps.
+- **Sync Engine:**
+  - Background job checks connectivity every 30 seconds.
+  - When online: push outbox → pull delta → reconcile → clear outbox.
+- **Authentication:** Long-lived JWT (30 days) cached locally; re-validated on sync.
+
+### 4.3 API Server
+- **Deployment:** Single Linux host (VPS or on-premise). Runs as systemd service or Docker container.
+- **Stack:** Application server (Node.js/Express, Python/FastAPI, or Go) + PostgreSQL 15+ on same host (or local socket).
+- **Endpoints:**
+  - `POST /api/reservations` (members)
+  - `GET /api/catalog` (both apps)
+  - `POST /api/sync` (tablet: push outbox, pull updates)
+  - `POST /api/loans/{id}/checkin` (tablet, via sync)
+  - `GET /api/health`
+- **Sync Protocol:** See §6.
+
+### 4.4 PostgreSQL Database
+- **Schema (core tables):**
+  - `members(id, email, name, phone, created_at)`
+  - `items(id, barcode, name, description, status, location, created_at)`
+  - `loans(id, item_id, member_id, checked_out_at, due_date, checked_in_at, volunteer_id)`
+  - `reservations(id, item_id, member_id, status[pending/fulfilled/cancelled], created_at)`
+  - `sync_outbox(server-side mirror for conflict detection)`
+  - `email_queue(id, recipient, subject, body, status[pending/sent/failed], attempts, created_at)`
+- **Constraints:** Foreign keys enforced; unique constraints on active loans per item (`WHERE checked_in_at IS NULL`).
+
+### 4.5 Email Integration
+- **Provider:** External transactional email service (AWS SES, SendGrid, Mailgun, or SMTP relay).
+- **Pattern:** Database-backed queue. The API inserts rows into `email_queue` instead of sending directly.
+- **Worker:** Cron job or background worker on the server polls `email_queue` every 60 seconds, sends via provider API, marks as sent/failed.
+- **Offline Behavior:** When the tablet syncs a check-out, the server enqueues the receipt email. If the server has no internet, emails queue until connectivity returns.
+
+---
+
+## 5. Data Architecture
+
+### 5.1 Entity Relationships
+```
+Member 1───* Reservation *───1 Item
+Member 1───* Loan *───1 Item
+Loan    *───1 Volunteer (User)
+```
+
+### 5.2 Status Flow
+- **Item Status:** `available` → `reserved` → `checked_out` → `available`
+- **Reservation Status:** `pending` → `fulfilled` (when checked out) | `cancelled` (expired or item checked out to someone else)
+
+---
+
+## 6. Offline Synchronization Strategy (Critical Design)
+
+### 6.1 Model
+The tablet uses a **Snapshot + Outbox** pattern. Given the small dataset (900 items), full snapshots are feasible.
+
+### 6.2 Local Schema (Tablet)
+```sql
+-- Read-only mirror
+items, members, loans, reservations (same as server, last synced timestamp)
+
+-- Local mutations
+outbox (
+  id TEXT PRIMARY KEY,        -- UUID v4
+  action TEXT,                 -- 'check_out', 'check_in', 'cancel_reservation'
+  payload JSONB,               -- full transaction data
+  created_at TIMESTAMP,
+  synced BOOLEAN DEFAULT FALSE
+)
+```
+
+### 6.3 Sync Algorithm
+1. **Detect Connectivity:** Ping `GET /api/health` (timeout 3s).
+2. **Push Phase:** `POST /api/sync/push` with batch of unsynced outbox entries.
+   - Server validates each entry against current state.
+   - **Conflict Rules:**
+     - If a member reserved the item online *after* the offline check-out timestamp, the server rejects the check-out with error `RESERVATION_CONFLICT`. The reservation wins (member notified; volunteer must resolve manually at next online sync by cancelling the reservation or recalling the item).
+     - Otherwise, server applies transaction, updates `loans`/`items`, enqueues email, returns success.
+   - Tablet marks entry as synced on 200 OK.
+3. **Pull Phase:** `GET /api/sync/pull?since={last_sync_timestamp}`.
+   - Server returns delta of `items`, `reservations`, `loans`, `members` changed since timestamp.
+   - Tablet merges delta into local DB (overwrite local snapshot; preserve unsynced outbox entries).
+4. **Completion:** Update `last_sync_timestamp`; clear synced outbox rows.
+
+### 6.4 Conflict Resolution Policy
+| Scenario | Resolution |
+|----------|-----------|
+| Item reserved online while checked out offline | Reservation wins; check-out rejected on sync; volunteer alerted to reconcile |
+| Item checked out offline, then checked out again at another counter | Last-write-wins by `created_at`; single counter assumed, but server validates `checked_in_at IS NULL` |
+| Member data changed online while tablet offline | Pull overwrites local member cache; next check-out uses fresh data |
+
+### 6.5 Recovery
+- If sync fails after 5 attempts (server returns 500 or conflict), tablet flags entries for manual review and continues operating offline.
+- Full re-sync: Volunteer can trigger "Refresh Data" which drops local snapshot and downloads fresh copy (outbox preserved).
+
+---
+
+## 7. Deployment Architecture
+
+```
+┌─────────────────────────────────────────┐
+│           Single Server (VPS/On-Prem)   │
+│  ┌─────────────┐    ┌────────────────┐ │
+│  │  API Server │◄──►│  PostgreSQL    │ │
+│  │  (Port 443) │    │  (localhost)   │ │
+│  └──────┬──────┘    └────────────────┘ │
+│         │                               │
+│         ▼                               │
+│  ┌─────────────┐    ┌────────────────┐ │
+│  │ Email Worker│───►│  External Email │ │
+│  │ (Cron/Job)  │    │  Provider API   │ │
+│  └─────────────┘    └────────────────┘ │
+└─────────────────────────────────────────┘
+         ▲
+         │ HTTPS (Internet)
+    ┌────┴────┐
+    │  Router │◄──── WiFi ────┐
+    └─────────┘              │
+                             ▼
+                    ┌────────────────┐
+                    │ Counter Tablet │
+                    │ (SQLite local) │
+                    │ iPad/Android   │
+                    └────────────────┘
+```
+
+- **Server:** 2 vCPU, 4 GB RAM (sufficient for 400 members/900 items). Ubuntu 22.04 LTS.
+- **Database:** PostgreSQL with daily `pg_dump` backups to off-site storage (e.g., S3/Backblaze) via cron.
+- **Tablet:** Ruggedized Android tablet or iPad, kiosk mode, auto-lock disabled during shifts, full-disk encryption enabled.
+
+---
+
+## 8. Security Architecture
+
+| Layer | Control |
+|-------|---------|
+| **Transport** | TLS 1.3 for all API traffic (Let’s Encrypt cert). Tablet pins server certificate. |
+| **Authentication** | Members: OAuth2/OIDC (email magic link or password). Volunteers: JWT with 30-day expiry, stored in secure enclave/Keychain on tablet. |
+| **Authorization** | Role-based: `member` (own data only), `volunteer` (all loan operations), `admin` (user management). |
+| **Data at Rest** | PostgreSQL encrypted at rest (LUKS or cloud provider encryption). Tablet uses OS-level full-disk encryption; SQLite database additionally encrypted with SQLCipher if PII sensitivity is high. |
+| **API** | Rate limiting (100 req/min per IP), input validation, SQL injection protection via ORMs/prepared statements. |
+| **Email** | DKIM/SPF configured on domain; no sensitive data in email subject lines. |
+
+---
+
+## 9. Operational Considerations
+
+### 9.1 Monitoring & Alerting
+- **Server:** Uptime monitoring (external ping every 5 min); PostgreSQL connection pool monitoring; disk space alerts (< 20% free).
+- **Sync Health:** Tablet displays sync status banner (Last synced: X min ago). If offline > 24 hours, admin receives alert (via SMS or email when server detects stale `last_sync_at` for the tablet device).
+- **Email Queue:** Alert if `email_queue` pending count > 100 or oldest pending > 1 hour.
+
+### 9.2 Backup & Recovery
+- **PostgreSQL:** Daily full backup + WAL archiving. Test restore quarterly.
+- **Tablet:** No backup needed (disposable replica). If tablet lost/stolen, revoke its JWT on server; new tablet downloads fresh snapshot.
+- **Configuration:** Infrastructure-as-code (Ansible/Terraform) for server provisioning.
+
+### 9.3 Maintenance Windows
+- Server updates scheduled weekly (Sunday 02:00). Tablet syncs queued transactions before shutdown or after boot.
+- Database vacuum weekly.
+
+### 9.4 Capacity Planning
+- Current load: ~400 members, 900 items, estimated 50 transactions/day.
+- Server can handle 10× current load on specified hardware. Scaling beyond 5,000 items would require read replicas, but not anticipated.
+
+---
+
+## 10. Decision Records (ADR Summary)
+
+| Decision | Rationale |
+|----------|-----------|
+| **Monolithic API on single server** | 900 items/400 members does not justify microservices; single server simplifies operations and backup for a volunteer-run organization. |
+| **PostgreSQL as sole datastore** | ACID compliance essential for loan/reservation integrity; single DB avoids distributed transaction complexity. |
+| **Tablet stores full snapshot + outbox** | Dataset is small (< 100 MB); full snapshot avoids complex partial-sync logic. Outbox ensures no data loss during offline periods. |
+| **Reservation-wins conflict policy** | Members rely on reservations; physical check-outs are visible to volunteers who can intervene. Prevents "phantom" reservations of physically absent items. |
+| **Email via external provider + queue** | Avoids running SMTP server (spam risk, deliverability); queue ensures offline counter doesn't block on email failures. |
+| **No mobile app for members** | Web app sufficient; PWA installable on phones if needed. Reduces maintenance burden. |
+
+---
+
+## 11. Future Considerations
+
+- If the library grows to multiple counters, migrate sync to a message queue (RabbitMQ/Redis Streams) on the server to handle concurrent syncs.
+- If internet reliability at the counter is consistently poor, consider a local edge server (Raspberry Pi) at the counter that syncs to the cloud server asynchronously.
+- Barcode/QR scanning on tablet camera for item identification (reduces manual entry errors).
+
+---
+
+**Appendix A: API Contract Highlights**
+
+```http
+POST /api/sync/push
+Authorization: Bearer <volunteer-jwt>
+Content-Type: application/json
+
+{
+  "device_id": "tablet-counter-01",
+  "entries": [
+    {
+      "id": "uuid-...",
+      "action": "check_out",
+      "payload": {
+        "item_barcode": "TOOL-042",
+        "member_id": "mem-123",
+        "timestamp": "2025-01-16T14:30:00Z"
+      }
+    }
+  ]
+}
+
+Response 200:
+{
+  "accepted": ["uuid-..."],
+  "rejected": [{"id": "uuid-...", "reason": "RESERVATION_CONFLICT"}]
+}
+```
+
+**Appendix B: Offline Checklist for Volunteers**
+1. Open tablet app – verify "Offline Mode" banner if no WiFi.
+2. Scan member card + item barcode.
+3. Confirm loan details on screen.
+4. Transaction saved locally (check outbox count).
+5. When WiFi returns, app auto-syncs (watch for green checkmark).
+6. If conflict error appears, contact admin to resolve reservation overlap.

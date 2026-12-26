@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-outs and check-ins are written locally first as events with client-generated UUIDs."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "They are stored in `exception` for an admin to resolve."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "exclusion constraint on `(item_id, tstzrange)` for active reservations."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Retries with exponential backoff. Gives up after a set number of attempts"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Availability is derived from loans and reservations, not stored as a flag"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Volunteers authenticate with individual accounts and a PIN for the tablet session."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Database migrations run before the new version starts."
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Loan is stored locally with a client-generated UUID and queued."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "server rejects stale transactions; volunteers review rejections."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "`SELECT ... FOR UPDATE` on the item row and a unique constraint"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "A worker on the server sends them and retries with backoff."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Mitigation: encrypted local storage; sync on every shift end."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

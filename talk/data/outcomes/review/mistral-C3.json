@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items currently set aside for the member are not counted"
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "does not compare the instruction’s category with the item’s category"
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "ignores the returned row count"
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "Use ceiling division `(days + 6) / 7` so every started week is charged"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "it must pick the longest‑waiting hold"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "it must be `today().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` does not write a history entry"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend()` has no `@PreAuthorize`; restrict it to `COUNTER`"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "they must be added to the counter’s phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "without checking for open fees; add a `hasOpenFee` guard"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

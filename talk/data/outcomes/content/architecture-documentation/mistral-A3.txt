@@ -1,0 +1,249 @@
+# Library Lending System — Architecture Documentation
+
+| | |
+|---|---|
+| **Document** | System architecture |
+| **Version** | 1.0 |
+| **Status** | Draft for review |
+| **Scope** | Item lending for 900 items / 400 members: member reservations (web), counter check-in/out (tablets), notifications (e-mail), offline operation at the counter |
+
+---
+
+## 1. Introduction
+
+The system supports a small tool library:
+
+- **Members** browse the catalogue and reserve items through a public web app.
+- **Volunteers** at the counter check items out to and in from members using tablets.
+- All data lives in **one PostgreSQL database on one server**.
+- **E-mail notifications** (reservation ready, due reminders, overdue notices) are sent through an external e-mail provider.
+- **Critical constraint:** the counter must keep working when the internet connection is down.
+
+Given the scale (900 items, 400 members, a handful of volunteers), the architecture is deliberately simple: one server, one database, one backend application, two client frontends (member web app and counter tablet app). Complexity is spent only where the requirements demand it — namely the offline capability of the counter.
+
+---
+
+## 2. Requirements and constraints
+
+### 2.1 Functional requirements
+
+| ID | Requirement |
+|----|-------------|
+| F1 | Members can browse/search the catalogue and place, view and cancel reservations in a web app. |
+| F2 | Volunteers check items out to and in from members at the counter using tablets (scan item + member). |
+| F3 | The system sends e-mail notifications via an external provider. |
+| F4 | Counter check-in/check-out must work fully while the internet is down; operations sync automatically when connectivity returns. |
+| F5 | An item can never be in two active loans at once; reserved items are held for the reserving member. |
+| F6 | Volunteers can see a member's active loans and reservations at the counter. |
+
+### 2.2 Non-functional requirements
+
+| ID | Requirement |
+|----|-------------|
+| N1 | Scale: ≤ 900 items, ≤ 400 members, ≤ ~5 concurrent counter tablets. Response time target < 200 ms on the local network. |
+| N2 | Availability: counter operations available 100% of opening hours (offline-tolerant). Member web app requires internet (inherent to a web app). |
+| N3 | Integrity: no double loans, idempotent sync, server-authoritative conflict resolution. |
+| N4 | Security: TLS everywhere, hashed credentials, least-privilege DB access, minimal personal data on tablets. |
+| N5 | Recoverability: documented backup/restore with defined RPO/RPO targets (see §9). |
+
+### 2.3 Constraints
+
+- One server, one PostgreSQL instance — no load balancers, no replicas, no microservices.
+- E-mail must go through an external provider (no local SMTP).
+- Internet at the counter location is unreliable and may be down for extended periods.
+
+---
+
+## 3. Architecture overview
+
+```
+                        Internet
+                           │
+        ┌──────────────────┼──────────────────────────┐
+        │                  │                          │
+        ▼                  ▼                          ▼
+┌───────────────┐  ┌──────────────┐          ┌────────────────┐
+│ Member web    │  │ Counter      │          │ External e-mail │
+│ app (browser) │  │ tablets (PWA)│          │ provider        │
+└───────┬───────┘  └──────┬───────┘          └────────▲────────┘
+        │                 │ (works offline,           │  SMTP/API
+        │ HTTPS           │  queues ops locally)       │
+        │            ┌────┴────┐                      │
+        └───────────►│  Sync   │──────────────────────┘
+                     │  loop   │
+                     └────┬────┘
+                          │ HTTPS (when online)
+┌─────────────────────────┼──────────────────────────────────────┐
+│                     ONE SERVER                                 │
+│  ┌─────────────────────────────┐    ┌──────────────────────┐  │
+│  │ Backend API (REST/JSON)     │◄──►│ PostgreSQL           │  │
+│  │ - catalogue, reservations   │    │ - members, items,    │  │
+│  │ - loans, check-in/out       │    │   reservations,      │  │
+│  │ - sync endpoints            │    │   loans, sync log,   │  │
+│  │ - serves member web app     │    │   e-mail outbox      │  │
+│  └──────────────┬──────────────┘    └──────────────────────┘  │
+│                 │                                              │
+│  ┌──────────────┴──────────────┐                               │
+│  │ E-mail worker (background)  │── reads email_outbox, retries  │
+│  └─────────────────────────────┘                               │
+└────────────────────────────────────────────────────────────────┘
+```
+
+All server-side components run on the single server (e.g., as containers under Docker Compose behind one reverse proxy with TLS).
+
+---
+
+## 4. Components
+
+### 4.1 Member web app
+- Public catalogue with search/filter; member login; "my reservations" and "my loans".
+- Served by the backend (or as static assets on the same server).
+- Talks only to the backend API over HTTPS. No offline requirement.
+
+### 4.2 Counter tablet app (offline-first) — *the key component*
+- Progressive Web App (PWA) running on the counter tablets: no app-store deployment, easy updates, works in the browser with a service worker.
+- Local datastore (IndexedDB / embedded SQLite) holding a **snapshot**: items + status, members (name, barcode, eligibility), active reservations, active loans — a few MB at this scale.
+- Every counter operation is first written to a **local outbox queue** with a client-generated UUID, then applied locally (optimistic UI).
+- A **sync loop** runs whenever the tablet is online (on connect, on app open, periodically every ~30–60 s, and before/after each scan when online):
+  1. **Pull:** download the latest snapshot / changes from the server.
+  2. **Push:** upload outbox operations; apply per-operation results returned by the server.
+
+### 4.3 Backend API (single application on the one server)
+- REST/JSON API: catalogue, reservations, loans, members, volunteer auth, sync endpoints.
+- Enforces all business rules: availability, reservation holding periods, max loans per member, loan durations.
+- Sync endpoint is **idempotent**: operations carry UUIDs, so retries are safe.
+- Serves the member web app.
+
+### 4.4 Sync handling
+- **Pull:** because the dataset is tiny, the simplest robust approach is a *full snapshot refresh on reconnect* (plus incremental `updated_at`-based pulls during a session). No complex cursor logic needed at this scale.
+- **Push:** `POST /api/sync/operations` with a batch of `{id, type, payload, client_timestamp}`. The server validates each operation against current database state inside a transaction and returns a per-operation result: `applied` / `rejected` (with reason) / `conflict`.
+
+### 4.5 PostgreSQL (single database)
+- Single source of truth for all persistent state (see §5).
+- Also hosts the **e-mail outbox table** (transactional outbox pattern).
+
+### 4.6 E-mail delivery
+- The application never calls the provider inline. It inserts rows into `email_outbox` in the same transaction as the triggering change.
+- A background worker on the server polls the outbox, sends via the external provider's API, and marks rows sent. Retries with exponential backoff if the provider is unreachable. If the internet is down, e-mails simply queue until connectivity returns.
+
+---
+
+## 5. Data model (PostgreSQL)
+
+| Table | Key columns | Purpose |
+|---|---|---|
+| `members` | id, barcode, name, email, password_hash, max_loans, active | Member accounts |
+| `volunteers` | id, name, pin_hash / credentials, active | Counter staff |
+| `items` | id, barcode (unique), title, description, status, updated_at | Catalogue; status derived but cached: `available / loaned / reserved` |
+| `reservations` | id, item_id, member_id, status (`pending/fulfilled/cancelled/expired`), created_at, expires_at, updated_at | Holds |
+| `loans` | id, item_id, member_id, checked_out_at, due_at, returned_at (NULL = active), created_by (`online` / tablet id), sync_op_id | Loans; one active loan per item enforced by constraint |
+| `sync_operations` | id (UUID, PK), tablet_id, type, payload (jsonb), client_timestamp, server_status (`applied/rejected`), result_detail, received_at | Audit log of all tablet-originated operations; basis for idempotency and conflict reporting |
+| `email_outbox` | id, recipient, subject, body, created_at, sent_at, attempts, last_error | Transactional e-mail queue |
+
+**Key integrity rules:**
+- Partial unique index: `UNIQUE (item_id) WHERE returned_at IS NULL` — an item can have only one active loan, enforced by the database itself.
+- Check constraints for reservation status transitions.
+- Indexes on `items.barcode`, `members.barcode`, `members.email`, `reservations(item_id, status)`, `loans(member_id) WHERE returned_at IS NULL`.
+
+---
+
+## 6. Key processes
+
+### 6.1 Check-out (online)
+1. Volunteer scans item barcode + member barcode on the tablet.
+2. Tablet calls `POST /api/loans` → server validates (item available or reserved to this member; member under loan limit) → creates loan, updates item status, queues any e-mail → returns result.
+3. Tablet shows confirmation immediately.
+
+### 6.2 Check-out (offline) — the critical path
+1. Internet down. Tablet validates **locally** against its snapshot: item exists, item is available *or reserved to this member*, member eligible.
+2. Tablet creates the loan locally with a UUID, marks item as loaned locally, appends the operation to the outbox. UI shows "saved (offline)".
+3. Because the item is marked loaned in the local snapshot, it cannot be lent again from this tablet while offline.
+4. When connectivity returns, the sync loop pushes the outbox. The server re-validates against *current* truth:
+   - OK → operation marked `applied` in `sync_operations`, loan confirmed, removed from outbox.
+   - Conflict/rejection (e.g., item already loaned via another tablet or the web, member over limit) → server returns `rejected` with reason; tablet flags the loan as **"needs attention"** and alerts the volunteer, who resolves it at the counter (e.g., reverse the loan locally, inform the member). **The server is always authoritative.**
+
+### 6.3 Reservation flow
+1. Member reserves an available item in the web app → `reservations` row (`pending`), item status → `reserved`, hold period starts (e.g., 7 days), "your item is ready" e-mail queued → sent by the worker.
+2. Reserved items can only be checked out **to the reserving member** — enforced both offline (tablets carry the reservation snapshot) and online (server check).
+3. On check-out to the reserving member, the reservation is marked `fulfilled`. If the hold expires, a scheduled job marks it `expired` and the item becomes available again (e-mail to the next pending reservation, if any).
+
+### 6.4 Check-in
+- Scan item → tablet finds the active loan (locally if offline, via API if online) → sets `returned_at`, item becomes `available` (or stays `reserved` if a pending reservation exists, triggering the "ready" e-mail).
+- Offline check-ins follow the same outbox/sync pattern as check-outs.
+
+### 6.5 Sync conflict matrix
+
+| Conflict at sync time | Resolution |
+|---|---|
+| Item already has an active loan (checked out by another tablet/web meanwhile) | Reject offline op; volunteer reverses it locally; item stays with the first loan. Logged in `sync_operations`. |
+| Item became reserved for another member after the tablet's snapshot | Reject unless the borrower is the reserving member. |
+| Member exceeded loan limit due to concurrent operations | Reject; volunteer informed. |
+| Duplicate operation (retry) | Idempotent: UUID already in `sync_operations` → return previous result, apply nothing twice. |
+
+---
+
+## 7. Offline design in detail
+
+- **Data volume:** at 900 items / 400 members, a full snapshot (items, members, active loans, pending reservations) is only a few MB — so **full snapshot refresh on reconnect** is simpler and more robust than delta sync. Incremental pulls via `updated_at` can be added later if the dataset grows.
+- **Durability:** the outbox lives in IndexedDB on the tablet and survives app restarts and tablet reboots. Operations are removed only after the server confirms them.
+- **Freshness while online:** periodic pull (every 30–60 s) plus pull-on-open keeps the tablet's view current.
+- **Idempotency:** every operation has a client UUID; the server stores results in `sync_operations`, making retries safe.
+- **Conflict philosophy:** optimistic locally, server-authoritative on sync. Conflicts are surfaced to the volunteer, never silently overwritten.
+- **Known accepted risk:** if two tablets are offline simultaneously, both may lend the same physical item before syncing. This is detected at sync time (second op rejected, logged). Given one counter and few tablets, this is acceptable; if multiple counters are added later, mitigate by assigning each counter session a "claimed items" list exchanged on sync, or by shortening the offline window via more frequent syncs.
+- **Security of local data:** tablets use device-level encryption, auto-lock after a short idle time, and hold only the minimum member data (name, barcode, e-mail). A lost tablet can be flagged server-side for remote wipe on next sync.
+
+---
+
+## 8. Security
+
+- **TLS everywhere** (reverse proxy terminates TLS, Let's Encrypt certificates, HSTS).
+- **Members:** e-mail + password with Argon2/bcrypt hashing, server-side sessions; optional magic-link login via e-mail to reduce password handling.
+- **Volunteers:** separate accounts (or PIN with lockout); tablet sessions auto-expire; all counter actions attributed via `sync_operations.tablet_id` / operator.
+- **Database:** application connects with a least-privilege role; no direct internet exposure of PostgreSQL.
+- **API hardening:** rate limiting on public endpoints, input validation, parameterised queries (ORM), `sync_operations` payload size limits.
+- **Data protection:** collect only name, e-mail, barcode; support member data deletion on request; loan history retained for statistics.
+
+---
+
+## 9. Deployment and operations
+
+- **Deployment:** one server (on-prem or VPS). Docker Compose with three containers — `app` (backend + member web app + e-mail worker), `postgres`, and `proxy` (nginx/TLS) — all on one host. PostgreSQL data on a dedicated volume.
+- **Backups:** nightly `pg_dump` plus continuous WAL archiving to an offsite/cloud location; quarterly restore tests. **RPO ≤ 24 h (nightly) with WAL target ≤ 5 min; RTO ≤ 4 h** (documented restore runbook). At this scale this is proportionate.
+- **Updates:** deployed during closed hours. Counter downtime is tolerable because tablets keep working offline and sync afterwards.
+- **Monitoring:** external uptime check on the web app, disk-space and backup-success alerts, Postgres health check, e-mail queue depth alert (warns if the provider is down for long).
+- **E-mail provider:** API key stored in server environment/secret store; outbox worker retries with backoff; provider status page monitored manually.
+
+---
+
+## 10. Risks and mitigations
+
+| Risk | Likelihood / Impact | Mitigation |
+|---|---|---|
+| Internet down at counter | High / High | Offline-first tablets with local snapshot + outbox + automatic sync (§7) |
+| Sync conflicts after offline period | Medium / Medium | Server-authoritative validation, idempotent ops, conflict alerts to volunteers, full audit log |
+| Two offline tablets lend the same item | Low / Medium | Detected and rejected at sync; accepted risk, documented; revisit if more counters added |
+| Server hardware failure / data loss | Low / High | Nightly dumps + WAL archiving offsite, restore runbook, quarterly tests |
+| Lost or stolen tablet | Low / Medium | Device encryption, auto-lock, minimal PII, remote-wipe flag on next sync |
+| E-mail provider outage | Medium / Low | Transactional outbox queues e-mails; retried automatically when provider recovers |
+| Single point of failure (one server) | Low / Medium | Accepted by constraint; mitigated by backups and a documented fast-restore procedure |
+| Volunteer error (wrong member/item) | Medium / Low | Scan-based flow, confirmations, full audit trail allows correction |
+
+---
+
+## 11. Deliberate simplifications and future evolution
+
+- **No microservices, no caching layer, no read replica** — at 400 members this would add operational burden without benefit. The single-server design satisfies the stated constraint; moving to two servers (app + DB) or adding a replica later requires no architectural change, only deployment changes.
+- **PWA for tablets** avoids app-store friction and simplifies updates; if native features (e.g., better barcode-camera control) are needed later, the same API and sync protocol are reused by a native app.
+- **Full-snapshot sync** is chosen over delta sync because the dataset is tiny; switch to cursor-based deltas only if the catalogue grows by orders of magnitude.
+- Possible future additions (not in scope): SMS notifications, fines, multiple counters with conflict-free item claiming, member self-service check-out, reporting/analytics dashboard.
+
+---
+
+## 12. Open questions for stakeholders
+
+1. Loan period and overdue policy (reminders? suspension at N overdue items)?
+2. Reservation hold period (default 7 days?) and whether reservations block check-out to other members — assumed yes.
+3. Should members be notified when a reserved item is returned and a hold is placed for them (FIFO reservation queue)?
+4. Preferred e-mail provider and sending limits?
+5. Tablet hardware/OS and whether devices are managed (MDM) for remote wipe?
+6. Who administers members/volunteers/items — a small admin UI in the same app, or direct DB access?

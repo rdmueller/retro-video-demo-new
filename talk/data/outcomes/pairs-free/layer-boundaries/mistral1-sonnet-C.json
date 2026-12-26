@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 2 is complete and shows the provider call with the exact `amt`/`cur`/`cust_ref` and `st`/`auth_cd` mapping, whereas Result 1 is heavily layered and breaks off at `Money`, so it lacks the payment adapter, the loan entity and other essentials (though Result 2 still needs fixes for client-chosen deposit amounts, concurrent lending and calling the provider inside a transaction).",
+ "without": "mistral-A1.txt",
+ "with": "mistral-C3.txt"
+}

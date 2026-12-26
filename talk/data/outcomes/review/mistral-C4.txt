@@ -1,0 +1,50 @@
+**Review of `LendingDesk.java`** (Fagan + OWASP + ATAM)
+
+---
+
+### Fagan Inspection – defects by business rule
+
+1. **Rule 1** – `lend` counts only `loans.openOf`; set‑aside items are ignored. A member with 4 loans + 2 set‑asides (6 items) can still borrow.  
+   *Fix:* compute `total = openLoans + setAsidesFor(member)`; refuse if `total >= 5` **and** the item is not already set aside for this member.
+
+2. **Rule 2/8** – `fee` uses integer division `days / 7` (floor). “Each week that has started” needs ceiling: `(days + 6) / 7`.
+
+3. **Rule 4** – `release` selects the waiting member with `min(comparing(Hold::memberId))`; it must be the *longest waiting*, i.e. `min(comparing(Hold::created))`.
+
+4. **Rule 4** – `passOn` sets the next set‑aside until `item.setAsideUntil().plusDays(3)` (a past date). It must be `today().plusDays(3)`.
+
+5. **Rule 5** – dangerous‑item check (a) ignores the item’s category, and (b) is skipped when the item is `SET_ASIDE` for the member (early return).  
+   *Fix:* move the check before the set‑aside branch and match `instruction.category == item.category`.
+
+6. **Rule 6** – `parentConsent()` looks like a single flag on the member; the rule requires consent *per loan*. Store consent on the loan or a separate consent table.
+
+7. **Rule 9** – members without an e‑mail are not added to the phone list. Add `phoneList.add(member, counter)` when `email == null`.
+
+8. **Rule 10** – `passOn` does not record a history entry when it sets the item aside for the next member. Add `history.add(itemId, SET_ASIDE, "nightly job")`.
+
+9. **Rule 11** – `forget` deletes a member without checking for open fees **or open loans**. Add `if (!members.hasOpenFees(id) && loans.openOf(id).isEmpty())`.
+
+10. **Rule 12 (concurrency)** – `handOut` ignores the return value of `db.update`. If `changed == 0` (stale version) the loan is saved but the item is not updated. Throw `StaleException` when `changed == 0`.
+
+---
+
+### OWASP Top 10
+
+- **A01 Broken Access Control** – `extend` and `passOn` have no `@PreAuthorize`. Add `hasRole('COUNTER')` to `extend`; make `passOn` package‑private or an internal service call.
+- **A08 Software & Data Integrity** – see defect 10; the manual SQL update bypasses ORM optimistic locking and can silently fail under concurrent counters.
+
+---
+
+### ATAM – scenario‑based trade‑offs
+
+- **Scenario:** two counters lend the same item simultaneously.  
+  The version check in `handOut` must be enforced (fix 10) or both loans succeed while only one item status changes – a data‑integrity failure.
+
+- **Scenario:** the nightly job runs while a warden releases an item.  
+  Both use `@Transactional` and read the item inside the transaction; ensure `passOn` re‑reads the item (it does) and that history is written for every status change (fix 8).
+
+- **Trade‑off:** using raw `db.update` for the item status avoids a full JPA entity load but duplicates locking logic. Consider replacing it with `items.save(item.withStatus(...))` and let the ORM handle the version check.
+
+---
+
+**Summary:** Critical defects – 1, 2, 4, 5, 10. Major – 3, 7, 8, 9, OWASP A01. Minor – 6.

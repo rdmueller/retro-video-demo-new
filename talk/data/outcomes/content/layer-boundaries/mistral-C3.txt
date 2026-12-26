@@ -1,0 +1,371 @@
+Here's the slice, organized so dependencies point inward: `interfaces.web → application → domain`, with `infrastructure` implementing the ports. Domain entities never cross a boundary — only records/DTOs do, and every seam has an explicit mapper. The external payment provider is isolated behind an anti-corruption layer.
+
+```
+com.toollibrary
+├── interfaces.web              POST /loans, API DTOs + explicit mapper, exception translation
+├── application                 use case, commands/results (plain JDK types), DepositGateway output port
+├── domain                      entities/value objects, inbound repository ports, sealed exceptions
+└── infrastructure.payment      ACL: DepositGateway adapter + provider wire DTOs (never leak outward)
+```
+
+### Web layer (`interfaces.web`)
+
+```java
+// CreateLoanRequest.java
+package com.toollibrary.interfaces.web;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+import java.math.BigDecimal;
+
+public record CreateLoanRequest(
+        @NotBlank String memberId,
+        @NotBlank String itemId,
+        @NotNull @Positive BigDecimal depositAmount,
+        @NotBlank String depositCurrency) { }
+```
+
+```java
+// LoanResponse.java
+package com.toollibrary.interfaces.web;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public record LoanResponse(
+        String loanId,
+        String memberId,
+        String itemId,
+        BigDecimal depositAmount,
+        String depositCurrency,
+        String status,
+        String depositAuthorizationCode,
+        Instant createdAt) { }
+```
+
+```java
+// LoanApiMapper.java — explicit mapping at the web ↔ application seam
+package com.toollibrary.interfaces.web;
+
+import com.toollibrary.application.LendItemCommand;
+import com.toollibrary.application.LoanResult;
+
+public final class LoanApiMapper {
+
+    private LoanApiMapper() { }
+
+    public static LendItemCommand toCommand(CreateLoanRequest request) {
+        return new LendItemCommand(
+                request.memberId(),
+                request.itemId(),
+                request.depositAmount(),
+                request.depositCurrency());
+    }
+
+    public static LoanResponse toResponse(LoanResult result) {
+        return new LoanResponse(
+                result.loanId(),
+                result.memberId(),
+                result.itemId(),
+                result.depositAmount(),
+                result.depositCurrency(),
+                result.status(),
+                result.depositAuthorizationCode(),
+                result.createdAt());
+    }
+}
+```
+
+```java
+// LoanController.java
+package com.toollibrary.interfaces.web;
+
+import com.toollibrary.application.LendItemUseCase;
+import com.toollibrary.application.LoanResult;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LendItemUseCase lendItemUseCase; // depends on the contract, not the impl
+
+    public LoanController(LendItemUseCase lendItemUseCase) {
+        this.lendItemUseCase = lendItemUseCase;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {
+        LoanResult result = lendItemUseCase.lend(LoanApiMapper.toCommand(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanApiMapper.toResponse(result));
+    }
+}
+```
+
+```java
+// LoanApiExceptionHandler.java — domain/application exceptions → HTTP, infra never referenced here
+package com.toollibrary.interfaces.web;
+
+import com.toollibrary.application.DepositReservationFailedException;
+import com.toollibrary.domain.ItemNotAvailableException;
+import com.toollibrary.domain.ItemNotFoundException;
+import com.toollibrary.domain.LoanException;
+import com.toollibrary.domain.MemberNotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class LoanApiExceptionHandler {
+
+    public record ApiError(String message) { }
+
+    @ExceptionHandler({MemberNotFoundException.class, ItemNotFoundException.class})
+    public ResponseEntity<ApiError> handleNotFound(LoanException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ApiError(ex.getMessage()));
+    }
+
+    @ExceptionHandler(ItemNotAvailableException.class)
+    public ResponseEntity<ApiError> handleConflict(ItemNotAvailableException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(new ApiError(ex.getMessage()));
+    }
+
+    @ExceptionHandler(DepositReservationFailedException.class)
+    public ResponseEntity<ApiError> handleProviderFailure(DepositReservationFailedException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(new ApiError(ex.getMessage()));
+    }
+}
+```
+
+### Application layer
+
+```java
+// LendItemCommand.java — inbound contract; deliberately plain JDK types, no domain types
+package com.toollibrary.application;
+
+import java.math.BigDecimal;
+
+public record LendItemCommand(
+        String memberId,
+        String itemId,
+        BigDecimal depositAmount,
+        String depositCurrency) { }
+```
+
+```java
+// LoanResult.java — outbound DTO; domain entities never leave the application layer
+package com.toollibrary.application;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+
+public record LoanResult(
+        String loanId,
+        String memberId,
+        String itemId,
+        BigDecimal depositAmount,
+        String depositCurrency,
+        String status,
+        String depositAuthorizationCode,
+        Instant createdAt) { }
+```
+
+```java
+// LendItemUseCase.java
+package com.toollibrary.application;
+
+public interface LendItemUseCase {
+    LoanResult lend(LendItemCommand command);
+}
+```
+
+```java
+// port/DepositGateway.java — output port owned by the application; DIP: app depends on this, infra implements it
+package com.toollibrary.application.port;
+
+public interface DepositGateway {
+    DepositAuthorization reserveDeposit(DepositRequest request);
+}
+```
+
+```java
+// port/DepositRequest.java
+package com.toollibrary.application.port;
+
+import com.toollibrary.domain.MemberId;
+import com.toollibrary.domain.Money;
+
+public record DepositRequest(MemberId memberId, Money deposit) { }
+```
+
+```java
+// port/DepositAuthorization.java
+package com.toollibrary.application.port;
+
+import java.time.Instant;
+
+public record DepositAuthorization(String authorizationCode, Instant reservedAt) { }
+```
+
+```java
+// DepositReservationFailedException.java — defined in application so web/infra never see provider types
+package com.toollibrary.application;
+
+public final class DepositReservationFailedException extends RuntimeException {
+    public DepositReservationFailedException(String message) { super(message); }
+    public DepositReservationFailedException(String message, Throwable cause) { super(message, cause); }
+}
+```
+
+```java
+// LendItemService.java
+package com.toollibrary.application;
+
+import com.toollibrary.application.port.DepositAuthorization;
+import com.toollibrary.application.port.DepositGateway;
+import com.toollibrary.application.port.DepositRequest;
+import com.toollibrary.domain.Item;
+import com.toollibrary.domain.ItemId;
+import com.toollibrary.domain.ItemNotFoundException;
+import com.toollibrary.domain.Loan;
+import com.toollibrary.domain.Member;
+import com.toollibrary.domain.MemberId;
+import com.toollibrary.domain.MemberNotFoundException;
+import com.toollibrary.domain.Money;
+import com.toollibrary.domain.port.ItemRepository;
+import com.toollibrary.domain.port.LoanRepository;
+import com.toollibrary.domain.port.MemberRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Currency;
+import java.util.UUID;
+
+@Service
+public class LendItemService implements LendItemUseCase {
+
+    private final MemberRepository memberRepository;
+    private final ItemRepository itemRepository;
+    private final LoanRepository loanRepository;
+    private final DepositGateway depositGateway;
+
+    public LendItemService(MemberRepository memberRepository,
+                           ItemRepository itemRepository,
+                           LoanRepository loanRepository,
+                           DepositGateway depositGateway) {
+        this.memberRepository = memberRepository;
+        this.itemRepository = itemRepository;
+        this.loanRepository = loanRepository;
+        this.depositGateway = depositGateway;
+    }
+
+    @Override
+    @Transactional
+    public LoanResult lend(LendItemCommand command) {
+        MemberId memberId = new MemberId(command.memberId());
+        ItemId itemId = new ItemId(command.itemId());
+        Money deposit = new Money(command.depositAmount(), Currency.getInstance(command.depositCurrency()));
+
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+        item.ensureAvailable();
+
+        Loan loan = Loan.start(new LoanId(UUID.randomUUID().toString()), member.id(), item.id(), deposit);
+        loanRepository.save(loan);
+
+        DepositAuthorization auth = depositGateway.reserveDeposit(new DepositRequest(member.id(), deposit));
+        loan.attachDepositAuthorization(auth.authorizationCode());
+        loanRepository.save(loan);
+
+        // explicit mapping: domain entity -> application DTO
+        return new LoanResult(
+                loan.id().value(),
+                loan.memberId().value(),
+                loan.itemId().value(),
+                loan.deposit().amount(),
+                loan.deposit().currency().getCurrencyCode(),
+                loan.status().name(),
+                loan.depositAuthorizationCode(),
+                loan.createdAt());
+    }
+}
+```
+
+### Domain layer (innermost — depends on nothing)
+
+```java
+// MemberId.java / ItemId.java / LoanId.java
+package com.toollibrary.domain;
+
+public record MemberId(String value) {
+    public MemberId {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException("member id must not be blank");
+        }
+    }
+}
+// ItemId and LoanId are identical in shape.
+```
+
+```java
+// Member.java
+package com.toollibrary.domain;
+
+public record Member(MemberId id, String name) { }
+```
+
+```java
+// ItemStatus.java
+package com.toollibrary.domain;
+
+public enum ItemStatus { AVAILABLE, LENT }
+```
+
+```java
+// Item.java — enforces its own invariant
+package com.toollibrary.domain;
+
+public final class Item {
+
+    private final ItemId id;
+    private final String title;
+    private final ItemStatus status;
+
+    public Item(ItemId id, String title, ItemStatus status) {
+        this.id = id;
+        this.title = title;
+        this.status = status;
+    }
+
+    public void ensureAvailable() {
+        if (status != ItemStatus.AVAILABLE) {
+            throw new ItemNotAvailableException(id);
+        }
+    }
+
+    public ItemId id() { return id; }
+    public String title() { return title; }
+    public ItemStatus status() { return status; }
+}
+```
+
+```java
+// Money.java
+package com.toollibrary.domain;
+
+import java.math.BigDecimal;
+import java.util.Currency;
+import java.util.Objects;
+
+public record Money(Big

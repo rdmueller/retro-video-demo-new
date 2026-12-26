@@ -1,0 +1,41 @@
+**Review: not mergeable.** Fresh-session Fagan-style pass, followed by an OWASP check.
+
+**Critical (rule violations, wrong money)**
+
+1. `giveBack`: `fee.equals(BigDecimal.ZERO)` is false for `0.00` (scale 2 vs. 0). Every on-time return charges 0.00 and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+2. `fee`: `days / 7` floors. Rule 8 counts weeks *started*, so use `(days + 6) / 7`. One day late currently costs nothing.
+3. `handOut`: the `changed` result of `db.update` is ignored. Two counters can lend the same item (lost update, rule 12). Throw when `changed == 0`.
+4. `handOut`: `parentConsent()` is a member flag. Rule 6 requires consent per loan.
+5. `lend`: the set-aside branch returns before the dangerous-item check, so a member without a valid instruction can get a dangerous item (rule 5).
+6. `lend`: the 5-item limit ignores set-aside items (rule 1).
+7. `lend`: an expired set-aside (`setAsideUntil() < today()`) is still lendable until the nightly job runs.
+8. `release`: picks the hold with the lowest `memberId`. Rule 4 says the longest waiter, i.e. `Hold::created`, as `passOn` already does.
+9. `passOn`: the new set-aside is `setAsideUntil().plusDays(3)`. Rule 4 says three days from now: `today().plusDays(3)`. The next member currently gets about two days.
+10. Holds are never removed on hand-out. The borrower still holds a place, so `extend` refuses for "somebody waits" and a later return can set the item aside for them again. Delete the hold in `handOut`.
+11. `giveBack` has no lock. Two concurrent returns both pass `returned() == null` and both charge the fee.
+12. `extend`: no `returned() == null` check, so a returned loan can be extended.
+13. `forget` (rule 11): deletes members who still have open loans or open fees. Check both.
+
+**Major**
+
+14. `passOn` is called as `this::passOn`, which bypasses the `@Transactional` proxy. Its writes run without a transaction. An exception also aborts the `forEach`, so `remind()` and `forget()` never run.
+15. `remind` (rule 9): no phone list for members without e-mail is produced.
+16. Mail is sent inside the transaction, before commit. A rolled-back action still mails the member. Use an after-commit hook.
+17. `extend` on an overdue loan moves the due date past today and erases the fee. Decide the policy or refuse it.
+18. `lend`: `item.setAsideFor() != memberId` compares boxed and primitive values. A null `setAsideFor` throws an NPE.
+
+**OWASP pass**
+
+- A01 Broken access control: `extend`, `passOn`, `remind`, and `forget` have no `@PreAuthorize`, and `extend(loanId)` has no ownership check. Any exposed endpoint allows IDOR.
+- A09 Logging and audit: `counter` and `warden` are caller-supplied strings, not taken from the security context. History entries can be spoofed.
+
+**Minor**
+
+- `remind` has no dedupe, so a nightly re-run sends duplicates.
+- Verify that `loans.dueOn` excludes returned loans.
+
+**Check with ATAM**
+
+The quality attributes at risk are correctness (fees, holds, limits), concurrency (rule 12), and auditability. Fixing 3, 10, and 11 with optimistic version checks plus retry keeps throughput. A pessimistic lock on the item row would be simpler but serializes counters.
+
+**Required before merge:** items 1–13, and 14 and 16 (transaction boundaries). Add tests for each rule and for concurrent lend and return.

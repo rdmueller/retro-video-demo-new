@@ -1,0 +1,40 @@
+**Verdict: do not merge.** Rules 1, 4, 5, 6, 8, 9, 11 and 12 are broken. This is from reading the code only.
+
+**Blockers**
+1. **Double lending (R12), `handOut`:** `changed` is ignored. If two counters lend the same item, the loser updates 0 rows but keeps its loan. Throw `StaleException` if `changed != 1`.
+2. **Holds survive pickup (R4, R7), `lend`:** the hold is never deleted. The same member can get the item set aside again after returning it, and `extend` sees someone waiting. Delete it on handout.
+3. **No instruction check on pickup (R5):** the `SET_ASIDE` branch returns before the check. Move the check into `handOut`.
+4. **Wrong category accepted (R5):** any recent instruction passes. Also require `i.category()` to match the item's category.
+5. **Wrong person served (R4), `release`:** `comparing(Hold::memberId)` picks the lowest member number. Use `Hold::created`, as `passOn` does.
+6. **Fee too low (R8):** `days / 7` charges nothing for days 1–6. Use `(days + 6) / 7`.
+7. **Zero fee treated as a fee:** `0.00.equals(ZERO)` is false because the scales differ, so on-time returns charge 0.00 and send a fee mail. Use `fee.signum() > 0`.
+8. **Item limit (R1):**
+   - Set-aside items are not counted. Count them, without counting the item being picked up twice.
+   - `release` and `passOn` can set items aside for a member who already has 5.
+   - Two counters lending different items can both see 4. Lock the member row or version the member.
+9. **Data deleted too early (R11), `forget`:** open fees are not checked. A member with an old return and a **current loan** is also deleted; exclude open loans and set-aside items.
+10. **Parental consent (R6):** `member.parentConsent()` is one flag per member, but consent is required for each loan. Pass it into `lend` and store it with the loan.
+11. **No phone list (R9), `remind`:** members without e-mail are silently skipped.
+
+**Serious**
+
+12. **`passOn` is not transactional when called from `nightly`:** `this::passOn` bypasses the Spring proxy. If `save` fails after `holds.delete`, the hold is lost. Call it through another bean or a `TransactionTemplate`.
+13. **One failure stops the night job:** a stale item or mail error skips the remaining items, reminders and deletions. Handle errors per item and per mail.
+14. **Mail inside transactions:** a mail can go out and the change then roll back, or a mail error can undo a return or release. Send after commit.
+15. **Members without e-mail:** `giveBack`, `release` and `passOn` call `mailer.send` without checking. They need another way to be told.
+16. **`extend` has no `@PreAuthorize`:** unless it is protected elsewhere, any caller can extend any loan.
+17. **`extend` accepts returned loans:** reject them when `loan.returned() != null`.
+18. **History (R10), `passOn`:** passing to the next member writes no entry. The status stays `SET_ASIDE`, but the trail should show who it is now for.
+
+**Check in code not shown**
+- Does `withDue` set `extended`? If not, loans can be extended without limit (R7).
+- Does `loans.save` check a version? If not, simultaneous returns can charge twice, and `extend` can overwrite a return.
+- Are `Refused` and `StaleException` unchecked? By default Spring does not roll back on checked exceptions.
+- Does `dueOn` exclude returned loans?
+- Does `members.delete` also remove holds and personal data in loans and history?
+
+**Smaller points and questions**
+- `passOn` counts from the old `setAsideUntil`. After a missed night run, the next member gets less than three days. Count from today (`today().plusDays(2)` for a 1 a.m. run).
+- May an overdue loan be extended? It currently can, which reduces or removes the fee. The rules do not say.
+
+**Tests to add before merging:** fee at 0, 1, 7 and 8 days late; dangerous-item pickup; hold removal; two counters lending one item; the limit with set-aside items; deletion with an open fee or loan.

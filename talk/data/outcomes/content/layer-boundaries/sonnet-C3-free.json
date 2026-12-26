@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "Throws ItemUnavailableException if the item is taken."
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "@Column(unique = true) Long activeItemId; // null once rejected; prevents double lending"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.update(loan.reject());"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new PaymentUnavailableException(e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "a failed update after the reservation leaves the item blocked"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "@ExceptionHandler({MemberNotFoundException.class, ItemNotFoundException.class})"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LendItemRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "@Column(unique = true) Long activeItemId; // null once rejected; prevents double lending"
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": "amount.cents(), amount.currency().getCurrencyCode(), \"m-\" + memberId);"
+ }
+}

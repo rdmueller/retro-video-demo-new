@@ -1,0 +1,18 @@
+Verdict: **do not merge** — blocking rule, concurrency, and access-control defects.
+
+1. **Rule 5:** dangerous-item check ignores category; any instruction passes. Must match `instruction.category()` to `item.category()` and be ≤ 2 years old.
+2. **Rule 1:** limit counts only open loans; items `SET_ASIDE` for the member must also count toward the 5.
+3. **Rule 4:** `release()` picks `min(Hold::memberId)` — wrong. Use oldest wait, e.g. `min(comparing(Hold::created))`, as `passOn()` does.
+4. **Rule 4:** `passOn()` gives the next member `old setAsideUntil + 3 days`, which can already be expired; use `today().plusDays(3)`.
+5. **Holds lifecycle:** `release()`/`lend()` never delete the hold when the item is set aside or loaned. Stale holds block `extend()` under rule 7 and distort the wait queue.
+6. **Rule 12 / concurrency:** `handOut()` ignores `db.update(...)` result; if `changed == 0`, the loan/history can commit without the item becoming `ON_LOAN`. Throw `StaleException`. The 5-item check also needs locking/constraint or two counters can exceed it.
+7. **Rule 8:** fee uses `days / 7` truncation. “Each week started” means 1–7 days late = 0.50; use ceil for `days > 0`, zero on/before due date, cap at deposit.
+8. **Rule 9:** `remind()` silently skips members without e-mail; they must be put on the counter phone list.
+9. **Rule 11:** `forget()` does not check open fees; skip deletion if any fee is still open. Also clarify the exact one-year boundary and collect IDs before deleting.
+10. **Rule 7 / OWASP A01:** `extend()` has no `@PreAuthorize`, no returned/open-loan check, and a racy holds check. Add role/ownership, refuse returned loans, and make the wait-check atomic.
+11. `lend()` accepts an expired `SET_ASIDE` item; refuse if `setAsideUntil` is past until `passOn()` runs.
+12. `giveBack()` should verify the item is actually `ON_LOAN` before moving it to `INSPECTION`; ensure `Refused` is rollback-safe.
+13. Wrap `nightly()/forget()` in transactions or per-entity locking to avoid delete-vs-lend races.
+14. No SQL injection found: `JdbcTemplate` is parameterized; keep it that way. Sanitize actor strings before writing to history/mail.
+
+Merge gate: add tests for rules 1, 4, 5, 7, 8, 9, 11 plus concurrent-counter scenarios.

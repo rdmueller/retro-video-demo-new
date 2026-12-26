@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set‑aside items not counted toward the 5‑item cap."
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "The dangerous‑item test accepts any instruction; it must match the item’s category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Verify that `parentConsent()` is evaluated per loan"
+ },
+ "lostUpdate": {
+  "yes": false,
+  "quote": ""
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the corresponding `Hold` is not deleted; it stays in the queue"
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "Replace `days / 7` with `(days + 6) / 7` (ceiling)"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "it must pick the one who waited longest"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "It must be `today().plusDays(3)` so the next member gets a fresh three days."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "No history when pass‑on re‑sets aside."
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` lacks authorization."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` must add them to the counter’s phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` must check for unpaid fees"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

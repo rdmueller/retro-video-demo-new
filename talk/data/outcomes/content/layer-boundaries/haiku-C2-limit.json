@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!\"OK\".equals(response.st())) {"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "the transaction rolls back the loan but not the provider hold"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record CreateLoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": ".body(new ProviderRequest(amount.minorUnits(), amount.currency(), customerRef))"
+ }
+}

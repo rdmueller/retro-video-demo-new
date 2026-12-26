@@ -1,0 +1,31 @@
+**Verdict: not ready to merge.** Several rules are violated, and the double-lending bug affects data integrity.
+
+**Blocking**
+
+1. **Double lending (rule 12).** `handOut` ignores `changed` from the `update`. If another counter changed the item first, the update matches zero rows, but the loan is already saved and the item is handed out. Throw when `changed != 1`, and save the loan only after that check.
+
+2. **Set-aside path skips checks (rules 1, 5).** `lend` sends set-aside items to `handOut` before the dangerous-item check, so a member can take a dangerous item without a valid instruction. The limit also counts only `loans.openOf`, not items set aside, so a member can exceed five items. Move the dangerous check above the status branch and count set-asides in the limit.
+
+3. **Hold survives hand-out.** `handOut` never removes the member's hold. After the next return, `release` sets the item aside for them again, and `extend` is blocked by a hold from someone who already has the item. Delete the hold for `memberId` when the loan is created.
+
+4. **Fee is always charged and mailed.** `fee` returns `setScale(2)` output such as `0.00`. `BigDecimal.equals` compares scale, so `!fee.equals(BigDecimal.ZERO)` is always true. Use `fee.signum() > 0`.
+
+5. **Fee rounding (rule 8).** `days / 7` rounds down, but a started week counts. One to six days late currently costs nothing. Use `(days + 6) / 7`.
+
+6. **Consent is not per loan (rule 6).** `member.parentConsent()` looks like a standing flag. Consent must be checked for each loan.
+
+7. **Wrong member gets the item (rule 4).** `release` picks `min(comparing(Hold::memberId))`, but `passOn` picks by `created`. "Waited longest" means `created`, so the two should agree.
+
+8. **Next window starts from the wrong date (rule 4).** `passOn` uses `item.setAsideUntil().plusDays(3)`. If the nightly job ran late, that window may already be over and the next member is skipped. Use `today().plusDays(3)`.
+
+9. **`@Transactional` on `passOn` does nothing.** `nightly` calls it through `this::passOn`, which bypasses the proxy. The hold delete and item update can therefore commit separately. Move `passOn` to another bean, or call it through the proxy.
+
+**Missing or wrong**
+
+10. **Phone list not implemented (rule 9).** `remind` silently skips members without an e-mail address. Add the counter's phone list.
+
+11. **Members deleted too early (rule 11).** `forget` ignores open fees and open loans. Skip members with an unpaid fee or any loan where `returned() == null`. Also, `isBefore` deletes the day after the anniversary. Use `!today().isBefore(last.plusYears(1))` to match "one year after".
+
+12. **Extending returned loans.** `extend` does not check `loan.returned() == null`. Also confirm that `withDue` sets the flag that `extended()` reads.
+
+13. **Races (rule 12).** Two counters can return the same loan and both charge the fee. The loan-count check and the hold check in `extend` are check-then-act. Guard the loan and member with a version or row lock.

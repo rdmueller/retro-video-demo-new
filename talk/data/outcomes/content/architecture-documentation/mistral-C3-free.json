@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-in/out operations are accepted locally, stored in a local queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "respond `409 conflict`; tablet moves the op to a **conflict list**"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Outbox rows accumulate with `status=pending`, `attempts` incremented, `next_at` backoff"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly logical backup + continuous WAL archiving to off-site storage; restore runbook"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteers: personal PIN → short-lived session token on the tablet"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Server-authoritative state machine (`available → reserved → lent → available`)"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Prompt sync, queue cap with warning (200 ops), server holds authoritative data"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

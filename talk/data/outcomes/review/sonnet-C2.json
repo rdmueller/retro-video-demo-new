@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "set-aside items are not counted"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "collecting a set-aside item returns before the instruction check"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction passes. Match it to the item's category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a flag on the member, not consent for this loan"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored. On a version conflict the loan is still saved"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the hold is never deleted"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false, so on-time returns are charged 0.00"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts completed weeks, so 1–6 days late is free"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member ID, not the longest wait"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil + 3` can already be past. Base it on today"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "passing to the next member writes no history"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses Spring's proxy, so `@Transactional` does nothing"
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "one failure (stale item, mail error) stops all later hand-overs"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "`withDue` must set `extended`, or extensions are unlimited."
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "no `@PreAuthorize`. Restrict the role and, if members may call it"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are not put on the phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "open fees are not checked"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "deletes a member with an old return even if they have"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent inside transactions. A later rollback leaves a false message"
+ }
+}

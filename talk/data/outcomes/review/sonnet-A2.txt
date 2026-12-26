@@ -1,0 +1,41 @@
+**Do not merge.** Several rules are broken, some on every ordinary loan or return. This is from reading only; I haven't seen the repositories or domain classes.
+
+**Serious**
+1. **Holds survive the loan (4, 7).** `lend` never deletes the borrower's hold. At the next release they may get the item again, and `extend` counts their own hold as someone waiting. Delete it in `handOut`.
+2. **Two counters can lend one item (12).** `changed` is ignored, so a stale version still leaves a new loan and history entry. Throw if `changed == 0`, which rolls back.
+3. **`forget` deletes members who still owe something (11).** It ignores open fees and open loans: one old return is enough, even with an item out today. Skip members with either, and decide what happens to their holds and set-aside items.
+4. **Wrong fee (8).** `days / 7` charges nothing for days 1–6. Use `(days + 6) / 7`.
+5. **Every return is "charged" (8).** `0.00` does not `equals(BigDecimal.ZERO)` because the scale differs, so on-time returns get a charge and a mail. Use `fee.signum() > 0`.
+6. **Wrong person gets the item (4).** `release` picks the lowest `memberId`. Use `comparing(Hold::created)`, as `passOn` does.
+7. **Dangerous items (5).** Any recent instruction counts, whatever its category. The set-aside path skips the check entirely. Move it into `handOut` and match the category.
+8. **Parental consent (6).** `member.parentConsent()` is a flag on the member, not consent for this loan. Pass it into `lend` and record it on the loan.
+
+**Item limit (1, 12)**
+
+9. `lend` counts only loans, not set-aside items. Count both, without counting the item being collected twice.
+10. `release` and `passOn` can set an item aside for a member who already has 5. Decide whether to skip that member or keep them first in line.
+11. Two counters lending different items to one member can both see 4. Lock or version the member.
+
+**Nightly job**
+
+12. `this::passOn` bypasses the Spring proxy, so `@Transactional` does nothing. Move it to another bean.
+13. One failure (stale item, mail error) stops the remaining items, the reminders and the deletions. Handle errors per item and isolate the three steps.
+14. `passOn` records no history when it sets the item aside for the next member (10).
+15. `passOn` counts from the old end date. After missed runs, the new period can be short or already over. It also gives one day less than `release`, which adds 3 days to today. Use `today().plusDays(3)` if `release` has the intended meaning.
+16. `remind` builds no phone list for members without e-mail (9).
+
+**Extension, mail and audit**
+
+17. `extend` has no `@PreAuthorize`. Unless it is protected elsewhere, any caller can extend any loan by ID.
+18. `extend` accepts returned loans. Refuse them.
+19. Mail is sent inside transactions, so a rollback can leave a false message and a mail error can undo a return or release. Send after commit.
+20. `giveBack` and `release` mail members without checking for an address. Handle that case, including how they learn that an item is ready.
+21. `counter` and `warden` are caller-supplied strings. Take the identity from the security context so the history can be trusted (10).
+
+**Check before merging**
+- Does `withDue` set `extended`? If not, loans can be extended forever.
+- Does `loans.dueOn` exclude returned loans?
+- Is `StaleException` unchecked? By default, a checked exception does not roll back.
+- May an overdue loan be extended? It currently can, which reduces or removes the late fee. The rules don't say.
+
+**Tests to add:** return 0, 1, 7 and 8 days late; collect a set-aside item with 4 loans; lend one item from two counters at once; run `forget` for a member with an old return and an open loan.

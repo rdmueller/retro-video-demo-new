@@ -1,0 +1,472 @@
+Here's the `POST /loans` flow, structured so that domain entities never cross a layer boundary. Package root: `com.toollibrary.loans`.
+
+```
+com.toollibrary.loans
+├── domain          (model + outbound ports — no dependencies outward)
+│   ├── model       MemberId, ItemId, Money, Member, Item, ItemStatus, Loan,
+│   │               DepositReservation, DepositResult, ItemNotAvailableException
+│   └── port        MemberRepository, ItemRepository, LoanRepository, DepositGateway
+├── application     LendItemCommand, LendItemService, application exceptions
+├── web             LoanController, LendItemRequest, LoanResponse, LoanApiMapper, LoanExceptionHandler
+└── infrastructure
+    ├── payment     (Anti-Corruption Layer for the external provider)
+    │   ├── wire    ReserveDepositRequest, ReserveDepositResponse   ← provider's format lives ONLY here
+    │   ├── DepositProviderClient, HttpDepositProviderClient
+    │   ├── DepositGatewayTranslator                                 ← explicit mapping in/out
+    │   └── ExternalDepositGatewayAdapter implements DepositGateway
+    └── persistence JpaLoanRepositoryAdapter, LoanEntity, LoanPersistenceMapper
+                    (Member/Item adapters follow the identical pattern)
+```
+
+## Domain
+
+```java
+// domain/model/MemberId.java
+public record MemberId(long value) {}
+
+// domain/model/ItemId.java
+public record ItemId(long value) {}
+```
+
+```java
+// domain/model/Money.java
+public record Money(BigDecimal amount, Currency currency) {
+    public Money {
+        if (amount == null || currency == null) throw new IllegalArgumentException("amount/currency required");
+        if (amount.signum() < 0) throw new IllegalArgumentException("amount must be >= 0");
+    }
+    public static Money of(String amount, Currency currency) {
+        return new Money(new BigDecimal(amount), currency);
+    }
+}
+```
+
+```java
+// domain/model/Member.java  — entity, never leaves the domain
+public final class Member {
+    private final MemberId id;
+    private final String fullName;
+    private final String email;
+
+    public Member(MemberId id, String fullName, String email) {
+        this.id = id;
+        this.fullName = fullName;
+        this.email = email;
+    }
+    public MemberId id() { return id; }
+    public String fullName() { return fullName; }
+    public String email() { return email; }
+}
+```
+
+```java
+// domain/model/Item.java
+public final class Item {
+    private final ItemId id;
+    private final String title;
+    private final Money deposit;
+    private ItemStatus status;
+
+    public Item(ItemId id, String title, Money deposit, ItemStatus status) {
+        this.id = id; this.title = title; this.deposit = deposit; this.status = status;
+    }
+
+    public void ensureAvailable() {
+        if (status != ItemStatus.AVAILABLE) throw new ItemNotAvailableException(id);
+    }
+    public void markOnLoan() { this.status = ItemStatus.ON_LOAN; }
+
+    public ItemId id() { return id; }
+    public String title() { return title; }
+    public Money deposit() { return deposit; }
+    public ItemStatus status() { return status; }
+}
+
+// domain/model/ItemStatus.java
+public enum ItemStatus { AVAILABLE, ON_LOAN }
+
+// domain/model/ItemNotAvailableException.java
+public class ItemNotAvailableException extends RuntimeException {
+    public ItemNotAvailableException(ItemId id) { super("Item " + id.value() + " is not available"); }
+}
+```
+
+```java
+// domain/model/DepositReservation.java
+public record DepositReservation(String authorizationCode, Money amount) {}
+```
+
+```java
+// domain/model/Loan.java
+public final class Loan {
+    private Long id; // assigned by persistence
+    private final MemberId memberId;
+    private final ItemId itemId;
+    private final Instant loanedAt;
+    private final DepositReservation deposit;
+
+    private Loan(Long id, MemberId memberId, ItemId itemId, Instant loanedAt, DepositReservation deposit) {
+        this.id = id; this.memberId = memberId; this.itemId = itemId;
+        this.loanedAt = loanedAt; this.deposit = deposit;
+    }
+
+    public static Loan create(MemberId memberId, ItemId itemId, Instant loanedAt, DepositReservation deposit) {
+        return new Loan(null, memberId, itemId, loanedAt, deposit);
+    }
+
+    public void assignId(Long id) { this.id = id; }
+
+    public Long id() { return id; }
+    public MemberId memberId() { return memberId; }
+    public ItemId itemId() { return itemId; }
+    public Instant loanedAt() { return loanedAt; }
+    public DepositReservation deposit() { return deposit; }
+}
+```
+
+```java
+// domain/model/DepositResult.java — sealed: the only two outcomes the domain understands
+public sealed interface DepositResult {
+    record Approved(String authorizationCode) implements DepositResult {}
+    record Declined(String reason) implements DepositResult {}
+}
+```
+
+```java
+// domain/port/MemberRepository.java
+public interface MemberRepository {
+    Optional<Member> findById(MemberId id);
+}
+
+// domain/port/ItemRepository.java
+public interface ItemRepository {
+    Optional<Item> findById(ItemId id);
+    void save(Item item);
+}
+
+// domain/port/LoanRepository.java
+public interface LoanRepository {
+    Loan save(Loan loan);
+}
+
+// domain/port/DepositGateway.java — outbound port; domain decides the contract
+public interface DepositGateway {
+    DepositResult reserve(MemberId memberId, Money deposit);
+}
+```
+
+## Application
+
+```java
+// application/LendItemCommand.java
+public record LendItemCommand(long memberId, long itemId) {}
+```
+
+```java
+// application/LendItemService.java
+@Service
+public class LendItemService {
+
+    private final MemberRepository memberRepository;
+    private final ItemRepository itemRepository;
+    private final LoanRepository loanRepository;
+    private final DepositGateway depositGateway;
+
+    public LendItemService(MemberRepository memberRepository, ItemRepository itemRepository,
+                           LoanRepository loanRepository, DepositGateway depositGateway) {
+        this.memberRepository = memberRepository;
+        this.itemRepository = itemRepository;
+        this.loanRepository = loanRepository;
+        this.depositGateway = depositGateway;
+    }
+
+    @Transactional
+    public Loan lend(LendItemCommand command) {
+        Member member = memberRepository.findById(new MemberId(command.memberId()))
+                .orElseThrow(() -> new MemberNotFoundException(command.memberId()));
+        Item item = itemRepository.findById(new ItemId(command.itemId()))
+                .orElseThrow(() -> new ItemNotFoundException(command.itemId()));
+
+        item.ensureAvailable();
+
+        DepositResult result = depositGateway.reserve(member.id(), item.deposit());
+        if (result instanceof DepositResult.Declined declined) {
+            throw new DepositDeclinedException(declined.reason());
+        }
+        String authorizationCode = ((DepositResult.Approved) result).authorizationCode();
+
+        item.markOnLoan();
+        itemRepository.save(item);
+
+        Loan loan = Loan.create(member.id(), item.id(), Instant.now(),
+                new DepositReservation(authorizationCode, item.deposit()));
+        return loanRepository.save(loan);
+    }
+}
+```
+
+```java
+// application exceptions: MemberNotFoundException, ItemNotFoundException, DepositDeclinedException
+// — plain RuntimeExceptions carrying the id/reason, e.g.:
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException(String reason) { super("Deposit reservation declined: " + reason); }
+}
+```
+
+## Web (boundary: DTOs only)
+
+```java
+// web/LendItemRequest.java — DTO, not a domain object
+public record LendItemRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+```
+
+```java
+// web/LoanResponse.java — DTO
+public record LoanResponse(
+        Long id,
+        Long memberId,
+        Long itemId,
+        Instant loanedAt,
+        String depositAuthorizationCode,
+        BigDecimal depositAmount,
+        String depositCurrency) {}
+```
+
+```java
+// web/LoanApiMapper.java — explicit mapping at the seam
+@Component
+public class LoanApiMapper {
+
+    public LendItemCommand toCommand(LendItemRequest request) {
+        return new LendItemCommand(request.memberId(), request.itemId());
+    }
+
+    public LoanResponse toResponse(Loan loan) {
+        return new LoanResponse(
+                loan.id(),
+                loan.memberId().value(),
+                loan.itemId().value(),
+                loan.loanedAt(),
+                loan.deposit().authorizationCode(),
+                loan.deposit().amount().amount(),
+                loan.deposit().amount().currency().getCurrencyCode());
+    }
+}
+```
+
+```java
+// web/LoanController.java
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LendItemService lendItemService;
+    private final LoanApiMapper mapper;
+
+    public LoanController(LendItemService lendItemService, LoanApiMapper mapper) {
+        this.lendItemService = lendItemService;
+        this.mapper = mapper;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody LendItemRequest request) {
+        Loan loan = lendItemService.lend(mapper.toCommand(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(loan));
+    }
+}
+```
+
+```java
+// web/LoanExceptionHandler.java — maps domain/app exceptions to HTTP at the edge only
+@RestControllerAdvice(assignableTypes = LoanController.class)
+public class LoanExceptionHandler {
+
+    @ExceptionHandler({MemberNotFoundException.class, ItemNotFoundException.class})
+    ProblemDetail notFound(RuntimeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ItemNotAvailableException.class)
+    ProblemDetail conflict(ItemNotAvailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(DepositDeclinedException.class)
+    ProblemDetail providerDeclined(DepositDeclinedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, ex.getMessage());
+    }
+}
+```
+
+## Infrastructure — Anti-Corruption Layer for the payment provider
+
+The provider's wire format (`{"amt": 2500, "cur": "EUR", "cust_ref": "m-17"}` / `{"st": "OK", "auth_cd": "A81"}`) is owned **only** by this layer; nothing outside it knows those field names.
+
+```java
+// infrastructure/payment/wire/ReserveDepositRequest.java
+public record ReserveDepositRequest(
+        @JsonProperty("amt") long amt,          // minor units, e.g. 2500 = 25.00
+        @JsonProperty("cur") String cur,         // ISO-4217, e.g. "EUR"
+        @JsonProperty("cust_ref") String custRef // e.g. "m-17"
+) {}
+```
+
+```java
+// infrastructure/payment/wire/ReserveDepositResponse.java
+public record ReserveDepositResponse(
+        @JsonProperty("st") String st,        // "OK" | ...
+        @JsonProperty("auth_cd") String authCd // e.g. "A81"
+) {}
+```
+
+```java
+// infrastructure/payment/DepositProviderClient.java
+public interface DepositProviderClient {
+    ReserveDepositResponse reserveDeposit(ReserveDepositRequest request);
+}
+```
+
+```java
+// infrastructure/payment/HttpDepositProviderClient.java
+@Component
+public class HttpDepositProviderClient implements DepositProviderClient {
+
+    private final RestClient restClient;
+
+    public HttpDepositProviderClient(RestClient.Builder builder) {
+        this.restClient = builder.baseUrl("https://payments.provider.example").build();
+    }
+
+    @Override
+    public ReserveDepositResponse reserveDeposit(ReserveDepositRequest request) {
+        return restClient.post()
+                .uri("/v1/deposits/reserve")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ReserveDepositResponse.class);
+    }
+}
+```
+
+```java
+// infrastructure/payment/DepositGatewayTranslator.java — the explicit mapping both directions
+@Component
+public class DepositGatewayTranslator {
+
+    public ReserveDepositRequest toWireRequest(MemberId memberId, Money deposit) {
+        long minorUnits = deposit.amount().movePointRight(2).longValueExact(); // 25.00 EUR -> 2500
+        return new ReserveDepositRequest(
+                minorUnits,
+                deposit.currency().getCurrencyCode(),
+                "m-" + memberId.value());                                     // "m-17"
+    }
+
+    public DepositResult toDomainResult(ReserveDepositResponse wire) {
+        return switch (wire.st()) {
+            case "OK" -> new DepositResult.Approved(wire.authCd());            // "A81"
+            default -> new DepositResult.Declined("provider returned st=" + wire.st());
+        };
+    }
+}
+```
+
+```java
+// infrastructure/payment/ExternalDepositGatewayAdapter.java — implements the domain port
+@Component
+public class ExternalDepositGatewayAdapter implements DepositGateway {
+
+    private final DepositProviderClient client;
+    private final DepositGatewayTranslator translator;
+
+    public ExternalDepositGatewayAdapter(DepositProviderClient client, DepositGatewayTranslator translator) {
+        this.client = client;
+        this.translator = translator;
+    }
+
+    @Override
+    public DepositResult reserve(MemberId memberId, Money deposit) {
+        ReserveDepositRequest wireRequest = translator.toWireRequest(memberId, deposit);
+        ReserveDepositResponse wireResponse = client.reserveDeposit(wireRequest);
+        return translator.toDomainResult(wireResponse);
+    }
+}
+```
+
+## Infrastructure — persistence (representative adapter; Member/Item follow the same pattern)
+
+```java
+// infrastructure/persistence/LoanEntity.java — persistence model, also never leaves this layer
+@Entity
+@Table(name = "loans")
+public class LoanEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+    private Long memberId;
+    private Long itemId;
+    private Instant loanedAt;
+    private String depositAuthorizationCode;
+    private BigDecimal depositAmount;
+    private String depositCurrency;
+    // getters/setters
+}
+```
+
+```java
+// infrastructure/persistence/LoanPersistenceMapper.java — explicit mapping at the persistence seam
+@Component
+public class LoanPersistenceMapper {
+
+    public LoanEntity toEntity(Loan loan) {
+        LoanEntity e = new LoanEntity();
+        e.setMemberId(loan.memberId().value());
+        e.setItemId(loan.itemId().value());
+        e.setLoanedAt(loan.loanedAt());
+        e.setDepositAuthorizationCode(loan.deposit().authorizationCode());
+        e.setDepositAmount(loan.deposit().amount().amount());
+        e.setDepositCurrency(loan.deposit().amount().currency().getCurrencyCode());
+        return e;
+    }
+
+    public Loan toDomain(LoanEntity e) {
+        Loan loan = Loan.create(
+                new MemberId(e.getMemberId()),
+                new ItemId(e.getItemId()),
+                e.getLoanedAt(),
+                new DepositReservation(e.getDepositAuthorizationCode(),
+                        Money.of(e.getDepositAmount().toPlainString(), Currency.getInstance(e.getDepositCurrency()))));
+        loan.assignId(e.getId());
+        return loan;
+    }
+}
+```
+
+```java
+// infrastructure/persistence/JpaLoanRepositoryAdapter.java — depends inward, on the domain port
+@Repository
+public class JpaLoanRepositoryAdapter implements LoanRepository {
+
+    private final JpaLoanRepository jpa;
+    private final LoanPersistenceMapper mapper;
+
+    public JpaLoanRepositoryAdapter(JpaLoanRepository jpa, LoanPersistenceMapper mapper) {
+        this.jpa = jpa;
+        this.mapper = mapper;
+    }
+
+    @Override
+    public Loan save(Loan loan) {
+        return mapper.toDomain(jpa.save(mapper.toEntity(loan)));
+    }
+}
+
+// infrastructure/persistence/JpaLoanRepository.java
+public interface JpaLoanRepository extends JpaRepository<LoanEntity, Long> {}
+```
+
+## How this honors the team conventions
+
+- **DTOs only at boundaries** — the web layer sees only `LendItemRequest`/`LoanResponse` records; `Member`, `Item`, `Loan` never leave the domain. Persistence has its own `LoanEntity`, the provider its own wire records.
+- **Explicit mapping at every seam** — `LoanApiMapper` (web ↔ application), `LoanPersistenceMapper` (domain ↔ JPA), `DepositGatewayTranslator` (domain ↔ provider wire format, e.g. `25.00 EUR` → `{"amt": 2500, "cur": "EUR"}`, `"m-17"` from `MemberId(17)`, `"A81"` → `DepositResult.Approved`).
+- **Anti-Corruption Layer** — `infrastructure/payment` owns the provider's contract; if the provider renames `auth_cd`, only the wire record + translator change. The domain's `DepositGateway`/`DepositResult` stay stable.
+- **Dependency direction points inward (DIP)** — `web → application → domain`; `domain.port` interfaces are implemented by `infrastructure`, so infrastructure depends on the domain, never the reverse.

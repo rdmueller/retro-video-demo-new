@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items currently SET_ASIDE for the member are not counted"
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "handOut() ignores the row count of the manual UPDATE … WHERE version=?"
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "fee uses floor(days/7). “Each week that has started” ⇒ ceil"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "release() picks the hold with the smallest memberId"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "passOn() sets the next reservation to setAsideUntil+3 days"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "passOn() writes no history entry when it sets the item aside"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "extend() has no @PreAuthorize; restrict it"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without an e‑mail address are never added to the phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "forget() deletes members without checking for open fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "should also skip members with still‑open loans"
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

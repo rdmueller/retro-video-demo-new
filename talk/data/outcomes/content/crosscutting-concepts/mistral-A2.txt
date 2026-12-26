@@ -1,0 +1,146 @@
+**Chapter: System-Wide Concepts**
+
+This chapter describes the architectural concepts, constraints, and cross-cutting decisions that apply to the entire Tool Library system. It establishes the shared vocabulary, the data ownership model, and the mechanisms that guarantee the required quality attributes—especially offline resilience at the counter.
+
+---
+
+### 1. System Context
+
+The system interacts with three groups of actors and one external system:
+
+| Actor / System | Interaction | Channel |
+|---|---|---|
+| **Member** | Reserves items (UC‑1) | Web App (browser) over HTTPS |
+| **Volunteer** | Checks items in/out (UC‑2, UC‑3) | Counter App (tablet) over HTTPS or offline |
+| **E‑mail Provider** | Sends notifications (reservations, due dates, overdue) | Asynchronous API calls |
+| **PostgreSQL** | Persists all state | Local socket/TCP on the single server |
+
+There is exactly **one server** hosting the application and the database. The tablet does not talk to the database directly; it talks only to the application API when online, and operates autonomously when offline.
+
+---
+
+### 2. Architectural Constraints & Quality Goals
+
+The following constraints drive all design decisions:
+
+1. **Single-Server Simplicity** – One physical/virtual server runs the application server, web server, and PostgreSQL. No clustering, no load balancers. Vertical scaling is sufficient for 400 members / 900 items.
+2. **Counter Resilience (Offline‑First)** – UC‑2 and UC‑3 must remain fully functional when the internet connection to the server is down. The tablet therefore maintains a **local write‑ahead cache** of the relevant domain data and a **queue of pending operations**.
+3. **Data Authority** – PostgreSQL on the server is the *single source of truth*. The tablet cache is ephemeral and reconciles with the server.
+4. **Low Latency for Members** – UC‑1 must feel instantaneous; reservations are handled synchronously via the web API.
+5. **Eventual Consistency at the Counter** – When the tablet is offline, it cannot see reservations made online. Conflicts are resolved when the tablet syncs (see §6).
+
+---
+
+### 3. Core Domain Concepts (Ubiquitous Language)
+
+All components use the same terms:
+
+*   **Item** – A lendable tool. Has a lifecycle state (see §4).
+*   **Member** – A registered user with an e‑mail address.
+*   **Reservation** – A member’s claim on an item (UC‑1). Created via web, expires after a configurable time (e.g., 7 days) if not picked up.
+*   **Loan** – The physical transfer of an item to a member (UC‑2) and its return (UC‑3). A loan has `checked_out_at`, `due_date`, and `returned_at`.
+*   **Queue** – Per item, a FIFO list of active reservations. Only the head of the queue is “next” to receive the item.
+
+---
+
+### 4. Item Lifecycle (State Machine)
+
+The state of every item is explicit and transitions are guarded by the use cases:
+
+```
+AVAILABLE ──UC‑1──► RESERVED ──UC‑2──► LOANED ──UC‑3──► AVAILABLE
+   ▲                    │                  │
+   │                    │ UC‑2 (walk‑in)   │ UC‑3
+   └────────────────────┴──────────────────┘
+```
+
+*   **AVAILABLE** – Item is on the shelf.
+*   **RESERVED** – Item is held for the member at the head of the queue. Other members cannot reserve it while a reservation is active (or they join the queue behind it—decision: *single active reservation per item* keeps the queue simple at this scale).
+*   **LOANED** – Item is physically with a member. UC‑3 returns it to AVAILABLE.
+
+**Invariant:** An item can be in only one state at a time. The database enforces this with a `status` column and transactional checks in UC‑2/UC‑3.
+
+---
+
+### 5. Data Architecture
+
+*   **Single Database:** All persistent state lives in the one PostgreSQL instance. Schema is normalized (Members, Items, Reservations, Loans, Outbox).
+*   **Transactions:** UC‑2 and UC‑3 run inside a single PostgreSQL transaction that:
+    1.  Locks the item row (`SELECT … FOR UPDATE`).
+    2.  Validates the transition (e.g., RESERVED→LOANED only if the loaning member matches the reservation holder, or AVAILABLE→LOANED for walk‑ins).
+    3.  Inserts/updates the Loan row.
+    4.  Updates the Item status.
+    5.  Writes notification events to the **Outbox** table (see §7).
+*   **Tablet Cache:** The tablet stores a read‑only snapshot of Items + active Reservations + recent Loans (for lookup) plus a local write‑queue. The cache is rebuilt from the server on each sync.
+
+---
+
+### 6. Offline Operation & Synchronization (Counter)
+
+Because the counter must work without internet, the tablet uses an **offline‑first command pattern**:
+
+1.  **Local First** – When a volunteer executes UC‑2 or UC‑3, the tablet:
+    *   Validates the operation against its local cache (e.g., item exists, not already loaned locally).
+    *   Applies the change locally (optimistic UI).
+    *   Enqueues a *command* (e.g., `CheckOut(itemId, memberId, timestamp)`) in a local SQLite/IndexedDB queue.
+2.  **Background Sync** – When connectivity is restored, the tablet sends queued commands to the server API in order. Each command is idempotent (carries a client‑generated UUID).
+3.  **Server Reconciliation** – The server applies commands inside transactions:
+    *   If the item is still in the expected state (e.g., RESERVED by the same member, or AVAILABLE for walk‑in), the command succeeds; the tablet receives the authoritative state and updates its cache.
+    *   **Conflict:** If the item was reserved online (UC‑1) *after* the tablet went offline and *before* the offline check‑out was synced, the physical check‑out (UC‑2) wins because the item is already in the volunteer’s hands. The server:
+        *   Accepts the loan.
+        *   Cancels the conflicting reservation (or marks it fulfilled if it was the same member).
+        *   Writes an e‑mail event to the Outbox for the affected member (“Your reservation was overridden because the item was loaned at the counter”).
+4.  **Resync** – After processing the queue, the tablet pulls the latest snapshot of Items/Reservations/Loans to replace its cache.
+
+*Volume note:* With 900 items and low transaction rates, a simple “send‑and‑ack” queue is sufficient; no complex CRDTs are needed.
+
+---
+
+### 7. Integration Concepts: E‑mail Notifications
+
+E‑mails are never sent synchronously from the web request or the tablet.
+
+*   **Outbox Pattern:** Whenever a domain event occurs (reservation created, item checked out, item overdue), the same transaction that updates the domain tables inserts a row into an `outbox` table (`id`, `type`, `payload`, `status=pending`, `created_at`).
+*   **Background Worker:** A lightweight worker on the single server polls the outbox (or uses PostgreSQL LISTEN/NOTIFY), calls the external e‑mail provider’s API, and marks the row `sent`. If the provider is unreachable, the row stays `pending` and is retried with exponential back‑off.
+*   **Effect:** The web/counter UX never blocks on e‑mail, and no notification is lost if the provider is temporarily down.
+
+---
+
+### 8. Concurrency & Consistency
+
+*   **Web (UC‑1):** Uses optimistic locking on the Item row (version column or status check) to prevent two members from reserving the same item simultaneously. The reservation is created in one transaction; if the item is already RESERVED or LOANED, the API returns a conflict and the UI refreshes.
+*   **Counter (UC‑2/UC‑3):** Uses pessimistic locking (`FOR UPDATE`) on the server when the command syncs. While offline, the tablet relies on the volunteer’s judgment (physical inspection) plus the local cache; final consistency is restored during sync.
+*   **Single Writer:** Only the server writes to PostgreSQL. The tablet never writes directly to the database, eliminating split‑brain scenarios.
+
+---
+
+### 9. Security & Privacy Concepts
+
+*   **Transport:** All communication between browser/tablet and server is over TLS (HTTPS). The tablet stores the session token in secure storage; the local cache contains no passwords.
+*   **Authentication:**
+    *   Members: session cookie or JWT via the web app.
+    *   Volunteers: separate login for the tablet app; role‑based access (volunteer can only perform UC‑2/UC‑3, not manage members).
+*   **Data Minimization:** Member e‑mail addresses are visible only to volunteers (needed for pickup) and the system; they are never shown to other members.
+*   **Backup:** PostgreSQL runs with daily logical backups (`pg_dump`) to local storage on the same server (recovery point objective: 24 h).
+
+---
+
+### 10. Operational Concepts
+
+*   **Deployment:** A single deployable artifact (application server + static web assets) is installed on the one server. The tablet app is installed via MDM or sideloading.
+*   **Monitoring:** Basic health checks (HTTP 200 on `/health`, DB connectivity) plus outbox backlog size alert the administrator if e‑mails are stuck.
+*   **Logging:** All UC‑1/2/3 operations are logged with timestamp, actor, and item ID for audit (who borrowed which tool).
+
+---
+
+### Summary of Key Decisions
+
+| Concern | Decision |
+|---|---|
+| **Topology** | Single server: App + PostgreSQL. No replication. |
+| **Offline** | Tablet caches data, queues commands locally, syncs when online; server resolves conflicts with “physical check‑out wins”. |
+| **Data Authority** | PostgreSQL is the only persistent store; tablet cache is disposable. |
+| **E‑mail** | Outbox pattern + background worker to external provider. |
+| **Consistency** | Strong consistency on the server (transactions); eventual consistency at the counter until sync. |
+
+These concepts together ensure that members can reserve reliably online (UC‑1), while volunteers can keep lending and returning tools (UC‑2, UC‑3) even when the library’s internet connection is down.

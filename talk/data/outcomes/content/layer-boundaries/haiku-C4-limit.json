@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": ".filter(Item::available)"
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (reply == null || !\"OK\".equals(reply.st())) {"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the save fails after a successful reservation, the hold is orphaned."
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record CreateLoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new ProviderHoldRequest(amount.amountMinor(), amount.currency(), \"m-\" + memberId);"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-out and check-in actions made offline are written to a durable local queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the event is marked `conflict` and shown to a volunteer for manual resolution."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Concurrent requests for the same item are serialized with row-level locking"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Sending is retried with increasing delays."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "The database is backed up daily, with point-in-time recovery enabled."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteers can perform counter actions; only staff can edit the catalog"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Has exactly one status at a time: `available`, `reserved`, `on loan`, or `unavailable`."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

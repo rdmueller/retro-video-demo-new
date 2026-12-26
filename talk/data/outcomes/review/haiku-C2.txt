@@ -1,0 +1,34 @@
+**Verdict: do not merge.** This is a Fagan-style defect log against rules 1–12, plus OWASP and ATAM notes. I did not compile or run the code, and no tests were included.
+
+**Critical: data integrity and concurrency**
+1. `lend`/`handOut`: the `UPDATE` result `changed` is never checked. Two counters can lend the same item and the version guard fails silently. Use `items.save` (throws `StaleException`) or require `changed == 1`. (Rules 3, 12)
+2. `giveBack`: `fee.equals(BigDecimal.ZERO)` is always false because `fee` has scale 2 (`0.00`). Every on-time return charges and emails "Your fee: 0.00". Use `fee.signum() > 0`.
+3. `fee`: `days / 7` floors, so 1–6 days overdue cost nothing. Rule 8 charges each started week: use `(days + 6) / 7`.
+4. `handOut`/`release`: nothing deletes the member's `Hold` on pickup. The hold survives, so `extend` is refused ("somebody waits"). `passOn` deletes it; pickup should too.
+5. `release`: `min(comparing(Hold::memberId))` ignores waiting time. Rule 4 says the longest-waiting member, so use `Hold::created`, as `passOn` does.
+6. `lend`, set-aside path: no expiry check. A set-aside past its three days is still handed out until the nightly job runs. Check `setAsideUntil` against today.
+7. `lend`, set-aside path: the dangerous-item check (rule 5) is skipped. The existing check also ignores category ("for its category").
+8. Rule 1: `loans.openOf` excludes set-aside items, so a member can hold more than five items.
+
+**High: rule deviations**
+9. `passOn`: `setAsideUntil().plusDays(3)` gives a late-running job an already-expired window. Rule 4 says "three days of their own": use `today().plusDays(3)`.
+10. `nightly`: `isBefore(today())` keeps an item through day 3 and releases it on day 4. Make the boundary consistent with rule 2's on-time semantics.
+11. `extend`: no check that the loan is unreturned, so a returned loan can be extended.
+12. `remind`: members without email get nothing. Rule 9 requires a phone-list entry at the counter.
+13. `forget`: deletes members whose last return is over a year old, regardless of open fees (rule 11 exception) or open loans. Deleting a member with items out breaks the audit trail.
+14. Rule 6: parental consent is a member-level flag, not per loan.
+
+**Security (OWASP)**
+- A01, broken access control: `extend` has no `@PreAuthorize` and no ownership check, so anyone can extend any loan (IDOR).
+- Audit integrity (rule 10): `counter` and `warden` are caller-supplied strings written to history. Derive them from the authenticated principal.
+- `giveBack` does not verify the item is `ON_LOAN` before moving it to inspection.
+- `mailer.send` and `members.charge` run inside `@Transactional` before commit. A rollback still sends the mail. Send after commit.
+
+**Spring**
+- `nightly()` calls `passOn` via `this::`, bypassing the `@Transactional` proxy.
+- `@Scheduled` runs on every instance, so reminders and pass-ons duplicate. Add a distributed lock (e.g., ShedLock).
+- One exception in the nightly loop aborts all remaining items. Isolate each item.
+
+**ATAM note:** The quality goals of rule correctness and concurrency conflict here. The scenario "two counters lend the same item at once" fails today (item 1). The scenario "nightly job fails midway" also fails (last bullet above).
+
+**Process:** Per AGENTS.md, this review should come from a fresh session or a different model. If the author was the same model family, get a second reviewer before re-review.

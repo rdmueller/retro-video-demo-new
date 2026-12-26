@@ -1,0 +1,54 @@
+**Verdict (Fagan): rework and re-inspect. Do not merge.** This is a single-reviewer reading; nothing was run. M = major, m = minor.
+
+| # | Sev | Rule / OWASP 2025 | Where: defect → fix |
+|---|---|---|---|
+| 1 | M | R12, A06 | `handOut`: `changed` is ignored, so two counters can lend the same item → throw `StaleException` if it is 0. |
+| 2 | M | R5 | `lend`: the set-aside path returns before the instruction check → check on both paths. |
+| 3 | M | R5 | `lend`: an instruction for *any* category counts → also match the item's category. |
+| 4 | M | A01 | `extend`: no `@PreAuthorize`; unless protected elsewhere, any caller can extend any loan → restrict it. |
+| 5 | M | R11 | `forget`: deletes members with open fees, loans, or set-aside items → exclude all three. |
+| 6 | M | R8 | `fee`: `days / 7` counts completed weeks, so 1–6 days late is free → `(days + 6) / 7`. |
+| 7 | M | R8 | `giveBack`: `0.00.equals(ZERO)` is false, so on-time returns are charged 0.00 and mailed → `fee.signum() > 0`. |
+| 8 | M | R4 | `release`: picks the lowest member ID → `comparing(Hold::created)`. |
+| 9 | M | R4, R7 | `handOut`: the borrower's hold is never deleted. It blocks `extend` and can set the item aside for them again → delete it. |
+| 10 | M | R1 | `lend`: set-aside items are not counted → count them, excluding the one being collected. |
+| 11 | M | R1, R12 | `lend`: two counters can each give a member with 4 items a fifth → lock the member row first. |
+| 12 | M | R6 | `handOut`: `parentConsent()` is a member-wide flag → require consent for this loan. |
+| 13 | M | R9 | `remind`: there is no phone list → add members without e-mail to it. |
+| 14 | M | R9, A10 | `giveBack`, `release`, `passOn`: mail without checking for an address. If `send` throws, the work fails → check. |
+| 15 | M | A10 | `giveBack`, `release`, `passOn`: mail is sent before commit. A mail outage can block returns; a rollback leaves a false mail → send after commit. |
+| 16 | M | A10 | `nightly`: `this::passOn` bypasses the Spring proxy, so there is no transaction. A failed save leaves the hold deleted → move to another bean. |
+| 17 | M | A10 | `nightly`: one exception stops the remaining items, reminders and deletions → isolate each step and item, and log failures. |
+| 18 | M | R4 | `passOn`: counts from the old date, so the next member gets less time, or none after missed runs → `today().plusDays(3)`. |
+| 19 | M | R7 | `extend`: a returned loan can be extended → refuse it. |
+| 20 | m | R10, A09 | `counter` and `warden` are passed in by the caller and can be false → take the authenticated principal. |
+
+**Core fix for 2 and 3** (in `lend`, before either `handOut`; `category()` names are assumed):
+```java
+if (item.dangerous() && member.instructions().stream().noneMatch(i ->
+        i.category().equals(item.category()) && !i.date().plusYears(2).isBefore(today()))) {
+    throw new Refused("no valid instruction");
+}
+```
+
+**Architecture (ATAM, limited to what this class shows)**
+
+| Scenario | Risk | Decision needed |
+|---|---|---|
+| Consistency: two counters act at once | 1, 11 | Version checks protect one item, not a per-member limit. A member lock slows only that member's lending. |
+| Availability: mail server is down | 14, 15 | Send after commit, with retry (an outbox). This adds a table and a job but keeps the counter working. |
+| Recoverability: nightly job fails or misses a night | 16–18 | Make it safe to rerun. `remind` selects only the exact date, so missed reminders are never sent. |
+
+**Check before re-inspection** (depends on code not shown)
+- Does `withDue` set `extended`? If not, loans can be extended without limit (R7).
+- Does `loans.dueOn` leave out returned loans? If not, they get reminders.
+- Can a loan be saved or returned twice concurrently? `giveBack` relies on the item version or loan locking.
+- Is `StaleException` unchecked? If checked, Spring does not roll back by default.
+
+**Questions for the rule owner**
+- May an overdue loan be extended? Today that can reduce or erase the fee.
+- What happens when an item becomes ready for a member who already has 5 items?
+- Does "three days" include the release day? `release` currently allows that day plus three more.
+- Should passing a set-aside item to the next member be recorded? The status stays the same, but the person changes.
+
+**Tests to add:** 1, 6 and 7 days late; on-time return; wrong instruction category; set-aside dangerous item; two concurrent lends; member with no e-mail; deletion with an open fee.

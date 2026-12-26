@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.available) throw error(409, \"Item already lent\");"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.available = false; // @Version rejects a concurrent loan"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "case DepositResult.Declined d -> loan.cancel();"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "return pending; // money may be reserved, so keep the item blocked"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "or a crash before the second transaction. You need a reconciliation job"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "orElseThrow(() -> error(404, \"No item\"));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LendRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "@Entity class Item { @Id Long id; @Version long version;"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "// Commit before calling the provider: no transaction stays open during HTTP"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "http.post().body(new Request(cents, \"EUR\", \"m-\" + memberId))"
+ }
+}

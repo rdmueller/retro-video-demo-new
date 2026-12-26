@@ -1,0 +1,304 @@
+**Tool Library Management System — Architecture Documentation**
+*Version 1.0 | Status: Approved*
+
+---
+
+## 1. Executive Summary
+
+This document describes the architecture for a tool library system supporting **900 items** and **400 members**. The system consists of:
+- A **member-facing web application** for reservations (requires internet).
+- A **volunteer-facing counter application** on tablets for check-in/check-out that **must remain fully functional during internet outages**.
+- A **single-server backend** with a PostgreSQL database.
+- **External email delivery** via a third-party provider (e.g., SendGrid, AWS SES, Postmark).
+
+The dominant architectural constraint is **offline resilience at the counter**, which drives an offline-first design with an outbox sync pattern and server-authoritative conflict resolution.
+
+---
+
+## 2. Requirements & Constraints
+
+### 2.1 Functional Requirements
+| ID | Requirement | Actor |
+|----|-------------|-------|
+| FR-1 | Members can reserve available items via web app | Member |
+| FR-2 | Volunteers check items out to members at the counter | Volunteer |
+| FR-3 | Volunteers check items back in at the counter | Volunteer |
+| FR-4 | System sends email notifications (reservations, due dates, overdue) | System |
+| FR-5 | Counter tablet operates fully when internet is down | Volunteer |
+| FR-6 | Data synchronizes automatically when connectivity returns | System |
+
+### 2.2 Non-Functional Requirements
+| ID | Requirement | Target |
+|----|-------------|--------|
+| NFR-1 | **Offline availability** | Counter app 100% functional offline; sync on reconnect |
+| NFR-2 | **Data consistency** | No lost check-outs/check-ins; server is single source of truth |
+| NFR-3 | **Scale** | 900 items, 400 members, ~50 concurrent volunteers max |
+| NFR-4 | **Security** | TLS 1.3, encrypted PII at rest, role-based access |
+| NFR-5 | **Simplicity** | Single server, no Kubernetes/microservices overhead |
+
+### 2.3 Key Constraints
+- **Single server** (VPS or dedicated host) — no load balancers, no multi-region.
+- **Internet dependency** for member web app and email; **not** for counter operations.
+- **Conflict potential**: A member may reserve an item online while the counter is offline and a volunteer lends the same item to a walk-in.
+
+---
+
+## 3. Architecture Overview (C4 Level 1)
+
+```
+┌─────────────┐         ┌──────────────────┐         ┌─────────────────┐
+│   Member    │────────▶│   Web App        │────────▶│                 │
+│  (Browser)  │  HTTPS  │  (Reservations) │         │   API Server    │
+└─────────────┘         └──────────────────┘         │   (Single Host) │
+                                                       │  ┌───────────┐  │
+┌─────────────┐         ┌──────────────────┐         │  │PostgreSQL │  │
+│  Volunteer  │◀───────▶│  Counter App     │◀───────▶│  │    DB     │  │
+│  (Tablet)   │  HTTPS  │  (PWA, Offline) │  (Sync) │  └───────────┘  │
+│             │◀──Offline──│                  │         │                 │
+└─────────────┘         └──────────────────┘         └────────┬────────┘
+                                                              │
+                                                              ▼
+                                                       ┌─────────────┐
+                                                       │ Email       │
+                                                       │ Provider    │
+                                                       │ (External)  │
+                                                       └─────────────┘
+```
+
+---
+
+## 4. Architectural Decisions (ADRs)
+
+### ADR-001: Offline-First Counter Application (PWA)
+**Decision:** The counter app is a **Progressive Web App (PWA)** using a Service Worker and **IndexedDB** for local persistence.
+**Rationale:** Tablets can install the PWA to the home screen (no app store friction), cache the full app shell, and store operational data locally. This guarantees 100% uptime at the counter.
+**Alternatives rejected:** Native app (React Native/Flutter) — higher maintenance cost for a single-server deployment; requires app store distribution. Pure online web app — fails the offline requirement.
+
+### ADR-002: Outbox Pattern for Synchronization
+**Decision:** The tablet maintains a local **outbox queue** of operations (check-out, check-in). When online, it pushes the queue to the server in batches; the server acknowledges each operation individually.
+**Rationale:** Guarantees no operation is lost if the tablet crashes or goes offline mid-transaction. Operations carry client-generated UUIDs for idempotency.
+
+### ADR-003: Server-Authoritative Conflict Resolution
+**Decision:** The PostgreSQL database on the single server is the **single source of truth**. The server validates every synced operation against current state. If a conflict is detected (e.g., item reserved by a member while volunteer was offline), the server **rejects** the volunteer’s operation and returns a conflict error.
+**Rationale:** Prevents “double-lending” of the same item. The volunteer is alerted on the tablet to resolve manually (e.g., return item to shelf).
+
+### ADR-004: Single Server Monolith
+**Decision:** Deploy the API, static file serving, and PostgreSQL on one host (via Docker Compose or systemd).
+**Rationale:** 900 items/400 members generates negligible load (<10 req/sec peak). A monolith minimizes operational complexity, backup scope, and cost. Horizontal scaling is not required.
+
+### ADR-005: External Email Provider
+**Decision:** Use a transactional email API (e.g., AWS SES, SendGrid) rather than local SMTP.
+**Rationale:** Avoids deliverability issues (SPF/DKIM), queue management, and server load. The single server only needs outbound HTTPS to the provider.
+
+---
+
+## 5. Detailed Architecture (C4 Level 2 — Containers)
+
+### 5.1 Counter App (Tablet PWA)
+- **Runtime:** Browser (Chrome/Safari) on tablet, installed as PWA.
+- **Local Storage:**
+  - `items` store: cached catalog (id, name, status, location).
+  - `members` store: cached member list (id, name, active loans).
+  - `loans` store: active loans relevant to the counter.
+  - `outbox` store: queued operations `{id: UUID, type: 'CHECK_OUT'|'CHECK_IN', itemId, memberId, timestamp, status: 'pending'|'synced'|'failed'}`.
+- **UI:** Optimistic updates — when a volunteer checks out an item, the UI updates immediately; the operation is queued locally.
+- **Sync Engine:**
+  - On connectivity restore (`online` event), pushes `outbox` entries to `POST /api/v1/sync/operations`.
+  - Pulls delta via `GET /api/v1/sync/state?since=<lastSyncTimestamp>`.
+  - Handles conflicts by displaying a banner: *“Item ‘Drill’ was reserved online. Action rejected.”*
+
+### 5.2 Member Web App
+- **Runtime:** Static SPA (React/Vue/Svelte) served by Nginx.
+- **Features:** Browse catalog, reserve items, view own loans/history.
+- **Auth:** Session cookie + JWT (HttpOnly, Secure, SameSite=Strict).
+
+### 5.3 API Server
+- **Stack:** (Example) Node.js/Express or Python/FastAPI or Go — language-agnostic; RESTful JSON API.
+- **Responsibilities:**
+  - Authentication/Authorization (RBAC: `member`, `volunteer`, `admin`).
+  - Business logic: validate check-out (item available? member eligible? not reserved by someone else?).
+  - Reservation management.
+  - Sync endpoint for counter apps.
+  - Transactional outbox for email notifications (see §6).
+- **Key Endpoints:**
+  - `POST /api/v1/auth/login`
+  - `GET /api/v1/items` (public catalog)
+  - `POST /api/v1/reservations` (member)
+  - `POST /api/v1/sync/operations` (volunteer tablet — batch)
+  - `GET /api/v1/sync/state` (volunteer tablet — delta pull)
+
+### 5.4 PostgreSQL Database
+- **Version:** PostgreSQL 15+.
+- **Key Tables:**
+  - `members` (id, email, name, phone, status, password_hash)
+  - `items` (id, barcode/rfid, name, category, status: `AVAILABLE`|`CHECKED_OUT`|`RESERVED`|`MAINTENANCE`, location)
+  - `loans` (id, item_id, member_id, checked_out_at, due_date, checked_in_at, volunteer_id)
+  - `reservations` (id, item_id, member_id, created_at, status: `PENDING`|`FULFILLED`|`CANCELLED`)
+  - `sync_operations` (id UUID PK, device_id, operation_type, payload JSONB, received_at, status) — *server-side log of all synced ops for audit*
+  - `email_outbox` (id, recipient, subject, body, status, attempts, next_attempt_at) — *transactional outbox for emails*
+- **Constraints:**
+  - `items.status` check constraint.
+  - Unique constraint on `loans(item_id)` where `checked_in_at IS NULL` (prevents double check-out at DB level).
+  - Foreign keys with `ON DELETE RESTRICT` (no deleting members/items with history).
+
+### 5.5 Email Service
+- External provider API called asynchronously by a background worker (or cron job) reading from `email_outbox`.
+- Templates: reservation confirmation, due date reminder, overdue notice, check-out receipt.
+
+---
+
+## 6. Data Flow & Synchronization Protocol
+
+### 6.1 Offline Operation Flow (Counter)
+1. Volunteer scans item barcode + member card on tablet.
+2. PWA validates locally against cached data (optimistic).
+3. Operation appended to IndexedDB `outbox` with `status='pending'`.
+4. UI shows success (green check).
+5. Background sync attempts push immediately if online; otherwise waits.
+
+### 6.2 Sync Protocol (When Online)
+```
+Tablet                                  Server
+  │                                       │
+  ├─► POST /sync/operations ─────────────►│  (batch of pending ops)
+  │   [{id, type, itemId, memberId, ...}] │
+  │                                       ├─► BEGIN TRANSACTION
+  │                                       ├─► Validate op 1 (item available?)
+  │                                       ├─► If OK: insert loan, update item, mark op 'synced'
+  │                                       ├─► If FAIL: mark op 'conflict', return error detail
+  │                                       ├─► ... repeat for each op ...
+  │                                       ├─► COMMIT
+  │◄── 200 OK {results: [...]} ───────────┤
+  │                                       │
+  ├─► GET /sync/state?since=T ──────────►│  (delta: changed items, loans, reservations since T)
+  │◄── 200 OK {items: [...], loans: [...]}┤
+  │                                       │
+  └─► Update local IndexedDB, clear synced│
+      ops, handle conflicts in UI         │
+```
+
+### 6.3 Conflict Scenarios & Resolution
+| Scenario | Detection | Resolution |
+|----------|-----------|------------|
+| **Double check-out** (two offline tablets lend same item) | Server rejects second op: unique constraint on active loan | Tablet shows error: *“Item already checked out. Please recover item.”* Volunteer must check it back in via another tablet or admin override. |
+| **Reserved item lent offline** | On sync, server sees `reservations` row for item; rejects `CHECK_OUT` | Operation marked `conflict`. Volunteer returns item to shelf. Reservation remains `PENDING`. Member notified via email that item is ready. |
+| **Member reserved item while counter online** | Tablet pulls state before lending; sees `status=RESERVED` | PWA blocks check-out with message: *“Reserved by [Member Name].”* |
+| **Check-in of item not in local cache** | Sync pull fetches latest loan state | Always succeeds; check-in is idempotent and never conflicts. |
+
+---
+
+## 7. Deployment Architecture
+
+### 7.1 Host Layout (Single Server)
+```
+┌─────────────────────────────────────────────┐
+│  Host (Ubuntu 22.04 LTS / 2 vCPU / 4 GB RAM)│
+│                                             │
+│  ┌─────────┐    ┌──────────────────────┐   │
+│  │  Nginx  │───▶│  Static Files (SPA)  │   │
+│  │ (TLS)   │───▶│  /api → App Server    │   │
+│  └────┬────┘    └──────────────────────┘   │
+│       │                                      │
+│       │         ┌──────────────────────┐    │
+│       └────────▶│  App Container       │    │
+│                 │  (Node/Python/Go)    │    │
+│                 │  + Email Worker      │    │
+│                 └──────────┬───────────┘    │
+│                            │                │
+│                 ┌──────────▼───────────┐    │
+│                 │  PostgreSQL Container │   │
+│                 │  (Volume: /var/lib/...│   │
+│                 └──────────────────────┘    │
+└─────────────────────────────────────────────┘
+```
+- **Orchestration:** `docker-compose.yml` (app + db + nginx) or systemd units. Docker Compose preferred for easy backup/restore of volumes.
+- **TLS:** Let’s Encrypt via Nginx (certbot), auto-renewal.
+- **Firewall:** UFW — allow 80/443 only; SSH on non-standard port with key auth.
+
+### 7.2 Backup & Recovery
+| Component | Strategy | RPO | RTO |
+|-----------|----------|-----|-----|
+| PostgreSQL | `pg_dump` nightly + WAL archiving to offsite (S3/B2) | 24h (nightly) / 5min (WAL) | <1h |
+| App config | Git repo + encrypted env vars | — | <30min |
+| Tablet local data | Not backed up; re-syncs from server on reinstall | — | Immediate (server is truth) |
+
+**Recovery procedure:** Restore DB dump to new host, redeploy containers, DNS cutover. Counter tablets automatically resync on reconnect.
+
+---
+
+## 8. Security Architecture
+
+### 8.1 Authentication & Authorization
+- **Members:** Email + password (bcrypt/argon2). JWT in HttpOnly cookie. Password reset via email token.
+- **Volunteers:** Username + password + **device registration**. On first login, tablet generates a device token stored in IndexedDB; subsequent syncs require this token + JWT. Lost tablet = admin revokes device token.
+- **RBAC:**
+  - `member`: read own data, create reservations.
+  - `volunteer`: read all items/members, create loans (check-in/out), access sync endpoints.
+  - `admin`: full access, user management, conflict resolution overrides.
+
+### 8.2 Data Protection
+- **In transit:** TLS 1.3 enforced (HSTS).
+- **At rest:** PostgreSQL volume encrypted (LUKS or cloud volume encryption). Member PII (email, phone) encrypted at application level if required by local privacy law (e.g., GDPR).
+- **Secrets:** Environment variables injected at runtime; never in git. `.env` file mode 600.
+
+### 8.3 Audit Trail
+- All check-in/check-out operations logged to `sync_operations` and `loans` with `volunteer_id` and timestamp.
+- Immutable log table (trigger preventing UPDATE/DELETE) for compliance.
+
+---
+
+## 9. Operational Considerations
+
+### 9.1 Monitoring
+- **Uptime:** External uptime monitor (UptimeRobot) pinging `/health`.
+- **Logs:** App logs to stdout (captured by Docker), shipped to file + optional syslog. Nginx access logs.
+- **Alerts:** Email admin on: failed backups, disk >80%, repeated sync conflicts (>5/hour), email queue backlog.
+
+### 9.2 Scaling Path (Future)
+If the library grows beyond 5,000 items or needs 24/7 multi-counter operation:
+1. Split DB to separate host (or managed PostgreSQL).
+2. Add read replicas for member web app.
+3. Replace single server with 2 app servers behind a load balancer (sync via shared DB).
+4. Consider native mobile apps if PWA limitations surface.
+
+### 9.3 Maintenance Windows
+- Server updates: monthly, during low-usage hours. Counter remains functional offline during maintenance; syncs afterward.
+
+---
+
+## 10. Risks & Mitigations
+
+| Risk | Impact | Likelihood | Mitigation |
+|------|--------|------------|------------|
+| Tablet lost/stolen with cached data | PII leak | Low | Device token revocation; cached data encrypted in IndexedDB (via Web Crypto API); remote wipe via admin panel (clears local DB on next sync). |
+| Sync conflict causes item to be lent twice | Member dispute | Medium | Server-side unique constraint prevents DB corruption; volunteer alerted immediately; admin can void loan. |
+| PostgreSQL corruption | Total data loss | Low | Nightly dumps + WAL; test restore quarterly. |
+| Email provider outage | Notifications delayed | Low | `email_outbox` table retries; emails queued until provider recovers. |
+| Volunteer forgets to sync before leaving | Stale data | Medium | Auto-sync on network change; visual indicator “X pending operations” on tablet home screen; admin can force-sync via server UI. |
+
+---
+
+## 11. Appendix
+
+### 11.1 Technology Stack (Recommended)
+| Layer | Technology | Notes |
+|-------|-----------|-------|
+| Counter App | PWA (React/Vue + Workbox) | IndexedDB via `idb` library |
+| Member App | SPA (same framework as counter for code reuse) | Responsive design |
+| API | Node.js + Express / Fastify, or Python FastAPI | Type-safe with OpenAPI |
+| Database | PostgreSQL 16 | `pg` driver |
+| Email | AWS SES or Postmark | Transactional API |
+| Hosting | Single VPS (Hetzner/OVH/DigitalOcean) 2 vCPU/4GB | ~$10-20/mo |
+| Reverse Proxy | Nginx | Static files + TLS termination |
+
+### 11.2 Glossary
+- **Outbox:** Local queue of operations pending sync (client-side).
+- **Transactional Outbox:** Server-side queue for emails ensuring reliability.
+- **Delta sync:** Synchronization of only changed records since last sync.
+- **PWA:** Progressive Web App — web app with offline capabilities.
+
+---
+
+**Document Owner:** System Architect
+**Review Cycle:** Annually or upon major requirement change (e.g., adding online payments).
+**Approval:** Architecture Review Board

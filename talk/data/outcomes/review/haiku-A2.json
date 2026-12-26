@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "The five-item limit ignores set-aside items"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "Dangerous items skip the instruction check on the set-aside path"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "`noneMatch` accepts an instruction for any category."
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "The result of the versioned `db.update` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The hold is never removed on hand-out."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`BigDecimal.equals` compares scale, so `fee.equals(BigDecimal.ZERO)` is false."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1 to 6 days late costs nothing."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`min(comparing(Hold::memberId))` picks the lowest ID."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` gives the next member fewer than three days"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` also writes `SET_ASIDE` without a history entry"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn`, which bypasses the `@Transactional` proxy."
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "It also has no `@PreAuthorize`, unlike the counter methods."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without an e-mail address must go on the counter's phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` ignores fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "it deletes members who still have open loans"
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

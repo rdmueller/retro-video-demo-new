@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!available) throw new IllegalStateException(\"item unavailable\");"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.markLent();"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (res == null || !\"OK\".equals(res.st())) throw new IllegalStateException(\"deposit rejected by provider\");"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new ProviderReserveRequest((int) req.amount().cents(), req.amount().currency(),"
+ }
+}

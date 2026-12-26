@@ -1,0 +1,15 @@
+**Concurrency (Rule 12)**
+- `lend`: the “at most 5 items” check and the insert are not atomic. Two counters can both see `< 5` and both succeed, breaking the limit. Use a pessimistic lock or a DB-level constraint/counter.
+- `handOut`: `db.update` returns the number of rows changed, but the value is ignored. If it is `0` (stale version), the `Loan` row is already saved while the `Item` is not updated; throw immediately so the transaction rolls back.
+- `extend` / `release`: check-then-act races (e.g., a hold can appear between the `holds` check and the save). Consider locking the item row for these paths.
+
+**Business-rule violations**
+1. **Rule 1**: Set-aside items are not counted toward the 5-item cap. Add `items.setAsideFor(memberId).size()` to the limit check.
+2. **Rule 4**: `release` orders the waitlist by `memberId` instead of by wait time (`Hold::created`). `passOn` calculates the new deadline as `item.setAsideUntil().plusDays(3)`; if the nightly job runs late this is in the past—use `today().plusDays(3)`.
+3. **Rule 4 & 10**: `passOn` does not write a `SET_ASIDE` history entry when handing the item to the next waiter (only writes `AVAILABLE`).
+4. **Rule 5**: The dangerous-item check is skipped when the item is `SET_ASIDE` (early `return`). Move the check before the status branch so it applies to all loans.
+5. **Rule 8**: Fee calculation uses truncating integer division `days / 7`. “Each week that has started” requires a ceiling: `(days + 6) / 7`.
+6. **Rule 9**: `remind` ignores members with no e-mail; they must be added to the counter’s phone list.
+7. **Rule 11**: `forget` deletes a member one year after the last return even if a fee is still open. Add a guard for open fees.
+8. **Hold lifecycle**: When a set-aside item is lent in `handOut`, the member’s hold is never deleted. The warden will later set the item aside for the same member again after the next return. Delete the hold when handing out a `SET_ASIDE` item.
+9. **Set-aside validity**: `lend` hands out a `SET_ASIDE` item even if the three-day window has expired. Verify `!item.setAsideUntil().isBefore(today())` before lending.

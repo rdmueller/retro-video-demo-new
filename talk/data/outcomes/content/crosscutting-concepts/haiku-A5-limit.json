@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-out and check-in actions made offline are written to the outbox first."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server keeps the counter's physical fact as a loan"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Before changing an item, the transaction locks its row (`SELECT ... FOR UPDATE`)."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "The worker retries failed sends with exponential backoff, up to a limit."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Only accounts with the role `counter` or `admin` can use the counter screens."
+ },
+ "personal": {
+  "yes": true,
+  "quote": "Loan history needed for accounting is anonymized rather than deleted."
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Has a status: `available`, `reserved`, `on loan`, or `withdrawn`."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Database schema changes are applied through versioned migrations."
+ }
+}

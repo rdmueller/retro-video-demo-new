@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!items.claim(itemId)) throw new ItemNotAvailableException(itemId);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "/** Atomically changes AVAILABLE to LENT. Returns false if the item"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "case DepositGateway.DepositResult.Declined declined -> {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new DepositOutcomeUnknownException(\"Payment provider call failed\", e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "a loan can remain `PENDING` after a timeout, a crash or"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new NotFoundException(\"Unknown item \" + itemId.value()));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LendRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "`claim` must be a single conditional update, so two members can't"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "Loan pending = tx.execute(status -> open(memberId, itemId));"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "amount.minorUnits(), amount.currency().getCurrencyCode(), memberId.value());"
+ }
+}

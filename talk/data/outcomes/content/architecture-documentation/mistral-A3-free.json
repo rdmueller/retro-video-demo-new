@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Every counter operation is first written to a **local outbox queue**"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "server returns `rejected` with reason; tablet flags the loan"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "an item can have only one active loan, enforced by the database"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Retries with exponential backoff if the provider is unreachable."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly `pg_dump` plus continuous WAL archiving to an offsite/cloud location"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "e-mail + password with Argon2/bcrypt hashing, server-side sessions"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "status derived but cached: `available / loaned / reserved`"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "A lost tablet can be flagged server-side for remote wipe"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

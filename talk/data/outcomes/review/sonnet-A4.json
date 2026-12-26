@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Limit ignores set-aside items [1]:** `lend` counts only loans."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a set-aside item returns through `handOut` before the instruction check."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction passes. Also match its category to the item's."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`member.parentConsent()` is a flag on the member."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores `changed`. Two counters can both create a loan"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "collecting a set-aside item leaves the hold."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false because the scales differ."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1–6 days late is free."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the lowest member ID. Use `comparing(Hold::created)`."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` can be in the past after an outage."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` doesn't record the new `SET_ASIDE` for the next member."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`nightly` calls `this::passOn`, which bypasses Spring's proxy."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "an exception in one `passOn` skips the remaining items, `remind` and `forget`."
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "`withDue` must set `extended`, or loans can be extended repeatedly."
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` has no `@PreAuthorize`."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without an e-mail address are silently skipped in `remind`."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` ignores open fees, so members who owe money are deleted."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "someone who returned an item over a year ago but has one out"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "a rollback can't unsend a mail. A mail failure may also undo"
+ }
+}

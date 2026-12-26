@@ -1,0 +1,124 @@
+**8. Concepts**
+
+This chapter describes the cross-cutting concepts that apply to the entire tool-library system. They are the foundation for all use cases (UC‑1 *reserve an item*, UC‑2 *check out*, UC‑3 *check in*) and constrain every component (web app, counter tablet, server, PostgreSQL, e‑mail provider).
+
+---
+
+### 8.1 Domain Model and Ubiquitous Language
+
+All components use the same domain terms. The core entities are:
+
+| Entity | Key attributes | Notes |
+|--------|----------------|-------|
+| **Item** | `id`, `name`, `category`, `state`, `location` | One physical tool; 900 instances in total. |
+| **Member** | `id`, `name`, `email`, `phone`, `credentials` | 400 registered borrowers. |
+| **Reservation** | `id`, `item_id`, `member_id`, `created_at`, `state`, `expires_at` | Created by UC‑1; fulfilled by UC‑2 or cancelled/expired. |
+| **Loan** | `id`, `item_id`, `member_id`, `checked_out_at`, `due_date`, `checked_in_at`, `volunteer_id` | Created by UC‑2, closed by UC‑3. |
+| **Volunteer** | `id`, `name`, `credentials`, `role` | Counter staff operating the tablet. |
+| **Notification** | `id`, `type` (e‑mail), `recipient`, `payload`, `status`, `attempts` | Outbound messages, e.g. “your reserved item is ready”. |
+
+*Rules:*
+- An **Item** is either *available*, *reserved*, or *checked out* (see §8.2).
+- A **Reservation** belongs to exactly one Member and one Item; it does not create a Loan.
+- A **Loan** is created only at the counter (UC‑2) and references the Member who takes the tool. If the item was reserved, the Reservation is marked *fulfilled* during the same transaction.
+
+---
+
+### 8.2 State Model (Item and Reservation Lifecycle)
+
+The system’s business rules are expressed as state machines. They are enforced in the database and in the server API.
+
+**Item states**
+
+```
+AVAILABLE ──UC‑1──► RESERVED ──UC‑2──► CHECKED_OUT ──UC‑3──► AVAILABLE
+   ▲                  │                    │
+   │                  └──cancel/expire────┘
+   └────────────────────────────────────────┘
+```
+
+- **UC‑1 (reserve):** `AVAILABLE → RESERVED`. Fails if the item is not available (race‑condition safe, §8.5).
+- **UC‑2 (check out):** `AVAILABLE → CHECKED_OUT` (walk‑in) or `RESERVED → CHECKED_OUT` (fulfils the reservation). Only the reserving Member may take a `RESERVED` item; a volunteer may override this only with an explicit “force” flag that is audit‑logged.
+- **UC‑3 (check in):** `CHECKED_OUT → AVAILABLE`. Creates no reservation.
+
+**Reservation states:** `ACTIVE → FULFILLED | CANCELLED | EXPIRED` (expiry configurable, default 7 days).
+
+---
+
+### 8.3 Persistence Strategy
+
+* **Single source of truth:** One PostgreSQL instance on the single server holds all master data. There is no second database; the tablet cache (§8.4) is disposable.
+* **ACID transactions:** Every use case runs in one database transaction. For example, UC‑2 atomically updates the Item state, inserts a Loan row, and updates the Reservation—so a crash can never leave an item “lost” between states.
+* **Schema:** Tables `items`, `members`, `reservations`, `loans`, `volunteers`, `notifications` (outbox, see §8.6), plus `sync_operations` for the offline queue on the server side. Foreign keys enforce referential integrity.
+* **Locking:** Reservation and check‑out use *pessimistic* locking (`SELECT … FOR UPDATE` on the Item row) or an atomic conditional update (`UPDATE items SET state='RESERVED' WHERE id=? AND state='AVAILABLE'`). This guarantees that two concurrent UC‑1 calls for the last copy cannot both succeed.
+
+---
+
+### 8.4 Offline Operation and Synchronization (Counter Tablet)
+
+The counter must remain functional when the internet is down. The tablet therefore works **offline‑first**:
+
+1. **Local cache:** The tablet holds a read‑only SQLite mirror of `items` and `members` (name, id, current state). It is refreshed on every successful connection (“pull”).
+2. **Local write queue:** UC‑2 and UC‑3 are recorded immediately in a local `outbox` table with a client‑generated UUID (idempotency key), timestamp, volunteer id, and payload. The tablet UI shows a “synced / pending” badge.
+3. **Sync protocol:** When connectivity returns, the tablet pushes its queued operations to the server (`POST /sync/operations`) in order, then pulls master data. Each operation is idempotent—if a retry occurs, the server recognizes the UUID and does not apply it twice.
+4. **Conflict resolution:** Because the tablet may act on stale data (e.g., an item reserved online while the tablet was offline), the server is authoritative. On sync, if a pushed check‑out conflicts with a newer reservation, the server applies the policy: *the reservation wins*; the conflicting loan is flagged `CONFLICT` and a notification is sent to the volunteer and the member, requiring manual resolution at the next opening. In practice this is rare because the counter normally syncs before each shift.
+
+---
+
+### 8.5 Concurrency Control
+
+With 400 members and 900 items, the critical race is **two users reserving the last available item simultaneously** (UC‑1) or **two volunteers checking out the same item** (UC‑2).
+
+* **Optimistic vs. pessimistic:** We use pessimistic locking inside short transactions (§8.3). The lock is held only for the duration of the state change, so throughput is unaffected at this scale.
+* **Idempotency for retries:** All mutating API calls (especially from the tablet) carry an idempotency key so that network timeouts or offline replays cannot create duplicate loans or reservations.
+
+---
+
+### 8.6 Communication and Integration Patterns
+
+| Channel | Pattern | Details |
+|---------|---------|---------|
+| **Member web app ↔ Server** | Synchronous REST/JSON over HTTPS | Stateless API; authentication via session cookie or bearer token. Used for UC‑1. |
+| **Tablet ↔ Server** | Synchronous REST/JSON over HTTPS when online; local queue when offline (§8.4) | Used for UC‑2, UC‑3, and cache refresh. Batch‑oriented sync endpoint. |
+| **Server → E‑mail provider** | Asynchronous “outbox” pattern | E‑mails (e.g., reservation confirmation, due‑date reminders) are written to the `notifications` table inside the same transaction as the business change. A background worker reads the outbox, calls the external provider’s API (HTTPS), and marks the row as sent. Retries use exponential backoff; the provider is never called synchronously from the request path, so a provider outage never blocks UC‑1/2/3. |
+
+All external communication uses TLS 1.2+.
+
+---
+
+### 8.7 Security and Access Control
+
+* **Authentication:**
+  - Members authenticate to the web app (password hashed with Argon2id, or OAuth2).
+  - Volunteers authenticate to the tablet (username/password or PIN); the tablet stores only a short‑lived token, not the password.
+* **Authorization (RBAC):**
+  - **Member:** may reserve items (UC‑1), view own loans/reservations, cancel own reservations.
+  - **Volunteer:** may perform UC‑2 and UC‑3 for any member, view item/member lists.
+  - **Admin:** user management, conflict resolution, configuration.
+* **Transport & data:** HTTPS everywhere. The tablet encrypts its local SQLite database at rest and auto‑locks after 5 minutes of inactivity. Secrets (DB credentials, e‑mail API key) are injected via environment variables, never committed to code.
+* **Audit:** Every state change (UC‑1/2/3) records `actor_id` and timestamp; volunteer “force” overrides are additionally logged in an audit table.
+
+---
+
+### 8.8 Operations and Resilience
+
+* **Single server:** Because there is only one server, the database is the single point of failure. Mitigations:
+  - Nightly `pg_dump` plus continuous WAL archiving to a separate storage location (off‑server or network share).
+  - Documented restore procedure (target RPO: 5 minutes, RTO: 1 hour).
+  - The server runs the application and PostgreSQL in separate containers/processes so a DB crash does not corrupt the app, and vice‑versa.
+* **Monitoring:** Basic health checks (HTTP 200 on `/health`, disk space, replication lag if WAL is used) alert the admin by e‑mail.
+* **Deployment:** Simple rolling restart of the application container; the database schema is migrated with versioned scripts (e.g., Flyway) before the new app version starts.
+
+---
+
+### 8.9 Scalability and Performance
+
+The system is deliberately simple. With **900 items** and **400 members**, a single monolithic server with one PostgreSQL instance is more than sufficient; there is no need for microservices, message queues, or read replicas.
+
+* **Expected load:** peak of a few requests per minute (web reservations) and a handful of tablet operations per hour.
+* **Performance targets:** web API responses < 200 ms; tablet sync of a full day’s operations (< 100 records) < 5 s.
+* If growth ever exceeds these figures, the first scaling step is vertical (larger server); horizontal scaling would only be considered after profiling shows the database as the bottleneck.
+
+---
+
+These concepts together ensure that the three use cases work consistently whether the member is reserving from home (UC‑1) or the volunteer is checking a tool in or out at the counter—online or offline (UC‑2, UC‑3)—while keeping the data consistent in the single PostgreSQL database.

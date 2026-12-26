@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Volunteer scans/selects item + member → app writes to local `pending_ops` queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "If server rejects an operation"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "prevent double-booking via DB transactions + unique constraints"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Queued in DB if provider unavailable; retried with exponential backoff."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "`pg_dump` daily to encrypted off-site storage; WAL archiving for point-in-time recovery"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "volunteers can only modify loans/reservations, not member data"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

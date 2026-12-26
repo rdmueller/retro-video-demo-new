@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isLendable() || !items.claim(item.id())) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "set i.available = false where i.id = :id and i.available = true"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.update(opened.loanId(), toData(opened.loan().reject()));"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "} catch (RestClientException e) {"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "a failed database write after the call leaves the loan pending"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "case MEMBER_NOT_FOUND, ITEM_NOT_FOUND -> HttpStatus.NOT_FOUND;"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record LendItemRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "boolean claim(long itemId);    // atomic: false if already lent"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "The loan is stored as `PENDING` and committed **before** the provider"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "request.amountCents(), request.currency(), \"m-\" + request.memberId()))"
+ }
+}

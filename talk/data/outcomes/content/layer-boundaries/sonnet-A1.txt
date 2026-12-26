@@ -1,0 +1,313 @@
+The provider's field names (`amt`, `cust_ref`, `st`) stay inside the payment adapter. The provider is also called **outside any database transaction**, so a slow provider doesn't hold connections or locks. Imports are omitted.
+
+## Domain
+
+```java
+// lending/domain/Money.java
+@Embeddable
+public record Money(long minorUnits, String currency) {}
+
+// lending/domain/Member.java
+@Entity
+public class Member {
+    @Id @GeneratedValue
+    private Long id;
+
+    protected Member() {}
+
+    public Long id() { return id; }
+}
+
+// lending/domain/Item.java
+@Entity
+public class Item {
+    @Id @GeneratedValue
+    private Long id;
+    @Version
+    private long version;          // stops two members borrowing the same item
+    private boolean onLoan;
+    @Embedded
+    private Money deposit;
+
+    protected Item() {}
+
+    public void lend() {
+        if (onLoan) throw new ItemUnavailableException(id);
+        onLoan = true;
+    }
+
+    public void release() { onLoan = false; }
+
+    public Long id() { return id; }
+    public Money deposit() { return deposit; }
+}
+
+// lending/domain/Loan.java
+@Entity
+public class Loan {
+    public enum Status { PENDING_DEPOSIT, ACTIVE, REJECTED }
+
+    @Id @GeneratedValue
+    private Long id;
+    @ManyToOne(optional = false)
+    private Member member;
+    @ManyToOne(optional = false)
+    private Item item;
+    @Enumerated(EnumType.STRING)
+    private Status status;
+    private Instant createdAt;
+    private String depositAuthorization;
+
+    protected Loan() {}
+
+    public static Loan open(Member member, Item item) {
+        item.lend();
+        var loan = new Loan();
+        loan.member = member;
+        loan.item = item;
+        loan.status = Status.PENDING_DEPOSIT;
+        loan.createdAt = Instant.now();
+        return loan;
+    }
+
+    public void activate(String authorization) {
+        status = Status.ACTIVE;
+        depositAuthorization = authorization;
+    }
+
+    public void reject() {
+        status = Status.REJECTED;
+        item.release();
+    }
+
+    public Long id() { return id; }
+    public Member member() { return member; }
+    public Item item() { return item; }
+    public Status status() { return status; }
+}
+
+// lending/domain/repositories, one file each
+public interface MemberRepository extends JpaRepository<Member, Long> {}
+public interface ItemRepository extends JpaRepository<Item, Long> {}
+public interface LoanRepository extends JpaRepository<Loan, Long> {}
+
+// lending/domain/exceptions, one file each
+public class NotFoundException extends RuntimeException {
+    public NotFoundException(String what, Long id) { super(what + " " + id + " not found"); }
+}
+public class ItemUnavailableException extends RuntimeException {
+    public ItemUnavailableException(Long itemId) { super("Item " + itemId + " is already on loan"); }
+}
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException() { super("The deposit was declined"); }
+}
+```
+
+## Application
+
+```java
+// lending/application/DepositGateway.java
+public interface DepositGateway {
+    DepositResult reserve(Long memberId, Money amount);
+}
+
+// lending/application/DepositResult.java
+public sealed interface DepositResult {
+    record Reserved(String authorization) implements DepositResult {}
+    record Declined() implements DepositResult {}
+}
+
+// lending/application/DepositOutcomeUnknownException.java
+public class DepositOutcomeUnknownException extends RuntimeException {
+    public DepositOutcomeUnknownException(Throwable cause) {
+        super("The payment provider gave no usable answer", cause);
+    }
+}
+
+// lending/application/LendingService.java
+@Service
+public class LendingService {
+    private final LoanTransactions transactions;
+    private final DepositGateway deposits;
+
+    public LendingService(LoanTransactions transactions, DepositGateway deposits) {
+        this.transactions = transactions;
+        this.deposits = deposits;
+    }
+
+    public Loan lend(Long memberId, Long itemId) {
+        Loan pending = transactions.open(memberId, itemId);
+
+        // If this throws, the loan stays PENDING_DEPOSIT and the item stays blocked,
+        // because the money may or may not have been reserved.
+        DepositResult result = deposits.reserve(memberId, pending.item().deposit());
+
+        return switch (result) {
+            case DepositResult.Reserved r -> transactions.activate(pending.id(), r.authorization());
+            case DepositResult.Declined d -> {
+                transactions.reject(pending.id());
+                throw new DepositDeclinedException();
+            }
+        };
+    }
+}
+
+// lending/application/LoanTransactions.java
+// A separate bean, so that @Transactional goes through the Spring proxy.
+@Service
+public class LoanTransactions {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+
+    public LoanTransactions(MemberRepository members, ItemRepository items, LoanRepository loans) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+    }
+
+    @Transactional
+    public Loan open(Long memberId, Long itemId) {
+        var member = members.findById(memberId)
+                .orElseThrow(() -> new NotFoundException("Member", memberId));
+        var item = items.findById(itemId)
+                .orElseThrow(() -> new NotFoundException("Item", itemId));
+        return loans.save(Loan.open(member, item));
+    }
+
+    @Transactional
+    public Loan activate(Long loanId, String authorization) {
+        var loan = loans.findById(loanId).orElseThrow();
+        loan.activate(authorization);
+        return loan;
+    }
+
+    @Transactional
+    public void reject(Long loanId) {
+        loans.findById(loanId).orElseThrow().reject();
+    }
+}
+```
+
+## Payment adapter
+
+```java
+// payment/ProviderDepositGateway.java
+@Component
+class ProviderDepositGateway implements DepositGateway {
+    private final RestClient client;
+
+    ProviderDepositGateway(RestClient.Builder builder,
+                           @Value("${payment.base-url}") String baseUrl) {
+        this.client = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public DepositResult reserve(Long memberId, Money amount) {
+        var request = new ReservationRequest(
+                amount.minorUnits(), amount.currency(), "m-" + memberId);
+        ReservationReply reply;
+        try {
+            reply = client.post()
+                    .uri("/reservations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .body(ReservationReply.class);
+        } catch (RestClientException e) {
+            throw new DepositOutcomeUnknownException(e);
+        }
+        if (reply == null || reply.status() == null) {
+            throw new DepositOutcomeUnknownException(null);
+        }
+        if (!"OK".equals(reply.status())) {
+            return new DepositResult.Declined();
+        }
+        if (reply.authorizationCode() == null) {
+            throw new DepositOutcomeUnknownException(null);
+        }
+        return new DepositResult.Reserved(reply.authorizationCode());
+    }
+}
+
+// payment/ReservationRequest.java
+record ReservationRequest(
+        @JsonProperty("amt") long amount,
+        @JsonProperty("cur") String currency,
+        @JsonProperty("cust_ref") String customerReference) {}
+
+// payment/ReservationReply.java
+@JsonIgnoreProperties(ignoreUnknown = true)
+record ReservationReply(
+        @JsonProperty("st") String status,
+        @JsonProperty("auth_cd") String authorizationCode) {}
+```
+
+## Web
+
+```java
+// lending/web/LoanController.java
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+    private final LendingService lending;
+
+    LoanController(LendingService lending) { this.lending = lending; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    LoanResponse create(@Valid @RequestBody LoanRequest request) {
+        return LoanResponse.from(lending.lend(request.memberId(), request.itemId()));
+    }
+}
+
+// lending/web/LoanRequest.java
+record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+
+// lending/web/LoanResponse.java
+record LoanResponse(Long loanId, Long memberId, Long itemId, String status) {
+    static LoanResponse from(Loan loan) {
+        return new LoanResponse(loan.id(), loan.member().id(), loan.item().id(), loan.status().name());
+    }
+}
+
+// lending/web/LoanExceptionHandler.java
+@RestControllerAdvice
+class LoanExceptionHandler {
+    @ExceptionHandler(NotFoundException.class)
+    ProblemDetail notFound(NotFoundException e) {
+        return problem(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(ItemUnavailableException.class)
+    ProblemDetail unavailable(ItemUnavailableException e) {
+        return problem(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail concurrentChange() {
+        return problem(HttpStatus.CONFLICT, "The item was changed by another request");
+    }
+
+    @ExceptionHandler(DepositDeclinedException.class)
+    ProblemDetail declined(DepositDeclinedException e) {
+        return problem(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+    }
+
+    @ExceptionHandler(DepositOutcomeUnknownException.class)
+    ProblemDetail unknownOutcome() {
+        return problem(HttpStatus.BAD_GATEWAY,
+                "The deposit could not be confirmed. Please do not retry; the loan is pending.");
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String detail) {
+        return ProblemDetail.forStatusAndDetail(status, detail);
+    }
+}
+```
+
+## Assumptions and open points
+
+- **Provider contract:** the path `/reservations` is made up, and any `st` other than `OK` counts as declined. Check both against the provider's documentation.
+- **Stuck loans:** a loan can remain `PENDING_DEPOSIT` after a timeout, a crash or a failed `activate`. Before production, you need a way to reconcile these. That depends on whether the provider offers a status query, cancellation or idempotency keys.
+- **Timeouts:** set connect and read timeouts on the HTTP client in your configuration.

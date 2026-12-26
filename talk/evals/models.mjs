@@ -26,7 +26,7 @@ async function openrouter(model, prompt, most = 16000) {
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 // a new account may send few requests a minute, and only as many at a time as its credit covers: wait and try again
 export async function patient(work) { for (let n = 1; ; n++) try { return await work(); } catch (e) { if (n > 5 || !/402|429|502|503|in_flight|Rate limit|provider_unavailable/.test(e.message)) throw e; await wait(15000 * n); } }
-export const ask = (id, prompt) => patient(() => (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt)));
+export const ask = (id, prompt, most) => patient(() => (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt, most)));
 
 // run jobs side by side, at most n at a time
 export async function pool(jobs, n, work) { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await work(q.shift()); })); }

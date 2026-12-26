@@ -1,0 +1,58 @@
+**Verdict: do not merge.** Rework, then re-inspect (Fagan). This was a single-reviewer desk check of this class only, not compiled or run. R = library rule; OWASP numbers are from the 2025 list.
+
+**Major defects**
+
+| # | Where | Defect → fix | Ref |
+|---|---|---|---|
+|1|`lend`|Set-aside items skip the instruction check → check before branching.|R5, A06|
+|2|`lend`|Any valid instruction counts → match the item's category.|R5|
+|3|`lend`|Only loans count toward 5 → add set-aside items, excluding the one being collected.|R1|
+|4|`handOut`|`changed` is ignored, so two counters can lend one item → throw if 0.|R12|
+|5|`lend`|Two counters can both see 4 items → lock the member row.|R1, R12|
+|6|`handOut`|Consent is a stored member flag → require it for each loan.|R6|
+|7|`handOut`|The hold is never deleted. It blocks extension and can set the item aside for the same member again.|R4, R7|
+|8|`release`|`min(Hold::memberId)` picks the lowest ID → use `Hold::created`.|R4|
+|9|`passOn`|`setAsideUntil + 3` shortens the turn, especially after a missed job → `today + 3`.|R4|
+|10|`fee`|`days / 7` charges nothing for days 1–6 → `(days + 6) / 7`.|R8|
+|11|`giveBack`|`0.00.equals(ZERO)` is false, so on-time returns are charged 0 and mailed → `signum() > 0`.|R2, R8|
+|12|`extend`|No `@PreAuthorize`: unless secured elsewhere, anyone reaching it can extend any loan.|A01|
+|13|`extend`|Returned loans can be extended.|R7|
+|14|`remind`|No phone list for members without e-mail.|R9|
+|15|`forget`|Deletes members with open fees.|R11|
+|16|`forget`|Deletes members who still have items out, if their last return is over a year old.|R11|
+|17|`nightly`|`this::passOn` bypasses the Spring proxy, so there is no transaction. A failure can leave half an update.|A10|
+|18|`nightly`|One failed item or mail stops everything after it, including deletion → isolate each step.|A10|
+
+**Minor defects**
+
+| # | Where | Defect → fix | Ref |
+|---|---|---|---|
+|19|`passOn`|The handover to the next member is not in the history.|R10, A09|
+|20|`counter`, `warden`|The actor is a caller-supplied string → take it from the security context.|R10, A09|
+|21|mail calls|Sent before commit, so a rollback leaves a false message → send after commit.|A10|
+|22|mail calls|`giveBack`, `release` and `passOn` don't handle a missing address. A send failure could roll back the return or release.|A10|
+
+**Verify (code not shown)**
+- Does `withDue` set `extended`? If not, extensions are unlimited (R7, major).
+- Is `setAsideFor()` a `Long`? Then `!=` compares references and can reject the right member.
+- Does `loans.dueOn` exclude returned loans?
+- Is `loans.save` versioned? If not, check that two counters cannot both return a loan and charge twice.
+- Does `members.delete` also handle holds, set-aside items, loans and personal data in the history?
+
+**Questions for the rule owner**
+- What happens to a hold when its member already has 5 items (R1)?
+- May an overdue loan be extended? Today that reduces or removes the fee.
+- Does an extension need fresh consent or a valid instruction (R5, R6)?
+- Does "three days" include the release day? The code allows that day plus three more.
+
+**Architecture risks (short ATAM-style view, without a stakeholder workshop)**
+
+| Quality attribute | Risk or sensitivity point | Trade-off / direction |
+|---|---|---|
+|Consistency|Raw SQL and `items.save` are two write paths for item status.|Use one versioned path that also writes history.|
+|Reliability|The nightly job depends on running once a day. A missed run loses that day's reminders.|Track sent reminders; this adds state but allows retries.|
+|Performance|`forget` loads every member, then each member's loans.|Select deletion candidates in one query.|
+
+No SQL injection found: the one visible statement is parameterized.
+
+**Exit criteria:** fix 1–18, resolve the verify items, and add tests for due date +0, +1, +7 and +8, two concurrent loans, and a set-aside dangerous item.

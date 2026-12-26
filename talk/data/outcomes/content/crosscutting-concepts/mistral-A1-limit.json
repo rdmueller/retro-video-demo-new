@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "The tablet keeps a local read model (items, reservations, open loans)"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the tablet shows the conflict for manual resolution. Server state always wins."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "at most one active loan per item"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "a background worker delivers it to the external provider with retries."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "volunteers may perform UC-2/UC-3 but cannot manage member data."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Item state transitions: available → reserved (UC-1) → on loan (UC-2)"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

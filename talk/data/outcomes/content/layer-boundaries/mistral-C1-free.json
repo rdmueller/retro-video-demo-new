@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "throw new ItemNotAvailableException(id);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "this.available = false;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "DepositReservationFailedException rolls the whole transaction back."
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": false,
+  "quote": ""
+ }
+}

@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 1 is a leaner, more usable base that wires the service, checks availability before reserving and returns proper HTTP statuses (though it still needs to persist the item as lent and handle the external call inside the transaction), whereas Result 2 reserves the deposit before discovering the item is already lent, never saves that state, leaves its service and adapters unannotated, turns errors into 500s and adds an unrequested \"m-\" prefix amid extra layering.",
+ "without": "mistral-A1.txt",
+ "with": "mistral-C1.txt"
+}

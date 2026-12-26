@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items *set aside* for the member are not counted"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a set-aside dangerous item is lent unchecked"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "the dangerous-item check ignores the item's **category**"
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the return value of `db.update(...)` is ignored"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the member's `Hold` is never deleted"
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors, but the rule says each week that has *started*"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "that's the lowest member id, not the longest waiter"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` chains the next 3 days from the *old* expiry"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "for the next member **without a history entry**"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "by self-invocation, so `passOn`'s `@Transactional` never applies"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are never put on the counter's phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` deletes members without checking for an **open fee**"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

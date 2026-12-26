@@ -1,0 +1,20 @@
+**Fagan Inspection Report – `LendingDesk`**
+
+| # | Severity | Rule / OWASP / ATAM | Location | Finding & Fix |
+|---|----------|---------------------|----------|---------------|
+| 1 | **Critical** | Rule 12 (concurrency) / ATAM Consistency | `handOut` (raw update) | `db.update` returns `changed` but it is never checked. Two counters can both read `version=N`, both pass the `AVAILABLE` check, and both create a loan. The second update hits 0 rows, yet the loan is already saved → item is on loan twice.<br>**Fix:** `if (changed == 0) throw new Refused("item no longer available");` |
+| 2 | **Critical** | Rule 1 + Rule 12 | `lend` | The 5‑item limit check (`loans.openOf(memberId).size() >= 5`) is not atomic with the insert. Two concurrent transactions can both see 4 open loans and allow a 6th.<br>**Fix:** Lock the member row (`SELECT … FOR UPDATE`) or move the count check after the loan is saved inside the same transaction with serializable isolation. |
+| 3 | **High** | OWASP A01 (Broken Access Control) | `extend` | No `@PreAuthorize` annotation. Any authenticated user can call it.<br>**Fix:** Add `@PreAuthorize("hasRole('COUNTER')")` (or the appropriate role). |
+| 4 | **High** | Rule 1 | `lend` | Set‑aside items for the member are not counted toward the 5‑item limit.<br>**Fix:** `int held = loans.openOf(memberId).size() + items.setAsideCountFor(memberId); if (held >= 5) …` |
+| 5 | **High** | Rule 4 | `release` | `min(comparing(Hold::memberId))` picks the lowest ID, not the longest wait.<br>**Fix:** `min(comparing(Hold::created))` |
+| 6 | **High** | Rule 4 | `passOn` | `item.setAsideUntil().plusDays(3)` bases the new 3‑day window on the *old* expiry date. If the job runs late, the next member gets < 3 days (or 0).<br>**Fix:** `today().plusDays(3)` |
+| 7 | **High** | Rule 5 | `lend` (dangerous check) | The code verifies *any* recent instruction, not one matching the item’s category.<br>**Fix:** `.filter(i -> i.category().equals(item.category()))` before the date test. |
+| 8 | **Medium** | Rule 8 | `fee` | `days / 7` truncates. “Each week that has started” means 1–7 days late = 1 week, 8–14 = 2 weeks, etc.<br>**Fix:** `long weeks = (days + 6) / 7;` |
+| 9 | **Medium** | Rule 9 | `remind` | Members without e‑mail are silently skipped; they must be put on the phone list.<br>**Fix:** `else counterPhoneList.add(member);` |
+| 10 | **Medium** | Rule 10 | `passOn` | When handing the item to the next waiting member, no `SET_ASIDE` entry is written to history.<br>**Fix:** Add `history.add(item.id(), SET_ASIDE, "nightly job");` in the `next.isPresent()` branch. |
+| 11 | **Medium** | Rule 11 | `forget` | Member data is deleted without checking for open fees.<br>**Fix:** `… && !members.hasOpenFees(member.id())` before `delete`. |
+| 12 | **Low** | Robustness | `extend` | No check that the loan is still open (`returned == null`).<br>**Fix:** Add guard clause. |
+| 13 | **Low** | Maintainability | `remind`, `forget` | Missing `@Transactional`; `forget` could delete a member while a fee is being charged in another transaction.<br>**Fix:** Annotate both with `@Transactional`. |
+
+**Summary**
+The logic violates Rules 1, 4, 5, 8, 9, 10 and 11. More critically, the optimistic‑locking update in `handOut` ignores the row‑count, creating a double‑lending race (Rule 12), and the loan‑count check is not concurrency‑safe. The `extend` endpoint is unauthenticated (OWASP A01). All issues above must be fixed before merge.

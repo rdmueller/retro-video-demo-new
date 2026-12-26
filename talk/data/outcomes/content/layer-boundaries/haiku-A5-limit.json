@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (res == null || !\"OK\".equals(res.status())) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "If the deposit call throws, the transaction rolls back"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the commit fails after a successful reservation, the deposit is left orphaned"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record LoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "member.getCustomerRef(), item.getDepositCents(), item.getCurrency());"
+ }
+}

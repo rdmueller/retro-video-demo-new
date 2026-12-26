@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "all state changes are persisted locally and synced via an outbox pattern."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The reservation wins (member notified; volunteer must resolve manually"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "If the server has no internet, emails queue until connectivity returns."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Daily full backup + WAL archiving. Test restore quarterly."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Role-based: `member` (own data only), `volunteer` (all loan operations), `admin` (user management)."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "**Item Status:** `available` → `reserved` → `checked_out` → `available`"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "If tablet lost/stolen, revoke its JWT on server; new tablet downloads"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

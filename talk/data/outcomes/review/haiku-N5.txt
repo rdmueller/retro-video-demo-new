@@ -1,0 +1,47 @@
+# Review: LendingDesk (not mergeable)
+
+Findings are grouped by severity. Rule numbers refer to the tool library rules.
+
+## Blocking
+
+1. **Lost update on lend (rules 1, 12).** `handOut` ignores `changed`, the row count from the versioned `update`. If another counter changed the item first, the update matches 0 rows, but the loan is already saved and history is written. Two members can get the same item. Throw when `changed == 0`, and save the loan only after the check.
+
+2. **Check-then-act races (rule 12).** `giveBack` and `extend` read the loan, check `returned()`/`extended()`, then write. Two counters can return the same loan twice and charge the fee twice. Use a version column or `SELECT ... FOR UPDATE` on the loan.
+
+3. **Fee is charged on every return (rule 8).** `BigDecimal.equals` is scale-sensitive. After `setScale(2)`, `0.00` is not equal to `BigDecimal.ZERO`, so `!fee.equals(ZERO)` is always true. Every return charges and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+
+4. **Fee rounds down (rule 8).** `days / 7` is floor division. One day late yields 0 weeks, but rule 8 counts any started week. Use `(days + 6) / 7`.
+
+5. **Item limit ignores set-aside items (rule 1).** The count uses `loans.openOf(memberId)` only. Items set aside for the member must count too.
+
+6. **Dangerous-item check is skipped on the set-aside path (rule 5).** The check exists only in the `AVAILABLE` branch, so a set-aside dangerous item goes out without a valid instruction. The check also never tests the instruction's category. Move the check into `handOut` and match the category.
+
+7. **Wrong member gets the hold (rule 4).** `release` picks `min(comparing(Hold::memberId))`, which is not "waited longest". `passOn` uses `created`. Use `created` in both places.
+
+8. **Short hold for the next member (rule 4).** `passOn` sets `setAsideUntil().plusDays(3)`. If the job runs late, the next member gets less than three days. Use `today().plusDays(3)`.
+
+9. **Extend has no role check and no returned check (rules 7, OWASP A01).** `extend` lacks `@PreAuthorize`, so any caller that reaches it can extend any loan id. It also does not reject returned loans. Confirm that `withDue` sets the `extended` flag.
+
+10. **Deletion ignores open fees and loans (rule 11).** `forget` deletes any member whose last return is over a year old. It must skip members with open fees or outstanding loans, and it must handle foreign keys to loans and history.
+
+11. **Consent is per member, not per loan (rule 6).** `parentConsent()` is a flag on the member. Store consent per loan and check it at each `handOut`.
+
+12. **Phone list missing (rule 9).** `remind` skips members without email and does not add them to the counter's phone list.
+
+13. **Audit trail is spoofable (rule 10, OWASP A09).** `counter` and `warden` are caller-supplied strings. Take the actor from the security context.
+
+14. **Transactions do not apply where they matter.** `nightly` calls `this::passOn`, which bypasses the Spring proxy, so `@Transactional` has no effect. `nightly` is not transactional itself, so a failure midway leaves items half-processed. Mail is also sent inside the transaction, before commit, so members can be notified of changes that roll back. Send mail after commit.
+
+## Should fix
+
+- `passOn` is `public` with no access control. Make it private or protect it.
+- Confirm that `dueOn` excludes returned loans, or `remind` will send reminders for returned items.
+- `forget` calls `loans.of` once per member and `members.all()` loads everything. Batch these queries.
+- Confirm `setAsideFor` is a primitive or compare with `Objects.equals`. `!=` on boxed `Long` compares references.
+
+## Tests and ATAM
+
+- Add boundary tests for: due date (on time vs. one day late), the 7-day fee step, the 2-year instruction edge, the 5-item limit with set-aside items, and two counters acting on one item or loan at the same time.
+- ATAM trade-off to record: pessimistic locking (consistency) versus throughput with several counters (rule 12). The current design implies optimistic locking but does not enforce it.
+
+**Verdict:** Reject. Items 1–14 must be resolved and covered by tests before merge.

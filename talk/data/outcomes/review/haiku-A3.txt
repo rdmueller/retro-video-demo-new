@@ -1,0 +1,37 @@
+**Verdict: not ready to merge.** Several rules are violated, and a race can hand the same item to two members.
+
+**Critical**
+
+1. **`lend` ignores the update result (rule 12).** `int changed = db.update(...)` is never checked. If another counter changes the item after `items.find`, the update touches 0 rows, but the loan is still saved and history records ON_LOAN. Two members can end up with the same item. Fix: `if (changed != 1) throw new StaleException(...)`.
+
+2. **Every on-time return is charged 0.00 (rule 8).** `fee()` returns `0.00` after `setScale(2)`. `BigDecimal.equals` compares scale, so `!fee.equals(BigDecimal.ZERO)` is always true. Each return charges and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+
+3. **Late fee is undercharged (rule 8).** `days / 7` rounds down, so a loan 1 to 6 days late costs nothing. "Each started week" needs `(days + 6) / 7`.
+
+4. **Wrong member gets the item (rule 4).** `release` picks the lowest `memberId`, but `passOn` uses `created`, and rule 4 says the longest waiter. Use `comparing(Hold::created)` in both.
+
+5. **Holds are not removed on pickup.** `handOut` never deletes the borrower's hold. When the item comes back, the borrower is set aside again, and `extend` refuses because `holds.of(itemId)` is non-empty. Delete the hold in `lend`'s set-aside branch.
+
+6. **Dangerous-item check is skipped for set-aside items (rule 5).** The set-aside branch returns before the instruction check. Move the check above the status branches.
+
+7. **Set-aside items can be collected after expiry (rule 4).** The branch never checks `setAsideUntil`, so a member can collect on day 4 until the nightly job runs.
+
+8. **Loan limit ignores set-aside items (rule 1).** `openOf` counts loans only. A member with 4 loans and 1 set-aside item can take a sixth.
+
+9. **Parent consent is not per loan (rule 6).** `parentConsent()` is a member flag, so one consent covers all future loans.
+
+10. **Missing history entry (rule 10).** `passOn` sets an item aside for the next member without recording SET_ASIDE.
+
+11. **Missing phone list (rule 9).** When `member.email() == null`, nothing happens. Add the member to the counter's phone list.
+
+12. **Deletion ignores open loans and fees (rule 11).** `forget` checks only the last return date. It must also require no open loans and no open fee.
+
+13. **`extend` accepts returned loans (rule 7).** There is no `loan.returned() != null` check. Also confirm that `withDue` sets the `extended` flag.
+
+**Robustness**
+
+14. **`passOn` runs without a transaction.** `nightly()` calls `this::passOn`, which bypasses the proxy, so `@Transactional` does nothing. Hold deletion and item save can diverge, and one exception aborts the whole `forEach`. Move it to another bean and catch per item.
+
+15. **Double return (rule 12).** Two counters can return the same loan at once. Both pass `returned() != null` and both charge the fee. Lock the loan row or use a conditional update.
+
+16. **Mail is sent before commit.** `mailer.send` runs inside the transaction, so a rollback still sends the mail. Send after commit.

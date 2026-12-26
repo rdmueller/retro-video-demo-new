@@ -1,0 +1,321 @@
+I can't write files in this environment, so the document is below for you to save. I also couldn't load the `arc42-documentation` skill, so the detailed procedure (template scaffolding, traceability rules, ID conventions) is my approximation. Please check those parts against the skill before merging.
+
+Assumptions: PostgreSQL runs on the same server, there is one counter tablet, and member devices are ordinary browsers.
+
+---
+
+# Lending Library System: Architecture Documentation (arc42)
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+
+A tool library lends 900 items to 400 members.
+
+- Members browse the catalogue and reserve items in a web app.
+- Volunteers check items out and in at the counter on a tablet.
+- The system sends transactional e-mails (reservation confirmation, return reminder) through an external provider.
+- The counter must keep working when the internet is down.
+
+### 1.2 Quality Goals
+
+| ID | Quality goal | Why it matters |
+|---|---|---|
+| **QG-1** | **Counter keeps working offline** | Volunteers must never be blocked by connectivity. |
+| **QG-2** | **Loan records are correct** | A wrong item status means a lost tool or a double booking. |
+| **QG-3** | **Reservations respond quickly** | Members reserve from home and expect immediate feedback. |
+
+Detailed scenarios for these goals are in Chapter 10.
+
+### 1.3 Stakeholders
+
+- Members (borrowers)
+- Volunteers (counter staff)
+- Library administrators (operate the server, manage data)
+
+---
+
+## 2. Constraints
+
+| Constraint | Source |
+|---|---|
+| One application server and one PostgreSQL database | Operational budget |
+| E-mail is sent through an external provider | Organisational decision |
+| Counter operation must not depend on connectivity | Requirement |
+| Volunteers are not software engineers | Usability |
+
+---
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+
+Person(member, "Member", "Reserves items online")
+Person(volunteer, "Volunteer", "Checks items in and out at the counter")
+System(library, "Lending Library System", "Catalogue, members, reservations, loans")
+System_Ext(email, "E-mail Provider", "Delivers transactional e-mails")
+
+Rel(member, library, "Reserves items", "HTTPS")
+Rel(volunteer, library, "Checks items in/out", "HTTPS, works offline")
+Rel(library, email, "Sends e-mails", "HTTPS API")
+@enduml
+```
+
+**Out of scope:** payments, fines collection, and member self-registration with identity verification.
+
+---
+
+## 4. Solution Strategy
+
+| Concern | Strategy | Serves |
+|---|---|---|
+| Offline counter | Counter is a PWA with a local cache and an event queue that syncs when online (ADR-001, ADR-004) | QG-1, QG-2 |
+| Loan integrity | Append-only loan events; status is derived; conflicts are reconciled, not silently overwritten (ADR-004) | QG-2 |
+| Reliable e-mail | Transactional outbox in PostgreSQL, sent by a background worker (ADR-002) | QG-3 |
+| Simplicity | Single server, single database (ADR-003) | Operability |
+
+---
+
+## 5. Building Block View
+
+### 5.1 Level 2: Containers
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(email, "E-mail Provider")
+
+System_Boundary(lib, "Lending Library System") {
+  Container(web, "Member Web App", "Server-rendered web app", "Catalogue and reservations")
+  Container(counter, "Counter App", "PWA on tablet", "Check-in/out; local cache and offline event queue")
+  Container(api, "Application Server", "Backend service", "REST API and business rules; serves both apps")
+  Container(worker, "Mail Worker", "Background process on the same server", "Sends e-mails from the outbox")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, reservations, loan events, outbox")
+}
+
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses", "Touch")
+Rel(web, api, "Calls", "HTTPS/JSON")
+Rel(counter, api, "Syncs events when online", "HTTPS/JSON")
+Rel(api, db, "Reads and writes", "SQL")
+Rel(worker, db, "Reads outbox", "SQL")
+Rel(worker, email, "Sends", "HTTPS API")
+@enduml
+```
+
+### 5.2 Responsibilities
+
+| Container | Responsibility |
+|---|---|
+| Member Web App | Catalogue browsing, reservations, account page |
+| Counter App | Check-in/out; keeps item and member data cached; queues events while offline |
+| Application Server | Validates reservations and loans, assigns event sequence, exposes the API |
+| Mail Worker | Polls the outbox, sends e-mails, records delivery attempts |
+| Database | System of record |
+
+---
+
+## 6. Runtime View
+
+### 6.1 Check-out while offline
+
+1. The volunteer scans an item. The Counter App looks it up in its local cache.
+2. The app checks the cached status. If the item is available, it records a `CheckedOut` event with a client-generated ID and timestamp in IndexedDB.
+3. The screen confirms immediately. No network call is made.
+4. When connectivity returns, the app sends queued events in order. The server stores each event idempotently by its client ID.
+5. If the server finds a conflict (for example, the item was already checked out elsewhere), the event is stored as a flagged reconciliation item (see ADR-004).
+
+### 6.2 Reservation confirmation
+
+1. The member reserves an item in the Web App. The API writes the reservation and an outbox row in one transaction.
+2. The API returns success to the member.
+3. The Mail Worker picks up the outbox row and sends the e-mail through the provider.
+4. On failure, the worker retries with backoff. The row stays in the outbox until delivery succeeds.
+
+---
+
+## 7. Deployment View
+
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+
+Deployment_Node(server, "Application Server", "Linux VM") {
+  Container(api, "Application Server", "Backend service")
+  Container(worker, "Mail Worker", "Background process")
+  ContainerDb(db, "Database", "PostgreSQL")
+}
+Deployment_Node(tablet, "Counter Tablet", "Android/iPadOS") {
+  Container(counter, "Counter App", "PWA")
+}
+Deployment_Node(browser, "Member Browser", "Any browser") {
+  Container(web, "Member Web App", "Web app")
+}
+Rel(counter, api, "HTTPS, when online")
+Rel(web, api, "HTTPS")
+@enduml
+```
+
+- One server hosts the API, the Mail Worker, and PostgreSQL.
+- Nightly database backups go to separate storage.
+- The counter tablet has device encryption enabled and is locked when not in use.
+
+---
+
+## 8. Crosscutting Concepts
+
+- **Idempotency:** every client event carries a UUID. The server ignores duplicates.
+- **Time:** the server assigns the canonical sequence number to events. Client timestamps are kept for audit only.
+- **Authentication:** members log in with e-mail and password. Volunteers use individual accounts with a PIN for the tablet.
+- **Logging:** structured logs on the server. No personal data in logs beyond member IDs.
+- **Data protection:** the counter cache holds only the data needed for lending (item ID, status, member ID, name).
+
+---
+
+## 9. Architecture Decisions
+
+Each decision uses a Nygard ADR. The Pugh matrix scores each option against the baseline: **+1** better, **0** same, **-1** worse.
+
+### ADR-001: Offline-capable counter as a PWA with local queue
+
+- **Status:** Accepted
+- **Context:** QG-1 requires the counter to work without internet. Volunteers use a tablet.
+- **Decision:** Build the Counter App as a PWA with IndexedDB storage and an event queue.
+- **Consequences:** The counter works offline. Some device-side state now needs to be managed. Addresses **R-04**.
+
+| Criterion | Baseline: online-only web app | A: native app with local DB | B: PWA with IndexedDB queue (chosen) |
+|---|---|---|---|
+| Offline resilience | 0 | +1 | +1 |
+| Maintenance effort | 0 | -1 | 0 |
+| Reuse of web codebase | 0 | -1 | +1 |
+| **Total** | **0** | **-1** | **+2** |
+
+### ADR-002: E-mail through a transactional outbox
+
+- **Status:** Accepted
+- **Context:** Sending e-mail inside a request makes reservations fail when the provider is slow or down.
+- **Decision:** Write an outbox row in the same transaction as the business change. A worker sends it.
+- **Consequences:** No e-mail is lost when the provider fails. Requires a worker process. Addresses **R-03**.
+
+| Criterion | Baseline: send inside request | A: outbox + worker (chosen) | B: external message broker |
+|---|---|---|---|
+| Reliability | 0 | +1 | +1 |
+| Request latency | 0 | +1 | +1 |
+| Complexity | 0 | -1 | -1 |
+| Operating cost | 0 | 0 | -1 |
+| **Total** | **0** | **+1** | **0** |
+
+### ADR-003: Single server and single database
+
+- **Status:** Accepted
+- **Context:** The user base (400 members, 900 items) is small. Budget is limited.
+- **Decision:** One server running the API, the worker, and PostgreSQL.
+- **Consequences:** Simple to operate and cheap. No redundancy: a server failure stops online services. Accepted risk **R-01**.
+
+| Criterion | Baseline: HA cluster with replicas | A: single server (chosen) |
+|---|---|---|
+| Cost | 0 | +1 |
+| Operational simplicity | 0 | +1 |
+| Availability | 0 | -1 |
+| **Total** | **0** | **+1** |
+
+### ADR-004: Append-only loan events with reconciliation
+
+- **Status:** Accepted
+- **Context:** Offline counters can make conflicting changes to the same item. Silent overwrites would corrupt loan records (QG-2).
+- **Decision:** Store loan changes as append-only events. Derive status from events. Keep conflicting events as reconciliation items for a human to resolve.
+- **Consequences:** Full audit trail. Conflicts need a manual step. Addresses **R-02**.
+
+| Criterion | Baseline: last write wins | A: optimistic locking, reject offline writes | B: append-only events + reconciliation (chosen) |
+|---|---|---|---|
+| Offline usability | 0 | -1 | +1 |
+| Data integrity | 0 | +1 | +1 |
+| Simplicity | 0 | 0 | -1 |
+| **Total** | **0** | **0** | **+1** |
+
+---
+
+## 10. Quality Requirements
+
+Scenarios mark their goal from Section 1.2 in brackets.
+
+**QS-1 Offline checkout [QG-1]**
+- **Source:** Volunteer at the counter
+- **Stimulus:** Checks out an item
+- **Artifact:** Counter App
+- **Environment:** Internet connection unavailable for the whole session
+- **Response:** Records the checkout locally and confirms it on screen
+- **Response Measure:** Confirmation appears within 2 seconds at the 95th percentile. 100% of queued events reach the server within 5 minutes of reconnection.
+
+**QS-2 Conflict detection [QG-2]**
+- **Source:** Two counter sessions (one offline)
+- **Stimulus:** Both check out the same item
+- **Artifact:** Loan event store and reconciliation
+- **Environment:** Normal operation after reconnection
+- **Response:** The second event is flagged for reconciliation and not applied silently
+- **Response Measure:** 100% of conflicting events are flagged. 0 silent overwrites in the audit log.
+
+**QS-3 Reservation responsiveness [QG-3]**
+- **Source:** Member
+- **Stimulus:** Submits a reservation
+- **Artifact:** Web App and Application Server
+- **Environment:** Normal load, 50 concurrent users
+- **Response:** Reservation is accepted or rejected with a reason
+- **Response Measure:** Server response time is 500 ms or less at the 95th percentile.
+
+**QS-4 E-mail during provider outage [QG-3]**
+- **Source:** Mail Worker
+- **Stimulus:** E-mail provider is unavailable for one hour
+- **Artifact:** Outbox and Mail Worker
+- **Environment:** Provider outage followed by recovery
+- **Response:** E-mails are queued and retried until delivered
+- **Response Measure:** 99% of e-mails are delivered within 10 minutes of provider recovery. 0 e-mails lost.
+
+**QS-5 Server recovery**
+- **Source:** Administrator
+- **Stimulus:** Server or database failure
+- **Artifact:** Application Server and PostgreSQL
+- **Environment:** Production
+- **Response:** Service restored from the latest backup
+- **Response Measure:** Recovery time objective of 4 hours. Recovery point objective of 24 hours.
+
+---
+
+## 11. Risks and Technical Debt
+
+### 11.1 Risks
+
+Risks are uncertain future events. Each is linked to the ADR that addresses or accepts it.
+
+| ID | Risk | Likelihood | Impact | Mitigation | Linked ADR |
+|---|---|---|---|---|---|
+| **R-01** | Server or database failure stops online services | Low | High | Nightly backups; documented restore (QS-5) | ADR-003 (accepted) |
+| **R-02** | Offline conflicts corrupt loan records | Medium | Medium | Event log; reconciliation (QS-2) | ADR-004 |
+| **R-03** | E-mail provider outage loses messages | Medium | Low | Outbox and retries (QS-4) | ADR-002 |
+| **R-04** | Lost tablet holds unsynced events | Low | Medium | Device encryption; short sync interval | ADR-001 |
+
+### 11.2 Technical Debt
+
+Technical debt is known shortcuts to fix later. It is tracked separately from risks.
+
+| ID | Debt | Planned resolution |
+|---|---|---|
+| **TD-01** | Restore procedure has never been tested | Test restore quarterly |
+| **TD-02** | Reconciliation handled through database queries, with no admin screen | Build reconciliation UI in v2 |
+
+---
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Outbox** | Table of pending e-mails, written in the same transaction as the business change |
+| **PWA** | Progressive Web App: a web app that runs offline in the browser |
+| **Reconciliation item** | A conflicting loan event waiting for a human decision |
+| **Pugh matrix** | Comparison of options against a baseline, scored -1, 0, +1 |
+| **Response Measure** | The measurable target in a quality scenario |

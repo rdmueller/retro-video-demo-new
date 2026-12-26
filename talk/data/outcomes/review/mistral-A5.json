@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items are not counted toward the 5-item cap."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The dangerous-item check is skipped when the item is `SET_ASIDE`"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`db.update` returns the number of rows changed, but the value is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the member’s hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "Fee calculation uses truncating integer division `days / 7`."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` orders the waitlist by `memberId` instead of by wait time"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` calculates the new deadline as `item.setAsideUntil().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` does not write a `SET_ASIDE` history entry"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` ignores members with no e-mail"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` deletes a member one year after the last return even if"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

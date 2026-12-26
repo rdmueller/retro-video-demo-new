@@ -1,0 +1,54 @@
+**Verdict: do not merge.** Dangerous items can be lent without instruction, two counters can lend the same item, and members with open loans or fees can be deleted.
+
+**Critical**
+
+| # | Where | Defect (rule) | Fix |
+|---|---|---|---|
+| C1 | `lend` | The set-aside path returns before the instruction check (5). | Run all checks before both paths. |
+| C2 | `lend` | Any recent instruction counts, whatever its category (5). | Match the item's category. |
+| C3 | `handOut` | `changed` is ignored. A counter with a stale version still creates a loan (12). | Throw `StaleException` if `changed != 1`. |
+| C4 | `forget` | Open fees are ignored, as are open loans (11). A member holding an item can be deleted. | Exclude both, and handle their holds. |
+| C5 | `extend` | No `@PreAuthorize`. Unless protected elsewhere, any caller can extend any loan by ID. | Require a role or ownership. |
+
+**Major**
+
+| # | Where | Defect (rule) | Fix |
+|---|---|---|---|
+| M1 | `handOut` | The hold is never deleted. It blocks extension, and the item is later set aside for the same member again (4, 7). | Delete it on pickup. |
+| M2 | `release` | `min(Hold::memberId)` picks the lowest ID, not the longest wait (4). | Use `Hold::created`. |
+| M3 | `lend` | Set-aside items are not counted (1). | Count them, without counting the item being picked up twice. |
+| M4 | `lend` | Two counters can both see four items and each lend one (1, 12). | Lock or version the member. |
+| M5 | `handOut` | `parentConsent()` belongs to the member, not to this loan (6). | Capture consent for each loan. |
+| M6 | `fee` | `days / 7` rounds down, so days 1–6 are free (8). | `(days + 6) / 7` |
+| M7 | `giveBack` | `0.00` does not `equals(ZERO)`, so on-time returns are charged 0 and mailed. | `fee.signum() > 0` |
+| M8 | `nightly` | `this::passOn` bypasses the transaction proxy. A failed save can leave the hold already deleted. | Call through another bean or `TransactionTemplate`. |
+| M9 | `nightly` | One exception stops the remaining pass-ons, reminders and deletions. | Isolate each item and each task. |
+| M10 | `passOn` | Setting aside for the next member writes no history (10). | Add `history.add`. |
+| M11 | `remind` | Members without e-mail never reach the phone list (9). | Add them to it. |
+| M12 | `extend` | A returned loan can be extended. | Refuse if `returned() != null`. |
+| M13 | mail calls | Mail is sent inside the transaction, so it can go out and then be rolled back. A mail error can undo a return or release. | Send after commit. |
+
+**Minor**
+- `counter` and `warden` are caller-supplied strings. Take the name from the authenticated principal so history cannot be forged.
+- After a missed nightly run, reminders are skipped and the next member's three days are shortened or already over.
+
+**To check (code not shown)**
+- Does `withDue` set `extended`? If not, loans can be extended forever (7).
+- Does `loans.save` reject stale versions? If not, two counters can both return a loan and charge twice.
+- Does `dueOn` exclude returned loans?
+- What does `mailer.send` do without an address? `giveBack` and `release` do not check for one.
+- May an overdue loan be extended? It currently can, which removes the fee. The rules do not say.
+
+**Security (OWASP):** C5 is broken access control, and the forgeable names weaken audit logging. I saw no SQL injection, as the update is parameterized.
+
+**Architecture (ATAM scenarios)**
+
+| Scenario | Result | Tradeoff |
+|---|---|---|
+| Two counters act at once | Fails (C3, M4) | Locking adds some contention but protects consistency. |
+| Mail server is down | At risk (M9, M13) | An outbox adds a table and delay, but returns keep working. |
+| Nightly job fails partway | Fails (M8, M9) | Per-item transactions allow partial progress, so reruns must be safe. |
+
+**Before re-review:** add tests for C1–C4, M1, M2, M6 and M7, including day 1 and day 8 overdue.
+
+*Scope: a single-reviewer static pass in Fagan style, without a team meeting, rework or follow-up yet. Nothing was run. If a Claude model wrote this code, also get a review from a different model.*

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Offline check-out/check-in are queued on the tablet and applied on sync"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "conflicts per BR-07 are surfaced to the volunteer, not auto-resolved."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "BR-02 enforced at DB level via partial unique indexes"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mail provider down → outbox + delayed delivery"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly full backup + continuous WAL archiving → point-in-time recovery"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "server-enforced RBAC (member / volunteer / admin)"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "An item is always in exactly one state: `available → reserved → lent"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "full-disk encryption, remote lock/wipe, data minimization"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

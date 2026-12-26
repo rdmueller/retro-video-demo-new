@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Items set aside are not counted, so a member can exceed 5."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "it returns through `handOut` before the dangerous-item check"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`member.parentConsent()` looks like a standing flag."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the return value `changed` of the raw `update` is ignored"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "`release` does not delete the chosen member's hold"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "it is `0.00`, which is not `equals(BigDecimal.ZERO)`"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts full weeks. The rule charges per *started* week."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "the queue order is `comparing(Hold::memberId)`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the new deadline is `setAsideUntil().plusDays(3)`, based on the old"
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` is a self-invocation, so the `@Transactional` proxy is bypassed."
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "verify that `withDue` sets the extended flag"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "no `@PreAuthorize`, no ownership check. Anyone can extend any loan"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without an e-mail address are silently skipped."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "ignores open fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "A member with an old return and a current loan is erased"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent inside the transaction and goes out even if"
+ }
+}

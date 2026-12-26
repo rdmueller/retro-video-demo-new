@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "`lend` counts only `loans.openOf`; set‑aside items are ignored."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "is skipped when the item is `SET_ASIDE` for the member (early return)"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "dangerous‑item check (a) ignores the item’s category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "looks like a single flag on the member; the rule requires consent"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores the return value of `db.update`."
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "“Each week that has started” needs ceiling: `(days + 6) / 7`."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "it must be the *longest waiting*, i.e. `min(comparing(Hold::created))`."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` sets the next set‑aside until `item.setAsideUntil().plusDays(3)` (a past date)."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` does not record a history entry"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` and `passOn` have no `@PreAuthorize`."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without an e‑mail are not added to the phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` deletes a member without checking for open fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "without checking for open fees **or open loans**"
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

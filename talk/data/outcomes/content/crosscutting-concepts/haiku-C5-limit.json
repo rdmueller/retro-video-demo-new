@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-outs and check-ins are written to a local, encrypted queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server accepts the first valid event in time order"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "database constraint (at most one open loan per item) plus row-level locking"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "notifications stay in a transactional outbox table in PostgreSQL"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly full backups and continuous write-ahead log archiving"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "role checks on every endpoint (member, volunteer, admin)"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Caches are encrypted at rest and wiped after a volunteer logs out."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "versioned schema migrations run before the server starts"
+ }
+}

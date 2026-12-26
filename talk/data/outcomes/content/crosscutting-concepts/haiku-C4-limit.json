@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "tablet switches to offline mode and records check-outs and check-ins locally"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "creates a review record for a volunteer; nothing is silently discarded."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Partial unique index: one active reservation or loan per item"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "messages stay in a transactional outbox while the circuit is open"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Role checks (member, volunteer, admin) enforced in the server's application layer"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Check-out requires an available item or a reservation by the same member."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "tablets are enrolled with a device token that the admin can revoke"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

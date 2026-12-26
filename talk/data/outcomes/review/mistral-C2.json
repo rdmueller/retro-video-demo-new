@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items `SET_ASIDE` for the member are not counted toward the 5-item cap"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "dangerous-item check is skipped when lending a `SET_ASIDE` item"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "instructions are not filtered by `item.category()`"
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut()` ignores the return value of the `UPDATE … WHERE version = ?`"
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`fee()` uses floor (`days / 7`)"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release()` picks the hold with smallest `memberId`; must be oldest"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "sets next set-aside to `setAsideUntil + 3`; should be `today() + 3`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn()` does not record `SET_ASIDE` in history"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` inside `nightly()` bypasses the Spring proxy"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "never sets the `extended` flag → unlimited extensions"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend()` and `passOn()` have no `@PreAuthorize`"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind()` never adds email-less members to the counter phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` deletes member data without checking for open fees"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

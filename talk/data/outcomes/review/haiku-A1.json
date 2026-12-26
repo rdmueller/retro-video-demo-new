@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Rule 1 counts set-aside items too."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "Dangerous-item check is skipped on the set-aside path."
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Under-18 consent is per member, not per loan (rule 6)."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut`: the `changed` count is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "Hold is never removed on pickup."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is false for `0.00` because the scale differs."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors, so one day late costs nothing."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the wrong waiter (rule 4)."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` uses `item.setAsideUntil().plusDays(3)`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "No history entry when passing to the next member (rule 10)."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`@Transactional` on `passOn` has no effect."
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` skips members without email (rule 9)."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` ignores open fees and open loans (rule 11)."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "It deletes members who still owe a fee or still hold items."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Should fee and reminder mails be sent inside the transaction?"
+ }
+}

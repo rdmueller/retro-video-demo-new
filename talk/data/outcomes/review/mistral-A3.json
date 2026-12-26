@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "It must also count items currently `SET_ASIDE` for the member."
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "The instruction check ignores the category."
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`db.update` result `changed` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the corresponding `Hold` is never deleted, leaving stale holds"
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` truncates; a started week must be charged"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the hold with the smallest `memberId`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`today().plusDays(3)`, **not** `item.setAsideUntil().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` also misses a history entry (Rule 10)"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without an e‑mail are not added to the phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "but never checks for open fees"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}
