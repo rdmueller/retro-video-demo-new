@@ -219,14 +219,14 @@ export const NOTES = {
     cut: 'Read out only the first rule.',
   }),
   manual: n(4.5, 1.5, {
-    say: ['Hier treffen sich Teil eins und Teil zwei: Der Contract besteht aus Ankern.', 'Deine Faustregel: Bekanntes nennen, Eigenes ausschreiben.', 'Der Katalog hat 24 Contracts zum Auswählen und Kopieren.', 'Gemessen an sechs davon: ohne alles sind 25 Prozent der Kriterien erfüllt, mit den Namen allein 52, mit dem ganzen Text 92.'],
+    say: ['Hier treffen sich Teil eins und Teil zwei: Der Contract besteht aus Ankern.', 'Deine Faustregel: Bekanntes nennen, Eigenes ausschreiben.', 'Der Katalog hat 24 Contracts zum Auswählen und Kopieren.', 'Gemessen an sechs davon: ohne alles sind 23 Prozent der Kriterien erfüllt, mit den Namen allein 51, mit dem ganzen Text 92.'],
     eg: 'Spec-Contract in einem Satz: Use Cases nach Cockburn, Regeln in EARS, Beispiele in Gherkin. Drei Namen, und niemand muss mehr eine Vorlage pflegen.',
     ask: 'Zwei Minuten zu zweit: Was gehört bei euch in eine Spec? Schreibt es unabhängig voneinander auf und vergleicht.',
     you: 'Wann haben zwei Leute in deinem Team „Architektur“ gesagt und Verschiedenes gemeint?',
     next: { gherkin: 'Ein Beispiel zu jeder Regel. Warum ist das so wichtig?' },
     cut: 'Keine Paararbeit. Spart zwei Minuten.',
   }, {
-    say: ['This is where part one and part two meet: the contract is made of anchors.', 'Your rule of thumb: name what is known, spell out what is yours.', 'The catalogue has 24 contracts to pick and copy.', 'Measured on six of them: with nothing, 25 per cent of the criteria are met, with the names alone 52, with the whole text 92.'],
+    say: ['This is where part one and part two meet: the contract is made of anchors.', 'Your rule of thumb: name what is known, spell out what is yours.', 'The catalogue has 24 contracts to pick and copy.', 'Measured on six of them: with nothing, 23 per cent of the criteria are met, with the names alone 51, with the whole text 92.'],
     eg: 'The spec contract in one sentence: use cases according to Cockburn, rules in EARS, examples in Gherkin. Three names, and nobody has to maintain a template any more.',
     ask: 'Two minutes in pairs: what belongs in a spec in your team? Write it down separately, then compare.',
     you: 'When did two people in your team say “architecture” and mean different things?',

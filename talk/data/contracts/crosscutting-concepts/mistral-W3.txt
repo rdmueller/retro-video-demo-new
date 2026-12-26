@@ -1,0 +1,51 @@
+## 8. Crosscutting Concepts
+
+### 8.1 Domain Model
+Core entities: **Member** (id, name, e-mail, status), **Item** (id, title, barcode, state), **Reservation** (member, item, createdAt, expiresAt, state), **Loan** (item, member, checkedOutAt, dueAt, checkedInAt, volunteerId).
+
+Item states: `available → reserved → loaned → available` (check-in returns to `available`, or to `reserved` if a pending reservation exists). Reservation states: `active → fulfilled | cancelled | expired`.
+
+Business rules:
+- BR-01: A member may have at most 3 active loans.
+- BR-02: A reservation expires after 7 days if the item is not checked out.
+- BR-03: An item can be checked out only if it is `available`, or `reserved` by the borrowing member.
+- BR-04: At most one active reservation per member per item.
+
+### 8.2 Threat Model (STRIDE)
+- **T-001 Spoofing** — attacker impersonates a member in the web app to reserve items (UC-1).
+- **T-002 Tampering** — offline tablet queue or network traffic altered to change loan records (UC-2, UC-3).
+- **T-003 Repudiation** — volunteer denies performing a check-out/check-in; no durable proof.
+- **T-004 Information Disclosure** — member PII or loan history leaked via e-mail provider, logs, or database.
+- **T-005 Denial of Service** — server/database overload blocks web reservations; e-mail provider outage.
+- **T-006 Elevation of Privilege** — volunteer gains member or admin rights on tablet or server.
+
+### 8.3 Security
+- **T-001**: OAuth2/OIDC login for members, short-lived JWT sessions, rate-limited login endpoint.
+- **T-002**: TLS 1.3 on all connections; HMAC-signed offline queue entries on the tablet; server-side re-validation of every synced operation; PostgreSQL row-level security.
+- **T-003**: Append-only audit table `loan_events` (volunteerId, timestamp, action, item, member) written transactionally with UC-2/UC-3; immutable and queryable.
+- **T-004**: Data minimization in e-mails (no loan history), TLS to the e-mail provider, PII encrypted at rest in PostgreSQL, log redaction of e-mail addresses.
+- **T-005**: Connection pooling, cached item availability, circuit breaker on e-mail (see 8.6); the counter keeps working during server outages.
+- **T-006**: RBAC roles `member`, `volunteer`, `admin`; tablets are device-enrolled with volunteer-only scope; the server enforces authorization on every API call and sync.
+
+### 8.4 Test
+Testing pyramid:
+- **Unit**: BR-01…BR-04, item/reservation state machines, idempotent replay of offline operations.
+- **Integration**: PostgreSQL repositories (transaction boundaries), e-mail provider client (mocked), tablet sync service including conflict cases.
+- **E2E**: UC-1 reserve via web; UC-2 check-out and UC-3 check-in via tablet, including offline queue and reconnect replay.
+
+Traceability: UC-1 → reservation validation + confirmation e-mail; UC-2 → loan creation, stock update, audit write; UC-3 → check-in, availability restore, audit write. Every business rule has dedicated unit tests.
+
+### 8.5 Observability
+- **Logs**: Structured JSON with a correlation ID across web → server → DB → e-mail; tablet logs include device ID and sync-batch ID.
+- **Metrics**: reservations/min, check-out/in p95 latency, per-tablet offline queue length, sync failures, DB pool usage, e-mail bounce rate.
+- **Traces**: OpenTelemetry spans for UC-1 (web→API→DB→mail) and UC-2/UC-3 (tablet→sync→DB→audit).
+- **Audit trails**: `loan_events` (see 8.3 / T-003) retained 7 years, queryable by item, member, and volunteer.
+
+### 8.6 Error Handling
+- **Retry**: E-mail sending retries with exponential backoff (max 5 attempts) then moves to a dead-letter queue; it never blocks UC-1/UC-2/UC-3.
+- **Circuit breaker**: After 3 consecutive e-mail provider failures the circuit opens; messages queue locally and flush when the provider recovers.
+- **Fallback**: When offline, the tablet caches the item/member snapshot, records check-in/out in a signed local queue (T-002), and shows an “offline” banner; the web app shows a maintenance page.
+- **Recovery**: On reconnect the tablet replays its queue with idempotency keys (UUID per operation). The server validates each entry against BR-03/BR-04, rejects conflicts (e.g., item already loaned via the web), and returns a per-operation result. A nightly reconciliation job compares local and server state.
+
+### 8.7 Persistence
+Single PostgreSQL database behind the one server. All mutations of reservations, loans, and audit events run inside ACID transactions. Schema changes via versioned migrations (Flyway). Daily encrypted backups with point-in-time recovery; connection pooling (HikariCP) sized for 400 members.

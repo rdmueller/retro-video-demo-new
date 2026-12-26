@@ -28,13 +28,13 @@ export const CONTRACTS = [
   ['explaining-teaching', 365, 19, 38, 100, 17, 100],
   ['implement-next', 180, 8, 53, 80, 0, 75],
   ['documentation-style', 56, 43, null, 100, 33, 100],
+  ['requirements-discovery', 191, 29, 24, 82, 17, 72],
   ['backlog-management', 42, 30, null, 83, 10, 62],
   ['vertical-slicing', 87, 34, null, 82, 11, 78],
-  ['requirements-discovery', 191, 41, 33, 81, 28, 61],
   ['simple-explanation', 28, 29, null, 59, 13, 53],
   ['concise-response', 27, 67, 80, 91, 44, 83],
   ['layer-boundaries', 36, 77, null, 100, 67, 100],
-  ['writing-style', 284, 62, null, 78, 33, 62],
+  ['writing-style', 284, 61, null, 78, 33, 62],
   ['code-quality', 23, 65, null, 59, 33, 33],
 ];
 
@@ -50,4 +50,15 @@ export const OUTCOMES = [
   ['architecture-documentation-free', 7.4, null, 6.2, 0.04],
   ['crosscutting-concepts-free', 7.7, null, 7.6, 1],
   ['layer-boundaries-free', 8.4, null, 7.3, 0.15],
+];
+
+// seven contracts reworded: id, answers that do what the new wording is after with the old and with the new text as [yes, of], and wins in the blind comparison old : new. implement-next is an agent at work
+export const REWORDED = [
+  ['crosscutting-concepts', [0, 15], [15, 15], [1, 13]],
+  ['architecture-documentation', [6, 14], [15, 15], [1, 12]],
+  ['backlog-management', [9, 15], [14, 15], [7, 7]],
+  ['requirements-discovery', [3, 15], [12, 15], [11, 1]],
+  ['implement-next', [9, 10], [10, 10], [7, 3]],
+  ['simple-explanation', [3, 15], [12, 15], [14, 0]],
+  ['code-quality', [0, 15], [14, 15], [11, 3]],
 ];

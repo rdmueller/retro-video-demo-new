@@ -1,0 +1,161 @@
+# Tool Library: Architecture (arc42)
+
+*Status: proposed, 2026-12-26. **[A]** marks an assumption or proposed value to confirm.*
+
+## 1. Introduction and Goals
+A tool library lends 900 items to 400 members. Members reserve in a web app, volunteers check items out and in on a tablet, and the system sends e-mails.
+
+| ID | Quality goal (priority order) | Scenario |
+|---|---|---|
+| G1 | The counter works without internet | QS1 |
+| G2 | No recorded loan or return is lost | QS2, QS3 |
+| G3 | Only authorised people see or change data | QS4 |
+
+Stakeholders: members, volunteers, an administrator **[A]** who manages items, members and devices and runs the server.
+
+## 2. Constraints
+One server with one PostgreSQL database. E-mail goes through an external provider. The counter must work offline. The server is hosted outside the library **[A]**.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(vol, "Volunteer", "Checks items out and in")
+Person(admin, "Administrator", "Manages data and devices")
+System(lib, "Lending System")
+System_Ext(mail, "E-mail Provider")
+Rel(member, lib, "Reserves", "HTTPS")
+Rel(vol, lib, "Records handovers", "Tablet")
+Rel(admin, lib, "Administers", "HTTPS")
+Rel(lib, mail, "Sends e-mails", "HTTPS")
+Rel(mail, member, "Delivers", "SMTP")
+@enduml
+```
+Out of scope: payments **[A]**.
+
+## 4. Solution Strategy
+- The counter is an installable web app with a local store and an event queue (ADR-1).
+- A handover at the counter is a physical fact. The server never discards it because of a conflicting reservation (ADR-2).
+- E-mails are queued in the database, so a provider outage does not block lending.
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(vol, "Volunteer")
+System_Boundary(lib, "Lending System") {
+  Container(web, "Member/Admin Web App", "Browser", "Reservations, administration")
+  Container(counter, "Counter App", "PWA, IndexedDB", "Snapshot and event queue")
+  Container(api, "Application Server", "HTTP API and worker", "Rules, sync, e-mail")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, events, outbox")
+}
+System_Ext(mail, "E-mail Provider")
+Rel(member, web, "Uses")
+Rel(vol, counter, "Uses")
+Rel(web, api, "Calls", "HTTPS")
+Rel(counter, api, "Syncs", "HTTPS")
+Rel(api, db, "Reads and writes", "SQL")
+Rel(api, mail, "Sends", "HTTPS")
+@enduml
+```
+
+## 6. Runtime View
+**Handover.** The Counter App stores the event (UUID, device, sequence number, volunteer, time) locally before confirming it on screen. It sends queued events in order when the server is reachable. The server applies each UUID once, then returns a fresh snapshot.
+
+| Failure | Behaviour |
+|---|---|
+| Internet or server down | Counter continues on its snapshot and shows its age and the number of unsent events. Members cannot reserve. |
+| Reservation made while the counter is offline, item already lent | Loan stands. Server cancels or moves the reservation, e-mails the member and lists the case for the administrator. |
+| E-mail provider down | Outbox retries with increasing delay and alerts after 24 h **[A]**. A rare duplicate e-mail is accepted. |
+| Tablet broken or offline too long to trust | Paper list, entered later by a volunteer. Unsent events on a destroyed tablet are lost (R1). |
+| Server or database lost | Restore as in chapter 8, then tablets resend retained events. |
+
+## 7. Deployment View
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(site, "Library") {
+  Deployment_Node(tab, "Tablet") {
+    Container(counter, "Counter App", "PWA")
+  }
+}
+Deployment_Node(host, "Single Server") {
+  Container(api, "Application Server")
+  ContainerDb(db, "PostgreSQL")
+}
+Deployment_Node(off, "Off-site Storage, separate provider") {
+  ContainerDb(bak, "Encrypted Backups")
+}
+Rel(counter, api, "Syncs", "HTTPS")
+Rel(api, db, "SQL")
+Rel(db, bak, "Base backup and WAL")
+@enduml
+```
+
+## 8. Crosscutting Concepts
+**Backup and restore [A].** Nightly base backup, continuous WAL archiving (`archive_timeout` 5 min), 30 days retention. The decryption key is kept off the server by two people. The administrator restores to a new server and tests this every quarter. Tablets keep acknowledged events for 14 days and resend them after a restore. Reservations made after the last archived WAL are lost.
+
+**Permissions [A].**
+
+| Action | Member | Volunteer | Administrator |
+|---|---|---|---|
+| Reserve or cancel | own | for any member | any |
+| Check out or in | no | yes | yes |
+| See member data | own | name, number, loans | all |
+| Manage items, members, roles, devices | no | no | yes |
+
+**Offline authentication.** An administrator enrols each tablet. Volunteers unlock it with a personal PIN, checked locally, with a delay after failed attempts. Removing a volunteer reaches an offline tablet only at its next sync. Events from a revoked device are held for administrator review, not applied or deleted.
+
+**Personal data.** The tablet holds only what the counter needs: member names and numbers, loans, reservations, items.
+
+## 9. Architecture Decisions
+Pugh scores: +1 better, 0 same, -1 worse than the baseline.
+
+### ADR-1: Offline-capable web app for the counter
+**Status:** Proposed. **Context:** The counter must work offline, and there is only one server.
+
+| Criterion | Online web app (baseline) | Offline PWA | Second server in the library |
+|---|---|---|---|
+| Works offline | 0 | +1 | +1 |
+| Operating effort | 0 | 0 | -1 |
+| Data consistency | 0 | -1 | -1 |
+
+**Decision:** Offline PWA. **Consequences:** Sync and conflict handling are needed. Risks R1, R2, R3.
+
+### ADR-2: Physical handovers win conflicts
+**Status:** Proposed. **Context:** Offline, the counter cannot see new reservations.
+
+| Criterion | Reject on sync (baseline) | Handover wins | No reservations on opening days |
+|---|---|---|---|
+| Records match reality | 0 | +1 | +1 |
+| Reservation reliability | 0 | -1 | +1 |
+| Member convenience | 0 | 0 | -1 |
+
+**Decision:** Handover wins. **Consequences:** Some reservations are cancelled after the fact. Risk R4.
+
+## 10. Quality Requirements
+| ID (goal) | Source | Stimulus | Artifact | Environment | Response | Response Measure [A] |
+|---|---|---|---|---|---|---|
+| QS1 (G1) | Volunteer | Checks out an item | Counter App | Internet down for 8 h, app restarted | Records it locally | Confirmed in ≤ 2 s; 100 % of events applied ≤ 5 min after reconnection |
+| QS2 (G2) | Network | Connection breaks during sync | Sync API | Normal opening | Tablet resends | 0 lost and 0 duplicated loans |
+| QS3 (G2) | Hardware | Server disk fails | Database | Production | Restore on a new server | Data loss ≤ 5 min before tablet resend; service back ≤ 8 h |
+| QS4 (G3) | Finder of a lost tablet | Tries to open the app | Counter App | Offline | Access refused | After 5 wrong PINs, locked for ≥ 15 min |
+
+## 11. Risks and Technical Debt
+### Risks
+| ID | Risk | Mitigation |
+|---|---|---|
+| R1 | Unsent events are lost with the tablet or its browser storage | Request persistent storage, sync at once when online, warn on unsent events |
+| R2 | A stolen tablet's local data is read, bypassing the PIN | Device encryption and screen lock, minimal data, revoke device |
+| R3 | A removed volunteer can still use an offline tablet | Snapshot expires after 7 days **[A]**; then paper list |
+| R4 | A member arrives for a reservation that was cancelled by a conflict | E-mail at sync; set aside reserved items before opening |
+
+### Technical Debt
+| ID | Accepted shortcut | Repay when |
+|---|---|---|
+| TD1 | Single server, no standby; restore is manual | An 8 h outage is no longer acceptable |
+
+## 12. Glossary
+**Handover:** check-out or check-in. **Snapshot:** the tablet's copy of counter data. **Outbox:** table of e-mails waiting to be sent. **WAL:** PostgreSQL write-ahead log.

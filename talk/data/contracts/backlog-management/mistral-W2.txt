@@ -1,0 +1,39 @@
+# Backlog: Item Lending System
+
+## EPIC-1: Circulation (UC-1, UC-2, UC-3)
+- **US-1.1** [Must] As a member, I want to place a hold on an available item, so that it is reserved for pickup.
+  - *Depends:* Item catalog (pre-existing)
+  - *AC:* Reservation created; item status → "On hold"; confirmation shown
+
+- **US-1.2** [Must] As counter staff, I want to check out an item to a member, so that the loan starts and a due date is set.
+  - *Depends:* US-1.1 (for holds) or walk-in lookup; Member profile
+  - *AC:* Item → "On loan"; due date = today + loan period; loan record persisted
+
+- **US-1.3** [Must] As counter staff, I want checkout blocked when the member has an overdue item, so that lending policy is enforced.
+  - *Depends:* US-1.2 (overdue calculation)
+  - *AC:* If any loan past due → transaction refused with error message
+
+- **US-1.4** [Must] As counter staff, I want to check in a returned item, so that the loan is closed.
+  - *Depends:* US-1.2
+  - *AC:* Loan closed; return date stamped; item → "Inspection pending"
+
+- **US-1.5** [Must] As counter staff, I want to record the inspection outcome, so that the item becomes available again or is withdrawn.
+  - *Depends:* US-1.4
+  - *AC:* Pass → "Available"; Fail → "Unavailable" with damage/withdraw reason
+
+## EPIC-2: Due-Date Reminders (UC-4)
+- **US-2.1** [Should] As a member, I want an email 2 days before the due date, so that I can return the item on time.
+  - *Depends:* US-1.2 (due date), Email service
+  - *AC:* Daily job sends mail at due_date − 2 days; delivery logged; idempotent (no duplicates)
+
+## EPIC-3: Collection Analytics (UC-5)
+- **US-3.1** [Could] As a board member, I want an annual report of items never lent, so that we can review collection gaps.
+  - *Depends:* US-1.2, US-1.4 (historical loan data)
+  - *AC:* Yearly export (CSV/PDF) lists items with zero loans in past 12 months
+
+## Won't Have (This Release)
+- **US-X.1** [Won't] SMS due-date alerts — UC-4 mandates email only; SMS adds telecom cost, consent (GDPR) overhead, and no evidence of higher open rates. Revisit after UC-4 metrics.
+- **US-X.2** [Won't] Automated fine calculation — not in spec; handle fines manually until overdue rate exceeds threshold.
+
+---
+*Grooming: Re-estimate US-2.1 and US-3.1 after Epic-1 MVP; split US-1.2 into "hold pickup" vs. "walk-in checkout" if flows diverge.*

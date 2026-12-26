@@ -1,0 +1,60 @@
+# 8. Crosscutting Concepts
+
+## 8.1 Domain Model
+Core terms: **Item**, **Member**, **Reservation**, **Loan**, **Volunteer**, **AuditEvent**.
+
+States:
+- Item: `available → reserved → loaned → available`; exceptional `lost/damaged`.
+- Reservation: `active → picked-up | expired | cancelled`.
+- Loan: `active → returned`; `overdue` flag while active past due date.
+
+Business rules:
+- BR-01 One active reservation or loan per item at any time (availability invariant).
+- BR-02 UC-2 converts the member’s active reservation into a loan; without a reservation the item must be `available`.
+- BR-03 UC-3 closes the loan and sets the item `available`; overdue loans still check in.
+- BR-04 A reservation expires after 3 days if not picked up and releases the item.
+- BR-05 Only volunteers execute UC-2/UC-3; members only UC-1.
+
+## 8.2 Threat Model (STRIDE)
+| ID | Category | Threat |
+|---|---|---|
+| T-001 | Spoofing | Forged member/volunteer login; actions in another member’s name |
+| T-002 | Tampering | Reservation/loan rows or tablet-local data changed in transit or at rest |
+| T-003 | Repudiation | Counter action not attributable to volunteer/item/time |
+| T-004 | Information disclosure | Member PII or loan history visible to others; secrets in logs |
+| T-005 | Denial of service | Web/DB flood, or email-provider outage blocking notifications |
+| T-006 | Elevation of privilege | Member gains volunteer rights; injection via input |
+
+## 8.3 Security
+- TLS everywhere; cookies `HttpOnly; Secure; SameSite` — closes T-002 (transit).
+- Argon2 password hashing, MFA for volunteers, short sessions — closes T-001.
+- RBAC member/volunteer/admin; server enforces role on UC-1/UC-2/UC-3 — closes T-006.
+- ORM/parameterized queries, input validation, rate limiting — closes T-006 (injection) and web part of T-005.
+- Append-only `audit_log` (volunteer, item, action, UTC time) — closes T-003.
+- Minimal PII (name + e-mail), encrypted at rest in PostgreSQL, never logged — closes T-004.
+- E-mail API key in secret store, provider called over TLS — closes T-004/T-005 on provider path.
+
+## 8.4 Test
+Testing pyramid, bottom → top, traced to UCs and BRs:
+- Unit: BR-01…BR-05, state transitions, expiry, validation.
+- Integration: repositories against Testcontainers PostgreSQL; e-mail sender against provider sandbox; tablet local DB, sync and conflict cases.
+- E2E: UC-1 reserve in browser; UC-2 check out on tablet online and offline; UC-3 check in; sync after reconnect.
+- Contract/security: provider API contract test; OWASP scan for T-006; access tests for T-001/T-004.
+
+## 8.5 Observability
+- Logs: structured JSON with correlation ID per request/UC; no PII.
+- Metrics: active loans, reservations/day, overdue count, sync conflicts, e-mail success/failure, p95 latency, DB pool usage.
+- Traces: browser → server → PostgreSQL; tablet → server when online; provider call as a span.
+- Audit trail: separate immutable `audit_log` for UC-2/UC-3 (who/what/when), longer retention, read-only to the app.
+
+## 8.6 Error Handling
+- E-mail provider: exponential-backoff retry (3×), then outbox queue and dead-letter; circuit breaker opens after 5 failures with half-open probe; fallback: volunteer informs the member manually. Mitigates T-005.
+- PostgreSQL: pooled connections with retry on transient errors; UC-2/UC-3 run in one transaction, rollback leaves the item unchanged (BR-01/BR-02) — recovery to a consistent state.
+- Counter offline: operations queued locally (8.7), replayed idempotently on reconnect; unresolved conflict becomes a volunteer fallback dialog.
+- Web app: friendly error, no stack trace to client; failed reservation releases the item (BR-01).
+
+## 8.7 Offline Operation & Synchronization (Counter)
+- Tablet keeps a local embedded DB snapshot of items/members/loans plus a pending-op queue; UC-2/UC-3 work fully offline.
+- Each operation carries an idempotency key and UTC timestamp; on reconnect it is pushed, then server state is pulled.
+- Conflict policy: server is authoritative for availability (BR-01); if an op conflicts (item taken meanwhile), it is parked as a conflict for manual volunteer resolution (fallback).
+- Background sync every 60 s when online; UI banner shows online/offline/sync state.

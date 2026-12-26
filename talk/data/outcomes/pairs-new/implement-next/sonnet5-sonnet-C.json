@@ -1,0 +1,6 @@
+{
+ "better": "C",
+ "why": "Both calculate the fee correctly, but result 1 is tighter and tests the \"begun day\" boundary at midnight, noon and end of day in one commit, while result 2's date-only API leaves that to the caller and its test-only first commit would not compile.",
+ "old": "sonnet-C5.txt",
+ "new": "sonnet-W5.txt"
+}

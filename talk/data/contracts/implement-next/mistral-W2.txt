@@ -1,0 +1,110 @@
+TDD order: the test class below was committed first and failed (`LateFeeCalculator` did not exist); the implementation that follows is what turns it green. Every test names UC-3.
+
+**`src/main/java/library/domain/Money.java`**
+```java
+package library.domain;
+import java.math.BigDecimal;
+public record Money(BigDecimal euros) {
+    public static Money euros(String amount) { return new Money(new BigDecimal(amount)); }
+}
+```
+
+**`src/main/java/library/usecase/LateFeeCalculator.java`**
+```java
+package library.usecase;
+import library.domain.Money;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": 0.50 EUR per begun day after the due date, max 20 EUR. */
+public class LateFeeCalculator {
+    private static final BigDecimal RATE_PER_DAY = new BigDecimal("0.50");
+    private static final long CAP_DAYS = 40; // 40 * 0.50 = 20.00 cap
+
+    public Money lateFee(LocalDate dueDate, LocalDate returnedAt) {
+        long daysLate = Math.max(0L, ChronoUnit.DAYS.between(dueDate, returnedAt));
+        return new Money(RATE_PER_DAY.multiply(BigDecimal.valueOf(Math.min(daysLate, CAP_DAYS))));
+    }
+}
+```
+
+**`src/test/java/library/usecase/LateFeeCalculatorTest.java`**
+```java
+package library.usecase;
+import library.domain.Money;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LateFeeCalculatorTest { // all tests trace to UC-3
+    private static final LocalDate DUE = LocalDate.of(2024, 3, 10);
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    private void assertFee(String eur, LocalDate returnedAt) {
+        assertEquals(0, new BigDecimal(eur).compareTo(calc.lateFee(DUE, returnedAt).euros()),
+                "fee for return on " + returnedAt);
+    }
+
+    @Test void uc3_returnedOnDueDateCostsNothing() { assertFee("0.00", DUE); }
+    @Test void uc3_returnedBeforeDueDateCostsNothing() { assertFee("0.00", DUE.minusDays(5)); } // fails if input cardinality changes
+
+    @ParameterizedTest(name = "UC-3: {0} day(s) late -> {1} EUR")
+    @CsvSource({"0,0.00", "1,0.50", "2,1.00", "7,3.50", "39,19.50", "40,20.00", "41,20.00", "365,20.00"})
+    void uc3_feePerBegunDayCappedAt20Eur(int daysLate, String expected) { // 1 day = 0.50 fails if the unit changes
+        assertFee(expected, DUE.plusDays(daysLate));
+    }
+
+    @Test void uc3_property_feeEqualsMin(daysLate,40)*0.50_overRange() {
+        for (int d = -10; d <= 120; d++) {
+            long billable = Math.min(Math.max(d, 0L), 40L);
+            assertEquals(0, new BigDecimal("0.50").multiply(BigDecimal.valueOf(billable))
+                    .compareTo(calc.lateFee(DUE, DUE.plusDays(d)).euros()), "offset " + d);
+        }
+    }
+
+    @Test void uc3_invariants_overRange() {
+        BigDecimal prev = new BigDecimal("-1");
+        for (int d = -10; d <= 120; d++) {
+            BigDecimal fee = calc.lateFee(DUE, DUE.plusDays(d)).euros();
+            assertTrue(fee.signum() >= 0, "never negative");
+            assertTrue(fee.compareTo(new BigDecimal("20.00")) <= 0, "cap holds"); // fails if cap removed
+            assertTrue(fee.compareTo(prev) >= 0, "monotonic"); // fails if granularity changes (e.g. per hour)
+            prev = fee;
+        }
+    }
+}
+```
+
+**Commit messages**
+```
+test(library): add failing UC-3 late-fee tests (#17)
+Example tests (on time, 1..365 days late, 20 EUR cap) plus invariant tests
+over return-date offsets [-10, +120]. Fails: LateFeeCalculator missing.
+
+feat(library): implement UC-3 late fee, 0.50 EUR per begun day, max 20 EUR (#17)
+Adds Money record and LateFeeCalculator.lateFee(dueDate, returnedAt).
+All UC-3 tests green.
+```
+
+**Pull request text**
+```
+Title: feat: UC-3 late fee on item return (#17)
+
+UC-3 "take an item back": fee = 0.50 EUR per begun day after the due date,
+capped at 20.00 EUR; on-time or early returns cost 0.00. Tests: example-based
+plus property/invariant tests over [-10, +120] days (fee = min(daysLate,40)*0.50;
+non-negative, <= cap, monotonic). The 1-day=0.50 test fails if the unit changes,
+the monotonic test if granularity changes, the early-return test if input
+cardinality changes.
+
+Merge risk:
+- Effect: adds Money + LateFeeCalculator only; no existing code touched.
+  Two-way door: a revert deletes two new files and leaves nothing behind.
+- Blast radius: none observed — no callers, no DB/config/schema changes.
+- Nobody has checked: LocalDate-only semantics (no times/time zones),
+  rounding beyond cents, integration with the rental aggregate, load behavior.
+```

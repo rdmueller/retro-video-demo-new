@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Events are stored on the tablet as \"pending sync\"."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The later event is stored as CONFLICT, kept out of the ledger,"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Mails stay in the outbox, retried with exponential backoff for 72 h"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "continuous WAL archiving plus nightly base backup (point-in-time recovery)."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Reinstalled tablet: pulls a fresh snapshot of items and open loans."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

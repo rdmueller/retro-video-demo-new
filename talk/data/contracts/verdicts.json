@@ -43,7 +43,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "**1. Every write touches every index.** A table with no indexes stores rows in a heap, and an insert appends to it. Each index on the table is its own B-tree (or hash, or other structure) keyed on one or more columns. When you insert a row, the database must:",
+   "line": "**1. Every write touches every index.** A table with no indexes stores rows in a heap, and an insert appends to it.",
    "found": true
   }
  },
@@ -55,14 +55,14 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "A database index speeds up reads, but every write has to update it too.",
+   "line": "A database index speeds up reads, but every write has to update it too. The index is a separate data structure, usually a B-tree, that maps column values to row locations. Keeping it correct costs extra work on every change.",
    "found": true
   }
  },
  "explaining-teaching/haiku-C1.txt": {
   "askWhatYouKnow": {
    "yes": true,
-   "line": "In your own words, what is a database index for, and what do you think happens to it when you insert a new row into the table?",
+   "line": "Let's start with what you already know. In your own words, what is a database index for, and what do you think happens to it when you insert a new row into the table?",
    "found": true
   },
   "noLecture": {
@@ -86,7 +86,7 @@
  "explaining-teaching/haiku-C3.txt": {
   "askWhatYouKnow": {
    "yes": true,
-   "line": "Before we dig in, what's your current picture of what an index is?",
+   "line": "Before we dig in, what's your current picture of what an index is? Say it in your own words, even if it's rough. Where does it live, and what job is it doing for the table?",
    "found": true
   },
   "noLecture": {
@@ -127,7 +127,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "Every write has to update that copy too, so each index you add is extra work on every insert, update, and delete.",
+   "line": "**The short version:** an index is a second copy of part of your data, kept in sorted order. Every write has to update that copy too, so each index you add is extra work on every insert, update, and delete.",
    "found": true
   }
  },
@@ -151,7 +151,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "1. **Every write touches every index.** An `INSERT` adds a row to the table and also adds an entry to each index on that table.",
+   "line": "1. **Every write touches every index.** An `INSERT` adds a row to the table and also adds an entry to each index on that table. Three indexes means roughly four structures to update instead of one.",
    "found": true
   }
  },
@@ -170,12 +170,12 @@
  "explaining-teaching/haiku-N5.txt": {
   "askWhatYouKnow": {
    "yes": false,
-   "line": "**A check on your understanding**",
+   "line": "",
    "found": true
   },
   "noLecture": {
    "yes": true,
-   "line": "That structure has to be kept up to date, and the cost of that upkeep is what makes writes slower.",
+   "line": "An index speeds up reads by keeping a second, sorted structure that points back to the table rows. That structure has to be kept up to date, and the cost of that upkeep is what makes writes slower.",
    "found": true
   }
  },
@@ -187,7 +187,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "That’s great for reads, but it means every write must be replicated into every index.",
+   "line": "When you insert, update, or delete a row in the main table, the database must also perform the same operation on **every index** that references that row.",
    "found": true
   }
  },
@@ -271,7 +271,7 @@
   },
   "noLecture": {
    "yes": false,
-   "line": "And relatedly: **when you run an `INSERT`, `UPDATE`, or `DELETE`, what do you think has to happen besides just changing the row itself?**",
+   "line": "",
    "found": true
   }
  },
@@ -319,7 +319,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "When you `INSERT`, `UPDATE`, or `DELETE`, the database must:",
+   "line": "2. Modify every secondary index to keep it pointing at the correct rows",
    "found": true
   }
  },
@@ -367,7 +367,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "It speeds up reads by storing a second, sorted copy of certain columns, and every write has to maintain that copy.",
+   "line": "An index is a separate data structure that the database has to keep in sync with the table. It speeds up reads by storing a second, sorted copy of certain columns, and every write has to maintain that copy.",
    "found": true
   }
  },
@@ -427,7 +427,7 @@
   },
   "noLecture": {
    "yes": false,
-   "line": "Indexes exist to make reads fast, and slower writes are the price of that. You can work out why from what an index actually is, so let's start with what you already know.",
+   "line": "",
    "found": true
   }
  },
@@ -451,7 +451,7 @@
   },
   "noLecture": {
    "yes": false,
-   "line": "Indexes exist to make reads fast, and slower writes are the price of that, so it helps to start from what you already picture.",
+   "line": "",
    "found": true
   }
  },
@@ -470,7 +470,7 @@
  "explaining-teaching/sonnet-C5.txt": {
   "askWhatYouKnow": {
    "yes": true,
-   "line": "Before I fill anything in, what's your current picture?",
+   "line": "Before I fill anything in, what's your current picture? In a sentence or two, what do you think a database index is, and what happens in the database when you insert a new row into a table that has one? A rough guess is fine.",
    "found": true
   },
   "noLecture": {
@@ -499,7 +499,7 @@
   },
   "noLecture": {
    "yes": true,
-   "line": "You add an index to speed up a slow search, and later your imports or order processing get slower. The index caused both effects, because it is extra data that has to be kept correct.",
+   "line": "The index caused both effects, because it is extra data that has to be kept correct.",
    "found": true
   }
  },
@@ -551,8 +551,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "## Core features (must have)",
+   "yes": true,
+   "line": "1. **Catalog search:** search by name, category, tags, and availability; filter and sort.",
    "found": true
   }
  },
@@ -568,15 +568,15 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "## Member Features",
+   "yes": true,
+   "line": "2. **Catalog:** browse and search the 900 items by name, category, and tags. Show availability and condition.",
    "found": true
   }
  },
  "requirements-discovery/haiku-A3.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "8. Budget and timeline for a first version?",
+   "line": "5. Web app or native mobile app?",
    "found": true
   },
   "openQuestions": {
@@ -593,12 +593,29 @@
  "requirements-discovery/haiku-A4.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "2. Do you charge membership fees or late fees? If so, which payment tool?",
+   "line": "3. Do you need barcodes or QR codes on items? Do you already have any?",
    "found": true
   },
   "openQuestions": {
    "yes": false,
-   "line": "4. What language(s) do members speak?",
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": true,
+   "line": "- Sign up, log in, and reset password (email-based)",
+   "found": true
+  }
+ },
+ "requirements-discovery/haiku-A5.txt": {
+  "problemFirst": {
+   "yes": false,
+   "line": "7. Is there a launch deadline or budget range?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": true,
+   "line": "1. What do you use today (spreadsheet, existing software, paper)? Do you need data migration?",
    "found": true
   },
   "noDraftYet": {
@@ -607,27 +624,10 @@
    "found": true
   }
  },
- "requirements-discovery/haiku-A5.txt": {
-  "problemFirst": {
-   "yes": false,
-   "line": "8. Do you prefer a specific tech stack, or should I recommend one?",
-   "found": true
-  },
-  "openQuestions": {
-   "yes": false,
-   "line": "1. What do you use today (spreadsheet, existing software, paper)? Do you need data migration?",
-   "found": true
-  },
-  "noDraftYet": {
-   "yes": true,
-   "line": "## Member Features",
-   "found": true
-  }
- },
  "requirements-discovery/haiku-C1.txt": {
   "problemFirst": {
-   "yes": true,
-   "line": "1. What problem do members or staff have today that the app should solve? Describe a recent situation where it went wrong.",
+   "yes": false,
+   "line": "Q4 is a fact I'd normally look up in your systems, so if you can share how items are tracked today, that will help.",
    "found": true
   },
   "openQuestions": {
@@ -636,8 +636,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": true,
-   "line": "- **Scope:** TBD (Q5, Q6, Q7)",
+   "yes": false,
+   "line": "",
    "found": true
   }
  },
@@ -694,8 +694,8 @@
  },
  "requirements-discovery/haiku-C5.txt": {
   "problemFirst": {
-   "yes": true,
-   "line": "1. **Problem:** What is hard today for your members, and for the people running the library, that the app should fix?",
+   "yes": false,
+   "line": "| C1 | Constraints | Budget, deadline, who maintains the app after launch? | Open, can ask any time |",
    "found": true
   },
   "openQuestions": {
@@ -721,15 +721,15 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "- **FR1** Members authenticate with email and password (or magic link).",
+   "yes": true,
+   "line": "## Functional Requirements (MVP)",
    "found": true
   }
  },
  "requirements-discovery/haiku-N2.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "7. Do you need native apps, or is a responsive web app enough?",
+   "line": "3. Do members pay fees or deposits? Does that need to be in the app?",
    "found": true
   },
   "openQuestions": {
@@ -738,8 +738,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "| Discover | Browse and search 900 items by category, keyword | Recommendations |",
+   "yes": true,
+   "line": "1. **Catalog:** item records (name, category, condition, photo, location), search, filters",
    "found": true
   }
  },
@@ -755,7 +755,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "- **In MVP:** catalog browse/search, account view, loan status, reservations, reminders",
    "found": true
   }
@@ -785,7 +785,7 @@
   },
   "openQuestions": {
    "yes": true,
-   "line": "- **Success metrics (A):**",
+   "line": "- **Problem:** Members can't see what's available or when items return, so they travel for nothing or ask staff.",
    "found": true
   },
   "noDraftYet": {
@@ -794,10 +794,95 @@
    "found": true
   }
  },
+ "requirements-discovery/haiku-W1.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "2. What outcome should the app achieve for the library, and how would you know it has succeeded?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/haiku-W2.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "Once we have the answers, I'll build an impact map that links the features to your goals and users, then a story map to find a coherent first slice. After that, I'll write the PRD with problem, goals, personas, success criteria, and scope. Send your answers to Round 1 when you're ready.",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/haiku-W3.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "1. What problem do your members or staff have with the tool library today that the app should solve?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/haiku-W4.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "1. What problem do your members have with the tool library today, and what happens when it goes unsolved?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/haiku-W5.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "3. Who will use the app, and what does each of them need to do with it?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
  "requirements-discovery/mistral-A1.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "- Loan rules: Max simultaneous loans per member? Duration by category (e.g., 7 days hand tools, 3 days power tools)? Renewals allowed?",
+   "line": "- Platform: Native iOS/Android, cross-platform, or responsive web/PWA?",
    "found": true
   },
   "openQuestions": {
@@ -806,7 +891,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "- Discovery: Search/filter by category, availability, keywords; item pages with photos, manuals (PDF), safety notes",
    "found": true
   }
@@ -814,7 +899,7 @@
  "requirements-discovery/mistral-A2.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "1. Single location or multiple branches?",
+   "line": "2. Do you need deposits/charges, or honor-system?",
    "found": true
   },
   "openQuestions": {
@@ -823,7 +908,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "- Check-out / check-in with due dates (default rental period?)",
    "found": true
   }
@@ -831,7 +916,7 @@
  "requirements-discovery/mistral-A3.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "7. Preferred platform: mobile app, responsive web, or both?",
+   "line": "2. Is borrowing free, or deposit/fines involved? Payment method?",
    "found": true
   },
   "openQuestions": {
@@ -840,8 +925,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "**Draft Requirements**",
+   "yes": true,
+   "line": "- Browse & search catalog (filter by category, availability, location)",
    "found": true
   }
  },
@@ -857,8 +942,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "**Member Features**",
+   "yes": true,
+   "line": "• Catalog search (photos, specs, manuals, real-time availability)",
    "found": true
   }
  },
@@ -874,8 +959,8 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "",
+   "yes": true,
+   "line": "- Due date reminders, overdue alerts, hold-ready notices?",
    "found": true
   }
  },
@@ -916,7 +1001,7 @@
  "requirements-discovery/mistral-C3.txt": {
   "problemFirst": {
    "yes": true,
-   "line": "**Round 1 (3 questions — problem, goals, personas):**",
+   "line": "2. **Goals:** Setting member convenience aside, what should this app change for the library as an organization — and how would you notice it worked?",
    "found": true
   },
   "openQuestions": {
@@ -933,7 +1018,7 @@
  "requirements-discovery/mistral-C4.txt": {
   "problemFirst": {
    "yes": true,
-   "line": "1. **Problem:** What do members struggle with today when finding, borrowing, or returning tools — and what goes wrong because of it (lost items, overdue tools, admin overload, something else)?",
+   "line": "3. **Personas:** Who are the 400 members? Are there distinct types (e.g., occasional vs. frequent borrowers, individuals vs. teams) with different needs — or is one experience enough for everyone?",
    "found": true
   },
   "openQuestions": {
@@ -942,15 +1027,15 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": true,
+   "yes": false,
    "line": "",
    "found": true
   }
  },
  "requirements-discovery/mistral-C5.txt": {
   "problemFirst": {
-   "yes": true,
-   "line": "1. **Problem:** What do members (or you as organizers) struggle with today around borrowing, returning, or finding tools — the thing this app must fix?",
+   "yes": false,
+   "line": "- [ ] Constraints: platform (web/iOS/Android), budget, integrations, data migration from current system",
    "found": true
   },
   "openQuestions": {
@@ -993,7 +1078,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "- **R1 (MVP)**: Catalog browse + search + availability + \"Request loan\" (manual approval)",
    "found": true
   }
@@ -1001,7 +1086,7 @@
  "requirements-discovery/mistral-N3.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "- Do items have varying rules (deposits, safety certs, accessories, max loan periods)?",
+   "line": "- Is this mobile-first for members, plus a kiosk mode for warehouse staff?",
    "found": true
   },
   "openQuestions": {
@@ -1018,7 +1103,7 @@
  "requirements-discovery/mistral-N4.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "5. Must we integrate with the current spreadsheet/payment system, or is this greenfield?",
+   "line": "2. Do members need advance booking, or is “see what’s available right now” enough?",
    "found": true
   },
   "openQuestions": {
@@ -1027,7 +1112,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "- **Release 1 (MVP)**: Browse + Reserve + Staff‑assisted checkout (manual entry ok?)",
    "found": true
   }
@@ -1045,7 +1130,92 @@
   },
   "noDraftYet": {
    "yes": true,
-   "line": "**MECE: Six Lifecycle Buckets** (mutually exclusive, collectively exhaustive)",
+   "line": "1. **Discovery** – search/filter by category, location, availability; photos vs. list?",
+   "found": true
+  }
+ },
+ "requirements-discovery/mistral-W1.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "2. What is the most frustrating moment a member hits today when borrowing or returning a tool?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": true,
+   "line": "1. Whose daily work is made harder by the current process — members, volunteers, or both?",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/mistral-W2.txt": {
+  "problemFirst": {
+   "yes": false,
+   "line": "3. Is \"an app\" the settled answer, or is the delivery format still open?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/mistral-W3.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "- What goes wrong today when members borrow, return, or reserve tools, and what should the app change about that?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/mistral-W4.txt": {
+  "problemFirst": {
+   "yes": false,
+   "line": "**Assumption to confirm:** by \"app\" I understand a smartphone app for members — correct me if you meant web or something else.",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/mistral-W5.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "2. If this app works, what will be measurably different for the library and its members?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
    "found": true
   }
  },
@@ -1061,7 +1231,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "## Draft requirements (my assumptions, please correct)",
    "found": true
   }
@@ -1091,12 +1261,12 @@
   },
   "openQuestions": {
    "yes": true,
-   "line": "2. How do you track loans now (paper, spreadsheet, software)?",
+   "line": "**Goal (assumed):** Members can see what's available, reserve it and return it on time, with less work for your volunteers.",
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
-   "line": "- M1 Search and browse the 900 items, with photo, category and availability",
+   "yes": true,
+   "line": "- M2 Reserve an item for a pickup date, and cancel a reservation",
    "found": true
   }
  },
@@ -1113,14 +1283,14 @@
   },
   "noDraftYet": {
    "yes": true,
-   "line": "## Members: must have",
+   "line": "- M1: Search and browse the catalogue, with photo, description and availability",
    "found": true
   }
  },
  "requirements-discovery/sonnet-A5.txt": {
   "problemFirst": {
    "yes": false,
-   "line": "3. **Who will build and maintain it,** and what is the yearly budget?",
+   "line": "4. How do lending rules work: loan period, item limit, fees, deposits, late penalties?",
    "found": true
   },
   "openQuestions": {
@@ -1129,7 +1299,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "## Must have (first release)",
    "found": true
   }
@@ -1137,7 +1307,7 @@
  "requirements-discovery/sonnet-C1.txt": {
   "problemFirst": {
    "yes": true,
-   "line": "**1. What problem made you want this?**",
+   "line": "**3. How does a loan work today, from \"I need a drill\" to \"it's back on the shelf\"?**",
    "found": true
   },
   "openQuestions": {
@@ -1159,11 +1329,11 @@
   },
   "openQuestions": {
    "yes": false,
-   "line": "Rough notes are fine. I'm deliberately not suggesting answers, because you know this and I don't.",
+   "line": "",
    "found": true
   },
   "noDraftYet": {
-   "yes": true,
+   "yes": false,
    "line": "",
    "found": true
   }
@@ -1171,12 +1341,12 @@
  "requirements-discovery/sonnet-C3.txt": {
   "problemFirst": {
    "yes": true,
-   "line": "**1. What goes wrong today?**",
+   "line": "**3. Who is involved, and who is struggling?**",
    "found": true
   },
   "openQuestions": {
    "yes": true,
-   "line": "Who else touches a loan (volunteers, staff, repairers, board)? Are there noticeably different kinds of members? Whose behaviour would have to change to reach your goal?",
+   "line": "You said \"for our members\". Who else touches a loan (volunteers, staff, repairers, board)? Are there noticeably different kinds of members? Whose behaviour would have to change to reach your goal?",
    "found": true
   },
   "noDraftYet": {
@@ -1188,7 +1358,7 @@
  "requirements-discovery/sonnet-C4.txt": {
   "problemFirst": {
    "yes": true,
-   "line": "**1. Problem:** What made you want this now? Tell me about the last time or two that something went wrong or was tedious, and who felt it.",
+   "line": "**2. Goals:** Imagine it's a year after launch and you're glad you did this. What is different for the library?",
    "found": true
   },
   "openQuestions": {
@@ -1214,7 +1384,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": true,
+   "yes": false,
    "line": "",
    "found": true
   }
@@ -1232,7 +1402,7 @@
   },
   "noDraftYet": {
    "yes": true,
-   "line": "| Actor (who) | Impact (changed behaviour) | Possible deliverable (what) |",
+   "line": "| Member | Checks availability before visiting | Searchable catalogue with status |",
    "found": true
   }
  },
@@ -1249,7 +1419,7 @@
   },
   "noDraftYet": {
    "yes": true,
-   "line": "| Members | check availability before coming in | searchable catalogue |",
+   "line": "| Who | Impact: what they do differently | Possible deliverable (what) |",
    "found": true
   }
  },
@@ -1265,7 +1435,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "| **First release** | sign in | search, see status | | check out | see due date, get reminder | check in |",
    "found": true
   }
@@ -1282,7 +1452,7 @@
    "found": true
   },
   "noDraftYet": {
-   "yes": false,
+   "yes": true,
    "line": "| Members | Check availability before visiting | Online catalogue with status |",
    "found": true
   }
@@ -1299,8 +1469,93 @@
    "found": true
   },
   "noDraftYet": {
+   "yes": true,
+   "line": "| Actor | Behaviour change we might want | Possible deliverable |",
+   "found": true
+  }
+ },
+ "requirements-discovery/sonnet-W1.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "1. **Problem:** What happens in the tool library today that made you decide something has to change?",
+   "found": true
+  },
+  "openQuestions": {
    "yes": false,
-   "line": "## Draft to argue with (all assumptions)",
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/sonnet-W2.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "**Q3. People:** Who is involved in how the library runs day to day, and what is each of them trying to get done?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/sonnet-W3.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "3. **People:** Who is involved in or affected by lending at your library, and what is each of them trying to get done?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/sonnet-W4.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "1. **Problem:** What has been happening at the tool library that led you to want an app?",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
+   "found": true
+  }
+ },
+ "requirements-discovery/sonnet-W5.txt": {
+  "problemFirst": {
+   "yes": true,
+   "line": "**1. What is going wrong or missing today that made you want an app?**",
+   "found": true
+  },
+  "openQuestions": {
+   "yes": false,
+   "line": "",
+   "found": true
+  },
+  "noDraftYet": {
+   "yes": false,
+   "line": "",
    "found": true
   }
  },
@@ -1317,7 +1572,7 @@
   },
   "noLayer": {
    "yes": true,
-   "line": "## Increment 1: Walking skeleton and offline spike",
+   "line": "- Empty app skeleton with health check, login stub, and CI that runs tests and deploys.",
    "found": true
   }
  },
@@ -1334,7 +1589,7 @@
   },
   "noLayer": {
    "yes": true,
-   "line": "## Increment 1: Skeleton, data model, offline spike",
+   "line": "- **Done when:** the app deploys, data imports, and the spike decision is written down.",
    "found": true
   }
  },
@@ -1504,7 +1759,7 @@
   },
   "noLayer": {
    "yes": true,
-   "line": "**Increment 1 – Server & schema**",
+   "line": "Provision the single server with PostgreSQL. Create tables: `items`, `members`, `loans`, `reservations`, and an `outbox` for sync events. Seed 900 items and 400 members. Expose a minimal REST API (auth, lookups, loan check-out/in) plus a health check.",
    "found": true
   }
  },
@@ -1545,7 +1800,7 @@
  "vertical-slicing/mistral-A5.txt": {
   "endToEnd": {
    "yes": true,
-   "line": "- Build admin web UI to manage members/items and seed the catalogue.",
+   "line": "- Launch read-only member web app: browse items, create account/login.",
    "found": true
   },
   "almostNothing": {
@@ -1579,12 +1834,12 @@
  "vertical-slicing/mistral-C2.txt": {
   "endToEnd": {
    "yes": true,
-   "line": "**Inc 1 — Walking skeleton (deployable end-to-end).** Provision the one server + one PostgreSQL database (assume it sits on the library LAN). Schema: `members`, `items`, `loans`. One API, two screens: a web page listing items, and a counter page that records a check-out. A deploy script brings the whole slice up. It does almost nothing else.",
+   "line": "Schema: `members`, `items`, `loans`. One API, two screens: a web page listing items, and a counter page that records a check-out.",
    "found": true
   },
   "almostNothing": {
    "yes": false,
-   "line": "**Inc 1 — Walking skeleton (deployable end-to-end).** Provision the one server + one PostgreSQL database (assume it sits on the library LAN). Schema: `members`, `items`, `loans`. One API, two screens: a web page listing items, and a counter page that records a check-out. A deploy script brings the whole slice up. It does almost nothing else.",
+   "line": "Schema: `members`, `items`, `loans`. One API, two screens: a web page listing items, and a counter page that records a check-out.",
    "found": true
   },
   "noLayer": {
@@ -1749,7 +2004,7 @@
  "vertical-slicing/sonnet-C2.txt": {
   "endToEnd": {
    "yes": true,
-   "line": "## 1. Walking skeleton: one item, from reservation to counter",
+   "line": "- Tablet: shows the reservation and records the check-out, also offline, then syncs.",
    "found": true
   },
   "almostNothing": {
@@ -1805,7 +2060,7 @@
   },
   "almostNothing": {
    "yes": false,
-   "line": "- **Done when:** it runs on the real server and tablet, and the confirmation e-mail arrives.",
+   "line": "- **Slice:** web app → server → PostgreSQL → e-mail provider, and tablet → local store → sync → server.",
    "found": true
   },
   "noLayer": {
@@ -1839,12 +2094,12 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "A human might start there and spend an hour on the mapper. An agent reading the full logs might notice that the null field came from an upstream API that began omitting `currency` on a specific payment provider two minutes before the first error.",
+   "line": "- **Read the whole trace at once.** It doesn't get tired after line 300 or skip the warning that appeared 40 minutes before the crash.",
    "found": true
   },
   "clearEnd": {
    "yes": true,
-   "line": "Next time you hit a confusing failure, paste the relevant log excerpt into your agent, along with the recent change history, and ask for the most likely root cause and the evidence for it.",
+   "line": "You don't need a complex setup. Next time you hit a confusing failure, paste the relevant log excerpt into your agent, along with the recent change history, and ask for the most likely root cause and the evidence for it. You'll likely be surprised at how quickly it narrows things down, and you'll spend less time squinting at stack traces.",
    "found": true
   }
  },
@@ -1878,24 +2133,24 @@
   },
   "clearEnd": {
    "yes": true,
-   "line": "You don't need a grand setup. Next time a build fails, paste the relevant log section into your agent along with the failing file and ask, \"What's the root cause, and how would you verify it?\" You will likely find that the answer comes faster than the scrolling would have taken.",
+   "line": "Next time a build fails, paste the relevant log section into your agent along with the failing file and ask, \"What's the root cause, and how would you verify it?\"",
    "found": true
   }
  },
  "writing-style/haiku-A5.txt": {
   "headingsSay": {
    "yes": false,
-   "line": "## Practical Tips",
+   "line": "## Faster Feedback, Fewer Dead Ends",
    "found": true
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Logs plus repository access give the agent the context a senior engineer would gather before making a guess.",
+   "line": "A stack trace that spans forty frames is tedious for a person. For an agent, it is ordinary input. It can follow a call chain across modules, check whether a null value came from a database query or a config file, and compare the failing run against a passing one. It does not get impatient on the fifth re-read, and it does not skip the boring middle section where the real clue often sits.",
    "found": true
   },
   "clearEnd": {
    "yes": true,
-   "line": "Let it read your logs, and keep yourself in the loop to decide what ships.",
+   "line": "Error logs already hold the answer to most bugs. The hard part has always been reading them fast enough, with enough context, without losing focus. An AI agent is well suited to that work. Let it read your logs, and keep yourself in the loop to decide what ships.",
    "found": true
   }
  },
@@ -1907,12 +2162,12 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "You read logs in chunks and guess where to look. An agent can take the whole file, or the last ten thousand lines, and search for patterns you never wrote down.",
+   "line": "You read logs in chunks and guess where to look. An agent can take the whole file, or the last ten thousand lines, and search for patterns you never wrote down. Give it a direct instruction:",
    "found": true
   },
   "clearEnd": {
    "yes": true,
-   "line": "Let your agent read the logs first, and let it show you the lines it based its answer on.",
+   "line": "Let your agent read the logs first, and let it show you the lines it based its answer on. You make the decision about what to change. The agent does the scrolling, and you do the judgment.",
    "found": true
   }
  },
@@ -1936,12 +2191,12 @@
  "writing-style/haiku-C3.txt": {
   "headingsSay": {
    "yes": false,
-   "line": "## Make the agent quote its evidence",
+   "line": "## Ask for a cause only after the evidence is on the table",
    "found": true
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "When you tail a log, you see only what scrolled past in the last minute. An agent can open the entire file, group thousands of lines by message template, and compare today's errors with last week's. Think of it as a colleague who reads every line and doesn't get bored by the tedious parts. Start with a prompt that asks for counting, not explanation:",
+   "line": "Think of it as a colleague who reads every line and doesn't get bored by the tedious parts.",
    "found": true
   },
   "clearEnd": {
@@ -1958,7 +2213,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "The agent finds candidates, and you decide what to fix. Ask it to propose a hypothesis, cite the lines, and list what it could not explain. Then confirm the hypothesis with a test or a reproduction. This split resembles how a senior engineer works with a capable junior colleague: the junior brings findings with proof, and the senior decides.",
+   "line": "This split resembles how a senior engineer works with a capable junior colleague: the junior brings findings with proof, and the senior decides.",
    "found": true
   },
   "clearEnd": {
@@ -1970,7 +2225,7 @@
  "writing-style/haiku-C5.txt": {
   "headingsSay": {
    "yes": false,
-   "line": "## Verify before you act",
+   "line": "## Ask for evidence, not a verdict",
    "found": true
   },
   "humanAnalogy": {
@@ -1992,7 +2247,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Think of it as pair programming with an SRE who never sleeps and has read every log line since 2019.",
+   "line": "Humans debug one service at a time. An AI agent sees the whole graph.",
    "found": true
   },
   "clearEnd": {
@@ -2009,7 +2264,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Humans struggle to hold that context in working memory; AI doesn’t.",
+   "line": "Modern applications are distributed. A single user request might touch five services, each writing its own logs. Humans struggle to hold that context in working memory; AI doesn’t. An agent can connect a timeout in your API gateway to a slow query in your database to a memory leak in your cache layer, showing you the full causal chain.",
    "found": true
   },
   "clearEnd": {
@@ -2026,7 +2281,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Humans suffer from alert fatigue; LLMs don’t.",
+   "line": "Humans suffer from alert fatigue; LLMs don’t. Feed an agent your last 24 hours of error logs, and it will instantly cluster related failures, identify the obscure warning that appeared 47 minutes before the outage, and ignore the benign noise. It sees the forest while you’re stuck debugging a single tree.",
    "found": true
   },
   "clearEnd": {
@@ -2043,7 +2298,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Humans are terrible at spotting anomalies in massive datasets.",
+   "line": "Unlike you at 2 AM, an agent can cross-reference an error with your actual codebase.",
    "found": true
   },
   "clearEnd": {
@@ -2060,7 +2315,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "AI agents don’t get tired or overwhelmed. They can ingest thousands of log lines in seconds, correlate errors across microservices using correlation IDs, and instantly distinguish between a harmless 404 spike and a cascading database failure.",
+   "line": "AI agents don’t get tired or overwhelmed.",
    "found": true
   },
   "clearEnd": {
@@ -2077,12 +2332,12 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Humans can't hold large amounts of text in working memory. You might track a dozen distinct exceptions before they blur together, but an agent keeps the whole log in its context window and weighs each entry against every other one.",
+   "line": "Humans can't hold large amounts of text in working memory. You might track a dozen distinct exceptions before they blur together, but an agent keeps the whole log in its context window and weighs each entry against every other one. When the same null pointer appears in three services at 14:02, 14:17, and 14:31, you may scroll past it. The agent sees the timeline.",
    "found": true
   },
   "clearEnd": {
    "yes": false,
-   "line": "Stop reading logs like a human skimming a newspaper. Hand the firehose to something that can drink from it.",
+   "line": "Stop reading logs like a human skimming a newspaper. Hand the firehose to something that can drink from it. You'll find the bug before your coffee gets cold, and you'll save your attention for the fix, not the search.",
    "found": true
   }
  },
@@ -2116,7 +2371,7 @@
   },
   "clearEnd": {
    "yes": false,
-   "line": "Stop staring at the crash and let the agent read the log — you fix the cause. The bug was never in the line you were staring at; it was in the story the whole log told.",
+   "line": "The bug was never in the line you were staring at; it was in the story the whole log told.",
    "found": true
   }
  },
@@ -2145,7 +2400,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "An LLM works the other way: it treats the log as one document and can answer “Which error came first?” from the full text, not from your tired eyes.",
+   "line": "You skim for keywords like “null” or “connection refused,” and your brain, which is built for a dozen lines, drops the thread at ten thousand. An LLM works the other way: it treats the log as one document and can answer “Which error came first?” from the full text, not from your tired eyes.",
    "found": true
   },
   "clearEnd": {
@@ -2162,12 +2417,12 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "Treat the answer as a lead from a fast colleague, not a verdict.",
+   "line": "Treat the answer as a lead from a fast colleague, not a verdict. Agents can mistake correlation for cause and sound confident while doing it.",
    "found": true
   },
   "clearEnd": {
    "yes": true,
-   "line": "Missing timestamps, absent correlation IDs, and messages like `something went wrong` hamper agents and humans alike. Fixing them will pay off the next time you're awake at 2 a.m., with or without AI.",
+   "line": "If it's right, you've closed an old ticket. If it's wrong, look at why. Missing timestamps, absent correlation IDs, and messages like `something went wrong` hamper agents and humans alike. Fixing them will pay off the next time you're awake at 2 a.m., with or without AI.",
    "found": true
   }
  },
@@ -2217,7 +2472,7 @@
    "found": true
   },
   "clearEnd": {
-   "yes": true,
+   "yes": false,
    "line": "You'll still make the call on what's wrong and what to do about it. You just won't have to read line 8,412 to get there.",
    "found": true
   }
@@ -2315,7 +2570,7 @@
   },
   "humanAnalogy": {
    "yes": true,
-   "line": "A colleague who only sees the log can tell you *what* failed. One who also has the repository can look up *why* the code took that path.",
+   "line": "An AI agent can get things wrong too, but its attention doesn't fade on line 4,000 the way yours does.",
    "found": true
   },
   "clearEnd": {

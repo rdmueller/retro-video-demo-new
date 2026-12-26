@@ -1,0 +1,35 @@
+# What is a database index?
+
+A **database** is an organized collection of information stored on a computer, like a huge filing cabinet. Its information is often arranged in **tables**: lists with rows (one entry each, such as one customer) and columns (one kind of detail, such as the city).
+
+An **index** is an extra, sorted list that helps the database find entries quickly.
+
+## The cookbook analogy
+
+Imagine a thick cookbook with recipes in no particular order. You want every recipe with mushrooms.
+
+- **Without an index:** you leaf through every page.
+- **With an index:** you turn to the back, look up "mushrooms" alphabetically, and find "pages 12, 87, 203". You jump straight there.
+
+A database index works the same way. It holds the values you search by, in order, and notes where each matching row is.
+
+## Why can it make things slower?
+
+**1. Every change means extra work.**
+You add a new recipe. Writing the page is not enough: you also have to update the index at the back. With five indexes (by ingredient, cook, country and so on), you update all five. So adding and deleting get slower, and so does editing a detail that an index lists.
+
+**2. It takes up space.**
+Each index makes the book thicker. A computer has limited fast **memory** (its desk space, much quicker to reach than the storage shelf). Indexes compete for that space, so other things may have to be fetched from the slower shelf.
+
+**3. Sometimes using it is the long way round.**
+Suppose nearly every recipe contains salt. Looking up "salt", then flipping back and forth to hundreds of pages, takes longer than reading the book from front to back.
+
+The database has a built-in **planner**, the part that decides how to search. It usually spots this and ignores the index, but it works from estimates and can guess wrong.
+
+## When is an index worth it?
+
+It usually pays off when you **search often** for **a small part of a large table**, like one customer among a million.
+
+It usually doesn't when the table is tiny, changes constantly but is rarely searched, or the search matches most rows anyway.
+
+**In one sentence:** an index saves time when looking things up, and you pay for it every time you change them.

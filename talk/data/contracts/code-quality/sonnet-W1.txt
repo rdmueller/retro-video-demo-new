@@ -1,0 +1,82 @@
+`Item.java`:
+
+```java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum State { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String name) {}
+
+    public static final class Loan {
+        private final Member member;
+        private final BigDecimal deposit;
+        private boolean closed;
+        private boolean depositRefunded;
+
+        private Loan(Member member, BigDecimal deposit) {
+            this.member = member;
+            this.deposit = deposit;
+        }
+
+        public Member member() { return member; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isClosed() { return closed; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+    }
+
+    private final BigDecimal deposit;
+    private State state = State.ON_SHELF;
+    private Loan loan;
+
+    public Item(BigDecimal deposit) {
+        this.deposit = Objects.requireNonNull(deposit);
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Loan borrow(Member member) {
+        Objects.requireNonNull(member);
+        require(State.ON_SHELF);
+        loan = new Loan(member, deposit);
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    public void comeBack() {
+        require(State.ON_LOAN);
+        loan.closed = true;
+        state = State.IN_INSPECTION;
+    }
+
+    public void passInspection() {
+        require(State.IN_INSPECTION);
+        loan.depositRefunded = true;
+        state = State.ON_SHELF;
+    }
+
+    public void failInspection() {
+        require(State.IN_INSPECTION);
+        state = State.IN_WORKSHOP;
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Item is " + state + ", not " + expected);
+        }
+    }
+}
+```
+
+I haven't compiled or run it.
+
+Choices I made where the specification says nothing:
+
+- **Deposit on a failed inspection:** it is neither refunded nor forfeited, so `isDepositRefunded()` stays `false`. You need to decide what happens to it.
+- **Leaving the workshop:** there is no way back to the shelf, because none is described.
+- **Deposit amount:** each item has its own, and the loan records the amount taken. Taking and refunding are only recorded, with no payment system involved.
+- **Warden:** there is no `Warden` type and no permission check. Whoever calls `passInspection()` or `failInspection()` is assumed to be the warden.

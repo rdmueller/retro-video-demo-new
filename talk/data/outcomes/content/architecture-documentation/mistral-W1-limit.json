@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "it queues operations locally and replays them when online."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Server validates on sync; conflicting op rejected, volunteer informed"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "row lock + unique constraint allow exactly one success."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Outbox retries; lending unaffected"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Restore: reinstall, restore latest dump, tablets sync their queues afterwards."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

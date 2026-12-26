@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "stored locally with a UUID and device sequence number"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "A loan that clashes with a newer reservation is recorded, flagged,"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Outbox retries for 48 h*, then alerts the coordinator"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly base backup plus WAL archiving (at most 15 min* apart)"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Unsent events are lost; volunteers reconstruct them from the paper slip"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

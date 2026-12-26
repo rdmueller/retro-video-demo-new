@@ -1,0 +1,166 @@
+# Tool Library: Architecture (arc42)
+
+*Status: proposal. **[A]** marks an assumption or proposed value to confirm.*
+
+## 1. Introduction and Goals
+400 members reserve 900 items in a web app. Volunteers check items out and in on a tablet.
+
+**1.1 Essential features:** reserve, cancel, check out, check in, e-mail notices, manage items and members.
+
+**1.2 Top quality goals** (★ scenarios in chapter 10): 1. Counter works offline (QS1). 2. No recorded loan is lost (QS2, QS3). 3. Members' data is visible only to those who need it (QS4).
+
+**1.3 Stakeholders:** members, volunteers, library admin (rules and accounts), operator (server and backups) **[A]**.
+
+## 2. Constraints
+One server, one PostgreSQL database, external e-mail provider, volunteer-run organisation. The server is hosted off-site **[A]**.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member")
+Person(vol, "Volunteer")
+Person(admin, "Admin")
+System(lib, "Tool Library System")
+System_Ext(mail, "E-mail provider")
+Rel(member, lib, "Reserves items", "HTTPS")
+Rel(vol, lib, "Checks out and in", "Tablet")
+Rel(admin, lib, "Manages items, members, roles", "HTTPS")
+Rel(lib, mail, "Sends notices", "HTTPS API")
+Rel(mail, member, "Delivers e-mail")
+@enduml
+```
+
+## 4. Solution Strategy
+The tablet records **what physically happened** as events, stores them locally and syncs them later (ADR-1). The server owns reservations and resolves conflicts (ADR-2). A modular monolith serves both user interfaces.
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(vol, "Volunteer")
+System_Boundary(s, "Tool Library System") {
+  Container(web, "Member and admin web app", "Browser")
+  Container(counter, "Counter app", "PWA, IndexedDB", "Offline snapshot and event queue")
+  Container(app, "Application", "Server", "Reservations, loans, sync, auth, mail worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Data, event log, mail outbox")
+}
+System_Ext(mail, "E-mail provider")
+Rel(member, web, "Uses")
+Rel(vol, counter, "Uses")
+Rel(web, app, "Calls", "HTTPS")
+Rel(counter, app, "Syncs events, pulls snapshot", "HTTPS")
+Rel(app, db, "Reads and writes", "SQL")
+Rel(app, mail, "Sends from outbox", "HTTPS")
+@enduml
+```
+
+## 6. Runtime View
+**Offline check-out and sync**
+1. The volunteer scans the item. The app checks its snapshot and saves the event (UUID, device sequence number, volunteer, time) before showing "done".
+2. When online, the app sends events in sequence order. The server applies each UUID once and acknowledges it.
+3. A physical check-out wins over a reservation. The server marks the reservation as conflicted, e-mails the member and lists it for the admin.
+4. The app then pulls a fresh snapshot.
+
+**Failures**
+
+| Failure | Behaviour |
+|---|---|
+| Internet down | Counter continues. Members cannot reach the web app. |
+| Server or database down | Same for the counter; events stay queued. |
+| E-mail provider down | Outbox retries with backoff; admin is alerted after 24 h **[A]**. Loans are unaffected. |
+| Tablet lost or broken | Unsynced events are lost. Re-enter them from the paper slip kept while offline (R1). |
+| Sync rejects an event | It is kept and listed for the admin, never discarded. Later events still sync. |
+
+## 7. Deployment View
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(t, "Counter tablet") {
+  Container(counter, "Counter app", "PWA")
+}
+Deployment_Node(host, "Server") {
+  Container(app, "Application", "HTTPS")
+  ContainerDb(db, "PostgreSQL")
+}
+Deployment_Node(off, "Separate provider and account") {
+  ContainerDb(bak, "Encrypted backups")
+}
+Rel(counter, app, "Sync")
+Rel(app, db, "SQL")
+Rel(db, bak, "Base backup nightly, WAL continuously")
+@enduml
+```
+
+## 8. Crosscutting Concepts
+**Permissions** (enforced on the server):
+
+| Role | May |
+|---|---|
+| Member | See the catalogue; manage own reservations and profile |
+| Volunteer | Check out and in; see name, member number, loan status and blocks |
+| Admin | Manage items, members, roles; resolve conflicts; revoke tablets |
+| Operator | Administer server and restore backups; no application role needed |
+
+**Offline access:** the tablet is enrolled by an admin. Volunteers unlock it with a personal PIN, verified locally **[A]**. Revocations reach it only at the next sync. The snapshot holds no addresses or e-mail addresses; device encryption and screen lock are mandatory.
+
+**Restore:** keep 30 days of backups **[A]**. The operator restores the latest base backup plus WAL onto a fresh server. The tablet keeps acknowledged events for 14 days and resends them after a restore; UUIDs prevent duplicates. Web reservations made after the last archived WAL are lost. The mail worker stays paused until the outbox is checked, to avoid repeat mails. Test a restore every quarter.
+
+**Consistency:** a database constraint forbids overlapping reservations for one item.
+
+**Privacy:** loan history is anonymised after 12 months **[A]**.
+
+## 9. Architecture Decisions
+Scores: −1 worse, 0 same, +1 better than the baseline.
+
+### ADR-1: Offline-capable PWA for the counter
+**Status:** proposed. **Context:** the counter must work without internet.
+**Decision:** PWA with local snapshot and event queue. **Consequences:** sync and conflicts must be handled (R2); browser storage holds unsynced data (R1).
+
+| Criterion | Paper fallback (baseline) | PWA | Native app |
+|---|---|---|---|
+| Offline usability | 0 | +1 | +1 |
+| Upkeep by volunteers | 0 | −1 | −1 |
+| Safety of unsynced data | 0 | 0 | +1 |
+| **Sum** | 0 | 0 | +1 |
+
+The native app scores highest. The PWA is still proposed because one web codebase is assumed to matter more than the unweighted score shows **[A]**.
+
+### ADR-2: Physical events win over reservations
+**Status:** proposed. **Context:** web reservations can change while the counter is offline.
+**Decision:** accept counter events as facts and flag conflicts. **Consequences:** some members lose a reservation (R2).
+
+| Criterion | Reject on sync (baseline) | Events win | Block web booking while tablet is silent |
+|---|---|---|---|
+| Records match reality | 0 | +1 | 0 |
+| Reservation reliability | 0 | −1 | +1 |
+| Web availability | 0 | 0 | −1 |
+| **Sum** | 0 | 0 | 0 |
+
+The tie is broken by record accuracy (quality goal 2).
+
+## 10. Quality Requirements
+| ID | Source | Stimulus | Artifact | Environment | Response | Response Measure |
+|---|---|---|---|---|---|---|
+| QS1 ★ | Volunteer | Checks out an item | Counter app | Internet down for 8 h | Saves locally | 100 % of actions confirmed within 2 s |
+| QS2 ★ | Network | Returns after outage | Sync | 200 queued events | Applies each once | 0 lost or duplicated, done within 60 s |
+| QS3 ★ | Disk failure | Destroys the server | Database | Normal operation | Restore and resend | Service back within 8 h; at most 5 min of web data lost |
+| QS4 ★ | Member | Requests another member's data | Application | Logged in | Denies and logs | 100 % of attempts return no data |
+
+All numbers are proposals **[A]**.
+
+## 11. Risks and Technical Debt
+**Risks**
+
+| ID | Risk | Mitigation |
+|---|---|---|
+| R1 | Tablet loses unsynced events (ADR-1) | Persistent storage, visible queue count, paper slip, sync before closing |
+| R2 | Offline loan takes an item someone else reserved (ADR-2) | Snapshot holds 14 days of reservations; warn volunteer; notify member |
+| R3 | Single server is a single point of failure | Backups, written restore runbook |
+| R4 | Only one person can restore | Train a second operator |
+
+**Technical debt:** none yet, as nothing is built.
+
+## 12. Glossary
+**Reservation:** a claim on an item for a date range. **Loan:** an item physically handed out. **Snapshot:** the tablet's copy of items, members and reservations. **Outbox:** e-mails waiting to be sent.

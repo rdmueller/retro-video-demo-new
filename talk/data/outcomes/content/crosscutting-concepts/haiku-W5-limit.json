@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "the tablet records check-outs and check-ins in a local queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server accepts the physical event and flags the conflict for a volunteer"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "a unique partial index for open reservations per item; conditional updates"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "After 5 consecutive failures the breaker opens for 10 minutes; e-mails are queued"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Daily full backup plus continuous WAL archiving."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteer login with individual accounts, MFA, and a short session on the tablet"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Item: `Available` → `Reserved` (UC-1) → `OnLoan` (UC-2) → `Available` (UC-3)."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Tablet cache is encrypted at rest, limited to the current day's counter data"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

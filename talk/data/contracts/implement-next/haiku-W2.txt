@@ -1,0 +1,147 @@
+I can't run git, Gradle, or the tests in this session, so nothing below has been compiled or executed. The package name `library.lending` is my assumption.
+
+## 1. Failing tests (red)
+
+Written first. Without `LateFeeCalculator` they fail to compile, which is the expected red state.
+
+```java
+// src/test/java/library/lending/LateFeeCalculatorTest.java
+package library.lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeeCalculator calculator = new LateFeeCalculator();
+
+    // UC-3: returned on the due date, the next day has not begun -> no fee
+    @Test
+    void UC3_returnedOnDueDate_noFee() {
+        assertEquals(0, calculator.lateFeeCents(DUE, DUE));
+    }
+
+    // UC-3: returned early -> no fee
+    @Test
+    void UC3_returnedBeforeDueDate_noFee() {
+        assertEquals(0, calculator.lateFeeCents(DUE, DUE.minusDays(3)));
+    }
+
+    // UC-3: the first day that has begun after the due date costs 50 cents
+    @Test
+    void UC3_oneDayLate_fiftyCents() {
+        assertEquals(50, calculator.lateFeeCents(DUE, DUE.plusDays(1)));
+    }
+
+    // UC-3: fee is capped at 20 euros (2000 cents)
+    @Test
+    void UC3_feeCappedAt2000Cents() {
+        assertEquals(2000, calculator.lateFeeCents(DUE, DUE.plusDays(40)));
+    }
+
+    // UC-3 invariant: each additional late day adds exactly one fee unit (50 cents)
+    // until the 2000-cent cap, then adds nothing. Over lateness 0..400 days.
+    // Would still fail if the unit changed (euros, not cents), the granularity
+    // changed (hours or weeks instead of days), or the cardinality changed
+    // (a day counted twice, or a partial day counted as zero).
+    @Test
+    void UC3_invariant_eachLateDayAddsOneUnitUntilCap() {
+        for (int late = 0; late < 400; late++) {
+            long before = calculator.lateFeeCents(DUE, DUE.plusDays(late));
+            long after = calculator.lateFeeCents(DUE, DUE.plusDays(late + 1));
+            long expectedStep = before < 2000 ? 50 : 0;
+            assertEquals(expectedStep, after - before, "late=" + late);
+        }
+    }
+
+    // UC-3 invariant: fee is never negative and never exceeds the cap, for any return date
+    @Test
+    void UC3_invariant_feeIsBoundedForAnyReturnDate() {
+        for (int offset = -30; offset <= 400; offset++) {
+            long fee = calculator.lateFeeCents(DUE, DUE.plusDays(offset));
+            assertEquals(true, fee >= 0 && fee <= 2000, "offset=" + offset);
+        }
+    }
+}
+```
+
+## 2. Implementation (green)
+
+```java
+// src/main/java/library/lending/LateFeeCalculator.java
+package library.lending;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee in whole cents. */
+public final class LateFeeCalculator {
+
+    static final long CENTS_PER_LATE_DAY = 50;
+    static final long MAX_FEE_CENTS = 2000;
+
+    /**
+     * A day counts once it has begun after the due date, so the unit is
+     * calendar days (LocalDate), not hours.
+     */
+    public long lateFeeCents(LocalDate dueDate, LocalDate returnedOn) {
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return Math.min(lateDays * CENTS_PER_LATE_DAY, MAX_FEE_CENTS);
+    }
+}
+```
+
+## 3. Commit messages
+
+Commit 1 (red):
+```
+test(lending): add UC-3 late fee tests
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+Commit 2 (green):
+```
+feat(lending): calculate late fee on item return
+
+Implements UC-3 "take an item back": 50 cents per calendar day that has
+begun after the due date, capped at 2000 cents. Returns on or before the
+due date cost nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+## 4. Pull request text
+
+**Title:** `feat(lending): late fee on return (UC-3, #17)`
+
+**Description:**
+
+Implements UC-3 "take an item back" for issue #17. Adds `LateFeeCalculator`, a pure function from due date and return date to a fee in cents. Fee: 50 cents per calendar day begun after the due date, capped at 2000 cents.
+
+**Merge risk**
+
+- **Calculation (`lateFeeCents`):** Two-way door. Reverting deletes one class and its tests. Nothing persists, and no existing code is changed by this PR as far as I know.
+- **Blast radius:** The new class only. Callers, if any, are not in this PR.
+
+**Not checked**
+
+- Whether any existing code calls or should call this class yet. I did not inspect the repository.
+- Whether the fee policy has been confirmed with the business, including the cap and the day-counting rule.
+- Time zones and time of day: inputs are `LocalDate`, so return times are not considered.
+- Whether the build and tests pass. They have not been run.
+- Spec and architecture docs have not been verified against the code, as AGENTS.md requires.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+## Notes
+
+- The issue analysis comment on #17 is not drafted here. It should record the day-counting rule and the cap assumption above.
+- Please run `./gradlew test` (or your build tool) before pushing. The tests use plain JUnit 5 `@Test` only, with no parameterized-test dependency.

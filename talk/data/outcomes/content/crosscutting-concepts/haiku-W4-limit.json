@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Tablet works on cached inventory and the offline event queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Physical state wins, since the item is in the counter's hands"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "An item has at most one active reservation at a time."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mail stays in an outbox table; reservation still succeeds"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "daily full backups plus point-in-time recovery; restore is tested quarterly."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "the server checks the volunteer role on every check-out and check-in endpoint."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "`available` → `reserved` (UC-1) → `on loan` (UC-2) → `available` (UC-3)."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "screen lock, full-disk encryption, remote wipe"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

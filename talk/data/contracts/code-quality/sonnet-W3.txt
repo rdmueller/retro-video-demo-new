@@ -1,0 +1,74 @@
+```java
+// Item.java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum Place { SHELF, LOAN, INSPECTION, WORKSHOP }
+
+    public record Member(String name) {}
+
+    public static final class Loan {
+        private final Member member;
+        private final BigDecimal deposit;
+        private boolean closed;
+        private boolean depositRefunded;
+
+        private Loan(Member member, BigDecimal deposit) {
+            this.member = Objects.requireNonNull(member, "member");
+            this.deposit = Objects.requireNonNull(deposit, "deposit");
+        }
+
+        public Member member() { return member; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isClosed() { return closed; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+    }
+
+    private Place place = Place.SHELF;
+    private Loan loan;
+
+    public Place place() { return place; }
+
+    public Loan borrow(Member member, BigDecimal deposit) {
+        requirePlace(Place.SHELF);
+        loan = new Loan(member, deposit);
+        place = Place.LOAN;
+        return loan;
+    }
+
+    public void comeBack() {
+        requirePlace(Place.LOAN);
+        loan.closed = true;
+        place = Place.INSPECTION;
+    }
+
+    public void passInspection() {
+        requirePlace(Place.INSPECTION);
+        loan.depositRefunded = true;
+        place = Place.SHELF;
+    }
+
+    public void failInspection() {
+        requirePlace(Place.INSPECTION);
+        place = Place.WORKSHOP;
+    }
+
+    private void requirePlace(Place required) {
+        if (place != required) {
+            throw new IllegalStateException("Item is in " + place + ", not in " + required);
+        }
+    }
+}
+```
+
+I haven't compiled this.
+
+Choices I made where the specification is silent:
+
+- **Failed inspection:** the deposit is neither refunded nor forfeited. Someone needs to decide what happens to it.
+- **Deposit amount:** the caller passes it to `borrow`.
+- **Taking and refunding money:** the code only records the deposit and the refund. If a payment system handles the money, that is where an interface would be justified.
+- **Warden:** there is no `Warden` type and no permission check, so the caller must ensure that only the warden calls `passInspection` or `failInspection`.
+- **After the workshop:** an item stays there, because no way back to the shelf is described.

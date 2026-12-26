@@ -1,0 +1,28 @@
+A database is like a giant notebook where you store information—
+customer names, order numbers, product prices.
+
+When you need to find something, the database usually has to read
+through every line until it finds a match. With millions of lines,
+that takes a long time.
+
+A database index is like the index at the back of a textbook.
+Instead of reading every page to find "photosynthesis," you look it
+up in the index, see "page 42," and jump right there.
+
+The database does the same: the index stores a sorted list of values
+with pointers to where the actual information lives. This lets the
+database skip straight to the right spot instead of scanning everything.
+
+But indexes cost something. Every time you add a new line, change a
+value, or delete an entry, the database must update the index to keep
+it accurate—just like you'd have to rewrite the textbook index every
+time you edit a page.
+
+The more indexes you have, the more updates are needed on every change.
+Indexes also take up extra storage space, like keeping a separate
+notebook full of pointers.
+
+So indexes make reading (searching) much faster, but they make writing
+(adding, changing, deleting) slower because of that extra bookkeeping.
+You're trading a little speed on every change to gain a lot of speed
+when looking things up.

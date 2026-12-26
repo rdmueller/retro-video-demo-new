@@ -1,0 +1,6 @@
+{
+ "better": "C",
+ "why": "Result 1 enforces the state transitions, while Result 2 lets an item be borrowed twice or refunded without being returned, although Result 1 needs a fix because `inspect` picks the oldest closed loan and so refunds the wrong deposit after an item's first loan cycle.",
+ "old": "mistral-C1.txt",
+ "new": "mistral-W1.txt"
+}

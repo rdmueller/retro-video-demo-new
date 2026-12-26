@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Tablet keeps a local embedded DB snapshot of items/members/loans"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "it is parked as a conflict for manual volunteer resolution"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "exponential-backoff retry (3×), then outbox queue and dead-letter"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "RBAC member/volunteer/admin; server enforces role on UC-1/UC-2/UC-3"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Item: `available → reserved → loaned → available`; exceptional `lost/damaged`."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

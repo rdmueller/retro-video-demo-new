@@ -1,0 +1,24 @@
+Imagine a huge library with a million books, all shelved in the order they arrived. Someone asks, "Find me every book by Jane Smith." You'd have to walk every aisle and check every spine. That takes forever.
+
+An **index** is like the card catalog at the front of the library. It's a second, smaller list that says "Jane Smith: shelf 4, row 12; shelf 19, row 3; ..." Now you go straight to the right spots instead of checking every book.
+
+The index works because it's sorted. Names sit in alphabetical order, so finding "Smith" is like using a dictionary: you flip to the right section and narrow it down quickly. A sorted list of a million names can be searched in about 20 steps instead of a million.
+
+**Why an index can make things slower:**
+
+1. **Adding a new book means updating the catalog.** Every time a new book arrives, you can't just put it on the shelf. You also have to write a card and slide it into the correct alphabetical spot. The more catalogs you keep, the more work each new book takes.
+
+2. **Changing a book means changing the catalog too.** If a book's author gets corrected, you must find its old card, cross it out, and write a new one in the right place.
+
+3. **Removing a book means removing its cards.** Same idea. Every catalog has to stay accurate.
+
+4. **Catalogs take up room.** They sit on shelves and need space, and they must be kept in good order.
+
+5. **Some questions don't need a catalog.** If someone asks for "every book in the library," it's faster to just walk the shelves once than to look up a million cards one by one.
+
+So the trade-off is simple:
+
+- **Reading** (finding things) gets much faster with an index.
+- **Writing** (adding, changing, deleting) gets a bit slower, because the index has to be kept up to date.
+
+Good library managers add catalogs for the searches people do often, and skip them for things nobody looks up. Database builders do the same: an index is worth it when reads are common and writes are rare, and it's a burden when the data changes constantly with little searching.

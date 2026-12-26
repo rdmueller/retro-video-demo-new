@@ -1,0 +1,134 @@
+**Test first (red):** `src/test/java/lending/LateFeeCalculatorTest.java`
+
+```java
+package lending;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class LateFeeCalculatorTest {
+
+    static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+
+    // UC-3: items returned in time cost nothing
+    @Test
+    void uc3_returnedOnDueDate_noFee() {
+        assertEquals(0, LateFeeCalculator.feeCents(DUE, DUE.atTime(18, 0)));
+    }
+
+    @Test
+    void uc3_returnedEarly_noFee() {
+        assertEquals(0, LateFeeCalculator.feeCents(DUE, DUE.minusDays(3).atStartOfDay()));
+    }
+
+    // UC-3: a day that has begun after the due date costs 50 cents
+    @Test
+    void uc3_oneLateDay_fiftyCents() {
+        assertEquals(50, LateFeeCalculator.feeCents(DUE, DUE.plusDays(1).atStartOfDay()));
+    }
+
+    // UC-3: fee is capped at 20 euros
+    @Test
+    void uc3_longOverdue_cappedAt2000Cents() {
+        assertEquals(2000, LateFeeCalculator.feeCents(DUE, DUE.plusDays(40).atTime(9, 0)));
+    }
+
+    // Invariant: fee = min(50 cents x late days, 2000 cents) over a range of inputs
+    @ParameterizedTest
+    @ValueSource(ints = {1, 2, 3, 5, 10, 39, 40, 41, 100})
+    void uc3_invariant_feeIsMinOf50PerLateDayAnd2000(int lateDays) {
+        long fee = LateFeeCalculator.feeCents(DUE, DUE.plusDays(lateDays).atTime(12, 0));
+        assertEquals(Math.min(50L * lateDays, 2000L), fee);
+    }
+
+    // Invariant: time of day within the first late day does not change the fee (granularity)
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1, 12, 23})
+    void uc3_invariant_timeOfDayDoesNotChangeFee(int hour) {
+        assertEquals(50, LateFeeCalculator.feeCents(DUE, DUE.plusDays(1).atTime(hour, 0)));
+    }
+}
+```
+
+The test fails to compile because `LateFeeCalculator` does not exist yet.
+
+**Implementation (green):** `src/main/java/lending/LateFeeCalculator.java`
+
+```java
+package lending;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+
+public final class LateFeeCalculator {
+
+    static final long FEE_PER_LATE_DAY_CENTS = 50;
+    static final long MAX_FEE_CENTS = 2000;
+
+    private LateFeeCalculator() {}
+
+    /**
+     * UC-3: late fee in cents. A late day counts once it has begun after the due date.
+     */
+    public static long feeCents(LocalDate dueDate, LocalDateTime returnedAt) {
+        LocalDate returnedDay = returnedAt.toLocalDate();
+        if (!returnedDay.isAfter(dueDate)) {
+            return 0;
+        }
+        long lateDays = ChronoUnit.DAYS.between(dueDate, returnedDay);
+        return Math.min(lateDays * FEE_PER_LATE_DAY_CENTS, MAX_FEE_CENTS);
+    }
+}
+```
+
+**Commit message:**
+
+```
+feat(lending): calculate late fee on return
+
+Fee is 50 cents for each day that has begun after the due date,
+capped at 20 euros. Items returned on or before the due date cost
+nothing.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+**Pull request text** (for when the EPIC is complete):
+
+```
+Title: feat(lending): late fee on return (UC-3)
+
+Adds LateFeeCalculator.feeCents(dueDate, returnedAt) implementing UC-3:
+50 cents per late day, capped at 2000 cents, zero when returned on or
+before the due date. Closes #17 within the EPIC.
+
+Tests: UC-3 example tests plus invariant tests (fee = min(50 x late
+days, 2000); time of day does not change the fee).
+
+Merge risk
+- New pure class, no persistence or migration seen in the change.
+  Revert: two-way door. Revert leaves nothing behind that I observed.
+  Blast radius: this class only, as far as the diff shows.
+- Not checked: whether any existing code calls or duplicates this
+  logic, whether fees are stored anywhere, how time zones are handled
+  for returnedAt, whether the spec and architecture docs were verified
+  against the code, and whether the issue analysis comment was posted.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+**Notes**
+
+- I have no tools here, so I did not run the tests or create the branch, commit, or PR. The red/green steps are shown but not executed.
+- Which tests catch which changes:
+  - **Units** (cents changed to euros, or the cap changed): the 50-cent and 2000-cent assertions and the invariant test.
+  - **Granularity** (counting hours instead of days, or using a timestamp instead of the return day): the time-of-day invariant and the due-date-boundary tests.
+  - **Cardinality** (counting the due date as a late day, or an off-by-one in the day count): the due-date test and the one-late-day test.

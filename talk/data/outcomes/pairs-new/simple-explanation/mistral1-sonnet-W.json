@@ -1,0 +1,6 @@
+{
+ "better": "C",
+ "why": "Both are correct and omit how an index can slow a read (e.g. a low-selectivity lookup causing many random accesses), but Result 2 better explains the mechanism (a sorted copy of a column with row pointers) and ties it to a concrete query, so it is more useful to build on.",
+ "old": "mistral-C1.txt",
+ "new": "mistral-W1.txt"
+}

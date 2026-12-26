@@ -1,0 +1,33 @@
+# What is a database index?
+
+A **database** is an organized collection of information that a computer stores, such as a shop's list of all its customers.
+
+Picture a thick cookbook with 1,000 recipes in no particular order. You want the pancake recipe. Without help, you flip through page after page until you find it.
+
+Now picture an alphabetical list at the back of the book: "Pancakes, page 612." You look up the word, jump to the page, and you're done.
+
+A **database index** is that list. It is a separate, sorted list that tells the computer where to find things, so it doesn't have to read everything.
+
+# Why can it make things slower?
+
+**1. Every change means extra work.**
+You add a new recipe. Writing it into the book isn't enough: you also have to add it to the list at the back, in the right spot. If you rename or remove a recipe, the list needs fixing too.
+
+**2. Many lists multiply the work.**
+Suppose you keep one list by name, one by ingredient, one by cooking time and one by country. One new recipe now means five writes: the recipe itself and four list entries.
+
+**3. The lists take up room.**
+The book gets thicker. A computer has limited fast working space (its **memory**), and bulky lists can crowd out other useful things. It then has to fetch more from its slower long-term storage.
+
+**4. Sometimes the list is a detour.**
+You want every recipe that uses salt, and that's 900 of the 1,000. Going to the list, jumping to a page, going back to the list and jumping again is tiring. Reading the book from front to back is quicker.
+
+Computers usually have a built-in **planner**, a part that guesses the quickest way to answer a question. It can choose to ignore the list. But it sometimes guesses wrong and takes the detour anyway.
+
+# The rule of thumb
+
+An index trades **slower changes** for **faster searches**.
+
+It pays off when you often look for a few items among many. It hurts when you change things constantly but rarely search using that list.
+
+So don't make a list for everything. Make lists for the questions people actually ask, and throw away the ones nobody uses.

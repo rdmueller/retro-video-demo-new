@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "local copy of items/loans, writes go local first, queued sync on reconnect"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Conflict rule: **server wins**; a rejected operation is shown to the volunteer"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "A unique constraint on open loans per item is the hard backstop."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mail provider down → loans unaffected; mail retried from a queue and logged."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly `pg_dump` to a second, offsite location; restore rehearsed monthly."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "**Volunteer**: check out/in, view items and members (tablet, PIN)."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

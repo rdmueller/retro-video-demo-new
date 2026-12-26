@@ -1,0 +1,88 @@
+Here is the Chapter 8 for your tool-library system — 84 lines, following the six mandatory concepts in order, plus one additional concept (persistence/offline sync) because the counter must work without internet:
+
+```markdown
+# 8 Crosscutting Concepts
+
+Scope: member web app, counter tablet, one server with one PostgreSQL database, external e-mail provider. At this scale (900 items, 400 members) no dedicated performance, i18n or configuration concept is needed.
+
+## 8.1 Domain Model
+
+Ubiquitous language — main objects:
+
+- **Member**: member ID, name, e-mail.
+- **Item**: item ID, name, status (`available`, `reserved`, `on-loan`).
+- **Reservation** (UC-1): member + item + createdAt + expiresAt; states `active` → `fulfilled` | `cancelled` | `expired`.
+- **Loan** (UC-2/UC-3): item + member + checkedOutAt + dueDate + returnedAt; states `active` → `returned`, with `active` past dueDate counted as `overdue`.
+
+Business rules (tests in 8.4 trace to these):
+
+- BR-1: At most one active reservation per item.
+- BR-2: At most one active loan per item.
+- BR-3: A reservation expires 3 days after creation if not fulfilled.
+- BR-4: A reserved item can be checked out only by the reserving member, until the reservation expires.
+- BR-5: Check-in requires an active loan for that item; double check-in is rejected.
+- BR-6: Checking out a reserved item to its reserving member fulfils the reservation.
+
+## 8.2 Threat Model
+
+STRIDE applied to: member browser, counter tablet, HTTPS API, PostgreSQL, e-mail provider.
+
+- T-001 Spoofing: stolen member credentials used to reserve items or read other members' data.
+- T-002 Tampering: reservation/loan data altered in transit or in the tablet's local database.
+- T-003 Repudiation: a check-in/out cannot be attributed to a specific volunteer.
+- T-004 Information disclosure: member e-mails or loan history visible to others; e-mail API key leaked.
+- T-005 Denial of service: API/DB outage stops the counter; e-mail provider outage.
+- T-006 Elevation of privilege: tablet or member account used beyond its role.
+
+## 8.3 Security
+
+Every mitigation lists the T-IDs it closes:
+
+- TLS 1.3 + HSTS for web app, tablet and e-mail API. → T-002 (in transit)
+- Password hashing (Argon2id), login rate limiting, session cookie `HttpOnly; Secure; SameSite`, short-lived tokens. → T-001, T-005
+- RBAC: roles `member` and `volunteer`; volunteer tokens only open the UC-2/UC-3 endpoints; members only see their own reservations/loans (row-level checks). → T-006, T-004
+- Parameterized queries via ORM; strict input validation on all endpoints. → T-002
+- Encryption at rest: encrypted DB volume; encrypted local DB on the tablet. → T-002, T-004
+- Secrets (DB credentials, e-mail API key) only in the server environment / device keystore, never in code. → T-004
+- Append-only audit trail (8.5) attributes every action to an actor. → T-003
+- E-mails contain only the reservation confirmation, never loan history. → T-004
+- Availability of the counter is preserved by offline mode + alerts (8.5, 8.6). → T-005
+
+## 8.4 Test
+
+Testing pyramid, bottom-up; every test cites the UC and BR it verifies:
+
+- Unit (base): Reservation/Loan state machines; BR-1…BR-6; expiry logic (BR-3); input validation.
+- Integration: repositories against real PostgreSQL (Testcontainers); API tests per endpoint; contract tests for the e-mail adapter (mocked provider).
+- End-to-end (top): UC-1 in the browser; UC-2/UC-3 on the tablet — online, offline, and sync-after-reconnect including conflict cases.
+- Traceability examples: `UC-1 + BR-1/BR-3`, `UC-2 + BR-2/BR-4`, `UC-3 + BR-5`; offline-sync tests cite UC-2/UC-3.
+- Security tests map to threats: login/rate-limit → T-001; RBAC and row-level checks → T-004/T-006; audit immutability → T-003.
+
+## 8.5 Observability
+
+- Logs: structured JSON with one correlation ID per request; e-mail addresses are never logged.
+- Metrics: reservations/check-outs/check-ins per hour; API latency and error rate; tablet outbox length; e-mail success/failure; failed logins; DB connections.
+- Traces: one span chain per use case, browser/tablet → API → PostgreSQL → e-mail provider.
+- Audit trail: append-only `audit_log` (actor ID + role, UC, item ID, timestamp, device); readable by admins, never writable through the API. → T-003
+- Alerts: error rate, outbox backlog, repeated failed logins (possible T-001), e-mail failure rate.
+
+## 8.6 Error Handling
+
+- Retry: exponential backoff with jitter for transient failures (DB, e-mail API).
+- Circuit breaker on the e-mail provider: after 5 consecutive failures sending pauses, mails queue locally and retry later; UC-1/UC-2/UC-3 never block on e-mail. → T-005
+- Fallback: the tablet works fully offline against its local DB and syncs when back online (8.7); if the server is down the web app shows "temporarily unavailable" while the counter keeps working. → T-005
+- Sync conflicts: the server is authoritative; a conflicting offline operation is rejected and the volunteer sees the current server state.
+- Recovery: a background job re-processes the outbox and dead-letter queue; operations that still fail after N retries are parked there for manual review.
+- User-facing errors are generic (no internals leaked) and logged with the correlation ID.
+
+## 8.7 Persistence & Offline Sync
+
+Added because the counter must keep working when the internet is down.
+
+- PostgreSQL on the server is the source of truth: `member`, `item`, `reservation`, `loan`, `audit_log`.
+- The tablet keeps an encrypted local DB (SQLite) with the item catalogue and active loans plus an `outbox` table.
+- UC-2/UC-3 write locally first (instant feedback), then sync: outbox entries are pushed with a client-generated idempotency key (operation UUID), so retries never create duplicate loans.
+- UC-1 goes directly to the server; the tablet pulls server changes on reconnect and periodically while online.
+- Conflicts: server wins (8.6); reservation expiry (BR-3) is always evaluated server-side.
+- Retention: loans and audit entries are kept; member data is deleted or anonymised on request.
+```
