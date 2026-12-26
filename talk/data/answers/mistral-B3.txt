@@ -1,0 +1,171 @@
+Here is a London‑School (mockist) TDD implementation.  
+The tests drive the design from the outside: they mock the two collaborators that are not our responsibility – the **time source** and the **display** – and verify the interactions (“tell, don’t ask”). The display itself is left as an interface; we never implement its rendering logic.
+
+---
+
+### 1. Tests (driving the design)
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.mockito.Mockito.*;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+    private static final Duration TALK = Duration.ofMinutes(45);
+
+    private TimeSource timeSource;
+    private StageDisplay display;
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        timeSource = mock(TimeSource.class);
+        display = mock(StageDisplay.class);
+        clock = new StageClock(TALK, START, timeSource, display);
+    }
+
+    @Test
+    void showsGreenWithFullTimeAtStart() {
+        when(timeSource.now()).thenReturn(START);
+
+        clock.update();
+
+        verify(display).show(TALK, Color.GREEN);
+    }
+
+    @Test
+    void showsGreenWhenMoreThanFiveMinutesLeft() {
+        // 39:59 elapsed → 5:01 left
+        when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(39).plusSeconds(59)));
+
+        clock.update();
+
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowExactlyWhenFiveMinutesAreLeft() {
+        // 40:00 elapsed → 5:00 left
+        when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(40)));
+
+        clock.update();
+
+        verify(display).show(Duration.ofMinutes(5), Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowWhenLessThanFiveMinutesLeft() {
+        // 44:00 elapsed → 1:00 left
+        when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(44)));
+
+        clock.update();
+
+        verify(display).show(Duration.ofMinutes(1), Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        when(timeSource.now()).thenReturn(START.plus(TALK));
+
+        clock.update();
+
+        verify(display).show(Duration.ZERO, Color.RED);
+    }
+
+    @Test
+    void staysRedDuringOvertime() {
+        when(timeSource.now()).thenReturn(START.plus(TALK).plusMinutes(3));
+
+        clock.update();
+
+        verify(display).show(Duration.ZERO, Color.RED);
+    }
+}
+```
+
+---
+
+### 2. Production code
+
+**Color.java**
+```java
+public enum Color {
+    GREEN, YELLOW, RED
+}
+```
+
+**StageDisplay.java** – collaborator interface (not implemented; that is out of scope)
+```java
+import java.time.Duration;
+
+public interface StageDisplay {
+    void show(Duration remaining, Color color);
+}
+```
+
+**TimeSource.java** – collaborator interface
+```java
+import java.time.Instant;
+
+public interface TimeSource {
+    Instant now();
+}
+```
+
+**StageClock.java**
+```java
+import java.time.Duration;
+import java.time.Instant;
+
+public class StageClock {
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Duration talkLength;
+    private final Instant start;
+    private final TimeSource timeSource;
+    private final StageDisplay display;
+
+    public StageClock(Duration talkLength, Instant start, TimeSource timeSource, StageDisplay display) {
+        this.talkLength = talkLength;
+        this.start = start;
+        this.timeSource = timeSource;
+        this.display = display;
+    }
+
+    public void update() {
+        Duration elapsed = Duration.between(start, timeSource.now());
+        Duration remaining = talkLength.minus(elapsed);
+
+        Color color = colorFor(remaining);
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        display.show(remaining, color);
+    }
+
+    private Color colorFor(Duration remaining) {
+        if (remaining.isZero() || remaining.isNegative()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+---
+
+### Why this fits London School
+
+* **Outside‑in**: the tests describe the feature from the speaker’s point of view (what the display receives) before the internals exist.
+* **Mock collaborators**: `TimeSource` and `StageDisplay` are mocked, so the unit under test (`StageClock`) is isolated.
+* **Verify interactions**: we assert *how* the clock talks to the display (`verify(display).show(...)`), not just internal state.
+* **Display not part of the job**: we only define the `StageDisplay` interface; its concrete implementation (GUI, console, etc.) is intentionally left unimplemented.

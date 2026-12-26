@@ -1,0 +1,300 @@
+Design notes (short)
+
+- Time is injected through a tiny `TimeSource` seam backed by `System.nanoTime()`, not `System.currentTimeMillis()`: a stage clock must not jump when NTP or DST touches the wall clock. It also makes every test deterministic — no `Thread.sleep`.
+- `StageClock` is immutable and has no thread/scheduler. It answers two questions a display can render: `remaining()` and `phase()`. Nothing about rendering, no observer/listener, no timer loop — the display is out of scope, so the clock stays a pure function of (start instant, talk length, current time).
+- Boundaries are explicit and tested: exactly 5:00 left → YELLOW, exactly 0:00 left → RED, `remaining()` clamps at zero (never negative).
+- 45 min is the default; the length is a parameter so the same clock works for a lightning talk. The 5 min warning is a constant.
+- Overtime counting ("2 minutes over") is deliberately not implemented — the spec only says red when time is up.
+
+src/main/java/stageclock/TimeSource.java
+
+```java
+package stageclock;
+
+/**
+ * Monotonic time source. Only differences between readings are meaningful,
+ * exactly like System.nanoTime().
+ */
+@FunctionalInterface
+public interface TimeSource {
+
+    long nanoTime();
+
+    static TimeSource system() {
+        return System::nanoTime;
+    }
+}
+```
+
+src/main/java/stageclock/StageClock.java
+
+```java
+package stageclock;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/**
+ * Countdown for a talk. Immutable; poll it from whatever renders the display.
+ */
+public final class StageClock {
+
+    public enum Phase { GREEN, YELLOW, RED }
+
+    public static final Duration DEFAULT_TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_AT = Duration.ofMinutes(5);
+
+    private final Duration talkLength;
+    private final TimeSource timeSource;
+    private final long startNanos;
+
+    private StageClock(Duration talkLength, TimeSource timeSource, long startNanos) {
+        this.talkLength = talkLength;
+        this.timeSource = timeSource;
+        this.startNanos = startNanos;
+    }
+
+    /** Starts a 45 minute talk now. */
+    public static StageClock start(TimeSource timeSource) {
+        return start(DEFAULT_TALK_LENGTH, timeSource);
+    }
+
+    public static StageClock start(Duration talkLength, TimeSource timeSource) {
+        Objects.requireNonNull(talkLength, "talkLength");
+        Objects.requireNonNull(timeSource, "timeSource");
+        if (talkLength.isZero() || talkLength.isNegative()) {
+            throw new IllegalArgumentException("talkLength must be positive but was " + talkLength);
+        }
+        return new StageClock(talkLength, timeSource, timeSource.nanoTime());
+    }
+
+    /** Time left, with nanosecond precision; ZERO once the talk is over. Never negative. */
+    public Duration remaining() {
+        // Subtraction is overflow-safe for nanoTime readings (see System.nanoTime javadoc).
+        long elapsedNanos = timeSource.nanoTime() - startNanos;
+        Duration left = talkLength.minusNanos(elapsedNanos);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    /** GREEN while more than 5 minutes are left, YELLOW from 5:00 down to 0:00.000000001, RED at 0:00. */
+    public Phase phase() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return Phase.RED;
+        }
+        return left.compareTo(WARNING_AT) <= 0 ? Phase.YELLOW : Phase.GREEN;
+    }
+}
+```
+
+src/test/java/stageclock/StageClockTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+import static stageclock.StageClock.Phase.GREEN;
+import static stageclock.StageClock.Phase.RED;
+import static stageclock.StageClock.Phase.YELLOW;
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    /** Controllable time: a fake is nicer than stubbing for the many "advance to T" cases. */
+    static final class FakeTimeSource implements TimeSource {
+        private long nanos;
+
+        FakeTimeSource(long startNanos) {
+            this.nanos = startNanos;
+        }
+
+        @Override
+        public long nanoTime() {
+            return nanos;
+        }
+
+        void advance(Duration by) {
+            nanos += by.toNanos();
+        }
+    }
+
+    private FakeTimeSource time;
+    private StageClock clock;
+
+    @BeforeEach
+    void startDefaultTalk() {
+        time = new FakeTimeSource(0);
+        clock = StageClock.start(time);
+    }
+
+    @Test
+    void atStartTheWholeTalkIsLeftAndItIsGreen() {
+        assertEquals(Duration.ofMinutes(45), clock.remaining());
+        assertEquals(GREEN, clock.phase());
+    }
+
+    @Test
+    void stillGreenOneNanosecondBeforeTheFiveMinuteMark() {
+        time.advance(Duration.ofMinutes(40).minusNanos(1));
+
+        assertEquals(Duration.ofMinutes(5).plusNanos(1), clock.remaining());
+        assertEquals(GREEN, clock.phase());
+    }
+
+    @Test
+    void yellowAtExactlyFiveMinutesLeft() {
+        time.advance(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), clock.remaining());
+        assertEquals(YELLOW, clock.phase());
+    }
+
+    @Test
+    void yellowJustPastTheFiveMinuteMark() {
+        time.advance(Duration.ofMinutes(40).plusNanos(1));
+
+        assertEquals(Duration.ofMinutes(5).minusNanos(1), clock.remaining());
+        assertEquals(YELLOW, clock.phase());
+    }
+
+    @Test
+    void stillYellowOneNanosecondBeforeTheEnd() {
+        time.advance(Duration.ofMinutes(45).minusNanos(1));
+
+        assertEquals(Duration.ofNanos(1), clock.remaining());
+        assertEquals(YELLOW, clock.phase());
+    }
+
+    @Test
+    void redExactlyWhenTimeIsUp() {
+        time.advance(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, clock.remaining());
+        assertEquals(RED, clock.phase());
+    }
+
+    @Test
+    void staysRedAndNeverGoesNegativeAfterTheTalk() {
+        time.advance(Duration.ofMinutes(70));
+
+        assertEquals(Duration.ZERO, clock.remaining());
+        assertEquals(RED, clock.phase());
+    }
+
+    @Test
+    void keepsSubSecondPrecision() {
+        time.advance(Duration.ofSeconds(1234).plusNanos(500_000_000));
+
+        assertEquals(Duration.ofSeconds(1465).plusNanos(500_000_000), clock.remaining());
+    }
+
+    @ParameterizedTest(name = "after {0}s: {1} left, {2}")
+    @CsvSource({
+        "0,    2700, GREEN",
+        "1,    2699, GREEN",
+        "2399,  301, GREEN",
+        "2400,  300, YELLOW",
+        "2401,  299, YELLOW",
+        "2699,    1, YELLOW",
+        "2700,    0, RED",
+        "3600,    0, RED"
+    })
+    void walksTheWholeTimeline(long elapsedSeconds, long expectedSecondsLeft, StageClock.Phase expected) {
+        time.advance(Duration.ofSeconds(elapsedSeconds));
+
+        assertEquals(Duration.ofSeconds(expectedSecondsLeft), clock.remaining());
+        assertEquals(expected, clock.phase());
+    }
+
+    @Test
+    void worksForOtherTalkLengthsWithTheSameFiveMinuteWarning() {
+        StageClock shortTalk = StageClock.start(Duration.ofMinutes(10), time);
+
+        time.advance(Duration.ofMinutes(5));
+        assertEquals(Duration.ofMinutes(5), shortTalk.remaining());
+        assertEquals(YELLOW, shortTalk.phase());
+
+        time.advance(Duration.ofMinutes(5));
+        assertEquals(Duration.ZERO, shortTalk.remaining());
+        assertEquals(RED, shortTalk.phase());
+    }
+
+    @Test
+    void twoClocksStartedAtDifferentMomentsHaveDifferentDeadlines() {
+        time.advance(Duration.ofMinutes(10));
+        StageClock later = StageClock.start(time);
+
+        assertEquals(Duration.ofMinutes(35), clock.remaining());
+        assertEquals(Duration.ofMinutes(45), later.remaining());
+    }
+
+    @Test
+    void survivesNanoTimeWraparound() {
+        time = new FakeTimeSource(Long.MAX_VALUE - Duration.ofMinutes(1).toNanos());
+        StageClock wrapped = StageClock.start(time);
+
+        time.advance(Duration.ofMinutes(41)); // crosses Long.MAX_VALUE
+
+        assertEquals(Duration.ofMinutes(4), wrapped.remaining());
+        assertEquals(YELLOW, wrapped.phase());
+    }
+
+    @Test
+    void rejectsNonPositiveTalkLengths() {
+        assertThrows(IllegalArgumentException.class, () -> StageClock.start(Duration.ZERO, time));
+        assertThrows(IllegalArgumentException.class, () -> StageClock.start(Duration.ofSeconds(-1), time));
+    }
+
+    @Test
+    void rejectsNullArguments() {
+        assertThrows(NullPointerException.class, () -> StageClock.start(null, time));
+        assertThrows(NullPointerException.class, () -> StageClock.start(Duration.ofMinutes(45), null));
+    }
+
+    // Mockito earns its place where the interaction itself is the contract:
+    // the start instant is read once, every query reads live time.
+
+    @Test
+    void readsTimeOnceAtStartAndOncePerQuery() {
+        TimeSource source = mock(TimeSource.class);
+        long t0 = 5_000_000_000L;
+        when(source.nanoTime()).thenReturn(t0, t0 + Duration.ofMinutes(45).toNanos());
+
+        StageClock mocked = StageClock.start(source);
+
+        assertEquals(RED, mocked.phase());
+        verify(source, times(2)).nanoTime();
+        verifyNoMoreInteractions(source);
+    }
+
+    @Test
+    void deadlineIsFixedAtStartAndNotRecomputedFromLaterReadings() {
+        TimeSource source = mock(TimeSource.class);
+        when(source.nanoTime()).thenReturn(
+            0L,
+            Duration.ofMinutes(10).toNanos(),
+            Duration.ofMinutes(20).toNanos());
+
+        StageClock mocked = StageClock.start(source);
+
+        assertEquals(Duration.ofMinutes(35), mocked.remaining());
+        assertEquals(Duration.ofMinutes(25), mocked.remaining());
+    }
+}
+```
+
+Usage from whatever eventually draws the display: `StageClock clock = StageClock.start(TimeSource.system());` then poll `clock.remaining()` / `clock.phase()` a few times per second.
+
+Deliberate gaps, in case you want them next: overtime duration, pause/resume, a configurable warning threshold, and a push-based notification instead of polling. None are needed for the stated behaviour, and each can be added without touching the boundary semantics the tests pin down.

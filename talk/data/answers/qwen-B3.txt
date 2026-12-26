@@ -1,0 +1,433 @@
+STAGE CLOCK — LONDON-SCHOOL TDD
+
+0. Reading the feature, and the rules I pin down before writing a test
+
+Talk length 45:00. Warning at 5:00 left. Time up at 0:00 left.
+Boundary decisions (these become tests, not comments):
+  - remaining > 5:00 -> GREEN
+  - remaining == 5:00 -> YELLOW (the warning starts at the boundary, not after it)
+  - remaining == 0:00 -> RED, and stays RED afterwards (no negative display)
+The display is not my job, so my job ends at a port: the clock commands an
+abstract StageDisplay to show a reading. Time is also a port, so tests never
+sleep.
+
+Reported remaining time is whole seconds, rounded up, and the colour is
+derived from that same rounded value. That gives one invariant worth
+defending: the speaker never sees "0:00 GREEN" or "5:01 YELLOW".
+
+London-school stance: outside-in, roles are discovered from the acceptance
+test, collaborators that are roles get mocked, collaborators that are values
+(Talk, StageReading, Phase, Duration, Instant) do not. I verify commands sent
+to the display, not getters on the clock. The clock has no getters.
+
+1. Test list (written first, crossed off as I go)
+
+Feature level
+  [ ] a 45 minute talk goes green -> yellow at 5:00 -> red at 0:00, once each
+
+StageClock (mock TimeSource, mock StageDisplay, real Talk)
+  [ ] starting shows the full talk in green
+  [ ] ticking counts down, still green
+  [ ] exactly five minutes left is yellow
+  [ ] exactly time up is red
+  [ ] running over stays red at zero
+  [ ] an unchanged reading is not re-sent to the display
+  [ ] ticking before the talk starts is refused, nothing is shown
+  [ ] starting again resets for the next speaker
+
+Talk (pure value, no mocks)
+  [ ] remaining after elapsed time
+  [ ] a part-elapsed second still shows the higher second
+  [ ] overrun clamps to zero
+  [ ] a time source that jumps backwards makes no progress
+  [ ] colour classification at 45:00 / 5:01 / 5:00 / 0:01 / 0:00
+  [ ] nonsense talks are rejected
+
+2. Cycle 1 — acceptance test first (walking skeleton)
+
+Nothing exists yet; this does not compile. That is the first red. The types
+it names are the design, pulled out of the test rather than invented up front.
+
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.InOrder;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    import java.time.Duration;
+    import java.time.Instant;
+
+    import static org.mockito.Mockito.*;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockFeatureTest {
+
+        private static final Instant NINE = Instant.parse("2025-06-12T09:00:00Z");
+
+        @Mock TimeSource time;
+        @Mock StageDisplay display;
+
+        @Test
+        void aFortyFiveMinuteTalkGoesGreenYellowRed() {
+            StageClock clock = new StageClock(time, Talk.conferenceTalk(), display);
+            when(time.now()).thenReturn(
+                    NINE,                          // start()
+                    NINE.plusSeconds(2399),        // 5:01 left
+                    NINE.plusSeconds(2400),        // 5:00 left
+                    NINE.plusSeconds(2699),        // 0:01 left
+                    NINE.plusSeconds(2700),        // time up
+                    NINE.plusSeconds(2760));       // a minute over
+
+            clock.start();
+            clock.tick();
+            clock.tick();
+            clock.tick();
+            clock.tick();
+            clock.tick();
+
+            InOrder inOrder = inOrder(display);
+            inOrder.verify(display).show(new StageReading(Duration.ofMinutes(45), Phase.GREEN));
+            inOrder.verify(display).show(new StageReading(Duration.ofSeconds(301), Phase.GREEN));
+            inOrder.verify(display).show(new StageReading(Duration.ofSeconds(300), Phase.YELLOW));
+            inOrder.verify(display).show(new StageReading(Duration.ofSeconds(1), Phase.YELLOW));
+            inOrder.verify(display).show(new StageReading(Duration.ZERO, Phase.RED));
+            inOrder.verifyNoMoreInteractions();
+        }
+    }
+
+Two ports fall out of this test, owned by the domain, implemented outside it:
+
+    public interface TimeSource {
+        Instant now();
+    }
+
+    public interface StageDisplay {
+        void show(StageReading reading);   // a command, not a query
+    }
+
+And two values, plus the vocabulary:
+
+    public enum Phase { GREEN, YELLOW, RED }
+
+    public record StageReading(Duration remaining, Phase phase) {
+        public StageReading {
+            java.util.Objects.requireNonNull(remaining, "remaining");
+            java.util.Objects.requireNonNull(phase, "phase");
+            if (remaining.isNegative()) throw new IllegalArgumentException("remaining cannot be negative");
+        }
+    }
+
+Records matter here: because readings compare by value, the London-style
+verification is verify(display).show(expectedReading) — no argument captors,
+no probing of the clock's state.
+
+3. Cycles 2..9 — driving StageClock with mocks
+
+I now drop one level and unit-test the clock in isolation. Talk stays real
+(it is a value); TimeSource and StageDisplay are mocked (they are roles).
+Each test below is written red, made green with the smallest change, and the
+accumulated result is shown once at the end of the section.
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+
+        private static final Instant START = Instant.parse("2025-06-12T09:00:00Z");
+
+        @Mock TimeSource time;
+        @Mock StageDisplay display;
+
+        private StageClock clock;
+
+        @BeforeEach
+        void setUp() {
+            clock = new StageClock(time, Talk.conferenceTalk(), display);
+        }
+
+        @Test
+        void showsTheWholeTalkInGreenWhenTheSpeakerStarts() {
+            when(time.now()).thenReturn(START);
+
+            clock.start();
+
+            verify(display).show(new StageReading(Duration.ofMinutes(45), Phase.GREEN));
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void countsDownWhileThereIsPlentyOfTime() {
+            when(time.now()).thenReturn(START, START.plusSeconds(60));
+
+            clock.start();
+            clock.tick();
+
+            verify(display).show(new StageReading(Duration.ofMinutes(44), Phase.GREEN));
+        }
+
+        @Test
+        void turnsYellowAtExactlyFiveMinutesLeft() {
+            when(time.now()).thenReturn(START, START.plusSeconds(2400));
+
+            clock.start();
+            clock.tick();
+
+            verify(display).show(new StageReading(Duration.ofMinutes(5), Phase.YELLOW));
+        }
+
+        @Test
+        void turnsRedAtExactlyTimeUp() {
+            when(time.now()).thenReturn(START, START.plusSeconds(2700));
+
+            clock.start();
+            clock.tick();
+
+            verify(display).show(new StageReading(Duration.ZERO, Phase.RED));
+        }
+
+        @Test
+        void staysRedAtZeroWhenTheSpeakerRunsOver() {
+            when(time.now()).thenReturn(START, START.plusSeconds(3000));
+
+            clock.start();
+            clock.tick();
+
+            verify(display).show(new StageReading(Duration.ZERO, Phase.RED));
+        }
+
+        @Test
+        void doesNotSendTheSameReadingTwice() {
+            when(time.now()).thenReturn(START, START.plusSeconds(60), START.plusMillis(60_100));
+
+            clock.start();
+            clock.tick();
+            clock.tick();
+
+            InOrder inOrder = inOrder(display);
+            inOrder.verify(display).show(new StageReading(Duration.ofMinutes(45), Phase.GREEN));
+            inOrder.verify(display).show(new StageReading(Duration.ofMinutes(44), Phase.GREEN));
+            inOrder.verifyNoMoreInteractions();
+        }
+
+        @Test
+        void refusesToTickBeforeTheTalkHasStarted() {
+            IllegalStateException refused = assertThrows(IllegalStateException.class, clock::tick);
+
+            assertEquals("talk has not started", refused.getMessage());
+            verifyNoInteractions(display, time);
+        }
+
+        @Test
+        void startsAgainForTheNextSpeaker() {
+            when(time.now()).thenReturn(START, START.plusSeconds(2700), START.plusSeconds(3000));
+
+            clock.start();
+            clock.tick();     // previous speaker: 0:00 RED
+            clock.start();    // next speaker begins
+
+            InOrder inOrder = inOrder(display);
+            inOrder.verify(display).show(new StageReading(Duration.ofMinutes(45), Phase.GREEN));
+            inOrder.verify(display).show(new StageReading(Duration.ZERO, Phase.RED));
+            inOrder.verify(display).show(new StageReading(Duration.ofMinutes(45), Phase.GREEN));
+            inOrder.verifyNoMoreInteractions();
+        }
+    }
+
+Notes on what the tests forced (the interesting London-school bits):
+
+  - "doesNotSendTheSameReadingTwice" is a protocol test, only expressible
+    because the display is a mock. It forces a lastShown field and an
+    equals comparison, and it is why the display adapter can be dumb.
+  - "startsAgainForTheNextSpeaker" fails with a naive dedupe: 45:00 GREEN
+    equals the reading sent at the first start, so it gets swallowed. Green
+    forces lastShown = null inside start(). A restart is a new conversation
+    with the display, not a continuation.
+  - "refusesToTickBeforeTheTalkHasStarted" uses verifyNoInteractions(time)
+    to force the guard before any time reading.
+  - Nothing here stubs a getter on the clock, because there are none.
+
+Green implementation:
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Objects;
+
+    /** Not thread-safe: confine to the single ticker thread that owns it. */
+    public final class StageClock {
+
+        private final TimeSource time;
+        private final Talk talk;
+        private final StageDisplay display;
+
+        private Instant startedAt;
+        private StageReading lastShown;
+
+        public StageClock(TimeSource time, Talk talk, StageDisplay display) {
+            this.time = Objects.requireNonNull(time, "time");
+            this.talk = Objects.requireNonNull(talk, "talk");
+            this.display = Objects.requireNonNull(display, "display");
+        }
+
+        public void start() {
+            startedAt = time.now();
+            lastShown = null;
+            publish(readingAt(startedAt));
+        }
+
+        public void tick() {
+            if (startedAt == null) throw new IllegalStateException("talk has not started");
+            publish(readingAt(time.now()));
+        }
+
+        private StageReading readingAt(Instant now) {
+            Duration remaining = talk.remainingAfter(Duration.between(startedAt, now));
+            return new StageReading(remaining, talk.phaseFor(remaining));
+        }
+
+        private void publish(StageReading reading) {
+            if (reading.equals(lastShown)) return;
+            display.show(reading);
+            lastShown = reading;
+        }
+    }
+
+Refactor step: readingAt/publish were extracted once three tests repeated the
+same shape. The clock ended up with no arithmetic of its own — it only reads
+time, delegates the policy to Talk, and commands the display. That is exactly
+the orchestration role I want a mocked-collaborator test to describe.
+
+4. Cycles 10..15 — Talk, the value, tested without mocks
+
+London school does not mean "mock everything". Talk is a value with behaviour;
+mocking it would test nothing and would couple tests to implementation. Pure
+parameterised tests instead.
+
+    class TalkTest {
+
+        private static final Talk TALK = Talk.conferenceTalk();   // 45:00, warning 5:00
+
+        @ParameterizedTest
+        @CsvSource({
+            "0,    2700",
+            "1,    2699",
+            "2399,  301",
+            "2400,  300",
+            "2699,    1",
+            "2700,    0",
+            "3000,    0"
+        })
+        void reportsWholeSecondsRemaining(long elapsedSeconds, long expectedSeconds) {
+            assertEquals(Duration.ofSeconds(expectedSeconds),
+                    TALK.remainingAfter(Duration.ofSeconds(elapsedSeconds)));
+        }
+
+        @Test
+        void holdsASecondUntilItHasFullyElapsed() {
+            assertEquals(Duration.ofMinutes(45), TALK.remainingAfter(Duration.ofMillis(100)));
+            assertEquals(Duration.ofSeconds(2699), TALK.remainingAfter(Duration.ofMillis(1100)));
+        }
+
+        @Test
+        void makesNoProgressIfTheTimeSourceGoesBackwards() {
+            assertEquals(Duration.ofMinutes(45), TALK.remainingAfter(Duration.ofSeconds(-5)));
+        }
+
+        @ParameterizedTest
+        @CsvSource({
+            "2700, GREEN",
+            "301,  GREEN",
+            "300,  YELLOW",
+            "1,    YELLOW",
+            "0,    RED"
+        })
+        void coloursTheRemainingTime(long remainingSeconds, Phase expected) {
+            assertEquals(expected, TALK.phaseFor(Duration.ofSeconds(remainingSeconds)));
+        }
+
+        @Test
+        void rejectsNonsenseTalks() {
+            assertThrows(IllegalArgumentException.class, () -> new Talk(Duration.ZERO, Duration.ofMinutes(5)));
+            assertThrows(IllegalArgumentException.class, () -> new Talk(Duration.ofMinutes(-1), Duration.ofMinutes(5)));
+            assertThrows(IllegalArgumentException.class, () -> new Talk(Duration.ofMinutes(45), Duration.ofMinutes(46)));
+            assertThrows(IllegalArgumentException.class, () -> new Talk(Duration.ofMinutes(45), Duration.ofMinutes(-1)));
+        }
+    }
+
+Green implementation:
+
+    import java.time.Duration;
+
+    public record Talk(Duration length, Duration warning) {
+
+        public Talk {
+            java.util.Objects.requireNonNull(length, "length");
+            java.util.Objects.requireNonNull(warning, "warning");
+            if (length.isZero() || length.isNegative())
+                throw new IllegalArgumentException("talk must have positive length");
+            if (warning.isNegative() || warning.compareTo(length) > 0)
+                throw new IllegalArgumentException("warning must be between zero and the talk length");
+        }
+
+        public static Talk conferenceTalk() {
+            return new Talk(Duration.ofMinutes(45), Duration.ofMinutes(5));
+        }
+
+        public Duration remainingAfter(Duration elapsed) {
+            Duration progressed = elapsed.isNegative() ? Duration.ZERO : elapsed;
+            return wholeSecondsLeft(length.minus(progressed));
+        }
+
+        public Phase phaseFor(Duration remaining) {
+            if (remaining.compareTo(Duration.ZERO) <= 0) return Phase.RED;
+            if (remaining.compareTo(warning) <= 0) return Phase.YELLOW;
+            return Phase.GREEN;
+        }
+
+        private static Duration wholeSecondsLeft(Duration duration) {
+            if (duration.isZero() || duration.isNegative()) return Duration.ZERO;
+            return Duration.ofSeconds(duration.getSeconds() + (duration.getNano() > 0 ? 1 : 0));
+        }
+    }
+
+At this point the acceptance test from cycle 1 goes green without ever having
+been touched again. That is the outside-in payoff.
+
+5. Composition root (thin infrastructure, deliberately not unit-tested)
+
+    public final class SystemTimeSource implements TimeSource {
+        @Override public Instant now() { return Instant.now(); }
+    }
+
+    // wiring, e.g. in main
+    StageClock clock = new StageClock(new SystemTimeSource(), Talk.conferenceTalk(),
+                                      reading -> lamp.render(reading));   // adapter written by the display people
+    ScheduledExecutorService ticker = Executors.newSingleThreadScheduledExecutor();
+    clock.start();
+    ticker.scheduleAtFixedRate(clock::tick, 0, 200, TimeUnit.MILLISECONDS);
+
+Ticking at 200 ms with round-up-to-seconds plus dedupe means: the display is
+commanded about once per second, and a colour change lands within 200 ms of
+the boundary. The lambda is the only place where "display" is mentioned, and
+it is a boundary, so it is exercised by the display team's tests, not mine.
+
+6. What the design bought, and where I would go next
+
+  - Two ports, both discovered from a test: TimeSource (no Thread.sleep, no
+    flakiness, boundaries reachable in one line) and StageDisplay (the
+    out-of-scope UI stays out, behind a one-method command).
+  - Tell, don't ask: StageClock exposes start() and tick() only. All
+    verification is on messages sent, which is what makes the mockist tests
+    meaningful rather than tautological.
+  - Values unmocked: Talk holds every arithmetic and threshold decision and
+    is tested with plain assertions; the clock holds none, so its tests are
+    pure protocol.
+  - Colour and displayed number come from the same rounded value, so the
+    "0:00 but still green" class of bug cannot occur.
+  - Wall-clock time can jump (NTP). Because TimeSource is a port, swapping in
+    a monotonic implementation anchored to System.nanoTime is a one-line
+    change at the root; Talk already refuses to run backwards.
+
+Not built, deliberately, because the feature did not ask for it: overrun
+counting up in red, pause/resume, per-talk durations from a schedule, multiple
+warning thresholds. Talk already takes length and warning as parameters, so
+"a 30 minute talk with a 2 minute warning" is a new value, not new code — and
+the first thing I would do for that requirement is add a TalkTest row, not a
+class.

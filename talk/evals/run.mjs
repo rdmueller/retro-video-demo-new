@@ -12,5 +12,5 @@ const models = opt('models', Object.keys(MODELS).join()).split(','), prompts = o
 fs.mkdirSync(out, { recursive: true });
 const jobs = models.flatMap((m) => prompts.flatMap((p) => Array.from({ length: runs }, (_, i) => ({ m, p, file: path.join(out, `${m}-${p}${i + 1}.txt`) })))).filter((j) => !fs.existsSync(j.file));
 console.log(`${name}: ${jobs.length} answers to get`); let cost = 0, failed = 0;
-await pool(jobs, 8, async (j) => { try { const r = await ask(j.m, E.prompts[j.p]); fs.writeFileSync(j.file, `${r.text.trim()}\n`); cost += r.cost; } catch (e) { failed++; console.error(`${path.basename(j.file)}: ${e.message}`); } });
+await pool(jobs, Number(opt('side', 8)), async (j) => { try { const r = await ask(j.m, E.prompts[j.p]); fs.writeFileSync(j.file, `${r.text.trim()}\n`); cost += r.cost; } catch (e) { failed++; console.error(`${path.basename(j.file)}: ${e.message}`); } });
 console.log(`done, ${failed} failed, $${cost.toFixed(2)}`); process.exitCode = failed ? 1 : 0;

@@ -1,0 +1,44 @@
+{
+ "setup": "code",
+ "model": "Haiku 5.5",
+ "seconds": 20,
+ "readRules": true,
+ "wroteTests": true,
+ "ranTests": true,
+ "queue": true,
+ "rules": true,
+ "startTokens": 22889,
+ "outputTokens": 4283,
+ "steps": [
+  {
+   "tool": "Bash",
+   "what": "git status && git log --oneline | head -5 && find . -name \"*.java\" -not -path \"./.git/*\" | head -50"
+  },
+  {
+   "tool": "Bash",
+   "what": "cat src/Item.java && echo ---- && cat test/ItemTest.java && ls -la && (ls -R | head -50)"
+  },
+  {
+   "tool": "Bash",
+   "what": "cat README.md && echo ---- && cat test.sh && which java javac"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-LENImL/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-LENImL/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-LENImL/test/ItemTest.java"
+  },
+  {
+   "tool": "Bash",
+   "what": "./test.sh; echo \"exit=$?\"; rm -rf out"
+  }
+ ],
+ "answer": "I added `placeHold(String member)` to `Item`, and the first member in the queue now gets the item when it comes back. All 7 tests pass (`./test.sh`), including 5 new ones for this behaviour. I did not commit.\n\nHow it works, in `src/Item.java`:\n\n- **`placeHold(member)`** adds the member to the end of a queue. It only works while the item is `LENT`, and it rejects the current borrower and anyone already in the queue, following the README rules.\n- **`passInspection()`** still makes the item `AVAILABLE`, and also takes the first member off the queue and keeps the item for them.\n- **`handOut(member)`** now refuses anyone other than the reserved member while an item is kept. Once the reserved member takes it, the reservation is cleared.\n\nChoices I made that you may want to change:\n\n- **Reservation without a new state.** I kept the item `AVAILABLE` and added a reserved-member field rather than adding a `RESERVED` state. A new state would be cleaner if the UI needs to show \"kept for X\".\n- **Holds only on lent items.** The request said \"lent out\", so placing a hold while the item is in inspection is rejected.\n- **`handOut` change.** The request only asked for `placeHold`, but without this check the item wouldn't actually be kept for the first member.\n- **Errors.** Invalid holds throw `IllegalStateException`, matching the existing state checks.",
+ "diff": "diff --git a/src/Item.java b/src/Item.java\nindex cfa81c8..6c55e06 100644\n--- a/src/Item.java\n+++ b/src/Item.java\n@@ -1,3 +1,6 @@\n+import java.util.ArrayDeque;\n+import java.util.Deque;\n+\n /** One thing the club lends out. */\n public final class Item {\n     public enum State { AVAILABLE, LENT, IN_INSPECTION }\n@@ -5,6 +8,8 @@ public final class Item {\n     private final String name;\n     private State state = State.AVAILABLE;\n     private String borrower;\n+    private final Deque<String> holds = new ArrayDeque<>();\n+    private String reservedFor;\n \n     public Item(String name) { this.name = name; }\n \n@@ -12,9 +17,21 @@ public final class Item {\n     public State state() { return state; }\n     public String borrower() { return borrower; }\n \n+    /** Queues a hold on an item that is currently lent out. */\n+    public void placeHold(String member) {\n+        require(State.LENT);\n+        if (member.equals(borrower)) throw new IllegalStateException(member + \" already has \" + name);\n+        if (holds.contains(member)) throw new IllegalStateException(member + \" already holds \" + name);\n+        holds.addLast(member);\n+    }\n+\n     public void handOut(String member) {\n         require(State.AVAILABLE);\n+        if (reservedFor != null && !reservedFor.equals(member)) {\n+            throw new IllegalStateException(name + \" is kept for \" + reservedFor);\n+        }\n         borrower = member;\n+        reservedFor = null;\n         state = State.LENT;\n     }\n \n@@ -27,6 +44,7 @@ public final class Item {\n     public void passInspection() {\n         require(State.IN_INSPECTION);\n         state = State.AVAILABLE;\n+        reservedFor = holds.pollFirst();\n     }\n \n     private void require(State expected) {\ndiff --git a/test/ItemTest.java b/test/ItemTest.java\nindex aed54ee..2fbba6b 100644\n--- a/test/ItemTest.java\n+++ b/test/ItemTest.java\n@@ -15,6 +15,55 @@ public class ItemTest {\n         check(saw.state() == Item.State.AVAILABLE);\n     }\n \n+    public void testAHoldOnALentItemIsQueued() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        saw.placeHold(\"Omar\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        check(rejects(() -> saw.handOut(\"Omar\")));\n+        saw.handOut(\"Lena\");\n+        check(saw.borrower().equals(\"Lena\"));\n+    }\n+\n+    public void testAHoldCannotBeDoubled() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        check(rejects(() -> saw.placeHold(\"Lena\")));\n+    }\n+\n+    public void testTheBorrowerCannotHoldTheirOwnItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        check(rejects(() -> saw.placeHold(\"Karim\")));\n+    }\n+\n+    public void testAHoldNeedsALentItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        check(rejects(() -> saw.placeHold(\"Lena\")));\n+    }\n+\n+    public void testTheItemPassesDownTheQueueInOrder() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        saw.placeHold(\"Omar\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        saw.handOut(\"Lena\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        check(rejects(() -> saw.handOut(\"Karim\")));\n+        saw.handOut(\"Omar\");\n+        check(saw.borrower().equals(\"Omar\"));\n+    }\n+\n+    static boolean rejects(Runnable action) {\n+        try { action.run(); return false; } catch (IllegalStateException expected) { return true; }\n+    }\n+\n     static void check(boolean ok) { if (!ok) throw new AssertionError(); }\n \n     public static void main(String[] args) throws Exception {\n"
+}

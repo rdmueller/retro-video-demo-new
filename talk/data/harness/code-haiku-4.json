@@ -1,0 +1,44 @@
+{
+ "setup": "code",
+ "model": "Haiku 5.5",
+ "seconds": 22,
+ "readRules": true,
+ "wroteTests": true,
+ "ranTests": true,
+ "queue": true,
+ "rules": true,
+ "startTokens": 22891,
+ "outputTokens": 4956,
+ "steps": [
+  {
+   "tool": "Bash",
+   "what": "git status && git log --oneline | head -5 && find . -name \"*.java\" | grep -v test | head -50 && find . -name \"Item.java\""
+  },
+  {
+   "tool": "Bash",
+   "what": "ls -la && find . -not -path './.git*' -type f | head -100 && cat src/Item.java"
+  },
+  {
+   "tool": "Bash",
+   "what": "cat README.md test.sh test/ItemTest.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-U2VMrC/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-U2VMrC/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-U2VMrC/test/ItemTest.java"
+  },
+  {
+   "tool": "Bash",
+   "what": "./test.sh; echo \"exit=$?\"; rm -rf out"
+  }
+ ],
+ "answer": "`Item.placeHold(String member)` is in place. When the item comes back and passes inspection, it is kept for the first member in the queue. The test suite passes: 7 tests, 0 failed. I did not commit.\n\nChanges are in `src/Item.java` and `test/ItemTest.java`:\n\n- **Queue:** `placeHold` adds the member to the back of a queue.\n- **Reservation:** `passInspection` moves the head of the queue into `reservedFor`. The item is `AVAILABLE`, but `handOut` refuses anyone except that member. `handOut` clears the reservation, and the rest of the queue stays in order.\n- **Accessor:** `reservedFor()` returns the member the item is kept for, or `null`.\n- **Rejected holds:** the current borrower, a member already in the queue or already reserved, and holds on an available item all throw `IllegalStateException`. These rules come from the README.\n\nChoices I made that you may want to change:\n\n- **Which states allow a hold:** I allow holds on any item that is not available, so both `LENT` and `IN_INSPECTION`. Your wording said \"lent out\", which would allow only `LENT`. The README says a return goes into inspection and then waits, so I read the wider rule as intended.\n- **Reservation blocks others:** a reserved item can only be handed to the reserved member. If you meant it to be advisory, that check in `handOut` is the one to remove.\n- **Hold on return:** a member who has just returned an item can still hold it, since they are no longer the borrower.",
+ "diff": "diff --git a/src/Item.java b/src/Item.java\nindex cfa81c8..c623863 100644\n--- a/src/Item.java\n+++ b/src/Item.java\n@@ -1,3 +1,6 @@\n+import java.util.ArrayDeque;\n+import java.util.Deque;\n+\n /** One thing the club lends out. */\n public final class Item {\n     public enum State { AVAILABLE, LENT, IN_INSPECTION }\n@@ -5,6 +8,8 @@ public final class Item {\n     private final String name;\n     private State state = State.AVAILABLE;\n     private String borrower;\n+    private final Deque<String> holdQueue = new ArrayDeque<>();\n+    private String reservedFor;\n \n     public Item(String name) { this.name = name; }\n \n@@ -12,9 +17,24 @@ public final class Item {\n     public State state() { return state; }\n     public String borrower() { return borrower; }\n \n+    /** The member the item is kept for after becoming available, or null if no hold is waiting. */\n+    public String reservedFor() { return reservedFor; }\n+\n+    /** Joins the back of the hold queue. Only for items that are out, not for the current borrower. */\n+    public void placeHold(String member) {\n+        if (state == State.AVAILABLE) throw new IllegalStateException(name + \" is available, no hold needed\");\n+        if (member.equals(borrower)) throw new IllegalStateException(member + \" already has \" + name);\n+        if (member.equals(reservedFor) || holdQueue.contains(member))\n+            throw new IllegalStateException(member + \" already holds \" + name);\n+        holdQueue.addLast(member);\n+    }\n+\n     public void handOut(String member) {\n         require(State.AVAILABLE);\n+        if (reservedFor != null && !reservedFor.equals(member))\n+            throw new IllegalStateException(name + \" is held for \" + reservedFor);\n         borrower = member;\n+        reservedFor = null;\n         state = State.LENT;\n     }\n \n@@ -27,6 +47,7 @@ public final class Item {\n     public void passInspection() {\n         require(State.IN_INSPECTION);\n         state = State.AVAILABLE;\n+        reservedFor = holdQueue.pollFirst();\n     }\n \n     private void require(State expected) {\ndiff --git a/test/ItemTest.java b/test/ItemTest.java\nindex aed54ee..cecd528 100644\n--- a/test/ItemTest.java\n+++ b/test/ItemTest.java\n@@ -15,8 +15,60 @@ public class ItemTest {\n         check(saw.state() == Item.State.AVAILABLE);\n     }\n \n+    public void testAvailableItemIsKeptForFirstInHoldQueue() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Ana\");\n+        saw.placeHold(\"Ben\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        check(saw.state() == Item.State.AVAILABLE);\n+        check(\"Ana\".equals(saw.reservedFor()));\n+        throwsISE(() -> saw.handOut(\"Ben\"));\n+        saw.handOut(\"Ana\");\n+        check(saw.state() == Item.State.LENT);\n+        check(\"Ana\".equals(saw.borrower()));\n+        check(saw.reservedFor() == null);\n+    }\n+\n+    public void testHoldPassesToNextMemberAfterFirstTakesIt() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Ana\");\n+        saw.placeHold(\"Ben\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        saw.handOut(\"Ana\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        check(\"Ben\".equals(saw.reservedFor()));\n+    }\n+\n+    public void testMemberCannotHoldTwice() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Ana\");\n+        throwsISE(() -> saw.placeHold(\"Ana\"));\n+    }\n+\n+    public void testBorrowerCannotHoldOwnItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        throwsISE(() -> saw.placeHold(\"Karim\"));\n+    }\n+\n+    public void testCannotHoldAvailableItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        throwsISE(() -> saw.placeHold(\"Ana\"));\n+    }\n+\n     static void check(boolean ok) { if (!ok) throw new AssertionError(); }\n \n+    static void throwsISE(Runnable r) {\n+        try { r.run(); } catch (IllegalStateException e) { return; }\n+        throw new AssertionError(\"expected IllegalStateException\");\n+    }\n+\n     public static void main(String[] args) throws Exception {\n         int run = 0, failed = 0;\n         for (var m : ItemTest.class.getDeclaredMethods()) {\n"
+}

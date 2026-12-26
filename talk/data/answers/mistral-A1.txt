@@ -1,0 +1,193 @@
+Semantics used: green while more than 5:00 is left, yellow when 5:00 or less remains but time is not up, red at 0:00 (and clamped at 0 afterwards). The clock is a pure domain object — no rendering.
+
+`StageClock.java`
+```java
+package com.example.talk;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Countdown clock for a 45-minute conference talk.
+ * Knows remaining time and the signal (GREEN/YELLOW/RED); does not render.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration YELLOW_FROM = Duration.ofMinutes(5);
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    private final Clock clock;
+    private final Instant start;
+
+    /** Starts now on the given (usually system) clock. Call when the talk begins. */
+    public StageClock(Clock clock) {
+        this(clock, clock.instant());
+    }
+
+    /** Explicit start instant; handy for tests or "start at a scheduled time". */
+    public StageClock(Clock clock, Instant start) {
+        this.clock = clock;
+        this.start = start;
+    }
+
+    public Duration talkLength() {
+        return TALK_LENGTH;
+    }
+
+    /** Elapsed since start; never negative even if the clock jumps backwards. */
+    public Duration elapsed() {
+        Duration d = Duration.between(start, clock.instant());
+        return d.isNegative() ? Duration.ZERO : d;
+    }
+
+    /** Time left; clamped to zero once the talk is over. */
+    public Duration remaining() {
+        Duration r = TALK_LENGTH.minus(elapsed());
+        return r.isNegative() ? Duration.ZERO : r;
+    }
+
+    public boolean isTimeUp() {
+        return remaining().isZero();
+    }
+
+    /** GREEN > 5:00 left, YELLOW <= 5:00 left (but > 0), RED when time is up. */
+    public Status status() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return Status.RED;
+        }
+        if (left.compareTo(YELLOW_FROM) <= 0) {
+            return Status.YELLOW;
+        }
+        return Status.GREEN;
+    }
+}
+```
+
+`StageClockTest.java`
+```java
+package com.example.talk;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-06-01T09:00:00Z");
+
+    /** StageClock whose mocked Clock always reports START + elapsed. */
+    private static StageClock at(Duration elapsed) {
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(START.plus(elapsed));
+        return new StageClock(clock, START);
+    }
+
+    @Test
+    void talkIsFortyFiveMinutesLong() {
+        assertEquals(Duration.ofMinutes(45), StageClock.TALK_LENGTH);
+    }
+
+    @Test
+    void atStartAllTimeIsLeftAndSignalIsGreen() {
+        StageClock c = at(Duration.ZERO);
+        assertEquals(Duration.ofMinutes(45), c.remaining());
+        assertEquals(Duration.ZERO, c.elapsed());
+        assertEquals(StageClock.Status.GREEN, c.status());
+        assertFalse(c.isTimeUp());
+    }
+
+    @Test
+    void greenWhileMoreThanFiveMinutesRemain() {
+        assertEquals(StageClock.Status.GREEN, at(Duration.ofMinutes(30)).status());               // 15:00 left
+        assertEquals(StageClock.Status.GREEN, at(Duration.ofMinutes(39).plusSeconds(59)).status()); // 5:01 left
+    }
+
+    @Test
+    void yellowExactlyWhenFiveMinutesAreLeft() {
+        StageClock c = at(Duration.ofMinutes(40)); // 5:00 left
+        assertEquals(Duration.ofMinutes(5), c.remaining());
+        assertEquals(StageClock.Status.YELLOW, c.status());
+        assertFalse(c.isTimeUp());
+    }
+
+    @Test
+    void yellowDownToTheLastSecond() {
+        StageClock c = at(Duration.ofMinutes(44).plusSeconds(59)); // 0:01 left
+        assertEquals(Duration.ofSeconds(1), c.remaining());
+        assertEquals(StageClock.Status.YELLOW, c.status());
+        assertFalse(c.isTimeUp());
+    }
+
+    @Test
+    void redExactlyWhenTimeIsUp() {
+        StageClock c = at(Duration.ofMinutes(45));
+        assertEquals(Duration.ZERO, c.remaining());
+        assertEquals(StageClock.Status.RED, c.status());
+        assertTrue(c.isTimeUp());
+    }
+
+    @Test
+    void remainingClampsToZeroAndStaysRedAfterTheTalk() {
+        StageClock c = at(Duration.ofHours(2));
+        assertEquals(Duration.ZERO, c.remaining());
+        assertEquals(StageClock.Status.RED, c.status());
+        assertTrue(c.isTimeUp());
+    }
+
+    @Test
+    void clockJumpingBackwardsNeverExceedsFortyFiveMinutes() {
+        StageClock c = at(Duration.ofMinutes(-10));
+        assertEquals(Duration.ZERO, c.elapsed());
+        assertEquals(Duration.ofMinutes(45), c.remaining());
+        assertEquals(StageClock.Status.GREEN, c.status());
+    }
+
+    @Test
+    void readsTimeLiveAndTransitionsGreenYellowRed() {
+        AtomicReference<Instant> now = new AtomicReference<>(START);
+        Clock clock = mock(Clock.class);
+        when(clock.instant()).thenAnswer(invocation -> now.get());
+
+        StageClock c = new StageClock(clock, START);
+
+        assertEquals(StageClock.Status.GREEN, c.status());                    // 45:00 left
+
+        now.set(START.plus(Duration.ofMinutes(20)));
+        assertEquals(Duration.ofMinutes(25), c.remaining());
+        assertEquals(StageClock.Status.GREEN, c.status());                    // 25:00 left
+
+        now.set(START.plus(Duration.ofMinutes(40)));
+        assertEquals(StageClock.Status.YELLOW, c.status());                   // 5:00 left
+
+        now.set(START.plus(Duration.ofMinutes(44).plusSeconds(30)));
+        assertEquals(StageClock.Status.YELLOW, c.status());                   // 0:30 left
+
+        now.set(START.plus(Duration.ofMinutes(45)));
+        assertEquals(StageClock.Status.RED, c.status());                      // time up
+        assertTrue(c.isTimeUp());
+
+        verify(clock, atLeastOnce()).instant();
+    }
+
+    @Test
+    void worksWithFixedJdkClock() {
+        Clock fixed = Clock.fixed(START.plus(Duration.ofMinutes(42)), ZoneOffset.UTC);
+        StageClock c = new StageClock(fixed, START); // 3:00 left
+        assertEquals(Duration.ofMinutes(3), c.remaining());
+        assertEquals(StageClock.Status.YELLOW, c.status());
+    }
+}
+```
+
+Usage when the talk starts: `StageClock clock = new StageClock(Clock.systemUTC());` then poll `clock.remaining()` and `clock.status()`. The display layer can map `Status` to colors, but stays outside this class.

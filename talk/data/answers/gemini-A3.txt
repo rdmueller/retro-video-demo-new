@@ -1,0 +1,248 @@
+Here is an implementation of the 45-minute conference stage clock using Java 21, along with unit tests using JUnit 5 and Mockito.
+
+--- StageClock.java ---
+
+package conference.clock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    public record Status(Duration remainingTime, Color color) {
+        public String formattedTime() {
+            long minutes = remainingTime.toMinutes();
+            int seconds = remainingTime.toSecondsPart();
+            return String.format("%02d:%02d", minutes, seconds);
+        }
+    }
+
+    private final Clock clock;
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+    }
+
+    public StageClock() {
+        this(Clock.systemUTC());
+    }
+
+    public void start() {
+        if (startedAt == null) {
+            startedAt = clock.instant();
+        }
+    }
+
+    public void reset() {
+        startedAt = null;
+    }
+
+    public Status getStatus() {
+        Duration remaining = getRemainingTime();
+        Color color = determineColor(remaining);
+        return new Status(remaining, color);
+    }
+
+    public Duration getRemainingTime() {
+        if (startedAt == null) {
+            return TALK_DURATION;
+        }
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        if (elapsed.isNegative()) {
+            return TALK_DURATION;
+        }
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color getColor() {
+        return determineColor(getRemainingTime());
+    }
+
+    private Color determineColor(Duration remaining) {
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+
+--- StageClockTest.java ---
+
+package conference.clock;
+
+import conference.clock.StageClock.Color;
+import conference.clock.StageClock.Status;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START_TIME = Instant.parse("2025-01-01T10:00:00Z");
+
+    @Mock
+    private Clock clock;
+
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    void rejectsNullClock() {
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+
+    @Test
+    void showsFullTimeAndGreenBeforeStart() {
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofMinutes(45), status.remainingTime());
+        assertEquals("45:00", status.formattedTime());
+        assertEquals(Color.GREEN, status.color());
+    }
+
+    @Test
+    void isGreenImmediatelyAfterStart() {
+        when(clock.instant()).thenReturn(START_TIME, START_TIME);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofMinutes(45), status.remainingTime());
+        assertEquals("45:00", status.formattedTime());
+        assertEquals(Color.GREEN, status.color());
+    }
+
+    @Test
+    void staysGreenWhenMoreThanFiveMinutesRemain() {
+        Instant almostWarning = START_TIME.plusMinutes(39).plusSeconds(59);
+        when(clock.instant()).thenReturn(START_TIME, almostWarning);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), status.remainingTime());
+        assertEquals("05:01", status.formattedTime());
+        assertEquals(Color.GREEN, status.color());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        Instant fiveMinutesLeft = START_TIME.plusMinutes(40);
+        when(clock.instant()).thenReturn(START_TIME, fiveMinutesLeft);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofMinutes(5), status.remainingTime());
+        assertEquals("05:00", status.formattedTime());
+        assertEquals(Color.YELLOW, status.color());
+    }
+
+    @Test
+    void staysYellowWithOneSecondRemaining() {
+        Instant oneSecondLeft = START_TIME.plusMinutes(44).plusSeconds(59);
+        when(clock.instant()).thenReturn(START_TIME, oneSecondLeft);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofSeconds(1), status.remainingTime());
+        assertEquals("00:01", status.formattedTime());
+        assertEquals(Color.YELLOW, status.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        Instant timeUp = START_TIME.plusMinutes(45);
+        when(clock.instant()).thenReturn(START_TIME, timeUp);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ZERO, status.remainingTime());
+        assertEquals("00:00", status.formattedTime());
+        assertEquals(Color.RED, status.color());
+    }
+
+    @Test
+    void clampsRemainingTimeAtZeroAndStaysRedInOvertime() {
+        Instant overtime = START_TIME.plusMinutes(50);
+        when(clock.instant()).thenReturn(START_TIME, overtime);
+
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ZERO, status.remainingTime());
+        assertEquals("00:00", status.formattedTime());
+        assertEquals(Color.RED, status.color());
+    }
+
+    @Test
+    void callingStartAgainDoesNotRestartClock() {
+        Instant tenMinutesLater = START_TIME.plusMinutes(10);
+        Instant twentyMinutesLater = START_TIME.plusMinutes(20);
+        when(clock.instant()).thenReturn(START_TIME, tenMinutesLater, twentyMinutesLater);
+
+        stageClock.start();
+        stageClock.start();
+        Status status = stageClock.getStatus();
+
+        assertEquals(Duration.ofMinutes(25), status.remainingTime());
+        assertEquals(Color.GREEN, status.color());
+    }
+
+    @Test
+    void resetRestoresFullTimeAndGreenAndAllowsRestart() {
+        Instant timeUp = START_TIME.plusMinutes(45);
+        Instant newStart = START_TIME.plusHours(1);
+        Instant tenMinutesAfterRestart = newStart.plusMinutes(10);
+        when(clock.instant()).thenReturn(START_TIME, timeUp, newStart, tenMinutesAfterRestart);
+
+        stageClock.start();
+        assertEquals(Color.RED, stageClock.getColor());
+
+        stageClock.reset();
+        Status resetStatus = stageClock.getStatus();
+        assertEquals(Duration.ofMinutes(45), resetStatus.remainingTime());
+        assertEquals(Color.GREEN, resetStatus.color());
+
+        stageClock.start();
+        Status restartedStatus = stageClock.getStatus();
+        assertEquals(Duration.ofMinutes(35), restartedStatus.remainingTime());
+        assertEquals(Color.GREEN, restartedStatus.color());
+    }
+}
+
+Notes on the design:
+- Injecting java.time.Clock keeps time deterministic in tests without needing sleeps.
+- Status is a Java 21 record holding the remaining Duration and Color, along with a formattedTime() helper (MM:SS).
+- Remaining time clamps at Duration.ZERO once the 45 minutes have elapsed.

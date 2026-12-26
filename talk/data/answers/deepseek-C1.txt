@@ -1,0 +1,149 @@
+Implementation:
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Objects;
+
+    public final class StageClock {
+        public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+        private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+        private final Clock clock;
+        private final Instant start;
+
+        public StageClock(Clock clock) {
+            this(clock, clock.instant());
+        }
+
+        public StageClock(Clock clock, Instant start) {
+            this.clock = Objects.requireNonNull(clock, "clock");
+            this.start = Objects.requireNonNull(start, "start");
+        }
+
+        public StageStatus currentStatus() {
+            return statusAt(clock.instant());
+        }
+
+        public StageStatus statusAt(Instant now) {
+            Objects.requireNonNull(now, "now");
+
+            Instant end = start.plus(TALK_DURATION);
+            Duration remaining = Duration.between(now, end);
+            if (remaining.isNegative()) {
+                remaining = Duration.ZERO;
+            }
+
+            return new StageStatus(remaining, colorFor(remaining));
+        }
+
+        private static StageColor colorFor(Duration remaining) {
+            if (remaining.isZero()) {
+                return StageColor.RED;
+            }
+            if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+                return StageColor.YELLOW;
+            }
+            return StageColor.GREEN;
+        }
+
+        public enum StageColor {
+            GREEN,
+            YELLOW,
+            RED
+        }
+
+        public record StageStatus(Duration timeRemaining, StageColor color) {
+        }
+    }
+
+Tests:
+
+    import org.junit.jupiter.api.DisplayName;
+    import org.junit.jupiter.api.Test;
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.ZoneOffset;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+    import static org.junit.jupiter.api.Assertions.assertTrue;
+
+    class StageClockTest {
+        private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+
+        @Test
+        @DisplayName("starts green with the full talk duration remaining")
+        void startsGreenWithFullTalkDurationRemaining() {
+            StageClock clock = clockAt(START);
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ofMinutes(45), status.timeRemaining());
+            assertEquals(StageClock.StageColor.GREEN, status.color());
+        }
+
+        @Test
+        void remainsGreenWhenMoreThanFiveMinutesRemain() {
+            StageClock clock = clockAt(START.plus(Duration.ofMinutes(39)).plusSeconds(59));
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ofMinutes(5).plusSeconds(1), status.timeRemaining());
+            assertEquals(StageClock.StageColor.GREEN, status.color());
+        }
+
+        @Test
+        void turnsYellowWhenExactlyFiveMinutesRemain() {
+            StageClock clock = clockAt(START.plus(Duration.ofMinutes(40)));
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ofMinutes(5), status.timeRemaining());
+            assertEquals(StageClock.StageColor.YELLOW, status.color());
+        }
+
+        @Test
+        void staysYellowUntilTimeIsUp() {
+            StageClock clock = clockAt(START.plus(Duration.ofMinutes(44)).plusSeconds(59));
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ofSeconds(1), status.timeRemaining());
+            assertEquals(StageClock.StageColor.YELLOW, status.color());
+        }
+
+        @Test
+        void turnsRedWhenTimeIsUp() {
+            StageClock clock = clockAt(START.plus(Duration.ofMinutes(45)));
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ZERO, status.timeRemaining());
+            assertEquals(StageClock.StageColor.RED, status.color());
+        }
+
+        @Test
+        void remainsRedAfterTimeIsUpAndDoesNotShowNegativeTime() {
+            StageClock clock = clockAt(START.plus(Duration.ofMinutes(46)));
+
+            StageClock.StageStatus status = clock.currentStatus();
+
+            assertEquals(Duration.ZERO, status.timeRemaining());
+            assertEquals(StageClock.StageColor.RED, status.color());
+        }
+
+        @Test
+        void rejectsNullNow() {
+            StageClock clock = clockAt(START);
+
+            assertThrows(NullPointerException.class, () -> clock.statusAt(null));
+        }
+
+        private static StageClock clockAt(Instant now) {
+            Clock fixedClock = Clock.fixed(now, ZoneOffset.UTC);
+            return new StageClock(fixedClock, START);
+        }
+    }

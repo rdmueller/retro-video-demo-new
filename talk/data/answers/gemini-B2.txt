@@ -1,0 +1,395 @@
+Below is an outside-in, London School TDD implementation of the stage clock in Java 21 using JUnit 5 and Mockito.
+
+In London School TDD, we design from the outside in, starting at the main entry point (StageClock) and mocking its collaborators (java.time.Clock for time and a StageDisplay interface representing the display boundary). Tests verify behavior through interactions with those mocks.
+
+========================================================================
+DESIGN OVERVIEW AND COLLABORATORS
+========================================================================
+
+- StageClock: The domain controller. Tracks the start time, calculates remaining time on start and on each tick, determines the signal color, and instructs the display what to render.
+- StageDisplay (interface): Boundary port representing the external display hardware/UI.
+- Color (enum): GREEN, YELLOW, RED.
+- java.time.Clock: Standard Java time source, mocked in tests to control time deterministically.
+
+========================================================================
+TDD PROGRESSION (RED -> GREEN -> REFACTOR)
+========================================================================
+
+Step 1: Starting the talk shows 45 minutes left and GREEN
+
+Red:
+Write a test driving the StageClock constructor, start() method, StageDisplay interface, and Color enum.
+
+    @Test
+    void displaysFullTalkDurationInGreenWhenStarted() {
+        when(clock.instant()).thenReturn(START_TIME);
+
+        stageClock.start();
+
+        verify(display).show(Duration.ofMinutes(45), Color.GREEN);
+        verifyNoMoreInteractions(display);
+    }
+
+Green:
+Create minimal Color, StageDisplay, and StageClock to pass:
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    public interface StageDisplay {
+        void show(Duration remaining, Color color);
+    }
+
+    public class StageClock {
+        private final Clock clock;
+        private final StageDisplay display;
+
+        public StageClock(Clock clock, StageDisplay display) {
+            this.clock = clock;
+            this.display = display;
+        }
+
+        public void start() {
+            display.show(Duration.ofMinutes(45), Color.GREEN);
+        }
+    }
+
+------------------------------------------------------------------------
+
+Step 2: Updating as time elapses shows remaining time in GREEN (> 5 min left)
+
+Red:
+Drive startTime tracking and the tick() method.
+
+    @Test
+    void displaysRemainingTimeInGreenWhenMoreThanFiveMinutesRemain() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(10))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofMinutes(35), Color.GREEN);
+    }
+
+Green:
+Record startTime in start() and compute elapsed/remaining time in tick().
+
+------------------------------------------------------------------------
+
+Step 3: Turns YELLOW when 5 minutes or less remain (and > 0)
+
+Red:
+Test the 5-minute threshold and just above/below it.
+
+    @Test
+    void staysGreenJustBeforeFiveMinutesRemain() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(39)).plusSeconds(59)
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(40))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ofMinutes(5), Color.YELLOW);
+    }
+
+Green & Refactor:
+Add YELLOW threshold check and extract updateDisplay() and colorFor(Duration) methods so start() and tick() share the same update path.
+
+------------------------------------------------------------------------
+
+Step 4: Turns RED when time is up (0 left) and clamps overtime to 0
+
+Red:
+Test exact 45-minute expiration and overtime past 45 minutes.
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(45))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ZERO, Color.RED);
+    }
+
+    @Test
+    void remainsRedWithZeroTimeRemainingDuringOvertime() {
+        when(clock.instant()).thenReturn(
+                START_TIME,
+                START_TIME.plus(Duration.ofMinutes(46))
+        );
+
+        stageClock.start();
+        stageClock.tick();
+
+        verify(display).show(Duration.ZERO, Color.RED);
+    }
+
+Green:
+Clamp negative durations to Duration.ZERO and return Color.RED when remaining is zero or negative.
+
+------------------------------------------------------------------------
+
+Step 5: Guard against calling tick() before start()
+
+Red:
+Ensure tick() fails fast without touching the display if start() was not called.
+
+    @Test
+    void throwsExceptionIfTickedBeforeStarting() {
+        assertThrows(IllegalStateException.class, () -> stageClock.tick());
+        verifyNoInteractions(display);
+    }
+
+Green:
+Check startTime != null in tick().
+
+========================================================================
+FINAL PRODUCTION CODE
+========================================================================
+
+File: src/main/java/stageclock/Color.java
+
+    package stageclock;
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+------------------------------------------------------------------------
+
+File: src/main/java/stageclock/StageDisplay.java
+
+    package stageclock;
+
+    import java.time.Duration;
+
+    public interface StageDisplay {
+        void show(Duration remaining, Color color);
+    }
+
+------------------------------------------------------------------------
+
+File: src/main/java/stageclock/StageClock.java
+
+    package stageclock;
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.util.Objects;
+
+    public class StageClock {
+
+        private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+        private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+        private final Clock clock;
+        private final StageDisplay display;
+        private Instant startTime;
+
+        public StageClock(Clock clock, StageDisplay display) {
+            this.clock = Objects.requireNonNull(clock, "clock must not be null");
+            this.display = Objects.requireNonNull(display, "display must not be null");
+        }
+
+        public void start() {
+            this.startTime = clock.instant();
+            updateDisplay(this.startTime);
+        }
+
+        public void tick() {
+            if (startTime == null) {
+                throw new IllegalStateException("StageClock must be started before ticking");
+            }
+            updateDisplay(clock.instant());
+        }
+
+        private void updateDisplay(Instant now) {
+            Duration remaining = remainingAt(now);
+            Color color = colorFor(remaining);
+            display.show(remaining, color);
+        }
+
+        private Duration remainingAt(Instant now) {
+            Duration elapsed = Duration.between(startTime, now);
+            Duration remaining = TALK_DURATION.minus(elapsed);
+            return remaining.isNegative() ? Duration.ZERO : remaining;
+        }
+
+        private Color colorFor(Duration remaining) {
+            if (remaining.isZero()) {
+                return Color.RED;
+            }
+            if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+                return Color.YELLOW;
+            }
+            return Color.GREEN;
+        }
+    }
+
+========================================================================
+FINAL TEST SUITE (JUNIT 5 + MOCKITO)
+========================================================================
+
+File: src/test/java/stageclock/StageClockTest.java
+
+    package stageclock;
+
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.InOrder;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    import java.time.Clock;
+    import java.time.Duration;
+    import java.time.Instant;
+
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+    import static org.mockito.Mockito.inOrder;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.verifyNoInteractions;
+    import static org.mockito.Mockito.verifyNoMoreInteractions;
+    import static org.mockito.Mockito.when;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+
+        private static final Instant START_TIME = Instant.parse("2025-01-01T10:00:00Z");
+
+        @Mock
+        private Clock clock;
+
+        @Mock
+        private StageDisplay display;
+
+        private StageClock stageClock;
+
+        @BeforeEach
+        void setUp() {
+            stageClock = new StageClock(clock, display);
+        }
+
+        @Test
+        void displaysFullTalkDurationInGreenWhenStarted() {
+            when(clock.instant()).thenReturn(START_TIME);
+
+            stageClock.start();
+
+            verify(display).show(Duration.ofMinutes(45), Color.GREEN);
+            verifyNoMoreInteractions(display);
+        }
+
+        @Test
+        void displaysRemainingTimeInGreenWhenMoreThanFiveMinutesRemain() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(10))
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            InOrder inOrder = inOrder(display);
+            inOrder.verify(display).show(Duration.ofMinutes(45), Color.GREEN);
+            inOrder.verify(display).show(Duration.ofMinutes(35), Color.GREEN);
+            inOrder.verifyNoMoreInteractions();
+        }
+
+        @Test
+        void staysGreenJustBeforeFiveMinutesRemain() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(39)).plusSeconds(59)
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            verify(display).show(Duration.ofMinutes(5).plusSeconds(1), Color.GREEN);
+        }
+
+        @Test
+        void turnsYellowWhenExactlyFiveMinutesRemain() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(40))
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            verify(display).show(Duration.ofMinutes(5), Color.YELLOW);
+        }
+
+        @Test
+        void staysYellowUntilTimeRunsOut() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(44)).plusSeconds(59)
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            verify(display).show(Duration.ofSeconds(1), Color.YELLOW);
+        }
+
+        @Test
+        void turnsRedWhenTimeIsUp() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(45))
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            verify(display).show(Duration.ZERO, Color.RED);
+        }
+
+        @Test
+        void remainsRedWithZeroTimeRemainingDuringOvertime() {
+            when(clock.instant()).thenReturn(
+                    START_TIME,
+                    START_TIME.plus(Duration.ofMinutes(46))
+            );
+
+            stageClock.start();
+            stageClock.tick();
+
+            verify(display).show(Duration.ZERO, Color.RED);
+        }
+
+        @Test
+        void throwsExceptionIfTickedBeforeStarting() {
+            assertThrows(IllegalStateException.class, () -> stageClock.tick());
+            verifyNoInteractions(display);
+        }
+    }

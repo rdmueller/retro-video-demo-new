@@ -1,0 +1,151 @@
+Implementation (no display/UI code; exposes remaining time and color):
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public enum StageClockColor {
+    GREEN,
+    YELLOW,
+    RED
+}
+```
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+    private final Instant endsAt;
+
+    public StageClock(Clock clock, Instant startedAt) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt");
+        this.endsAt = startedAt.plus(TALK_DURATION);
+    }
+
+    public Duration remaining() {
+        Duration remaining = Duration.between(clock.instant(), endsAt);
+
+        if (remaining.isNegative()) {
+            return Duration.ZERO;
+        }
+        if (remaining.compareTo(TALK_DURATION) > 0) {
+            return TALK_DURATION;
+        }
+        return remaining;
+    }
+
+    public StageClockColor color() {
+        Duration remaining = remaining();
+
+        if (remaining.isZero()) {
+            return StageClockColor.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return StageClockColor.YELLOW;
+        }
+        return StageClockColor.GREEN;
+    }
+}
+```
+
+Tests:
+
+```java
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+    private static final ZoneOffset ZONE = ZoneOffset.UTC;
+
+    private static StageClock clockAt(Duration elapsed) {
+        Clock fixedClock = Clock.fixed(START.plus(elapsed), ZONE);
+        return new StageClock(fixedClock, START);
+    }
+
+    @ParameterizedTest(name = "elapsed {0} -> remaining {1}, color {2}")
+    @MethodSource("clockCases")
+    void reportsRemainingTimeAndColor(
+            Duration elapsed,
+            Duration expectedRemaining,
+            StageClockColor expectedColor
+    ) {
+        StageClock clock = clockAt(elapsed);
+
+        assertAll(
+                () -> assertEquals(expectedRemaining, clock.remaining()),
+                () -> assertEquals(expectedColor, clock.color())
+        );
+    }
+
+    static Stream<Arguments> clockCases() {
+        return Stream.of(
+                Arguments.of(
+                        Duration.ZERO,
+                        Duration.ofMinutes(45),
+                        StageClockColor.GREEN
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(10),
+                        Duration.ofMinutes(35),
+                        StageClockColor.GREEN
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(40).minusNanos(1),
+                        Duration.ofMinutes(5).plusNanos(1),
+                        StageClockColor.GREEN
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(40),
+                        Duration.ofMinutes(5),
+                        StageClockColor.YELLOW
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(40).plusNanos(1),
+                        Duration.ofMinutes(5).minusNanos(1),
+                        StageClockColor.YELLOW
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(44).plusSeconds(59),
+                        Duration.ofSeconds(1),
+                        StageClockColor.YELLOW
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(45),
+                        Duration.ZERO,
+                        StageClockColor.RED
+                ),
+                Arguments.of(
+                        Duration.ofMinutes(46),
+                        Duration.ZERO,
+                        StageClockColor.RED
+                )
+        );
+    }
+}
+```
+
+Key behaviors covered: start state, normal green state, exact five-minute boundary, just above/below the boundary, time-up, and post-deadline clamping. Tests use a deterministic fixed `Clock` rather than mocking time.

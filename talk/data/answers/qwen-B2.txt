@@ -1,0 +1,428 @@
+STAGE CLOCK — TDD, LONDON SCHOOL
+
+Design sketch before the first test (outside-in)
+
+The feature is "tell the speaker how much time is left, in a colour". Two things are outside my job and become ports (roles I will mock):
+
+  TimeSource  — where "now" comes from (system clock adapter later)
+  Display     — how a view is rendered (explicitly out of scope)
+
+Everything else is mine:
+
+  StageClock  — the orchestrator: start(), tick()
+  Talk        — value: start instant + length, computes remaining
+  Phase       — value: the colour rules (green / yellow / red)
+  ClockView   — value: the message handed to Display
+
+London-school rule I follow: mock roles, never values. Talk, Phase, ClockView, Duration, Instant stay real; stubbing them would just re-implement their logic inside the test. Verification is interaction-based on the two ports, state-based on the values.
+
+Decisions the tests will pin down (ambiguities resolved explicitly):
+- exactly 5:00 left  -> YELLOW ("when five minutes are left")
+- exactly 0:00 left  -> RED ("when the time is up")
+- after time is up   -> stays RED, remaining goes negative (overtime), so a display can count up if it wants
+- the clock starts measuring at start(), not at construction
+- one tick pushes exactly one view; the domain does no scheduling and no threading
+
+
+CYCLE 1 — walking skeleton (feature test, red first)
+
+This test drove the existence of StageClock, TimeSource, Display, ClockView, Phase. It failed to compile, then failed on "show() not invoked", then went green with the dumbest orchestrator.
+
+File: src/test/java/stageclock/StageClockFeatureTest.java
+
+package stageclock;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockFeatureTest {
+
+    private static final Instant START = Instant.parse("2024-05-01T10:00:00Z");
+
+    @Mock TimeSource timeSource;
+    @Mock Display display;
+
+    @Test
+    void a_conference_talk_goes_green_then_yellow_then_red() {
+        when(timeSource.now()).thenReturn(
+                START,                          // start()
+                START.plus(Duration.ofMinutes(1)),
+                START.plus(Duration.ofMinutes(40)),
+                START.plus(Duration.ofMinutes(45)),
+                START.plus(Duration.ofMinutes(46)));
+
+        StageClock clock = new StageClock(timeSource, display);
+        clock.start();
+        clock.tick();
+        clock.tick();
+        clock.tick();
+        clock.tick();
+
+        InOrder screens = inOrder(display);
+        screens.verify(display).show(new ClockView(Duration.ofMinutes(44), Phase.GREEN));
+        screens.verify(display).show(new ClockView(Duration.ofMinutes(5), Phase.YELLOW));
+        screens.verify(display).show(new ClockView(Duration.ZERO, Phase.RED));
+        screens.verify(display).show(new ClockView(Duration.ofMinutes(1).negated(), Phase.RED));
+        screens.verifyNoMoreInteractions();
+    }
+}
+
+
+CYCLE 2 — StageClock unit tests (mocks for both ports)
+
+Each of these was written red, one at a time. The boundary cases (5:01 / 5:00 / 0:00 / overtime) are what forced Phase.forRemaining to exist instead of an if-chain inside StageClock.
+
+File: src/test/java/stageclock/StageClockTest.java
+
+package stageclock;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2024-05-01T10:00:00Z");
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+
+    @Mock TimeSource timeSource;
+    @Mock Display display;
+
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new StageClock(timeSource, display);
+    }
+
+    /** first now() answers start(), second answers the tick under test */
+    private void tickAfter(Duration elapsed) {
+        when(timeSource.now()).thenReturn(START, START.plus(elapsed));
+    }
+
+    @Test
+    void shows_the_whole_talk_in_green_just_after_the_start() {
+        tickAfter(Duration.ZERO);
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(TALK_LENGTH, Phase.GREEN));
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void measures_from_the_moment_start_is_called_not_from_construction() {
+        Instant lateStart = START.plus(Duration.ofMinutes(10));
+        when(timeSource.now()).thenReturn(lateStart, lateStart.plus(TALK_LENGTH));
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ZERO, Phase.RED));
+    }
+
+    @Test
+    void stays_green_while_more_than_five_minutes_are_left() {
+        tickAfter(Duration.ofMinutes(39).plusSeconds(59));
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ofMinutes(5).plusSeconds(1), Phase.GREEN));
+    }
+
+    @Test
+    void turns_yellow_when_exactly_five_minutes_are_left() {
+        tickAfter(Duration.ofMinutes(40));
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ofMinutes(5), Phase.YELLOW));
+    }
+
+    @Test
+    void stays_yellow_inside_the_last_five_minutes() {
+        tickAfter(Duration.ofMinutes(44).plusSeconds(59));
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ofSeconds(1), Phase.YELLOW));
+    }
+
+    @Test
+    void turns_red_when_the_time_is_up() {
+        tickAfter(TALK_LENGTH);
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ZERO, Phase.RED));
+    }
+
+    @Test
+    void stays_red_and_reports_overtime_once_the_talk_should_have_ended() {
+        tickAfter(Duration.ofMinutes(46));
+
+        clock.start();
+        clock.tick();
+
+        verify(display).show(new ClockView(Duration.ofMinutes(1).negated(), Phase.RED));
+    }
+
+    @Test
+    void pushes_one_view_per_tick() {
+        when(timeSource.now()).thenReturn(START, START.plusSeconds(1), START.plusSeconds(2));
+
+        clock.start();
+        clock.tick();
+        clock.tick();
+
+        verify(display).show(new ClockView(TALK_LENGTH.minusSeconds(1), Phase.GREEN));
+        verify(display).show(new ClockView(TALK_LENGTH.minusSeconds(2), Phase.GREEN));
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void refuses_to_tick_before_it_is_started() {
+        assertThrows(IllegalStateException.class, () -> clock.tick());
+
+        verifyNoInteractions(display);
+    }
+}
+
+
+CYCLE 3 — the colour rules, as values (no mocks)
+
+File: src/test/java/stageclock/PhaseTest.java
+
+package stageclock;
+
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Duration;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class PhaseTest {
+
+    @ParameterizedTest
+    @CsvSource({
+            "PT45M,   GREEN",
+            "PT5M1S,  GREEN",
+            "PT5M,    YELLOW",
+            "PT1S,    YELLOW",
+            "PT0S,    RED",
+            "PT-1S,   RED"
+    })
+    void maps_remaining_time_to_a_colour(Duration remaining, Phase expected) {
+        assertEquals(expected, Phase.forRemaining(remaining));
+    }
+}
+
+
+CYCLE 4 — the talk arithmetic, as a value (no mocks)
+
+File: src/test/java/stageclock/TalkTest.java
+
+package stageclock;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class TalkTest {
+
+    private static final Instant START = Instant.parse("2024-05-01T10:00:00Z");
+    private static final Talk CONFERENCE_TALK = new Talk(START, Duration.ofMinutes(45));
+
+    @Test
+    void reports_the_time_left() {
+        assertEquals(Duration.ofMinutes(5),
+                CONFERENCE_TALK.remainingAt(START.plus(Duration.ofMinutes(40))));
+    }
+
+    @Test
+    void reports_the_full_length_at_its_own_start() {
+        assertEquals(Duration.ofMinutes(45), CONFERENCE_TALK.remainingAt(START));
+    }
+
+    @Test
+    void reports_overtime_as_negative_remaining_time() {
+        assertEquals(Duration.ofMinutes(2).negated(),
+                CONFERENCE_TALK.remainingAt(START.plus(Duration.ofMinutes(47))));
+    }
+
+    @Test
+    void rejects_a_talk_with_no_length() {
+        assertThrows(IllegalArgumentException.class, () -> new Talk(START, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class, () -> new Talk(START, Duration.ofSeconds(-1)));
+    }
+}
+
+
+PRODUCTION CODE (only what the tests demanded)
+
+File: src/main/java/stageclock/TimeSource.java
+
+package stageclock;
+
+import java.time.Instant;
+
+/** Port. The system-clock adapter lives outside this feature. */
+public interface TimeSource {
+    Instant now();
+}
+
+
+File: src/main/java/stageclock/Display.java
+
+package stageclock;
+
+/** Port. Rendering is explicitly not part of this job. */
+public interface Display {
+    void show(ClockView view);
+}
+
+
+File: src/main/java/stageclock/ClockView.java
+
+package stageclock;
+
+import java.time.Duration;
+import java.util.Objects;
+
+/** Value handed to the display: how much is left, and in which colour. */
+public record ClockView(Duration remaining, Phase phase) {
+    public ClockView {
+        Objects.requireNonNull(remaining, "remaining");
+        Objects.requireNonNull(phase, "phase");
+    }
+}
+
+
+File: src/main/java/stageclock/Phase.java
+
+package stageclock;
+
+import java.time.Duration;
+
+public enum Phase {
+    GREEN, YELLOW, RED;
+
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public static Phase forRemaining(Duration remaining) {
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return YELLOW;
+        }
+        return GREEN;
+    }
+}
+
+
+File: src/main/java/stageclock/Talk.java
+
+package stageclock;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public record Talk(Instant start, Duration length) {
+
+    public Talk {
+        Objects.requireNonNull(start, "start");
+        Objects.requireNonNull(length, "length");
+        if (length.isZero() || length.isNegative()) {
+            throw new IllegalArgumentException("a talk must have a positive length");
+        }
+    }
+
+    /** Negative once the talk has overrun. */
+    public Duration remainingAt(Instant now) {
+        return length.minus(Duration.between(start, now));
+    }
+}
+
+
+File: src/main/java/stageclock/StageClock.java
+
+package stageclock;
+
+import java.time.Duration;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public static final Duration CONFERENCE_TALK_LENGTH = Duration.ofMinutes(45);
+
+    private final TimeSource timeSource;
+    private final Display display;
+    private final Duration length;
+
+    private Talk talk;
+
+    public StageClock(TimeSource timeSource, Display display) {
+        this(timeSource, display, CONFERENCE_TALK_LENGTH);
+    }
+
+    public StageClock(TimeSource timeSource, Display display, Duration length) {
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
+        this.display = Objects.requireNonNull(display, "display");
+        this.length = Objects.requireNonNull(length, "length");
+    }
+
+    /** Starts (or restarts) the talk now. */
+    public void start() {
+        talk = new Talk(timeSource.now(), length);
+    }
+
+    /** Called by whatever drives the clock; pushes exactly one view. */
+    public void tick() {
+        if (talk == null) {
+            throw new IllegalStateException("the clock has not been started");
+        }
+        Duration remaining = talk.remainingAt(timeSource.now());
+        display.show(new ClockView(remaining, Phase.forRemaining(remaining)));
+    }
+}
+
+
+Notes on the shape of the solution
+
+Why no getters, no state assertions on StageClock: London school verifies the conversation with collaborators. The only observable behaviour of this object is what it sends to Display, so that is what every test asserts. ClockView being a record makes those assertions exact and readable — no ArgumentCaptor needed.
+
+Why Talk and Phase are not mocked: they are values with no side effects. Mocking them would move their rules into stubs and the tests would then assert my stubbing, not the feature. The colour boundaries are tested once, cheaply, in PhaseTest, and StageClockTest only re-checks the two boundaries that matter to the feature (5:00 and 0:00) through the real values.
+
+Deliberately left out, because nothing in the feature asked for it: the Display implementation, the ticker/scheduler (an adapter calling tick() a few times a second), pause/resume, threading, persistence. tick() is pure orchestration and safe to call from a single scheduler thread; nothing here holds a timer.
+
+Refactorings the green bar allowed: the colour if-chain moved out of StageClock into Phase.forRemaining; the "45 minutes" literal moved to CONFERENCE_TALK_LENGTH with an overloaded constructor so other talk lengths reuse the same object; overtime fell out for free from Duration arithmetic instead of a special case.

@@ -1,0 +1,199 @@
+Design: keep the clock as pure domain logic with no rendering. Inject `java.time.Clock` so time is fully controllable in tests (Mockito mocks it). The output contract for a display is a `Signal` enum (GREEN/YELLOW/RED) plus `timeLeft()`.
+
+File: `StageClock.java`
+```java
+package com.example.conference;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Stage clock for a 45-minute conference talk.
+ * Knows how much time is left and which signal the speaker should see.
+ * Rendering (colours, screen) is deliberately out of scope.
+ */
+public final class StageClock {
+
+    /** What the speaker should see; a display maps this to actual colours. */
+    public enum Signal {
+        GREEN, YELLOW, RED
+    }
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration YELLOW_FROM = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    /** Starts the talk now, according to the given clock. */
+    public StageClock(Clock clock) {
+        this(clock, clock.instant());
+    }
+
+    private StageClock(Clock clock, Instant startedAt) {
+        this.clock = Objects.requireNonNull(clock, "clock must not be null");
+        this.startedAt = Objects.requireNonNull(startedAt, "startedAt must not be null");
+    }
+
+    /**
+     * Remaining speaking time. Never negative and never more than the full
+     * talk, so a slightly off clock cannot break the display.
+     */
+    public Duration timeLeft() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        if (remaining.isNegative()) {
+            return Duration.ZERO;
+        }
+        if (remaining.compareTo(TALK_DURATION) > 0) {
+            return TALK_DURATION;
+        }
+        return remaining;
+    }
+
+    /**
+     * GREEN while more than 5 minutes are left,
+     * YELLOW from exactly 5 minutes left down to the last second,
+     * RED when the time is up.
+     */
+    public Signal signal() {
+        Duration left = timeLeft();
+        if (left.isZero()) {
+            return Signal.RED;
+        }
+        if (left.compareTo(YELLOW_FROM) <= 0) {
+            return Signal.YELLOW;
+        }
+        return Signal.GREEN;
+    }
+}
+```
+
+File: `StageClockTest.java`
+```java
+package com.example.conference;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.stream.Stream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-06-01T10:00:00Z");
+
+    private Clock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(START);
+    }
+
+    /** Starts a talk at START, then moves the mocked clock to START + elapsed. */
+    private StageClock talkWithElapsed(Duration elapsed) {
+        when(clock.instant()).thenReturn(START, START.plus(elapsed));
+        return new StageClock(clock);
+    }
+
+    @Test
+    void talkIs45MinutesWithYellowAtFiveMinutesLeft() {
+        assertEquals(Duration.ofMinutes(45), StageClock.TALK_DURATION);
+        assertEquals(Duration.ofMinutes(5), StageClock.YELLOW_FROM);
+    }
+
+    @Test
+    void rejectsNullClock() {
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+
+    @Test
+    @DisplayName("at the start: 45:00 left, GREEN")
+    void atStartFullTimeGreen() {
+        StageClock stageClock = new StageClock(clock);
+
+        assertEquals(Duration.ofMinutes(45), stageClock.timeLeft());
+        assertEquals(StageClock.Signal.GREEN, stageClock.signal());
+    }
+
+    static Stream<Arguments> elapsedLeftAndSignal() {
+        return Stream.of(
+            // elapsed,        expected timeLeft,                  expected signal
+            Arguments.of(Duration.ZERO,                          Duration.ofMinutes(45),               StageClock.Signal.GREEN),
+            Arguments.of(Duration.ofMinutes(39).plusSeconds(59), Duration.ofMinutes(5).plusSeconds(1), StageClock.Signal.GREEN),
+            Arguments.of(Duration.ofMinutes(40),                 Duration.ofMinutes(5),               StageClock.Signal.YELLOW), // exactly 5:00 left -> yellow
+            Arguments.of(Duration.ofMinutes(40).plusSeconds(1), Duration.ofMinutes(4).plusSeconds(59), StageClock.Signal.YELLOW),
+            Arguments.of(Duration.ofMinutes(44).plusSeconds(59), Duration.ofSeconds(1),               StageClock.Signal.YELLOW),
+            Arguments.of(Duration.ofMinutes(45),                 Duration.ZERO,                        StageClock.Signal.RED),    // time is up
+            Arguments.of(Duration.ofHours(3),                   Duration.ZERO,                        StageClock.Signal.RED)     // long after the end
+        );
+    }
+
+    @ParameterizedTest(name = "after {0} elapsed -> {1} left -> {2}")
+    @MethodSource("elapsedLeftAndSignal")
+    void timeLeftAndSignalAtBoundaries(Duration elapsed, Duration expectedLeft, StageClock.Signal expectedSignal) {
+        StageClock stageClock = talkWithElapsed(elapsed);
+
+        assertEquals(expectedLeft, stageClock.timeLeft());
+        assertEquals(expectedSignal, stageClock.signal());
+        verify(clock, atLeastOnce()).instant();
+    }
+
+    @Test
+    @DisplayName("a clock running before the start is clamped to the full 45 minutes")
+    void clockBeforeStartIsClampedToFullDuration() {
+        when(clock.instant()).thenReturn(START, START.minus(Duration.ofMinutes(2)));
+        StageClock stageClock = new StageClock(clock);
+
+        assertEquals(Duration.ofMinutes(45), stageClock.timeLeft());
+        assertEquals(StageClock.Signal.GREEN, stageClock.signal());
+    }
+
+    @Test
+    @DisplayName("the clock is read on every call, so it counts down live")
+    void countsDownLive() {
+        when(clock.instant()).thenReturn(
+            START,                                // constructor: start of talk
+            START.plus(Duration.ofMinutes(30)),   // timeLeft()
+            START.plus(Duration.ofMinutes(30)),   // signal()
+            START.plus(Duration.ofMinutes(40)),   // timeLeft()
+            START.plus(Duration.ofMinutes(40)),   // signal()
+            START.plus(Duration.ofMinutes(45)),   // timeLeft()
+            START.plus(Duration.ofMinutes(45))    // signal()
+        );
+        StageClock stageClock = new StageClock(clock);
+
+        assertEquals(Duration.ofMinutes(15), stageClock.timeLeft());
+        assertEquals(StageClock.Signal.GREEN, stageClock.signal());
+
+        assertEquals(Duration.ofMinutes(5), stageClock.timeLeft());
+        assertEquals(StageClock.Signal.YELLOW, stageClock.signal());
+
+        assertEquals(Duration.ZERO, stageClock.timeLeft());
+        assertEquals(StageClock.Signal.RED, stageClock.signal());
+    }
+}
+```
+
+Notes on the choices:
+
+- Boundary semantics are explicit and tested: exactly 5:00 left is YELLOW (inclusive), exactly 0:00 is RED, and anything past the end stays clamped at 0:00 / RED. A clock running before the start is clamped to the full 45:00.
+- `java.time.Clock` is the only source of time; in production you create it with `new StageClock(Clock.systemUTC())`, in tests Mockito stubs `clock.instant()` with fixed instants or sequences — no sleeping, no flaky tests.
+- The parameterized test covers the whole boundary table in one place, and `countsDownLive` proves the clock re-reads time on every call rather than caching a snapshot.
+- Assertions use plain JUnit 5; only JUnit 5 + Mockito are needed. The display can later just switch on `signal()` and format `timeLeft()`.

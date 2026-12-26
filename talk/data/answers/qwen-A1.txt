@@ -1,0 +1,313 @@
+Design notes (short)
+
+- The only interesting logic is "how much time is left" and "which colour phase". So the class exposes `timeLeft()`, `overtime()` and `phase()`; a display would just poll `phase()`. No rendering, no threads, no scheduler.
+- Time is injected as `java.time.Clock`, so tests control time exactly (no sleeps, no flakiness). Mockito mocks the Clock; one test uses a real `Clock.fixed` to prove nothing depends on the mock.
+- Boundaries are defined explicitly: green while left > 5 min, yellow while 0 < left <= 5 min, red at left == 0. `timeLeft()` is clamped at zero; the overrun is reported separately by `overtime()`.
+- 45 min / 5 min are the defaults, but duration and warning threshold are constructor parameters, so the boundary logic is testable with small numbers too.
+
+
+StageClock.java
+
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/**
+ * Countdown for a talk. Knows nothing about how the remaining time is shown.
+ * The caller polls {@link #phase()} / {@link #timeLeft()}.
+ * Not thread-safe: start() and the queries are expected on one thread.
+ */
+public final class StageClock {
+
+    public enum Phase { GREEN, YELLOW, RED }
+
+    public static final Duration DEFAULT_TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration DEFAULT_WARNING = Duration.ofMinutes(5);
+
+    private final Duration talkLength;
+    private final Duration warning;
+    private final Clock clock;
+
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this(DEFAULT_TALK_LENGTH, DEFAULT_WARNING, clock);
+    }
+
+    public StageClock(Duration talkLength, Duration warning, Clock clock) {
+        Objects.requireNonNull(talkLength, "talkLength");
+        Objects.requireNonNull(warning, "warning");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        if (talkLength.isZero() || talkLength.isNegative()) {
+            throw new IllegalArgumentException("talkLength must be positive: " + talkLength);
+        }
+        if (warning.isNegative()) {
+            throw new IllegalArgumentException("warning must not be negative: " + warning);
+        }
+        if (warning.compareTo(talkLength) > 0) {
+            throw new IllegalArgumentException("warning must not exceed talkLength: " + warning);
+        }
+        this.talkLength = talkLength;
+        this.warning = warning;
+    }
+
+    /** Starts the countdown now. May only be called once. */
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("clock already started at " + startedAt);
+        }
+        startedAt = clock.instant();
+    }
+
+    /** Remaining talk time, never negative. */
+    public Duration timeLeft() {
+        Duration left = talkLength.minus(elapsed());
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    /** Time spoken past the end of the talk, zero before the end. */
+    public Duration overtime() {
+        Duration over = elapsed().minus(talkLength);
+        return over.isNegative() ? Duration.ZERO : over;
+    }
+
+    public Phase phase() {
+        Duration left = timeLeft();
+        if (left.isZero()) {
+            return Phase.RED;
+        }
+        return left.compareTo(warning) <= 0 ? Phase.YELLOW : Phase.GREEN;
+    }
+
+    private Duration elapsed() {
+        if (startedAt == null) {
+            throw new IllegalStateException("clock not started");
+        }
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        // Defensive: a wall clock can step backwards; never report more than the full talk.
+        return elapsed.isNegative() ? Duration.ZERO : elapsed;
+    }
+}
+
+
+StageClockTest.java
+
+package com.example.stageclock;
+
+import com.example.stageclock.StageClock.Phase;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant T0 = Instant.parse("2024-05-01T09:00:00Z");
+    private static final Clock REAL_CLOCK = Clock.fixed(T0, ZoneOffset.UTC);
+
+    private Clock clock;
+    private StageClock talk;
+
+    // Plain mock() instead of MockitoExtension: the shared stub below is not used
+    // by every test, and strict stubbing would flag that as unnecessary.
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(T0);
+        talk = new StageClock(clock);
+        talk.start();
+    }
+
+    private void after(Duration elapsed) {
+        when(clock.instant()).thenReturn(T0.plus(elapsed));
+    }
+
+    @Test
+    void startsGreenWithTheFullTalkLeft() {
+        assertEquals(Duration.ofMinutes(45), talk.timeLeft());
+        assertEquals(Phase.GREEN, talk.phase());
+        assertEquals(Duration.ZERO, talk.overtime());
+    }
+
+    @Test
+    void reportsRemainingTimeDuringTheTalk() {
+        after(Duration.ofMinutes(20));
+        assertEquals(Duration.ofMinutes(25), talk.timeLeft());
+        assertEquals(Phase.GREEN, talk.phase());
+    }
+
+    @Test
+    void isStillGreenOneMillisecondBeforeTheWarningThreshold() {
+        after(Duration.ofMinutes(40).minusMillis(1));
+        assertEquals(Duration.ofMinutes(5).plusMillis(1), talk.timeLeft());
+        assertEquals(Phase.GREEN, talk.phase());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesAreLeft() {
+        after(Duration.ofMinutes(40));
+        assertEquals(Duration.ofMinutes(5), talk.timeLeft());
+        assertEquals(Phase.YELLOW, talk.phase());
+    }
+
+    @Test
+    void isStillYellowOneMillisecondBeforeTheEnd() {
+        after(Duration.ofMinutes(45).minusMillis(1));
+        assertEquals(Duration.ofMillis(1), talk.timeLeft());
+        assertEquals(Phase.YELLOW, talk.phase());
+    }
+
+    @Test
+    void turnsRedExactlyWhenTheTimeIsUp() {
+        after(Duration.ofMinutes(45));
+        assertEquals(Duration.ZERO, talk.timeLeft());
+        assertEquals(Phase.RED, talk.phase());
+        assertEquals(Duration.ZERO, talk.overtime());
+    }
+
+    @Test
+    void staysRedAndCountsOvertimeAfterTheEnd() {
+        after(Duration.ofMinutes(47));
+        assertEquals(Phase.RED, talk.phase());
+        assertEquals(Duration.ZERO, talk.timeLeft());
+        assertEquals(Duration.ofMinutes(2), talk.overtime());
+    }
+
+    @ParameterizedTest(name = "after {0} ms -> {1}")
+    @CsvSource({
+            "0,       GREEN",
+            "2399999, GREEN",   // 40 min - 1 ms
+            "2400000, YELLOW",  // exactly 5 min left
+            "2699999, YELLOW",  // 1 ms left
+            "2700000, RED",     // exactly time up
+            "3600000, RED"      // 15 min over
+    })
+    void phaseBoundaries(long elapsedMillis, Phase expected) {
+        after(Duration.ofMillis(elapsedMillis));
+        assertEquals(expected, talk.phase());
+    }
+
+    @Test
+    void walksFromGreenThroughYellowToRed() {
+        when(clock.instant()).thenReturn(
+                T0,                               // consumed by start()
+                T0.plus(Duration.ofMinutes(39)),
+                T0.plus(Duration.ofMinutes(40)),
+                T0.plus(Duration.ofMinutes(45)));
+
+        StageClock staged = new StageClock(clock);
+        staged.start();
+
+        assertEquals(Phase.GREEN, staged.phase());
+        assertEquals(Phase.YELLOW, staged.phase());
+        assertEquals(Phase.RED, staged.phase());
+    }
+
+    @Test
+    void countsFromTheMomentStartIsCalledNotFromConstruction() {
+        when(clock.instant()).thenReturn(T0.plus(Duration.ofMinutes(10)));
+        StageClock late = new StageClock(clock);
+        late.start();
+        assertEquals(Duration.ofMinutes(45), late.timeLeft());
+        assertEquals(Phase.GREEN, late.phase());
+    }
+
+    @Test
+    void worksWithARealClockToo() {
+        StageClock fixed = new StageClock(REAL_CLOCK);
+        fixed.start();
+        assertEquals(Duration.ofMinutes(45), fixed.timeLeft());
+        assertEquals(Phase.GREEN, fixed.phase());
+    }
+
+    @Test
+    void supportsOtherTalkLengthsAndWarnings() {
+        StageClock shortTalk = new StageClock(Duration.ofMinutes(10), Duration.ofMinutes(2), clock);
+        shortTalk.start();
+
+        after(Duration.ofMinutes(8).minusMillis(1));
+        assertEquals(Phase.GREEN, shortTalk.phase());
+
+        after(Duration.ofMinutes(8));
+        assertEquals(Phase.YELLOW, shortTalk.phase());
+
+        after(Duration.ofMinutes(10));
+        assertEquals(Phase.RED, shortTalk.phase());
+    }
+
+    @Test
+    void warningEqualToTalkLengthMeansYellowFromTheStart() {
+        StageClock alwaysWarned = new StageClock(Duration.ofMinutes(45), Duration.ofMinutes(45), clock);
+        alwaysWarned.start();
+        assertEquals(Phase.YELLOW, alwaysWarned.phase());
+    }
+
+    @Test
+    void zeroWarningGoesStraightFromGreenToRed() {
+        StageClock noWarning = new StageClock(Duration.ofMinutes(45), Duration.ZERO, clock);
+        noWarning.start();
+
+        after(Duration.ofMinutes(45).minusMillis(1));
+        assertEquals(Phase.GREEN, noWarning.phase());
+
+        after(Duration.ofMinutes(45));
+        assertEquals(Phase.RED, noWarning.phase());
+    }
+
+    @Test
+    void refusesToAnswerBeforeStart() {
+        StageClock notStarted = new StageClock(clock);
+        assertThrows(IllegalStateException.class, notStarted::timeLeft);
+        assertThrows(IllegalStateException.class, notStarted::phase);
+        assertThrows(IllegalStateException.class, notStarted::overtime);
+    }
+
+    @Test
+    void refusesToStartTwice() {
+        assertThrows(IllegalStateException.class, talk::start);
+    }
+
+    @Test
+    void rejectsInvalidConfiguration() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ZERO, Duration.ofMinutes(5), REAL_CLOCK));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ofMinutes(-1), Duration.ofMinutes(5), REAL_CLOCK));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ofMinutes(45), Duration.ofMinutes(-1), REAL_CLOCK));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ofMinutes(45), Duration.ofMinutes(46), REAL_CLOCK));
+        assertThrows(NullPointerException.class,
+                () -> new StageClock(Duration.ofMinutes(45), Duration.ofMinutes(5), null));
+        assertThrows(NullPointerException.class, () -> new StageClock(null));
+    }
+
+    @Test
+    void treatsABackwardsClockStepAsNoProgress() {
+        after(Duration.ofMinutes(-1));
+        assertEquals(Duration.ofMinutes(45), talk.timeLeft());
+        assertEquals(Phase.GREEN, talk.phase());
+    }
+}
+
+
+Assumptions worth flagging
+
+- "Yellow when five minutes are left" is implemented inclusively: at exactly 05:00 remaining it is already yellow. "Red when time is up" means at exactly 00:00, i.e. 45:00 elapsed.
+- After the end the clock stays red and keeps counting overtime rather than showing negative time; a display can ignore `overtime()` if it doesn't want it.
+- Nothing here schedules ticks or paints anything. Whoever drives the display calls `phase()` (e.g. once a second) — that keeps the timing logic deterministic and fully covered by the tests above.
+- `Clock` is wall-clock time; for a real stage laptop a monotonic source (`System.nanoTime()` wrapped in a Clock-like interface) would be immune to NTP steps. The injection point makes that swap trivial; the backwards-step test documents the current fallback behaviour.
+- Tests need junit-jupiter-params (part of the JUnit 5 aggregate artifact) and mockito-core.

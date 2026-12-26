@@ -1,0 +1,108 @@
+The clock starts when it’s constructed. Each snapshot contains the exact time remaining and its color: green above five minutes, yellow from five minutes down to (but not including) zero, and red at zero. The remaining time stays at zero after the talk ends. The clock uses a monotonic time source, so wall-clock adjustments won’t affect it.
+
+StageClock.java
+
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+    private static final long TALK_NANOS = Duration.ofMinutes(45).toNanos();
+    private static final long WARNING_NANOS = Duration.ofMinutes(5).toNanos();
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    public record Snapshot(Duration remaining, Color color) {}
+
+    private final LongSupplier nanoTime;
+    private final long startedAt;
+
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    // Allows tests to supply a controllable monotonic time source.
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime);
+        this.startedAt = nanoTime.getAsLong();
+    }
+
+    public Snapshot snapshot() {
+        long elapsed = nanoTime.getAsLong() - startedAt;
+        long remaining = Math.max(0L, TALK_NANOS - elapsed);
+
+        Color color;
+        if (remaining == 0) {
+            color = Color.RED;
+        } else if (remaining <= WARNING_NANOS) {
+            color = Color.YELLOW;
+        } else {
+            color = Color.GREEN;
+        }
+
+        return new Snapshot(Duration.ofNanos(remaining), color);
+    }
+}
+
+StageClockTest.java
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private final AtomicLong now = new AtomicLong(123_456L);
+    private final StageClock clock = new StageClock(now::get);
+
+    @Test
+    void startsGreenWithFortyFiveMinutesLeft() {
+        assertSnapshot(Duration.ofMinutes(45), StageClock.Color.GREEN);
+    }
+
+    @Test
+    void countsDownFromConstruction() {
+        advance(Duration.ofMinutes(12).plusSeconds(30));
+
+        assertSnapshot(Duration.ofMinutes(32).plusSeconds(30),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesLeft() {
+        advance(Duration.ofMinutes(40).minusNanos(1));
+        assertSnapshot(Duration.ofMinutes(5).plusNanos(1),
+                StageClock.Color.GREEN);
+
+        advance(Duration.ofNanos(1));
+        assertSnapshot(Duration.ofMinutes(5), StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedAtExactlyZero() {
+        advance(Duration.ofMinutes(45).minusNanos(1));
+        assertSnapshot(Duration.ofNanos(1), StageClock.Color.YELLOW);
+
+        advance(Duration.ofNanos(1));
+        assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    @Test
+    void staysAtZeroAfterTheTalkEnds() {
+        advance(Duration.ofMinutes(46));
+
+        assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    private void advance(Duration elapsed) {
+        now.addAndGet(elapsed.toNanos());
+    }
+
+    private void assertSnapshot(Duration remaining, StageClock.Color color) {
+        assertEquals(new StageClock.Snapshot(remaining, color),
+                clock.snapshot());
+    }
+}

@@ -28,6 +28,10 @@ export class World {
     const faces = ['bkm', 'mkl', 'hml', 'bnk', 'nlk', 'hln', 'tpx', 'txq', 'typ', 'tqy'], pos = []; for (const f of faces) for (const c of f) pos.push(...v[c]);
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new THREE.MeshStandardMaterial({ color: 0xfbfdfc, roughness: 0.95, side: THREE.DoubleSide, flatShading: true });
     this.fleet = [0, 1, 2, 3, 4].map((i) => { const b = new THREE.Mesh(g, m); b.scale.setScalar(1.15); this.s.add(b); b.userData = { i }; return b; });
+    // the engine at the stern, and the wake it leaves; o.motor: which boat has it, and how fast it runs
+    const e = (this.motor = new THREE.Group()), part = (geo, c, x, y) => { const p = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, flatShading: true })); p.position.set(x, y, 0); e.add(p); return p; };
+    part(new THREE.BoxGeometry(0.62, 0.52, 0.5), 0xc42a17, 1.95, 1.12); part(new THREE.BoxGeometry(0.7, 0.12, 0.56), 0x0e2a2f, 1.95, 1.43); part(new THREE.CylinderGeometry(0.09, 0.09, 1.5, 8), 0x17474f, 2.08, 0.2); this.prop = part(new THREE.BoxGeometry(0.06, 0.72, 0.14), 0x17474f, 2.2, -0.5);
+    const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.Float32BufferAttribute([1.7, 0, 0, 12, 0, 2.6, 12, 0, 1.5, 1.7, 0, 0, 12, 0, -1.5, 12, 0, -2.6, 1.9, 0, 0.12, 15, 0, 0.5, 15, 0, -0.5], 3)); this.wake = new THREE.Mesh(w, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })); this.s.add(e, this.wake);
   }
   cargo() {                                // containers on the boats: one stands for about 2,300 words of instructions
     const n = (this.max = 90), C = [0x2f7076, 0x9db7b8, 0x17474f, 0xd8e3e1, 0x5f9395], g = new THREE.BoxGeometry(0.62, 0.3, 0.34), c = new THREE.Color(), r = rand(8); this.box = new THREE.InstancedMesh(g, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), n); this.tint = Array.from({ length: n }, () => C[Math.floor(r() * C.length)]);
@@ -81,6 +85,7 @@ export class World {
   pose(o) {                                // set the camera before the scene places its words
     const c = this.cam, T = o.T, W = o.swell ?? 1; c.fov = o.fov || 36; c.position.set(...o.cam); c.lookAt(...o.look); if (o.roll) c.rotateZ(o.roll); c.updateMatrixWorld(); c.updateProjectionMatrix(); this.last = o; if (o.place) return this.place(o.place).pose(o);
     this.fleet.forEach((b, i) => { const q = o.boats[i]; if (!(b.visible = !!q && c.position.y > -7)) return; const w = Math.max(1, W * 0.8), y = waveY(q[0], q[1], T, W); b.position.set(q[0], y + 0.12 - (q[3] || 0), q[1]); b.rotation.set(0.1 * w * Math.sin(T * 0.83 + i * 2.1), q[2] + 0.12 * Math.sin(T * 0.37 + i), 0.09 * w * Math.sin(T * 0.97 + i * 1.7)); b.updateMatrixWorld(); }); this.stow(o);
+    const mb = o.motor && this.fleet[o.motor[0]]; this.motor.visible = this.wake.visible = !!mb?.visible; if (mb?.visible) { const q = o.boats[o.motor[0]], v = o.motor[1]; this.motor.position.copy(mb.position); this.motor.quaternion.copy(mb.quaternion); this.motor.scale.copy(mb.scale); this.prop.rotation.x = T * 26 * v; this.wake.position.set(q[0], waveY(q[0] + 4, q[1], T, W) + 0.18, q[1]); this.wake.rotation.y = q[2]; this.wake.material.opacity = 0.55 * v; }
     const l = o.light; this.light.visible = !!l; if (l) { this.light.position.set(l[0], 0, l[1]); this.beam.rotation.y = l[2]; this.beam.material.uniforms.a.value = l[3] ?? 0.3; }
   }
   frame(cur, st, prev, f, stage) {
@@ -89,7 +94,7 @@ export class World {
     const at = o.place || 'sea'; for (const [k, p] of Object.entries(this.places)) p.g.visible = k === at; const sea = at === 'sea', bg = new THREE.Color(`rgb(${water(deep)})`); this.r.shadowMap.enabled = !sea; this.shade(!sea, o); this.fog.color.copy(bg); this.fog.near = o.fog?.[0] ?? lerp(20, 16, deep); this.fog.far = o.fog?.[1] ?? lerp(120, 62, deep) + (o.clear || 0);
     this.sun.intensity = o.sun ?? lerp(2.5, 2.6, deep); this.hemi.intensity = o.sky ?? lerp(1.6, 1.5, deep); this.hemi.color.set(deep > 0.5 ? 0xa9e0dc : 0xf2fbf9);
     const w = this.water.material.uniforms; w.T.value = T; w.W.value = o.swell ?? 1; w.fogC.value.copy(bg); const under = c[1] < 0; w.under.value = under ? 1 : 0; w.a.value = under ? clamp(1 + c[1] / 16) : 1; this.water.visible = sea && c[1] > -16;
-    if (!sea) { for (const b of this.fleet) b.visible = false; this.box.visible = this.light.visible = false; } for (const a of this.irons) a.visible = c[1] < -12; this.floor.visible = c[1] < -8; this.flakes.visible = c[1] < 1; this.flakes.position.y = -((T * 0.12) % 1);
+    if (!sea) { for (const b of this.fleet) b.visible = false; this.box.visible = this.light.visible = this.motor.visible = this.wake.visible = false; } for (const a of this.irons) a.visible = c[1] < -12; this.floor.visible = c[1] < -8; this.flakes.visible = c[1] < 1; this.flakes.position.y = -((T * 0.12) % 1);
     if (!this.on) { this.on = true; this.canvas.style.visibility = 'visible'; } this.canvas.style.opacity = (o.a ?? 1) * (cur ? (st.now < 0.6 ? ease(st.now / 0.6) : 1) : 1 - f); this.r.render(this.s, this.cam);
   }
 }

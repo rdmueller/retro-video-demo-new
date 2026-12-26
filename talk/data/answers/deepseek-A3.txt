@@ -1,0 +1,129 @@
+StageClock.java:
+
+package com.example.stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Instant start;
+    private final Duration talkLength;
+    private final Clock clock;
+
+    public StageClock(Instant start, Clock clock) {
+        this(start, TALK_LENGTH, clock);
+    }
+
+    public StageClock(Instant start, Duration talkLength, Clock clock) {
+        this.start = Objects.requireNonNull(start, "start");
+        this.talkLength = Objects.requireNonNull(talkLength, "talkLength");
+        this.clock = Objects.requireNonNull(clock, "clock");
+
+        if (talkLength.isZero() || talkLength.isNegative()) {
+            throw new IllegalArgumentException("talkLength must be positive");
+        }
+    }
+
+    public Duration remaining() {
+        Duration elapsed = Duration.between(start, clock.instant());
+        Duration remaining = talkLength.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color color() {
+        Instant now = clock.instant();
+        Instant end = start.plus(talkLength);
+
+        if (!now.isBefore(end)) {
+            return Color.RED;
+        }
+
+        Duration remaining = Duration.between(now, end);
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+
+        return Color.GREEN;
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+}
+
+StageClockTest.java:
+
+package com.example.stageclock;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+
+    private StageClock clockAfter(Duration elapsed) {
+        Clock fixedClock = Clock.fixed(START.plus(elapsed), ZoneOffset.UTC);
+        return new StageClock(START, fixedClock);
+    }
+
+    @Test
+    void startsGreenWithFortyFiveMinutesRemaining() {
+        StageClock clock = clockAfter(Duration.ZERO);
+
+        assertEquals(Duration.ofMinutes(45), clock.remaining());
+        assertEquals(StageClock.Color.GREEN, clock.color());
+    }
+
+    @Test
+    void remainsGreenWithMoreThanFiveMinutesRemaining() {
+        StageClock clock = clockAfter(Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), clock.remaining());
+        assertEquals(StageClock.Color.GREEN, clock.color());
+    }
+
+    @Test
+    void turnsYellowExactlyWhenFiveMinutesRemain() {
+        StageClock clock = clockAfter(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), clock.remaining());
+        assertEquals(StageClock.Color.YELLOW, clock.color());
+    }
+
+    @Test
+    void staysYellowJustBeforeTimeIsUp() {
+        StageClock clock = clockAfter(Duration.ofMinutes(44).plusSeconds(59));
+
+        assertEquals(Duration.ofSeconds(1), clock.remaining());
+        assertEquals(StageClock.Color.YELLOW, clock.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        StageClock clock = clockAfter(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, clock.remaining());
+        assertEquals(StageClock.Color.RED, clock.color());
+    }
+
+    @Test
+    void staysRedAfterTimeIsUpAndRemainingDoesNotGoNegative() {
+        StageClock clock = clockAfter(Duration.ofMinutes(50));
+
+        assertEquals(Duration.ZERO, clock.remaining());
+        assertEquals(StageClock.Color.RED, clock.color());
+    }
+}

@@ -1,0 +1,130 @@
+TDD order: write the tests first, run them red, then add the production code. London School: mock the time collaborator (`Clock`); do not create any display/UI class. The clock exposes remaining time and color.
+
+Production code:
+
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+public class StageClock {
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    public StageClock(Clock clock, Instant startedAt) {
+        this.clock = clock;
+        this.startedAt = startedAt;
+    }
+
+    public Duration remaining() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        if (elapsed.isNegative()) {
+            elapsed = Duration.ZERO;
+        }
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public StageClockColor color() {
+        Duration remaining = remaining();
+        if (remaining.isZero()) {
+            return StageClockColor.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return StageClockColor.YELLOW;
+        }
+        return StageClockColor.GREEN;
+    }
+}
+
+package stageclock;
+
+public enum StageClockColor {
+    GREEN,
+    YELLOW,
+    RED
+}
+
+Tests:
+
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+    private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        stageClock = new StageClock(clock, START);
+    }
+
+    @Test
+    void showsFortyFiveMinutesAtStart() {
+        when(clock.instant()).thenReturn(START);
+
+        assertEquals(Duration.ofMinutes(45), stageClock.remaining());
+        verify(clock).instant();
+    }
+
+    @Test
+    void showsThirtyFiveMinutesAfterTenMinutes() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(10)));
+
+        assertEquals(Duration.ofMinutes(35), stageClock.remaining());
+    }
+
+    @Test
+    void isGreenWithMoreThanFiveMinutesRemaining() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(39)).plusSeconds(59));
+
+        assertEquals(StageClockColor.GREEN, stageClock.color());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemaining() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(40)));
+
+        assertEquals(StageClockColor.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void staysYellowWhenLessThanFiveMinutesRemaining() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(41)));
+
+        assertEquals(StageClockColor.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(45)));
+
+        assertEquals(StageClockColor.RED, stageClock.color());
+    }
+
+    @Test
+    void clampsRemainingTimeToZeroAfterTimeIsUp() {
+        when(clock.instant()).thenReturn(START.plus(Duration.ofMinutes(50)));
+
+        assertEquals(Duration.ZERO, stageClock.remaining());
+        assertEquals(StageClockColor.RED, stageClock.color());
+    }
+}

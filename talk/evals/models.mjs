@@ -18,12 +18,14 @@ function cli(model, prompt) {
     p.on('close', () => { clearTimeout(t); try { const r = JSON.parse(out); r.is_error ? reject(new Error(r.result)) : resolve({ text: r.result, cost: r.total_cost_usd || 0 }); } catch (e) { reject(e); } });
   });
 }
-async function openrouter(model, prompt) {
-  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(300000), headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENROUTER_API_KEY || 'placeholder'}` }, body: JSON.stringify({ model, max_tokens: 16000, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], usage: { include: true } }) });
+async function openrouter(model, prompt, most = 16000) {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(300000), headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENROUTER_API_KEY || 'placeholder'}` }, body: JSON.stringify({ model, max_tokens: most, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], usage: { include: true } }) });
   const r = await res.json(); if (!res.ok || r.error || !r.choices?.[0]?.message?.content) throw new Error(`${model}: ${res.status} ${JSON.stringify(r.error || r.choices?.[0] || r).slice(0, 300)}`);
   return { text: r.choices[0].message.content, cost: r.usage?.cost || 0 };
 }
-export const ask = (id, prompt) => (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt));
+const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
+// a new account may send few requests a minute, and only as many at a time as its credit covers: wait and try again
+export async function ask(id, prompt) { for (let n = 1; ; n++) try { return await (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt)); } catch (e) { if (n > 5 || !/ (402|429|502|503) |in_flight|Rate limit|provider_unavailable/.test(e.message)) throw e; await wait(15000 * n); } }
 
 // run jobs side by side, at most n at a time
 export async function pool(jobs, n, work) { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await work(q.shift()); })); }

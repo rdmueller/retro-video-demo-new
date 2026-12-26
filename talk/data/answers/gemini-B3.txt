@@ -1,0 +1,303 @@
+Approach (London School TDD)
+
+In the London School of TDD, we work outside-in. We start from the entry point of the feature (StageClock) and discover its collaborators through the interactions we expect. Rather than testing internal state, we mock the collaborators (interfaces we own) and verify that StageClock sends the right messages to them.
+
+Since the display is not part of the job and time must be controllable in tests, StageClock collaborates with two ports:
+1. StageDisplay: receives the remaining time and status color.
+2. TimeSource: provides the current Instant.
+
+StatusColor is a simple domain enum: GREEN, YELLOW, RED.
+
+--------------------------------------------------
+TDD Progression (Red -> Green -> Refactor)
+--------------------------------------------------
+
+Cycle 1: Starting the talk shows 45 minutes left and GREEN
+
+Test:
+    @Test
+    void startingTalkShows45MinutesRemainingAndGreen() {
+        Instant start = Instant.parse("2025-01-01T10:00:00Z");
+        when(timeSource.now()).thenReturn(start);
+
+        stageClock.start();
+
+        verify(display).show(Duration.ofMinutes(45), StatusColor.GREEN);
+    }
+
+Minimal production code:
+Define StatusColor, StageDisplay, TimeSource, and StageClock.start() storing startTime and calling display.show(Duration.ofMinutes(45), StatusColor.GREEN).
+
+Cycle 2: Updating during the green window shows reduced remaining time and GREEN
+
+Test:
+    @Test
+    void updatingAfterTenMinutesShows35MinutesRemainingAndGreen() {
+        Instant start = Instant.parse("2025-01-01T10:00:00Z");
+        when(timeSource.now()).thenReturn(start, start.plus(Duration.ofMinutes(10)));
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ofMinutes(35), StatusColor.GREEN);
+    }
+
+Minimal production code:
+Add update() to compute elapsed = Duration.between(startTime, timeSource.now()) and remaining = TALK_DURATION.minus(elapsed), then call display.show(remaining, StatusColor.GREEN).
+
+Cycle 3: Turning yellow when 5 minutes or fewer are left (but more than 0)
+
+Tests:
+1. Exactly 5 minutes remaining (40 minutes elapsed) -> 5 minutes, YELLOW.
+2. Just above 5 minutes remaining (39m 59s elapsed) -> 5m 1s, GREEN.
+3. Between 5 minutes and 0 (42 minutes elapsed) -> 3 minutes, YELLOW.
+
+Minimal production code:
+Add color selection: if remaining.compareTo(Duration.ofMinutes(5)) <= 0, return StatusColor.YELLOW; otherwise GREEN.
+
+Cycle 4: Turning red when time is up
+
+Tests:
+1. Exactly 45 minutes elapsed -> 0 remaining, RED.
+2. Past 45 minutes (e.g., 50 minutes elapsed) -> clamped to 0 remaining, RED.
+
+Minimal production code:
+Clamp negative remaining time to Duration.ZERO. If remaining.isZero(), return StatusColor.RED.
+
+Cycle 5: Guarding against invalid usage
+
+Tests:
+1. Calling update() before start() throws IllegalStateException and does not interact with display.
+2. Clock skew (now before startTime) clamps elapsed to zero so remaining stays 45 minutes, GREEN.
+
+Refactor:
+Extract determineColor(Duration remaining) and validate constructor arguments with Objects.requireNonNull. No further extraction is needed; StageClock remains small and cohesive.
+
+--------------------------------------------------
+Final Implementation
+--------------------------------------------------
+
+File: StatusColor.java
+
+package stageclock;
+
+public enum StatusColor {
+    GREEN,
+    YELLOW,
+    RED
+}
+
+
+File: StageDisplay.java
+
+package stageclock;
+
+import java.time.Duration;
+
+public interface StageDisplay {
+    void show(Duration timeLeft, StatusColor color);
+}
+
+
+File: TimeSource.java
+
+package stageclock;
+
+import java.time.Instant;
+
+public interface TimeSource {
+    Instant now();
+}
+
+
+File: StageClock.java
+
+package stageclock;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public class StageClock {
+
+    private static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final TimeSource timeSource;
+    private final StageDisplay display;
+    private Instant startTime;
+
+    public StageClock(TimeSource timeSource, StageDisplay display) {
+        this.timeSource = Objects.requireNonNull(timeSource, "timeSource must not be null");
+        this.display = Objects.requireNonNull(display, "display must not be null");
+    }
+
+    public void start() {
+        this.startTime = Objects.requireNonNull(timeSource.now(), "current instant must not be null");
+        display.show(TALK_DURATION, StatusColor.GREEN);
+    }
+
+    public void update() {
+        if (startTime == null) {
+            throw new IllegalStateException("Clock has not been started");
+        }
+
+        Instant now = Objects.requireNonNull(timeSource.now(), "current instant must not be null");
+        Duration elapsed = Duration.between(startTime, now);
+        if (elapsed.isNegative()) {
+            elapsed = Duration.ZERO;
+        }
+
+        Duration remaining = TALK_DURATION.minus(elapsed);
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        display.show(remaining, determineColor(remaining));
+    }
+
+    private StatusColor determineColor(Duration remaining) {
+        if (remaining.isZero()) {
+            return StatusColor.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return StatusColor.YELLOW;
+        }
+        return StatusColor.GREEN;
+    }
+}
+
+
+--------------------------------------------------
+Unit Tests (JUnit 5 + Mockito)
+--------------------------------------------------
+
+File: StageClockTest.java
+
+package stageclock;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2025-01-01T10:00:00Z");
+
+    @Mock
+    private TimeSource timeSource;
+
+    @Mock
+    private StageDisplay display;
+
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        stageClock = new StageClock(timeSource, display);
+    }
+
+    @Test
+    void startingTalkShows45MinutesRemainingAndGreen() {
+        when(timeSource.now()).thenReturn(START);
+
+        stageClock.start();
+
+        verify(display).show(Duration.ofMinutes(45), StatusColor.GREEN);
+    }
+
+    @Test
+    void showsGreenWithRemainingTimeWhenMoreThanFiveMinutesRemain() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.plus(Duration.ofMinutes(39)).plusSeconds(59)
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), StatusColor.GREEN);
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesAreLeft() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.plus(Duration.ofMinutes(40))
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ofMinutes(5), StatusColor.YELLOW);
+    }
+
+    @Test
+    void staysYellowWithOneSecondLeft() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.plus(Duration.ofMinutes(44)).plusSeconds(59)
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ofSeconds(1), StatusColor.YELLOW);
+    }
+
+    @Test
+    void turnsRedWithZeroRemainingWhenTimeIsUp() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.plus(Duration.ofMinutes(45))
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ZERO, StatusColor.RED);
+    }
+
+    @Test
+    void clampsRemainingTimeToZeroAndStaysRedAfterTimeExpires() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.plus(Duration.ofMinutes(50))
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ZERO, StatusColor.RED);
+    }
+
+    @Test
+    void clampsElapsedTimeToZeroIfClockMovesBackwards() {
+        when(timeSource.now()).thenReturn(
+                START,
+                START.minusSeconds(10)
+        );
+
+        stageClock.start();
+        stageClock.update();
+
+        verify(display).show(Duration.ofMinutes(45), StatusColor.GREEN);
+    }
+
+    @Test
+    void throwsWhenUpdatedBeforeStarting() {
+        assertThrows(IllegalStateException.class, () -> stageClock.update());
+        verifyNoInteractions(display);
+    }
+}
