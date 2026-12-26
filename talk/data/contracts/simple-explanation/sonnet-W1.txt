@@ -1,0 +1,34 @@
+# What is a database index?
+
+A **database** is an organised collection of information kept by a computer. Inside it, information sits in **tables**, which are like lists with rows and columns, such as a list of customers.
+
+## The cookbook analogy
+
+Imagine a thick cookbook with 1,000 pages, and you want the pancake recipe.
+
+**Without an index**, you turn page after page until you find it. A database does the same: it reads every row, one by one.
+
+**With an index**, you go to the back of the book, look up "Pancakes" in the alphabetical list, see "page 612", and jump straight there.
+
+A database index works like that list. It is a separate, sorted list of certain values (for example, customers' last names), each with a note saying where the full row is.
+
+## So why not index everything?
+
+Because the list must be kept up to date.
+
+**Adding gets slower.** You write a new recipe into the book. Now you must also add it to the list at the back, in the right alphabetical spot. With five lists (by name, ingredient, country, and so on), one new recipe means six writing jobs.
+
+**Changing and removing get slower.** If you rename a recipe or tear it out, every list that mentions it has to be corrected too. The database may also need to tidy up a list when one part of it gets too full.
+
+**Lists take up room.** Each index uses storage space. It also competes for the computer's **memory**, its small but fast work desk. A crowded desk means more trips to the slow filing cabinet.
+
+**Searching can get slower too.** Suppose you want every recipe containing salt, which is nearly all of them. Jumping from the list to a page and back again, hundreds of times, takes longer than simply reading the book from front to back.
+
+The database has a built-in **planner**, which guesses the quickest way to answer each question. It usually chooses well, but if its guess is wrong, it may use the list when reading everything would have been faster.
+
+## When is an index worth it?
+
+- **Good idea:** you often search for a few items in a large collection, such as one customer among millions.
+- **Poor idea:** the collection is tiny, the information changes constantly but is rarely searched, or almost every row matches your search.
+
+**In one sentence:** an index saves time when *finding* things, but costs time and space whenever things *change*.

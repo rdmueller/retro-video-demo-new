@@ -1,0 +1,114 @@
+## Code
+
+`src/main/java/library/Money.java`
+```java
+package library;
+
+import java.math.BigDecimal;
+
+public record Money(int cents) {
+    public static Money zero() { return new Money(0); }
+    public static Money ofCents(int cents) { return new Money(cents); }
+    public BigDecimal inEuros() { return BigDecimal.valueOf(cents, 2); }
+}
+```
+
+`src/main/java/library/LateFeeCalculator.java`
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee on return — 50 cents per begun day after the due date, max 20 EUR. */
+public final class LateFeeCalculator {
+    static final int CENTS_PER_DAY = 50;
+    static final int MAX_FEE_CENTS = 20_00;
+
+    public Money calculate(LocalDate dueDate, LocalDate returnDate) {
+        long daysOverdue = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (daysOverdue <= 0) return Money.zero();
+        return Money.ofCents((int) Math.min(daysOverdue * CENTS_PER_DAY, MAX_FEE_CENTS));
+    }
+}
+```
+
+## Tests (`src/test/java/library/LateFeeCalculatorTest.java`)
+
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class LateFeeCalculatorTest {
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+    private final LocalDate due = LocalDate.of(2025, 1, 10);
+
+    // Example-based tests, traceable to UC-3
+    @ParameterizedTest(name = "UC-3: {0} days overdue -> {1} cents")
+    @CsvSource({"0, 0", "1, 50", "2, 100", "39, 1950", "40, 2000", "41, 2000", "100, 2000"})
+    void feePerBegunDayCappedAt20Eur(int daysOverdue, int expectedCents) {
+        assertEquals(expectedCents, calc.calculate(due, due.plusDays(daysOverdue)).cents());
+    }
+
+    @Test
+    void UC_3_returnBeforeDueDateCostsNothing() {
+        assertEquals(Money.zero(), calc.calculate(due, due.minusDays(5)));
+    }
+
+    // Invariant tests: property = fee(days) == min(50 * max(0, days), 2000), over a range
+    @ParameterizedTest(name = "invariant over range: fee({0}d) == min(50*max(0,{0}), 2000)")
+    @ValueSource(longs = {-30, -1, 0, 1, 5, 20, 39, 40, 41, 90, 365})
+    void invariant_feeMatchesClosedForm(long days) {
+        long expected = Math.min(Math.max(0, days) * 50L, 2000L);
+        assertEquals(expected, calc.calculate(due, due.plusDays(days)).cents());
+    }
+
+    @ParameterizedTest(name = "invariant: fee is non-decreasing in days overdue ({0} vs +1)")
+    @ValueSource(longs = {-5, 0, 1, 39, 40, 41, 100})
+    void invariant_monotonicNonDecreasing(long days) {
+        var a = calc.calculate(due, due.plusDays(days)).cents();
+        var b = calc.calculate(due, due.plusDays(days + 1)).cents();
+        assertTrue(a <= b);
+    }
+
+    // Fails if units change: cap must be 2000 cents = 20 EUR, not 20 cents or 200 cents
+    @Test
+    void invariant_capIsTwentyEurosNotTwentyCents() {
+        assertEquals(2000, calc.calculate(due, due.plusDays(1000)).cents());
+        assertEquals("20.00", calc.calculate(due, due.plusDays(1000)).inEuros().toPlainString());
+    }
+
+    // Fails if granularity changes: same-day and next-day returns differ by exactly one day-fee
+    @Test
+    void invariant_granularityIsWholeDays() {
+        assertEquals(0, calc.calculate(due, due).cents());
+        assertEquals(50, calc.calculate(due, due.plusDays(1)).cents());
+    }
+}
+```
+
+## Commit messages
+
+```
+test(latefee): failing tests for UC-3 return late fee, cap 20 EUR (#17)
+
+feat(latefee): LateFeeCalculator, 50 cents per begun day overdue, max 20 EUR (#17)
+```
+
+## Pull request text
+
+**Title:** feat(latefee): calculate late fee on return (UC-3, #17)
+
+**Merge risk:** One-way door — additive only; no existing code is modified. A revert removes `LateFeeCalculator`, `Money`, and the test class, leaving no residue and no data or schema impact.
+
+**Blast radius:** New classes in `library` package only; no callers exist yet, so nothing else is affected.
+
+**Observed/given facts:** fee = 50 cents × begun days after due date, capped at 20 EUR; on-time/early returns cost 0; verified by example tests plus invariant tests over days −30…365 (closed-form equality, monotonicity, unit cap in cents vs euros, whole-day granularity).
+
+**Not checked by anyone:** integration with the actual return/checkout use case UC-3 caller, rounding behavior for time-of-day timestamps (only `LocalDate` is handled), and whether the 20 EUR cap should apply per item or per borrower.

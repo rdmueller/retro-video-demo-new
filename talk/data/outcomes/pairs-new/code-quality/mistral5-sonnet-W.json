@@ -1,0 +1,6 @@
+{
+ "better": "C",
+ "why": "Result 2 rejects the main invalid transitions (borrowing an item not on the shelf, returning twice, inspecting an item not awaiting inspection), while Result 1 allows all of them, although Result 2 still has public mutable fields, some needless extras, and lets an old loan be re-inspected once the same item is back in inspection.",
+ "old": "mistral-C5.txt",
+ "new": "mistral-W5.txt"
+}

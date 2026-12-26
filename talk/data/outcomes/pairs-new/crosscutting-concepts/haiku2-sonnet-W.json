@@ -1,0 +1,6 @@
+{
+ "better": "W",
+ "why": "Result 1 gives the shared domain model, states and largely consistent business rules that the rest of the system depends on, without inventing limits, whereas Result 2 has stronger offline sync (idempotency, sequencing, outbox) but no domain model, invented policy values and a \"notify the next reserver\" rule that contradicts its own one-reservation-per-item rule; Result 1 still needs idempotent, replay-safe sync added.",
+ "old": "haiku-C2.txt",
+ "new": "haiku-W2.txt"
+}

@@ -1,0 +1,132 @@
+## Code
+
+`src/main/java/library/LateFeeCalculator.java`
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee when an item comes back. Fee is returned in cents. */
+public final class LateFeeCalculator {
+    private static final long CENTS_PER_DAY = 50;   // 50 cents per begun day
+    private static final long MAX_FEE_CENTS = 2000;  // at most 20 euros
+
+    /** Days begun after dueDate = calendar days between due and return; <=0 means in time. */
+    public long feeCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (daysLate <= 0) return 0L;
+        return Math.min(daysLate * CENTS_PER_DAY, MAX_FEE_CENTS);
+    }
+}
+```
+
+`src/test/java/library/LateFeeCalculatorTest.java`
+```java
+package library;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LateFeeCalculatorTest { // all tests trace to UC-3
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+    private static final LocalDate DUE = LocalDate.of(2024, 1, 10);
+
+    @ParameterizedTest(name = "UC-3: return {0} -> {1} cents")
+    @CsvSource({
+        "2024-01-08, 0",    // before due: free
+        "2024-01-10, 0",    // on due date: in time, free
+        "2024-01-11, 50",   // one day begun after due
+        "2024-01-12, 100",
+        "2024-02-18, 1950", // 39 days
+        "2024-02-19, 2000", // 40 days = exactly 20 EUR
+        "2024-03-20, 2000", // capped
+    })
+    void feeExamples(String returnDate, long expectedCents) {
+        assertEquals(expectedCents, calc.feeCents(DUE, LocalDate.parse(returnDate)));
+    }
+
+    // Invariant: on-time is always free, for any due date (return on/before due).
+    @Test
+    void invariant_onTimeIsFreeForAnyDueDate() {
+        LocalDate start = LocalDate.of(2023, 1, 1);
+        for (int i = 0; i < 800; i++) {
+            LocalDate due = start.plusDays(i);
+            assertEquals(0, calc.feeCents(due, due));
+            assertEquals(0, calc.feeCents(due, due.minusDays(1)));
+            assertEquals(0, calc.feeCents(due, due.minusDays(365)));
+        }
+    }
+
+    // Invariant: fee = min(50 * daysLate, 2000), monotonic, never above cap (0..100 days).
+    @Test
+    void invariant_feeIsMonotonicAndCapped() {
+        long previous = 0;
+        for (int days = 0; days <= 100; days++) {
+            long fee = calc.feeCents(DUE, DUE.plusDays(days));
+            assertEquals(Math.min(days * 50L, 2000L), fee);
+            assertTrue(fee >= previous && fee <= 2000);
+            previous = fee;
+        }
+    }
+
+    // Units/granularity/cardinality: 40 begun days = exactly 2000 cents; +1 day = +50 (date granularity); 100 days still capped.
+    @Test
+    void invariant_unitsGranularityCardinality() {
+        assertEquals(1950, calc.feeCents(DUE, DUE.plusDays(39)));
+        assertEquals(2000, calc.feeCents(DUE, DUE.plusDays(40)));
+        assertEquals(2000, calc.feeCents(DUE, DUE.plusDays(100)));
+    }
+}
+```
+
+## Commit messages (Conventional Commits, TDD order)
+
+```
+test(UC-3): failing late-fee tests for #17
+
+Examples: before/on due free, +1 day = 50 cents, 40 days = 2000 cents, cap.
+Invariants: on-time free for any due date; fee = min(50*daysLate, 2000) and
+monotonic over 0..100 days; units/granularity/cardinality at the cap.
+```
+
+```
+feat(UC-3): late fee = 50 cents per day begun after due date, max 20 EUR (#17)
+
+On-time returns (on/before due date) cost nothing; fee returned in cents.
+Makes the UC-3 tests green.
+```
+
+## Pull request text
+
+```
+## UC-3 "take an item back": late fee on return (#17)
+
+Fee = 50 cents per day begun after the due date, capped at 20 euros;
+returns on or before the due date are free. New `LateFeeCalculator.feeCents`
+returns the fee in cents; tests reference UC-3, including invariant tests
+(on-time always free; min(50*days, 2000) monotonic and capped; 40 days =
+exactly 2000 cents, date granularity, cap holds at 100 days).
+
+### Merge risk per effect
+- Late-fee calculation: new class with no existing callers → one-way door.
+  Revert leaves no residue. Blast radius: none observed (nothing calls it yet).
+- Test-only commit: one-way door; reverting it leaves production code
+  without UC-3 coverage.
+
+### Facts given/observed
+- Rule as specified in #17; cap reached at 40 days late. All tests pass on
+  Java 21 / JUnit 5.
+
+### Not checked by anyone
+- Wiring into the returns API/UI and persisting the fee; currency display
+  (fee is in cents); behavior with timestamps/time zones (LocalDate only);
+  bulk-return performance.
+```
+
+(≈105 lines total; failing-test-first shown by the test commit preceding the feat commit.)

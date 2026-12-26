@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "check-out/check-in go into a local outbox and sync when connectivity returns."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server validates each queued operation and rejects conflicts"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "DB constraints enforce BR-1/BR-3 (at most one active loan per item)."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "the notification is marked `pending` and sent when the breaker closes"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "separate member and volunteer accounts, Argon2id hashes, password reset via single-use"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Item: `available` → `reserved` → `checked-out` → (`overdue`) → `available`"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "full-disk encryption, auto-lock, PIN; minimal cached data, wiped on logout."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema changes via versioned migrations applied at deploy time."
+ }
+}

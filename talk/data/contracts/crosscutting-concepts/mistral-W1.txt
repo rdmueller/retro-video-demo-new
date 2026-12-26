@@ -1,0 +1,77 @@
+# 8. Crosscutting Concepts
+
+All concepts below apply to the whole system: member web app, counter tablet, the single server, PostgreSQL, and the external e-mail provider.
+
+## 8.1 Domain Model
+
+**Terms (ubiquitous language used in code, API and UI):** Member, Item (tool), Reservation, Loan. A member has many reservations and loans; an item has at most one active loan and one active reservation at any time.
+
+**States:**
+- Item: `available` → `reserved` → `checked-out` → (`overdue`) → `available`
+- Reservation: `active` → `fulfilled` (on check-out) | `expired` | `cancelled`
+- Loan: `active` → `overdue` → `returned`
+
+**Business rules:**
+- BR-1: An item can be reserved only while not checked out; one active reservation per item, first-come first-served.
+- BR-2: Check-out (UC-2) is allowed if the item is available or reserved by the borrowing member; it fulfills that reservation.
+- BR-3: Check-in (UC-3) ends the loan; item becomes `reserved` if a reservation is waiting, else `available`.
+- BR-4: An unfulfilled reservation expires after a configurable number of days; member is notified by e-mail.
+- BR-5: A member may hold at most 3 concurrent loans and 3 active reservations.
+- BR-6: E-mail notifications (reservation ready, overdue) go via the external provider but never block UC-1…UC-3.
+
+## 8.2 Threat Model (STRIDE)
+
+Trust boundaries: browser ↔ server (TLS), tablet ↔ server (TLS + offline queue), server ↔ PostgreSQL (internal network), server ↔ e-mail provider (internet).
+
+| ID | STRIDE | Threat |
+|----|--------|--------|
+| T-001 | Spoofing | Stolen/phished member credentials → account takeover, forged reservations or cancellations |
+| T-002 | Elevation of privilege | Member session gains volunteer/counter rights (role confusion between web and tablet) |
+| T-003 | Tampering | IDOR: member modifies another member's reservation or alters loan state via manipulated request |
+| T-004 | Tampering | Offline tablet sync injects forged or conflicting check-out/check-in records |
+| T-005 | Repudiation | Counter actions not attributable — no proof who checked out/in which item |
+| T-006 | Information disclosure | Member PII / loan history leaks via API, logs, a lost tablet (data at rest), or the e-mail provider |
+| T-007 | Denial of service | Reservation flooding locks items; server/DB resource exhaustion |
+| T-008 | Elevation of privilege | Injection (e.g. SQL) on the server → full database access |
+
+## 8.3 Security
+
+- Authentication: separate member and volunteer accounts, Argon2id hashes, password reset via single-use short-lived e-mail token; TLS only, short-lived HttpOnly/Secure/SameSite cookies. → closes T-001
+- Authorization: server-side role check on every use case; object-level checks so members only touch their own reservations. → closes T-002, T-003
+- Input handling: ORM with parameterized statements, strict validation, least-privilege DB user. → closes T-008
+- Rate limiting on login/reserve plus per-member limits (BR-5). → closes T-007
+- Tablet hardening: full-disk encryption, auto-lock, PIN; minimal cached data, wiped on logout. → closes T-006 (device)
+- E-mail provider: TLS, minimal payload (name, e-mail, item — no loan history), processor DPA; notifications queued. → closes T-006 (provider)
+- Sync: tablet operations are queued and signed; the server re-validates each one as the authoritative side. → closes T-004
+- Audit: UC-2/UC-3 append an immutable audit record (volunteer, member, item, timestamp). → closes T-005
+
+## 8.4 Test (pyramid, traced to UCs and BRs)
+
+- Unit (base): domain rules and state machines, named after rules — `BR1_reserveBlockedWhenCheckedOut`, `BR3_checkInFulfillsWaitingReservation`, `BR4_reservationExpires`, `BR5_maxLoansEnforced`.
+- Integration: PostgreSQL repositories and constraints (unique active loan per item); e-mail adapter against a mock provider; sync endpoint incl. conflict and double-check-in cases.
+- Contract: external e-mail provider API (request/response schema, error codes).
+- E2E (top): `UC1_reserveViaWeb`, `UC2_checkOutAtCounter`, `UC3_checkInAtCounter`, `UC2_UC3_offlineThenSync`; negative tests: reserve a checked-out item (BR-1), IDOR attempt (T-003), role escalation (T-002).
+- Non-functional: authorization matrix, offline-resilience drill, backup/restore test, load test at scale (400 members, 900 items).
+
+## 8.5 Observability
+
+- Logs: structured JSON on the server — trace ID, actor + role, use case, outcome; PII masked.
+- Metrics: UC-1/UC-2/UC-3 rates, active loans/reservations, tablet sync-queue length, e-mail failures, login failures, latency, DB pool usage.
+- Traces: one trace per use case spanning web/tablet → server → PostgreSQL → e-mail provider; trace ID correlated in logs.
+- Audit trail: separate append-only `audit_log` table for UC-2/UC-3 (who, what, when, item, member); read-only to the app, retained ≥ 2 years (supports T-005).
+- Alerting: error-rate spikes, failed syncs, e-mail provider errors, auth-failure bursts → notify on-call.
+
+## 8.6 Error Handling
+
+- Retry: e-mail sending retries with exponential backoff, then a dead-letter queue for manual inspection.
+- Circuit breaker: after repeated e-mail-provider failures the breaker opens — UC-1…UC-3 still succeed, the notification is marked `pending` and sent when the breaker closes again (fallback: queued e-mail).
+- Fallback — counter offline: the tablet keeps working without internet; check-out/check-in go into a local outbox and sync when connectivity returns.
+- Recovery: sync is idempotent (idempotency key per operation); the server validates each queued operation and rejects conflicts (e.g. double check-in) with a clear message; a reconciliation job compares the tablet outbox with the server audit log. Web users get a friendly "temporarily unavailable" with retry while the server is down.
+- All 5xx responses are sanitized (no stack traces); domain conflicts (item already checked out) produce explicit messages for the volunteer.
+
+## 8.7 Persistence
+
+- PostgreSQL on the single server is the system of record; UC-2/UC-3 run in ACID transactions; DB constraints enforce BR-1/BR-3 (at most one active loan per item).
+- Schema changes via versioned migrations applied at deploy time.
+- The tablet keeps only a local SQLite cache plus the sync outbox — never authoritative — wiped on logout.
+- Backups: nightly full backup plus WAL archiving for point-in-time recovery (supports recovery in 8.6).

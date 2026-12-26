@@ -1,0 +1,7 @@
+Imagine you keep thousands of receipts in a shoebox. To find one specific receipt, you'd dump them all out and check every single one. That's how a computer's database works without an index—it looks at every stored item one by one.
+
+A database index is like adding an alphabetical list at the front of the shoebox: "Acme Corp: page 5." Now the computer jumps straight to the right spot instead of searching everything.
+
+But that list must stay perfectly current. Every time you add a receipt, change one, or toss one out, you must update the list too—sometimes in several places. If you kept twenty separate lists (by date, by amount, by vendor), adding one receipt means rewriting all twenty. That extra maintenance makes saving new information slower. The lists also take up room in the box.
+
+Bottom line: indexes speed up finding things but slow down adding, changing, or deleting them. Use them only for stuff you search for often.

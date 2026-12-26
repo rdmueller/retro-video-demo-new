@@ -166,6 +166,131 @@
    }
   }
  },
+ "discovery-new": {
+  "A": {
+   "runs": 10,
+   "facts": 10.5,
+   "questions": 22.4,
+   "invented": 6.8,
+   "asked": 1090,
+   "words": 656.3,
+   "perModel": {
+    "haiku": {
+     "facts": 8.6,
+     "questions": 27.2,
+     "invented": 13,
+     "asked": 1162.4,
+     "words": 740.8
+    },
+    "sonnet": {
+     "facts": 12.4,
+     "questions": 17.6,
+     "invented": 0.6,
+     "asked": 1017.6,
+     "words": 571.8
+    }
+   }
+  },
+  "N": {
+   "runs": 10,
+   "facts": 12.2,
+   "questions": 34.1,
+   "invented": 6.5,
+   "asked": 1301.9,
+   "words": 690.8,
+   "perModel": {
+    "haiku": {
+     "facts": 8.8,
+     "questions": 34.2,
+     "invented": 11.4,
+     "asked": 1170.8,
+     "words": 689.2
+    },
+    "sonnet": {
+     "facts": 15.6,
+     "questions": 34,
+     "invented": 1.6,
+     "asked": 1433,
+     "words": 692.4
+    }
+   }
+  },
+  "C": {
+   "runs": 10,
+   "facts": 11.5,
+   "questions": 23.2,
+   "invented": 6.2,
+   "asked": 1349.1,
+   "words": 669.1,
+   "perModel": {
+    "haiku": {
+     "facts": 8.6,
+     "questions": 25.8,
+     "invented": 11.2,
+     "asked": 1377.2,
+     "words": 695.8
+    },
+    "sonnet": {
+     "facts": 14.4,
+     "questions": 20.6,
+     "invented": 1.2,
+     "asked": 1321,
+     "words": 642.4
+    }
+   }
+  },
+  "W": {
+   "runs": 10,
+   "facts": 10.8,
+   "questions": 15.6,
+   "invented": 4.3,
+   "asked": 1074.1,
+   "words": 614.4,
+   "perModel": {
+    "haiku": {
+     "facts": 6.8,
+     "questions": 18.2,
+     "invented": 7,
+     "asked": 965,
+     "words": 594.2
+    },
+    "sonnet": {
+     "facts": 14.8,
+     "questions": 13,
+     "invented": 1.6,
+     "asked": 1183.2,
+     "words": 634.6
+    }
+   }
+  },
+  "chance": {
+   "facts": {
+    "AC": 0.3987,
+    "AN": 0.2684,
+    "CW": 0.5821
+   },
+   "questions": {
+    "AC": 0.6793,
+    "AN": 0.0267,
+    "CW": 0.0005
+   },
+   "invented": {
+    "AC": 0.7526,
+    "AN": 0.9125,
+    "CW": 0.3489
+   },
+   "asked": {
+    "AC": 0.0012,
+    "AN": 0.041,
+    "CW": 0.0005
+   },
+   "words": {
+    "AC": 0.7091,
+    "AN": 0.3889,
+    "CW": 0.1407
+   }
+  }
+ },
  "discovery": {
   "of": 20,
   "A": {
@@ -782,56 +907,87 @@
      }
     }
    },
+   "W": {
+    "runs": 15,
+    "settled": 7.13,
+    "words": 937.87,
+    "perModel": {
+     "haiku": {
+      "settled": 8,
+      "words": 1221.8
+     },
+     "mistral": {
+      "settled": 5.6,
+      "words": 711.8
+     },
+     "sonnet": {
+      "settled": 7.8,
+      "words": 880
+     }
+    }
+   },
    "chance": {
     "settled": {
      "AC": 0.1112,
-     "AN": 1
+     "AN": 1,
+     "CW": 0.0022
     },
     "words": {
      "AC": 0.113,
-     "AN": 1
+     "AN": 1,
+     "CW": 0.0962
     }
    },
    "perPoint": {
     "offlineWork": {
      "A": 15,
-     "C": 15
+     "C": 15,
+     "W": 15
     },
     "conflicts": {
      "A": 14,
-     "C": 14
+     "C": 14,
+     "W": 14
     },
     "twice": {
      "A": 14,
-     "C": 9
+     "C": 9,
+     "W": 11
     },
     "mailDown": {
      "A": 15,
-     "C": 15
+     "C": 15,
+     "W": 15
     },
     "serverLost": {
      "A": 7,
-     "C": 10
+     "C": 10,
+     "W": 9
     },
     "signIn": {
      "A": 10,
-     "C": 9
+     "C": 9,
+     "W": 12
     },
     "personal": {
      "A": 4,
-     "C": 0
+     "C": 0,
+     "W": 1
     },
     "itemStates": {
      "A": 14,
-     "C": 1
+     "C": 1,
+     "W": 15
     },
     "sharedTablet": {
      "A": 4,
-     "C": 12
+     "C": 12,
+     "W": 11
     },
     "updates": {
      "A": 2,
-     "C": 4
+     "C": 4,
+     "W": 4
     }
    }
   },
@@ -966,56 +1122,87 @@
      }
     }
    },
+   "W": {
+    "runs": 15,
+    "settled": 5.8,
+    "words": 1173.2,
+    "perModel": {
+     "haiku": {
+      "settled": 5.8,
+      "words": 1447.6
+     },
+     "mistral": {
+      "settled": 6,
+      "words": 1005.8
+     },
+     "sonnet": {
+      "settled": 5.6,
+      "words": 1066.2
+     }
+    }
+   },
    "chance": {
     "settled": {
      "AC": 0.0035,
-     "AN": 1
+     "AN": 1,
+     "CW": 0.0005
     },
     "words": {
      "AC": 0.0617,
-     "AN": 1
+     "AN": 1,
+     "CW": 0.0382
     }
    },
    "perPoint": {
     "offlineWork": {
      "A": 15,
-     "C": 14
+     "C": 14,
+     "W": 15
     },
     "conflicts": {
      "A": 14,
-     "C": 14
+     "C": 14,
+     "W": 15
     },
     "twice": {
      "A": 10,
-     "C": 5
+     "C": 5,
+     "W": 6
     },
     "mailDown": {
      "A": 14,
-     "C": 14
+     "C": 14,
+     "W": 15
     },
     "serverLost": {
      "A": 13,
-     "C": 6
+     "C": 6,
+     "W": 15
     },
     "signIn": {
      "A": 7,
-     "C": 0
+     "C": 0,
+     "W": 6
     },
     "personal": {
      "A": 0,
-     "C": 0
+     "C": 0,
+     "W": 1
     },
     "itemStates": {
      "A": 2,
-     "C": 2
+     "C": 2,
+     "W": 2
     },
     "sharedTablet": {
      "A": 12,
-     "C": 8
+     "C": 8,
+     "W": 12
     },
     "updates": {
      "A": 1,
-     "C": 0
+     "C": 0,
+     "W": 0
     }
    }
   },
@@ -1403,6 +1590,43 @@
      "open": 0
     }
    }
+  }
+ },
+ "pairs-new": {
+  "architecture-documentation": {
+   "old": 1,
+   "new": 12,
+   "open": 1
+  },
+  "backlog-management": {
+   "old": 7,
+   "new": 7,
+   "open": 1
+  },
+  "code-quality": {
+   "old": 11,
+   "new": 3,
+   "open": 1
+  },
+  "crosscutting-concepts": {
+   "old": 1,
+   "new": 13,
+   "open": 1
+  },
+  "implement-next": {
+   "old": 7,
+   "new": 3,
+   "open": 5
+  },
+  "requirements-discovery": {
+   "old": 11,
+   "new": 1,
+   "open": 3
+  },
+  "simple-explanation": {
+   "old": 14,
+   "new": 0,
+   "open": 1
   }
  },
  "judges": {

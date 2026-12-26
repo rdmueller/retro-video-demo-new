@@ -1,0 +1,175 @@
+# Tool Library — Architecture Documentation (arc42)
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+- 900 lendable items, 400 registered members.
+- Members reserve items through a web app.
+- Volunteers check items out/in at the counter on a tablet.
+- One server with one PostgreSQL database; e-mail via an external provider.
+- Hard requirement: the counter must keep working when the internet is down.
+
+### 1.2 Quality Goals
+| ID | Goal | Measure |
+|----|------|---------|
+| Q1 | Counter works offline | 100 % of counter transactions succeed without internet |
+| Q2 | Loan consistency | 0 items lent to two members at once (DB-enforced) |
+| Q3 | Access control | 100 % of unauthorised API calls rejected |
+| Q4 | Recoverability | RTO ≤ 4 h, RPO ≤ 24 h |
+
+## 2. Constraints
+- One server, one PostgreSQL instance — no budget for HA hardware.
+- E-mail only via external provider; no own mail server.
+- Tablet must be usable by volunteers with minimal training.
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+title Tool Library — System Context
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Checks items out/in at counter")
+System(system, "Tool Library System", "Reservations, loans, items, members")
+System_Ext(mail, "E-mail Provider", "Reminders, overdue notices")
+Rel(member, system, "Reserves via web app", "HTTPS")
+Rel(volunteer, system, "Check-out/in via tablet", "HTTPS / offline sync")
+Rel(system, mail, "Sends e-mail", "Provider API")
+@enduml
+```
+
+## 4. Solution Strategy
+- Web app and counter tablet talk to one API server; all state lives in PostgreSQL.
+- The tablet is **offline-first**: local copy of items/loans, writes go local first, queued sync on reconnect; the server validates and its database constraint is the final backstop against double loans.
+- Roles enforced server-side: member (reserve), volunteer (check out/in), admin (manage items/members).
+- E-mail is fire-and-forget through the provider; provider failure never blocks a loan.
+
+## 5. Building Block View
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+title Tool Library — Containers
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Boundary(sys, "Tool Library System") {
+  Container(web, "Web App", "Browser SPA", "Reservations, admin UI")
+  Container(api, "API Server", "One process", "Loans, items, members, auth")
+  ContainerDb(db, "PostgreSQL", "PostgreSQL 16", "All persistent state")
+  Container(tablet, "Counter App", "Tablet, local store", "Offline-capable check-out/in + sync queue")
+}
+System_Ext(mail, "E-mail Provider")
+Rel(member, web, "HTTPS")
+Rel(volunteer, tablet, "Touch, PIN login")
+Rel(web, api, "JSON/HTTPS")
+Rel(tablet, api, "Sync JSON/HTTPS (when online)")
+Rel(api, db, "SQL, transactions")
+Rel(api, mail, "Provider API")
+@enduml
+```
+
+## 6. Runtime View — Check-out while offline
+
+```plantuml
+@startuml
+actor Volunteer
+participant "Counter App\n(local store)" as App
+participant "API Server" as API
+database PostgreSQL as DB
+== Internet down ==
+Volunteer -> App: check out item X to member M
+App -> App: validate locally, write loan, add to sync queue
+App --> Volunteer: confirmed (offline)
+== Internet back ==
+App -> API: push queued check-out
+API -> DB: BEGIN; check item free + member eligible; INSERT loan; COMMIT
+DB --> API: ok / conflict
+API --> App: authoritative state or rejection with reason
+App -> App: replace local state / show rejection to volunteer
+@enduml
+```
+
+## 7. Deployment View
+
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+title Tool Library — Deployment
+Deployment_Node(internet, "Internet", "") {
+  Deployment_Node(provider, "E-mail Provider", "SaaS") {
+    System_Ext(mail, "E-mail API")
+  }
+}
+Deployment_Node(server, "Library Server", "1× Linux host") {
+  Container(api, "API Server", "process")
+  ContainerDb(db, "PostgreSQL", "DB + nightly pg_dump to offsite storage")
+}
+Deployment_Node(counter, "Counter", "1× tablet, on-site Wi-Fi/LTE") {
+  Container(tablet, "Counter App", "local SQLite + sync queue")
+}
+Person(member, "Member")
+Rel(member, api, "HTTPS via internet")
+Rel(tablet, api, "HTTPS when reachable")
+Rel(api, mail, "API")
+@enduml
+```
+
+## 8. Cross-cutting Concepts
+
+### 8.1 Offline-first synchronisation
+- Tablet keeps a read-only subset (items, open loans, members) in a local store.
+- Counter writes are committed locally first, then queued; sync pushes the queue, the server validates in one transaction, and the tablet adopts the server's authoritative state.
+- Conflict rule: **server wins**; a rejected operation is shown to the volunteer with the reason (e.g. "item reserved by another member"). A unique constraint on open loans per item is the hard backstop.
+
+### 8.2 Roles — who may do what
+- **Member**: reserve / cancel own reservations (web, login).
+- **Volunteer**: check out/in, view items and members (tablet, PIN).
+- **Admin**: CRUD items and members, reports (web).
+- Enforced on every API call server-side; the tablet PIN is cached locally only to allow offline login.
+
+### 8.3 Failure behaviour
+- Internet down → counter fully works locally; member web app unavailable (accepted).
+- Server down → counter keeps working locally; sync deferred until server returns.
+- E-mail provider down → loans unaffected; mail retried from a queue and logged.
+- Database failure → restore from nightly backup (8.4).
+
+### 8.4 Backup and restore
+- Nightly `pg_dump` to a second, offsite location; restore rehearsed monthly.
+- RPO ≤ 24 h, RTO ≤ 4 h (quality goal Q4).
+
+## 9. Architecture Decisions
+
+### ADR-001: Offline-first counter tablet
+**Status:** accepted. **Context:** counter must work without internet (Q1).
+Pugh matrix (scale −1 / 0 / +1; baseline = C, online-only):
+
+| Criterion | A: offline-first + sync | B: offline read-only cache | C: online-only (baseline) |
+|---|---|---|---|
+| Offline counter availability | +1 | −1 | 0 |
+| Data consistency | 0 | 0 | 0 |
+| Implementation complexity | −1 | 0 | 0 |
+| **Total** | **0** | **−1** | **0** |
+
+**Decision:** A — ties with baseline on score but is the only option meeting Q1. **Consequences:** local store + sync queue + conflict rule + DB uniqueness backstop; more tablet code to test.
+
+### ADR-002: Single server, single PostgreSQL, no HA
+**Status:** accepted. Pugh matrix vs. replicated database: replication scores +1 on availability but −1 on cost and −1 on operational complexity; with one server and a hard budget, **single instance + backup/restore (8.4)** wins. Carried as risk R1.
+
+### ADR-003: External e-mail provider
+**Status:** accepted. Self-hosting mail scores −1 on ops effort and deliverability; provider API is fire-and-forget with retry queue (8.3).
+
+## 10. Quality Scenarios (six-part)
+
+- **Q1** — Source: volunteer at counter; Stimulus: internet down during opening hours; Artifact: counter app + sync queue; Environment: normal operation, offline; Response: check-out recorded locally and queued; **Response Measure:** 100 % of counter transactions succeed offline, sync completes ≤ 5 min after reconnect.
+- **Q2** — Source: two volunteers; Stimulus: simultaneous check-out of the same item; Artifact: loans table; Environment: online; Response: exactly one transaction commits, the other is rejected; **Response Measure:** 0 double loans (unique index on item where not returned), rejection shown ≤ 2 s.
+- **Q3** — Source: member; Stimulus: direct call to the check-out API; Artifact: API authorisation layer; Environment: normal operation; Response: request rejected; **Response Measure:** 100 % of calls without volunteer role answered 403.
+- **Q4** — Source: operations; Stimulus: database storage failure; Artifact: PostgreSQL + offsite backups; Environment: production; Response: restore on replacement hardware from last nightly dump; **Response Measure:** RTO ≤ 4 h, RPO ≤ 24 h.
+
+## 11. Risks and Technical Debt
+
+| ID | Risk / debt | Mitigation |
+|----|-------------|-----------|
+| R1 | Single server/DB = single point of failure (ADR-002) | Nightly offsite backup, rehearsed restore, spare hardware image |
+| R2 | Offline sync conflicts (ADR-001) | Server-wins rule + unique constraint; rejections surfaced to volunteer |
+| R3 | E-mail provider outage delays overdue notices | Retry queue + log; not loan-critical |
+| TD1 | Tablet local store unencrypted at rest | Planned: encrypt local DB before wider rollout |

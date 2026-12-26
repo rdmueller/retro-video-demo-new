@@ -1,0 +1,39 @@
+{
+ "model": "Haiku 5.5",
+ "seconds": 26,
+ "cost": 0.00653654,
+ "queue": true,
+ "rules": true,
+ "branches": [
+  "main"
+ ],
+ "log": "## start\n\n\n.gitignore\nREADME.md\nsrc/Item.java\ntest.sh\ntest/ItemTest.java",
+ "steps": [
+  {
+   "tool": "Bash",
+   "what": "git status && git log --oneline | head -5 && find . -path ./.git -prune -o -type f -print | head -100 && cat README* 2>/dev/null | head -50",
+   "out": "On branch main\nnothing to commit, working tree clean\n7d9761e start\n./src/Item.java\n./README.md\n./test/ItemTest.java\n./.gitignore\n./test.sh\n# Library of things\n\nA club lends tools to its members.\n\n- A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.\n- A hold is a place in a queue, not a date.\n- A member cannot hold an item twice, and not the item they have at home.\n\n`./test.sh` compiles everything and runs the tests."
+  },
+  {
+   "tool": "Bash",
+   "what": "cat src/Item.java && echo ---- && cat test/ItemTest.java && echo ---- && cat test.sh && echo ---- && cat .gitignore",
+   "out": "      int run = 0, failed = 0;\n        for (var m : ItemTest.class.getDeclaredMethods()) {\n            if (!m.getName().startsWith(\"test\")) continue;\n            run++;\n            try { m.invoke(new ItemTest()); } catch (java.lang.reflect.InvocationTargetException e) { failed++; System.out.println(\"FAILED \" + m.getName() + \": \" + e.getCause()); }\n        }\n        System.out.println(run + \" tests, \" + failed + \" failed\");\n        if (failed > 0) System.exit(1);\n    }\n}\n----\n#!/bin/sh\ncd \"$(dirname \"$0\")\" && mkdir -p out && javac -d out src/*.java test/*.java && java -cp out ItemTest\n----\nout/"
+  },
+  {
+   "tool": "Write",
+   "what": "./src/Item.java",
+   "out": ""
+  },
+  {
+   "tool": "Edit",
+   "what": "./test/ItemTest.java",
+   "out": ""
+  },
+  {
+   "tool": "Bash",
+   "what": "./test.sh; echo \"exit=$?\"; rm -rf out; git status --short",
+   "out": "gistry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=\nPicked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock\n10 tests, 0 failed\nexit=0\n M src/Item.java\n M test/ItemTest.java"
+  }
+ ],
+ "answer": "UC-4 is implemented in `src/Item.java`, with tests in `test/ItemTest.java`. `./test.sh` passes: 10 tests, 0 failed. The changes are uncommitted in the working tree.\n\n**What `placeHold(String member)` does**\n- Only works when the item is `LENT`. Otherwise it throws `IllegalStateException`.\n- Rejects the current borrower, since they already have the item at home.\n- Rejects a member who is already in the queue.\n- Otherwise appends the member to the back of the queue.\n\n**When the item comes back**\n- `passInspection()` now moves the item to a new `RESERVED` state if there are holds, and to `AVAILABLE` if there are none.\n- `handOut(member)` accepts a reserved item only for the first member in the queue, then removes them from the queue. Anyone else gets an `IllegalStateException` naming who the item is reserved for.\n\n**Choices I made that you may want to change**\n- **New `RESERVED` state.** I chose this over leaving the item `AVAILABLE` with a hidden hold, so that `state()` tells the truth and nobody else can take the item while it is kept.\n- **`holds()` accessor.** It returns a copy of the queue, mainly so the tests can check order.\n- **Placing a hold on a reserved or in-inspection item is refused.** The use case says \"lent out\", so I only allowed `LENT`. If members should be able to queue for a reserved item too, that is a one-line change in `placeHold`.\n- **No expiry.** The README says a hold is a queue position, not a date, so a reserved item stays with the first member until they collect it.\n\nI did not commit or push, and I could not reach GitHub, so I did not touch issue #17."
+}

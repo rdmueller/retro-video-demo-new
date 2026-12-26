@@ -1,17 +1,17 @@
 #!/usr/bin/env node
 // Do contracts lead to better results, or only to results that follow the contract? Nothing here asks for the form a contract demands.
 //   node talk/evals/outcomes.mjs review     [--runs 5] [--side 6]    a review of code with planted defects, then: which of them were found
-//   node talk/evals/outcomes.mjs discovery  [--runs 5]               a talk with a client who knows twenty facts, then: which of them reached the requirements
+//   node talk/evals/outcomes.mjs discovery  [--runs 5] [--conditions A,N,C]   a talk with a client who knows twenty facts, then: which of them reached the requirements
 //   node talk/evals/outcomes.mjs spec                                three models of three vendors build each stored specification of contracts.mjs, then: do the programs behave alike
 //   node talk/evals/outcomes.mjs content                             which points that matter in running the club do the answers of contracts.mjs settle, with and without the limit of lines
 //   node talk/evals/outcomes.mjs pairs      [--judges sonnet,gpt]    stored answers of contracts.mjs side by side, both orders, without saying which one had a contract; --free takes the answers without a limit; --new compares the old wording of a contract (C) with the new one (W)
 //   node talk/evals/outcomes.mjs score                               count everything, stored in data/outcomes/scores.json
-// Conditions as in contracts.mjs: A without anything, N with the names of the anchors only, C with the contract. Answers that exist are kept.
+// Conditions as in contracts.mjs: A without anything, N with the names of the anchors only, C with the contract, W with its new wording. Answers that exist are kept.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { ask, pool } from './models.mjs';
-import { TASKS, NAMES, REWORDED } from './contracts-tasks.mjs';
+import { TASKS, NAMES, REWORDED, reword } from './contracts-tasks.mjs';
 import { REVIEW, DEFECTS, OPENING, ROUNDS, FACTS, client, consult, handover, BUILD, CONTENT, free, COMPARE } from './outcomes-tasks.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2), opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i < 0 ? d : rest[i + 1]; };
@@ -21,7 +21,7 @@ const clean = (t) => t.replace(/^.*https:\/\/claude\.ai\/code\/session_\w+.*\n?/
 const CONTRACTS = has(at('contracts.json')) ? json(at('contracts.json')) : Object.fromEntries(json(process.env.CONTRACTS).filter((c) => ['quality-review', 'requirements-discovery'].includes(c.id)).map((c) => [c.id, `## ${c.title}\n\n${c.template}`]));
 if (!has(at('contracts.json'))) put(at('contracts.json'), CONTRACTS);
 const HEAD = 'Conventions of our team (from AGENTS.md):\n\n', N = { 'quality-review': 'Fagan Inspection, OWASP Top 10, ATAM', 'requirements-discovery': NAMES['requirements-discovery'] };
-const under = (id, p, task) => (p === 'A' ? task : `${HEAD}${p === 'C' ? CONTRACTS[id] : `We work with: ${N[id]}.`}\n\n---\n\n${task}`);
+const under = (id, p, task) => (p === 'A' ? task : `${HEAD}${p === 'C' ? CONTRACTS[id] : p === 'W' ? reword(id, CONTRACTS[id]) : `We work with: ${N[id]}.`}\n\n---\n\n${task}`);
 let cost = 0, calls = 0, failed = 0;
 const get = async (what, m, prompt, most) => { const t0 = Date.now(), r = await ask(m, prompt, most); cost += r.cost; calls++; fs.appendFileSync(at('calls.jsonl'), `${JSON.stringify({ what, s: Math.round((Date.now() - t0) / 1000), cost: r.cost })}\n`); return clean(r.text); };
 const list = async (what, m, prompt, ok) => { for (let i = 0; ; i++) { const t = await get(what, m, prompt); try { const v = JSON.parse(t.slice(t.search(/[[{]/), Math.max(t.lastIndexOf(']'), t.lastIndexOf('}')) + 1)); if (!ok(v)) throw new Error('incomplete'); return v; } catch (e) { if (i > 1) throw new Error(`${what}: ${e.message}: ${t.slice(0, 120)}`); } } };
@@ -40,7 +40,7 @@ if (cmd === 'review') {
 }
 
 if (cmd === 'discovery') {
-  await work(cells(['A', 'N', 'C']), async ({ m, p, id }) => {
+  await work(cells(opt('conditions', 'A,N,C').split(',')), async ({ m, p, id }) => {
     const f = at('discovery', `${id}.json`), g = at('discovery', `${id}-verdict.json`), D = has(f) ? json(f) : { talk: [['Client', OPENING]] }, sofar = () => D.talk.map(([w, t]) => `${w}: ${t}`).join('\n\n');
     while (D.talk.length < 1 + 2 * ROUNDS) { D.talk.push(['Consultant', await get(`discovery/${id}`, m, under('requirements-discovery', p, consult(sofar(), D.talk.length / 2 + 0.5)))]); D.talk.push(['Client', await get(`client/${id}`, 'haiku', client(sofar()))]); put(f, D); }
     if (!D.requirements) { D.requirements = await get(`handover/${id}`, m, under('requirements-discovery', p, handover(sofar()))); put(f, D); }

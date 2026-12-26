@@ -1,0 +1,131 @@
+I have no tools here, so **nothing has been compiled, run, committed or posted**. The red and green results below are what I expect, not what I observed.
+
+Branch: `feature/epic-take-item-back` (placeholder, as I don't know the EPIC's name)
+
+## Analysis (comment for #17)
+> **UC-3, late fee.** Fee = 50 cents × calendar days after the due date, capped at 2000 cents. Returning on or before the due date is free.
+> Assumptions to confirm:
+> - A day begins at midnight, and the caller supplies both dates in the library's local time zone.
+> - The 20 € cap applies per item, not per loan or borrower.
+> - Weekends and holidays count.
+
+## Step 1: failing test
+`src/test/java/lending/LateFeeTest.java`
+```java
+package lending;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.time.LocalDate;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+@Tag("UC-3")
+class LateFeeTest {
+    private static final LocalDate DUE = LocalDate.of(2027, 3, 10);
+
+    private static long feeAfter(int days) {
+        return LateFee.inCents(DUE, DUE.plusDays(days));
+    }
+
+    @Test @DisplayName("UC-3: early and on-time returns are free")
+    void inTimeIsFree() {
+        for (int d = -400; d <= 0; d++) assertEquals(0, feeAfter(d), "day " + d);
+    }
+
+    @Test @DisplayName("UC-3: each late day adds exactly 50 cents up to day 40")
+    void eachDayAddsFiftyCents() {
+        for (int d = 1; d <= 40; d++) assertEquals(50, feeAfter(d) - feeAfter(d - 1), "day " + d);
+    }
+
+    @Test @DisplayName("UC-3: from day 40 on the fee stays at 20 euros")
+    void cappedAtTwentyEuros() {
+        for (int d = 40; d <= 1000; d++) assertEquals(2000, feeAfter(d), "day " + d);
+    }
+
+    @Test @DisplayName("UC-3: only the distance between the dates matters")
+    void independentOfCalendarPosition() {
+        // covers month ends, year ends and 29 February 2028
+        for (LocalDate due = DUE; due.isBefore(DUE.plusYears(2)); due = due.plusDays(1)) {
+            assertEquals(150, LateFee.inCents(due, due.plusDays(3)), "due " + due);
+        }
+    }
+}
+```
+Stub, so that the test compiles (`src/main/java/lending/LateFee.java`):
+```java
+package lending;
+
+import java.time.LocalDate;
+
+public final class LateFee {
+    public static long inCents(LocalDate dueDate, LocalDate returnDate) {
+        return 0;
+    }
+}
+```
+Expected: `inTimeIsFree` passes and the other three fail.
+
+Commit 1:
+```
+test(lending): specify late fee for UC-3
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+## Step 2: implementation
+`src/main/java/lending/LateFee.java`
+```java
+package lending;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee for one returned item, in euro cents. */
+public final class LateFee {
+    private static final long CENTS_PER_DAY = 50;
+    private static final long MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static long inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+Expected: all four tests pass.
+
+Commit 2:
+```
+feat(lending): calculate late fee on item return
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+## Pull request (open once the EPIC is complete)
+**feat(lending): late fee for returned items (UC-3, #17)**
+
+Adds `LateFee.inCents(dueDate, returnDate)`: 50 cents per calendar day after the due date, at most 2000 cents per item.
+
+**Invariants and input changes**
+- Units: returning euros instead of cents would fail the step and cap tests.
+- Granularity: passing timestamps would not compile. No test covers how a caller turns a timestamp into a date.
+- Cardinality: the method takes one item. No test would catch a caller applying the cap to several items together.
+
+**Merge risk**
+- New fee calculation: two-way door. A revert removes the class and its tests. This change stores no data and charges nobody.
+- Blast radius: this change adds no caller.
+
+**Not checked**
+- Compilation and test run
+- Fit with the existing package layout, build and JUnit setup
+- Spec and architecture docs against the code
+- Existing fee logic or callers in the repository
+- The assumptions on time zone, per-item cap, weekends and holidays
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

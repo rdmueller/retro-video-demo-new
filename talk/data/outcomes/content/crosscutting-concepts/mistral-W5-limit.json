@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "keeps a local queue (SQLite) of UC-2/UC-3 events with client UUIDs"
+ },
+ "conflicts": {
+  "yes": false,
+  "quote": ""
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Optimistic locking (`version` column on `item`/`reservation`) so two concurrent check-outs"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "the worker retries with exponential backoff (max 5), then dead-letters and alerts"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Item: `available → reserved → loaned → available`; side states `maintenance`, `lost`."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

@@ -255,34 +255,34 @@
   "criteria": 6,
   "conditions": {
    "A": {
-    "met": 0.41111111111111115,
-    "stableYes": 0.27777777777777773,
-    "stableNo": 0.5,
+    "met": 0.2888888888888889,
+    "stableYes": 0.16666666666666666,
+    "stableNo": 0.6666666666666666,
     "structure": null,
     "text": 0.04291680392420468,
     "words": 339.06666666666666,
     "acrossModels": null,
     "perModel": {
      "haiku": {
-      "met": 0.5333333333333333,
-      "stableYes": 0.3333333333333333,
-      "stableNo": 0.3333333333333333,
+      "met": 0.4333333333333333,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.5,
       "structure": null,
       "text": 0.051522006252745646,
       "words": 350.6
      },
      "sonnet": {
-      "met": 0.26666666666666666,
+      "met": 0.16666666666666666,
       "stableYes": 0.16666666666666666,
-      "stableNo": 0.6666666666666666,
+      "stableNo": 0.8333333333333334,
       "structure": null,
       "text": 0.06521171810666315,
       "words": 399
      },
      "mistral": {
-      "met": 0.4333333333333333,
-      "stableYes": 0.3333333333333333,
-      "stableNo": 0.5,
+      "met": 0.26666666666666666,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.6666666666666666,
       "structure": null,
       "text": 0.012016687413205253,
       "words": 267.6
@@ -290,8 +290,8 @@
     }
    },
    "C": {
-    "met": 0.8111111111111112,
-    "stableYes": 0.611111111111111,
+    "met": 0.8222222222222223,
+    "stableYes": 0.7222222222222222,
     "stableNo": 0.1111111111111111,
     "structure": null,
     "text": 0.055631139792669114,
@@ -299,16 +299,16 @@
     "acrossModels": null,
     "perModel": {
      "haiku": {
-      "met": 0.7666666666666667,
-      "stableYes": 0.5,
+      "met": 0.7333333333333333,
+      "stableYes": 0.6666666666666666,
       "stableNo": 0.16666666666666666,
       "structure": null,
       "text": 0.04460072985146664,
       "words": 304.2
      },
      "sonnet": {
-      "met": 0.8666666666666666,
-      "stableYes": 0.6666666666666666,
+      "met": 0.9333333333333333,
+      "stableYes": 0.8333333333333334,
       "stableNo": 0,
       "structure": null,
       "text": 0.0911460302063023,
@@ -325,37 +325,72 @@
     }
    },
    "N": {
-    "met": 0.3333333333333333,
+    "met": 0.24444444444444444,
     "stableYes": 0.16666666666666666,
-    "stableNo": 0.4444444444444444,
+    "stableNo": 0.611111111111111,
     "structure": null,
     "text": 0.032991917028740415,
     "words": 371.2666666666667,
     "acrossModels": null,
     "perModel": {
      "haiku": {
-      "met": 0.39999999999999997,
+      "met": 0.3,
       "stableYes": 0.16666666666666666,
-      "stableNo": 0.3333333333333333,
+      "stableNo": 0.5,
       "structure": null,
       "text": 0.022518199863144357,
       "words": 422.2
      },
      "sonnet": {
-      "met": 0.3333333333333333,
+      "met": 0.23333333333333334,
       "stableYes": 0.16666666666666666,
-      "stableNo": 0.5,
+      "stableNo": 0.6666666666666666,
       "structure": null,
       "text": 0.06276746109140795,
       "words": 402
      },
      "mistral": {
-      "met": 0.26666666666666666,
+      "met": 0.19999999999999998,
       "stableYes": 0.16666666666666666,
-      "stableNo": 0.5,
+      "stableNo": 0.6666666666666666,
       "structure": null,
       "text": 0.013690090131668942,
       "words": 289.6
+     }
+    }
+   },
+   "W": {
+    "met": 0.9666666666666667,
+    "stableYes": 0.8888888888888888,
+    "stableNo": 0,
+    "structure": null,
+    "text": 0.07368078205371807,
+    "words": 206.86666666666665,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.09230507641614837,
+      "words": 227.2
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.09730156675671363,
+      "words": 265.2
+     },
+     "mistral": {
+      "met": 0.9,
+      "stableYes": 0.6666666666666666,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.031435702988292236,
+      "words": 128.2
      }
     }
    }
@@ -376,6 +411,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "atMost3": {
@@ -393,6 +433,11 @@
      "haiku": 1,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "problemFirst": {
@@ -402,19 +447,24 @@
      "mistral": 0
     },
     "C": {
-     "haiku": 4,
+     "haiku": 2,
      "sonnet": 5,
-     "mistral": 5
+     "mistral": 4
     },
     "N": {
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
     }
    },
    "openQuestions": {
     "A": {
-     "haiku": 5,
+     "haiku": 4,
      "sonnet": 0,
      "mistral": 3
     },
@@ -427,23 +477,33 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
     }
    },
    "noDraftYet": {
     "A": {
-     "haiku": 2,
-     "sonnet": 3,
-     "mistral": 5
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
     },
     "C": {
-     "haiku": 4,
-     "sonnet": 3,
-     "mistral": 4
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     },
     "N": {
-     "haiku": 3,
-     "sonnet": 3,
-     "mistral": 2
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "openList": {
@@ -461,21 +521,29 @@
      "haiku": 3,
      "sonnet": 2,
      "mistral": 1
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    }
   },
   "chance": 0.00024993751562109475,
   "chanceNames": 0.00024993751562109475,
+  "chanceNew": 0.00024993751562109475,
   "aims": {
    "openly": {
     "A": 0,
     "C": 3,
-    "N": 0
+    "N": 0,
+    "W": 12
    },
    "oneMark": {
     "A": 0,
     "C": 0,
-    "N": 0
+    "N": 0,
+    "W": 10
    }
   }
  },
@@ -587,6 +655,41 @@
       "words": 685.4
      }
     }
+   },
+   "W": {
+    "met": 0.980952380952381,
+    "stableYes": 0.9523809523809524,
+    "stableNo": 0,
+    "structure": 0.5979478888930984,
+    "text": 0.09204024751792596,
+    "words": 1274.8,
+    "acrossModels": 0.4663973281160971,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.5225902031160062,
+      "text": 0.06282002060937271,
+      "words": 1563
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.6816319137081155,
+      "text": 0.12952068999936067,
+      "words": 1141.4
+     },
+     "mistral": {
+      "met": 0.9428571428571428,
+      "stableYes": 0.8571428571428571,
+      "stableNo": 0,
+      "structure": 0.5896215498551735,
+      "text": 0.08378003194504453,
+      "words": 1120
+     }
+    }
    }
   },
   "perCriterion": {
@@ -602,6 +705,11 @@
      "mistral": 4
     },
     "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -622,6 +730,11 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "stdlib": {
@@ -639,6 +752,11 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "nygard": {
@@ -656,6 +774,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
     }
    },
    "pugh": {
@@ -673,6 +796,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 1
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "scenario6": {
@@ -690,6 +818,11 @@
      "haiku": 4,
      "sonnet": 0,
      "mistral": 4
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "numbers": {
@@ -707,16 +840,23 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    }
   },
   "chance": 0.00024993751562109475,
   "chanceNames": 0.00024993751562109475,
+  "chanceNew": 1,
   "aims": {
    "noExcuse": {
     "A": 15,
     "C": 5,
-    "N": 15
+    "N": 15,
+    "W": 15
    }
   }
  },
@@ -793,6 +933,41 @@
       "words": 795.2
      }
     }
+   },
+   "W": {
+    "met": 0.9666666666666667,
+    "stableYes": 0.875,
+    "stableNo": 0,
+    "structure": 0.7658954473053186,
+    "text": 0.07384766196555048,
+    "words": 1048.5333333333333,
+    "acrossModels": 0.6191012754228398,
+    "perModel": {
+     "haiku": {
+      "met": 0.975,
+      "stableYes": 0.875,
+      "stableNo": 0,
+      "structure": 0.735624370494717,
+      "text": 0.06696904389522595,
+      "words": 1355
+     },
+     "sonnet": {
+      "met": 0.925,
+      "stableYes": 0.75,
+      "stableNo": 0,
+      "structure": 0.84843234568635,
+      "text": 0.11015486165945895,
+      "words": 956.6
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.7136296257348889,
+      "text": 0.04441908034196655,
+      "words": 834
+     }
+    }
    }
   },
   "perCriterion": {
@@ -803,6 +978,11 @@
      "mistral": 0
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -818,6 +998,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "threatIds": {
@@ -827,6 +1012,11 @@
      "mistral": 0
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -842,6 +1032,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "pyramid": {
@@ -854,6 +1049,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 4,
+     "mistral": 5
     }
    },
    "testTrace": {
@@ -863,6 +1063,11 @@
      "mistral": 0
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -878,6 +1083,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "resilience": {
@@ -890,14 +1100,21 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 3,
+     "mistral": 5
     }
    }
   },
   "chance": 0.00024993751562109475,
+  "chanceNew": 0.08747813046738316,
   "aims": {
    "domainModel": {
     "A": 15,
-    "C": 0
+    "C": 0,
+    "W": 15
    }
   }
  },
@@ -974,6 +1191,41 @@
       "words": 584.2
      }
     }
+   },
+   "W": {
+    "met": 0.8666666666666667,
+    "stableYes": 0.5714285714285714,
+    "stableNo": 0.047619047619047616,
+    "structure": 0.32955936708348016,
+    "text": 0.10462170121351382,
+    "words": 709.4666666666667,
+    "acrossModels": 0.15438319639237688,
+    "perModel": {
+     "haiku": {
+      "met": 0.9142857142857143,
+      "stableYes": 0.5714285714285714,
+      "stableNo": 0,
+      "structure": 0.25914465164465156,
+      "text": 0.0736861171528465,
+      "words": 863.6
+     },
+     "sonnet": {
+      "met": 0.8285714285714285,
+      "stableYes": 0.7142857142857143,
+      "stableNo": 0.14285714285714285,
+      "structure": 0.3637641453010649,
+      "text": 0.15554266676304387,
+      "words": 685.6
+     },
+     "mistral": {
+      "met": 0.8571428571428571,
+      "stableYes": 0.42857142857142855,
+      "stableNo": 0,
+      "structure": 0.36576930430472404,
+      "text": 0.0846363197246511,
+      "words": 579.2
+     }
+    }
    }
   },
   "perCriterion": {
@@ -984,6 +1236,11 @@
      "mistral": 5
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -999,6 +1256,11 @@
      "haiku": 4,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 4
     }
    },
    "moscow": {
@@ -1008,6 +1270,11 @@
      "mistral": 1
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -1023,6 +1290,11 @@
      "haiku": 3,
      "sonnet": 1,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
     }
    },
    "dependencies": {
@@ -1032,6 +1304,11 @@
      "mistral": 0
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -1047,6 +1324,11 @@
      "haiku": 4,
      "sonnet": 4,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 4,
+     "sonnet": 4,
+     "mistral": 4
     }
    },
    "issueForm": {
@@ -1059,10 +1341,16 @@
      "haiku": 4,
      "sonnet": 0,
      "mistral": 2
+    },
+    "W": {
+     "haiku": 4,
+     "sonnet": 0,
+     "mistral": 3
     }
    }
   },
-  "chance": 0.00024993751562109475
+  "chance": 0.00024993751562109475,
+  "chanceNew": 0.5231192201949513
  },
  "layer-boundaries": {
   "words": 36,
@@ -1288,6 +1576,41 @@
       "words": 404.4
      }
     }
+   },
+   "W": {
+    "met": 0.7733333333333334,
+    "stableYes": 0.6666666666666666,
+    "stableNo": 0.20000000000000004,
+    "structure": 0.38564713220062347,
+    "text": 0.13262172873078693,
+    "words": 250.66666666666666,
+    "acrossModels": 0.22574807048627796,
+    "perModel": {
+     "haiku": {
+      "met": 0.8,
+      "stableYes": 0.8,
+      "stableNo": 0.2,
+      "structure": 0.2653997117881894,
+      "text": 0.07361316330078664,
+      "words": 234
+     },
+     "sonnet": {
+      "met": 0.8,
+      "stableYes": 0.8,
+      "stableNo": 0.2,
+      "structure": 0.5740477419037789,
+      "text": 0.23664147309524589,
+      "words": 305.6
+     },
+     "mistral": {
+      "met": 0.7200000000000001,
+      "stableYes": 0.4,
+      "stableNo": 0.2,
+      "structure": 0.3174939429099022,
+      "text": 0.08761054979632829,
+      "words": 212.4
+     }
+    }
    }
   },
   "perCriterion": {
@@ -1298,6 +1621,11 @@
      "mistral": 5
     },
     "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -1313,6 +1641,11 @@
      "haiku": 3,
      "sonnet": 5,
      "mistral": 4
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "dip": {
@@ -1325,6 +1658,11 @@
      "haiku": 2,
      "sonnet": 2,
      "mistral": 1
+    },
+    "W": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
     }
    },
    "smallMethods": {
@@ -1337,6 +1675,11 @@
      "haiku": 4,
      "sonnet": 5,
      "mistral": 3
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
     }
    },
    "fewTypes": {
@@ -1349,10 +1692,16 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
     }
    }
   },
-  "chance": 0.3579105223694076
+  "chance": 0.3579105223694076,
+  "chanceNew": 0.0017495626093476631
  },
  "implement-next": {
   "words": 180,
@@ -1462,6 +1811,41 @@
       "words": 512.6
      }
     }
+   },
+   "W": {
+    "met": 0.85,
+    "stableYes": 0.7916666666666666,
+    "stableNo": 0.08333333333333333,
+    "structure": 0.2078352026370602,
+    "text": 0.11976565612358837,
+    "words": 702.7333333333332,
+    "acrossModels": 0.042072380916720664,
+    "perModel": {
+     "haiku": {
+      "met": 0.875,
+      "stableYes": 0.875,
+      "stableNo": 0.125,
+      "structure": 0.15328258257050825,
+      "text": 0.11113281022374813,
+      "words": 761.4
+     },
+     "sonnet": {
+      "met": 0.9,
+      "stableYes": 0.75,
+      "stableNo": 0,
+      "structure": 0.3703363303363303,
+      "text": 0.15621162825139065,
+      "words": 707.2
+     },
+     "mistral": {
+      "met": 0.775,
+      "stableYes": 0.75,
+      "stableNo": 0.125,
+      "structure": 0.09988669500434208,
+      "text": 0.09195252989562637,
+      "words": 639.6
+     }
+    }
    }
   },
   "perCriterion": {
@@ -1480,6 +1864,11 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 0,
+     "sonnet": 2,
+     "mistral": 0
     }
    },
    "testFirst": {
@@ -1497,6 +1886,11 @@
      "haiku": 2,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 1
     }
    },
    "useCaseInTests": {
@@ -1514,6 +1908,11 @@
      "haiku": 0,
      "sonnet": 0,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "invariant": {
@@ -1530,6 +1929,11 @@
     "N": {
      "haiku": 5,
      "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 4,
      "mistral": 5
     }
    },
@@ -1548,6 +1952,11 @@
      "haiku": 4,
      "sonnet": 5,
      "mistral": 2
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "revert": {
@@ -1562,6 +1971,11 @@
      "mistral": 5
     },
     "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "W": {
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
@@ -1582,6 +1996,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "unchecked": {
@@ -1599,11 +2018,17 @@
      "haiku": 2,
      "sonnet": 4,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    }
   },
   "chance": 0.00024993751562109475,
-  "chanceNames": 0.00024993751562109475
+  "chanceNames": 0.00024993751562109475,
+  "chanceNew": 0.14071482129467633
  },
  "documentation-style": {
   "words": 56,
@@ -2117,6 +2542,41 @@
       "words": 183.8
      }
     }
+   },
+   "W": {
+    "met": 0.7999999999999999,
+    "stableYes": 0.6666666666666666,
+    "stableNo": 0,
+    "structure": null,
+    "text": 0.054707754344772125,
+    "words": 319.06666666666666,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.9199999999999999,
+      "stableYes": 0.8,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.04557982913602521,
+      "words": 359.8
+     },
+     "sonnet": {
+      "met": 0.8800000000000001,
+      "stableYes": 0.8,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.07733206118512923,
+      "words": 388.4
+     },
+     "mistral": {
+      "met": 0.6,
+      "stableYes": 0.4,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.04121137271316194,
+      "words": 209
+     }
+    }
    }
   },
   "perCriterion": {
@@ -2130,6 +2590,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
     }
    },
    "noJargon": {
@@ -2141,6 +2606,11 @@
     "C": {
      "haiku": 1,
      "sonnet": 0,
+     "mistral": 5
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 2,
      "mistral": 5
     }
    },
@@ -2154,6 +2624,11 @@
      "haiku": 1,
      "sonnet": 0,
      "mistral": 2
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
     }
    },
    "easy": {
@@ -2166,6 +2641,11 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 1
     }
    },
    "shortSentences": {
@@ -2178,10 +2658,16 @@
      "haiku": 5,
      "sonnet": 5,
      "mistral": 0
+    },
+    "W": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 1
     }
    }
   },
-  "chance": 0.00024993751562109475
+  "chance": 0.00024993751562109475,
+  "chanceNew": 0.000999750062484379
  },
  "explaining-teaching": {
   "words": 365,
@@ -2405,7 +2891,7 @@
   "criteria": 7,
   "conditions": {
    "A": {
-    "met": 0.619047619047619,
+    "met": 0.6095238095238095,
     "stableYes": 0.3333333333333333,
     "stableNo": 0.19047619047619047,
     "structure": 0.24001391381011453,
@@ -2422,7 +2908,7 @@
       "words": 523
      },
      "sonnet": {
-      "met": 0.7714285714285714,
+      "met": 0.7428571428571427,
       "stableYes": 0.42857142857142855,
       "stableNo": 0.14285714285714285,
       "structure": 0.29031072149266335,
@@ -2551,7 +3037,7 @@
    "clearEnd": {
     "A": {
      "haiku": 5,
-     "sonnet": 4,
+     "sonnet": 3,
      "mistral": 0
     },
     "C": {

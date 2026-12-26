@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "the tablet stores every counter event locally and syncs when online."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The server marks a conflicting event as `conflict` and keeps it visible"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Outbox rows stay pending; relay retries with exponential backoff for up to 24 h"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly full `pg_dump` plus continuous WAL archiving to off-server storage."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Member: reserve and cancel own reservations; view own loans."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Unsynced events are lost | Mitigated by syncing each event when online (R-01)"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

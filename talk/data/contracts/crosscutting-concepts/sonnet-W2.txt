@@ -1,0 +1,96 @@
+# 8. Crosscutting Concepts
+
+*Values and rules marked (P) are proposals to be confirmed.*
+
+## 8.1 Domain Model
+
+| Term | Meaning | States |
+|---|---|---|
+| Member | Person entitled to borrow | active, blocked |
+| Item | One physical, labelled tool | available, on loan, in repair, retired |
+| Reservation | A member's claim on an item for a date range | active, fulfilled, cancelled, expired, in conflict |
+| Loan | Handover of an item to a member | open, returned |
+| Counter event | Check-out or check-in recorded on a tablet | pending, applied, needs review |
+
+"Reserved" is not an item state. It follows from active reservations. "Overdue" is an open loan past its due date.
+
+- **BR-1** An item has at most one open loan.
+- **BR-2** Active reservations for the same item do not overlap.
+- **BR-3** Check-out requires an active member, an available item and no other member's reservation in the loan period. (P)
+- **BR-4** A reservation not collected by the end of its first day expires. (P)
+- **BR-5** A handover that physically happened is never discarded. If it breaks BR-1 to BR-3, it is flagged for review.
+
+## 8.2 Threat Model
+
+| ID | STRIDE | Threat |
+|---|---|---|
+| T-001 | Spoofing | An attacker takes over a member or volunteer account. |
+| T-002 | Spoofing | An unregistered device submits counter events. |
+| T-003 | Tampering | Web input manipulates data (injection, cross-site scripting, forged requests). |
+| T-004 | Tampering | Queued events are altered or replayed. |
+| T-005 | Repudiation | A member denies having borrowed or damaged an item. |
+| T-006 | Information disclosure | A lost or stolen tablet exposes member data. |
+| T-007 | Information disclosure | A member reads another member's data. |
+| T-008 | Denial of service | Automated requests overload the single server or block items by mass reservation. |
+| T-009 | Elevation of privilege | A member calls volunteer or administration functions. |
+
+## 8.3 Security
+
+| Mitigation | Closes |
+|---|---|
+| Salted password hashing (Argon2id), login rate limit, expiring reset links | T-001 |
+| Tablets are enrolled individually; their credentials can be revoked | T-002, T-006 |
+| Parameterised queries, output encoding, CSRF tokens, TLS everywhere | T-003 |
+| Server validates every event; unique event IDs make replays harmless | T-004 |
+| Append-only audit trail with volunteer, device and time; condition noted at check-in | T-005 |
+| Encrypted, screen-locked tablet holding only names, member numbers, reservations and loans | T-006 |
+| Server checks role and record ownership on every request | T-007, T-009 |
+| Request rate limit and a cap on active reservations per member (P) | T-008 |
+
+Volunteers sign in individually. A PIN verified on the enrolled tablet allows offline sign-in. (P)
+
+**Accepted risks:** A revocation reaches an offline tablet only when it reconnects. A member can dispute a handover, as no signature is captured.
+
+## 8.4 Test
+
+| Level | Scope | Traces to |
+|---|---|---|
+| Unit (most) | Domain rules and state transitions | BR-1 to BR-5 |
+| Integration | Database constraints, event synchronisation, e-mail adapter with a fake provider | BR-1, BR-2, BR-5; UC-2, UC-3 |
+| End-to-end (few) | Reserve in the web app; check out and check in on a tablet | UC-1, UC-2, UC-3 |
+
+Every test names its use case or business rule. UC-2 and UC-3 also run with the network cut and then restored, including a conflicting online reservation and a repeated upload. Authorisation tests cover T-007 and T-009.
+
+## 8.5 Observability
+
+- **Logs:** structured, with a correlation ID that for counter actions is the event ID. No passwords, PINs or e-mail addresses.
+- **Metrics:** request errors and latency, age of each tablet's last sync, events needing review, e-mail backlog, disk space, age of last backup.
+- **Traces:** the correlation ID follows a request through to the database and the e-mail job. No separate tracing system.
+- **Audit trail:** every change to loans, reservations, members and roles, including conflict resolutions.
+- **Alerts:** an external check reports an unreachable server, since the server cannot report its own outage.
+
+## 8.6 Error Handling
+
+| Failure | Retry and circuit breaker | Fallback | Recovery |
+|---|---|---|---|
+| Internet down at counter | Tablet retries with increasing delay | Work locally (8.7) | Queued events upload in order |
+| E-mail provider down | Backoff; breaker pauses sending after repeated failures | Messages wait in an outbox table | Sending resumes; permanent failures are listed for follow-up |
+| Database or server down | Clients retry idempotent requests | Counter works locally; reservations are unavailable | Restart or restore from backup |
+| Event cannot be applied | No endless retry | Marked "needs review"; later events continue if independent | A volunteer resolves it |
+
+An e-mail failure never fails a reservation or check-in. A rare duplicate e-mail is accepted.
+
+## 8.7 Offline Operation
+
+- The tablet app is installable and loads without a network. It keeps a local copy of items, members, reservations and open loans.
+- Every check-out and check-in is first stored locally as a counter event, then uploaded. There is one code path, online or offline.
+- The server applies each event ID once. It records both device time and receipt time.
+- The counter records what happened, so BR-5 applies. A displaced reservation becomes "in conflict" and the member is informed.
+- The tablet shows when it last synchronised and how many events are pending. Offline, it warns that reservations may be out of date.
+
+## 8.8 Persistence
+
+- PostgreSQL is the system of record. The tablet copy is a cache plus a queue of pending events.
+- Database constraints enforce BR-2 and unique event IDs. BR-1 is enforced when an event is applied; a violating event is kept for review.
+- A state change, its audit entry and its outgoing e-mail are written in one transaction.
+- Backups go off the server every night and restores are tested quarterly. This allows up to one day of data loss. (P)

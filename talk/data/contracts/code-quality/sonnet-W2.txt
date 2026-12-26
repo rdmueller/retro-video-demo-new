@@ -1,0 +1,74 @@
+```java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum State { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public static final class Member {}
+
+    public static final class Loan {
+        private final Member member;
+        private final BigDecimal deposit;
+        private boolean closed;
+        private boolean depositRefunded;
+
+        private Loan(Member member, BigDecimal deposit) {
+            this.member = Objects.requireNonNull(member, "member");
+            this.deposit = Objects.requireNonNull(deposit, "deposit");
+        }
+
+        public Member member() { return member; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isClosed() { return closed; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+    }
+
+    private State state = State.ON_SHELF;
+    private Loan loan;
+
+    public State state() {
+        return state;
+    }
+
+    public Loan borrow(Member member, BigDecimal deposit) {
+        require(State.ON_SHELF);
+        loan = new Loan(member, deposit);
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    public void comeBack() {
+        require(State.ON_LOAN);
+        loan.closed = true;
+        state = State.IN_INSPECTION;
+    }
+
+    public void passInspection() {
+        require(State.IN_INSPECTION);
+        loan.depositRefunded = true;
+        state = State.ON_SHELF;
+    }
+
+    public void failInspection() {
+        require(State.IN_INSPECTION);
+        state = State.IN_WORKSHOP;
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Item is " + state + ", not " + expected);
+        }
+    }
+}
+```
+
+Save it as `Item.java`. I haven't compiled it.
+
+**Open question:** what happens to the deposit when an item fails inspection? The specification doesn't say, so the code neither refunds nor forfeits it. `isDepositRefunded()` stays `false` on the `Loan` returned by `borrow`.
+
+**Choices I made:**
+- **Warden:** there is no `Warden` type, because the specification gives the warden no data or rules beyond passing or failing. The code therefore doesn't check *who* calls `passInspection` or `failInspection`.
+- **Deposit:** it's an amount passed to `borrow`, and the code only records that it was taken and refunded. If money moves through an external payment system, that is where an interface would belong.
+- **Workshop:** nothing leads out of it, because the specification describes no way back to the shelf.

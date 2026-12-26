@@ -1,0 +1,82 @@
+I can't create the GitHub issues from here because I have no command or issue-tracker access. Below is the backlog in issue-ready form. Each item can go into `gh issue create` or be pasted into the tracker.
+
+## EPICs
+
+**E1 – Holds (UC-1)**
+Members can find an item and reserve it.
+
+**E2 – Lending desk (UC-2, UC-3)**
+The counter hands out and takes back items, and inspection decides availability.
+
+**E3 – Due-date reminders (UC-4)**
+Members get an e-mail two days before the due date.
+
+**E4 – Annual unlent report (UC-5)**
+The board receives a yearly list of items that were never lent.
+
+## User Stories
+
+**US-1 Find an item and place a hold** (E1) · MoSCoW: **Must** · Estimate: M
+As a member, I want to search for an item and place a hold on it, so that I can borrow it when it is available.
+- Given an item is on loan, when a member places a hold, then the hold is recorded with a queue position.
+- A member cannot hold the same item twice.
+- **Depends on:** none (assumes the item catalogue exists).
+
+**US-2 Loan record model** (E2, enabler) · MoSCoW: **Must** · Estimate: S
+As the system, I need to store loans with member, item, and due date, so that checkout, overdue checks, and reminders can use them.
+- A loan records member, item, checkout date, and due date.
+- **Depends on:** none. **Blocks:** US-3, US-4, US-5, US-6, US-7.
+
+**US-3 Counter hands out an item** (E2) · MoSCoW: **Must** · Estimate: M
+As a counter clerk, I want to hand out an item to a member, so that the loan is recorded with a due date.
+- Checkout creates a loan with a due date.
+- The item status changes to "on loan."
+- **Depends on:** US-2.
+
+**US-4 Refuse checkout when the member has an overdue item** (E2) · MoSCoW: **Must** · Estimate: S
+As a counter clerk, I want checkout refused for members with an overdue item, so that overdue items are returned first.
+- Given a member has at least one loan past its due date, checkout is refused with a message naming the overdue item.
+- Given no overdue loans, checkout succeeds.
+- **Depends on:** US-2, US-3.
+
+**US-5 Counter takes back an item** (E2) · MoSCoW: **Must** · Estimate: S
+As a counter clerk, I want to record the return of an item, so that the loan is closed.
+- Return closes the loan and sends the item to inspection.
+- **Depends on:** US-2, US-3.
+
+**US-6 Inspection decides availability on return** (E2) · MoSCoW: **Must** · Estimate: M
+As an inspector, I want to mark a returned item as available or unavailable, so that only sound items can be lent again.
+- Passed items become available for hold or checkout.
+- Failed items are marked unavailable with a recorded reason.
+- **Depends on:** US-5.
+
+**US-7 E-mail reminder two days before due date** (E3) · MoSCoW: **Should** · Estimate: M
+As a member, I want an e-mail two days before my item is due, so that I can return it on time.
+- A job sends one e-mail per loan, exactly two days before the due date.
+- Loans returned before the reminder date get no e-mail.
+- **Depends on:** US-2 (due dates). Needs an e-mail provider decision (open question).
+
+**US-8 Yearly report of never-lent items** (E4) · MoSCoW: **Should** · Estimate: S
+As a board member, I want a yearly list of items that were never lent, so that we can decide what to keep.
+- The report lists items with zero loans in the reporting year.
+- Report is generated once a year and delivered to the board.
+- **Depends on:** US-2 (loan history).
+
+**US-9 Live dashboard for the board** (E4) · MoSCoW: **Won't** (this cycle)
+Reason: the spec asks for a once-a-year view. A live dashboard adds UI and data work that the board has not requested. Revisit if the board asks for more frequent reviews.
+
+**US-10 Automatic hold notice when a held item returns** (E1) · MoSCoW: **Won't** (this cycle)
+Reason: the spec does not describe how holds interact with returns. Building it now would guess at behaviour. Revisit after the hold/return rules are specified.
+
+## Dependencies
+
+- US-2 blocks US-3, US-4, US-5, US-7, US-8.
+- US-3 blocks US-4 and US-5.
+- US-5 blocks US-6.
+- US-1 has no hard dependency, but it needs holds to affect checkout. That rule is unspecified (see grooming).
+
+## Grooming notes
+
+- **Open question:** how a hold interacts with a return (who gets the item first, and whether inspection failures release the hold). Resolve before estimating US-1 and US-6 final scope.
+- **Open question:** which e-mail provider and sender address to use for US-7.
+- Re-groom after the first sprint. Move US-10 up if the hold rules are clarified.

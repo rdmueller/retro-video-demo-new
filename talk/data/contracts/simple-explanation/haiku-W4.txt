@@ -1,0 +1,28 @@
+# What Is a Database Index?
+
+Imagine a filing cabinet with 100,000 customer cards, stored in the order they arrived. Someone asks for the card of "Maria Lopez." You don't know where it is, so you check every card from the first drawer on. That takes forever.
+
+An index is like the list of names at the back of a book. It's a separate, shorter list, sorted in a helpful order, that tells you where to find each item. You check the list ("Lopez: drawer 7, card 42"), walk straight to that card, and you're done.
+
+## Why It Helps
+
+Without an index, you check everything. With one, you jump almost directly to the answer. For finding things, this is a huge speedup.
+
+## Why It Can Make Things Slower
+
+The list has to be kept up to date, and that costs work.
+
+- **Adding a card:** Each new card goes in the cabinet, and you also have to write its entry into the list, in the right alphabetical spot.
+- **Changing a card:** If Maria gets married and changes her last name, you cross out the old entry and write the new one in its new spot.
+- **Deleting a card:** The matching entry has to be removed too.
+- **Taking up space:** The list needs room on the shelf.
+- **Too many lists:** If you keep a separate list for every question someone might ask, every change means updating all of them.
+- **Lists that don't help:** If you sort by "is the card blue or white?" and most cards are blue, the list barely narrows anything down, but you still pay to keep it current.
+
+## The Trade-Off
+
+Indexes are like hiring a helper to maintain the catalog. Looking things up gets faster, but every change to the cabinet takes a little longer. Good planning means indexing the things people search for often, and skipping the things they rarely search for.
+
+## Short Version
+
+An index is a sorted pointer list that makes finding things faster. It can slow things down because every change to the data also means updating that list.

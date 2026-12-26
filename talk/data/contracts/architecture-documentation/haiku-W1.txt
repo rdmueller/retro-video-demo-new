@@ -1,0 +1,222 @@
+# Architecture Documentation: Tool Library Lending System
+
+## 1 Introduction and Goals
+
+### 1.1 Requirements Overview
+- Lend 900 items to 400 members.
+- Members reserve items in a web app.
+- Volunteers check items out and in at the counter on a tablet.
+- The counter keeps working when the internet is down.
+- Notification e-mails are sent through an external provider.
+
+### 1.2 Quality Goals (summary, detail in chapter 10)
+1. **Counter availability:** lending continues during internet outages (QAS-1).
+2. **Lending integrity:** no item is ever on two active loans (QAS-2).
+3. **Recoverability:** lending data can be restored after a failure (QAS-3).
+
+## 2 Constraints
+- One application server and one PostgreSQL database.
+- E-mail only through the external provider's API.
+- The counter tablet is the only lending device and may lose connectivity at any time.
+- Volunteers are not IT staff; the counter flow must be learnable from one page.
+- Scale is small (900 items, 400 members); no horizontal scaling.
+
+## 3 Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Lends items at the counter")
+Person(admin, "Administrator", "Manages catalog, members, conflicts")
+System(lib, "Tool Library System", "Reservations, loan ledger, counter app")
+System_Ext(mail, "E-mail Provider", "Delivers notifications")
+Rel(member, lib, "Reserves via", "HTTPS")
+Rel(volunteer, lib, "Lends via", "Tablet")
+Rel(admin, lib, "Administers via", "HTTPS")
+Rel(lib, mail, "Sends e-mail via", "HTTPS API")
+@enduml
+```
+
+Out of scope: payments and fines (not in the requirements).
+
+## 4 Solution Strategy
+
+### 4.1 Failure, Recovery, and Access Rules
+These rules come first; the structure below implements them.
+
+| Situation | Required behavior |
+|---|---|
+| Internet or server unreachable | Counter keeps working. Events are stored on the tablet as "pending sync". Member reservations are unavailable (web app is server-side). |
+| Server database unavailable | Server answers 503. Tablet keeps queueing. No ledger write is ever faked. |
+| E-mail provider unavailable | Mails stay in the outbox, retried with exponential backoff for 72 h, then marked dead and shown to an administrator. Lending is never blocked. |
+| Sync finds two claims on one item | Server applies the event received first. The later event is stored as CONFLICT, kept out of the ledger, and resolved by an administrator. |
+
+**Data restoration**
+- Server: continuous WAL archiving plus nightly base backup (point-in-time recovery).
+- Tablet: an event is deleted only after the server acknowledges it. Each event carries a client-generated UUID; the server applies each UUID at most once, so resending after a crash is safe.
+- Reinstalled tablet: pulls a fresh snapshot of items and open loans. Unsynced events on a lost tablet are lost (R-01).
+
+**Access rules**
+
+| Action | Member | Volunteer | Administrator |
+|---|---|---|---|
+| Reserve an item | yes | no | no |
+| Check out / check in at counter | no | yes | yes |
+| Use counter offline | no | yes (token valid 12 h) | yes |
+| Resolve CONFLICT events | no | no | yes |
+| Edit members and catalog | no | no | yes |
+
+Offline use requires a server-issued volunteer token. Offline, no accounts or roles can be changed.
+
+### 4.2 Strategy
+- One deployable server application (web app, API, mail worker) on one PostgreSQL database.
+- The counter tablet is local-first: it records events locally and syncs them.
+- The server is authoritative for reservations and the loan ledger.
+- E-mail uses a transactional outbox in the same database (ADR-002).
+
+## 5 Building Block View
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(mail, "E-mail Provider")
+Container(web, "Web App and API", "Server application", "Reservations, admin, loan ledger, sync endpoint")
+Container(worker, "Mail Worker", "Server process", "Sends outbox e-mails")
+Container(tablet, "Counter App", "Tablet PWA", "Local event store, pending-sync queue")
+ContainerDb(db, "PostgreSQL", "Database", "Items, members, reservations, loans, events, outbox")
+Rel(member, web, "Reserves", "HTTPS")
+Rel(volunteer, tablet, "Lends items with")
+Rel(tablet, web, "Syncs events and snapshots", "HTTPS, when online")
+Rel(web, db, "Reads and writes")
+Rel(worker, db, "Reads outbox")
+Rel(worker, mail, "Sends", "HTTPS API")
+@enduml
+```
+
+- **Web App and API:** member reservations, admin functions, loan ledger, sync endpoint.
+- **Mail Worker:** sends outbox rows; retries on failure.
+- **Counter App:** installed PWA; caches the app shell so it starts offline; stores events in IndexedDB.
+
+## 6 Runtime View
+
+### 6.1 Check-out During an Outage
+1. Volunteer scans the item and the member's card.
+2. The app checks its local snapshot. If the item is on loan, it refuses.
+3. If the item is reserved for another member, the app warns. The volunteer may proceed; the server flags the event for admin review.
+4. The app writes a `CheckedOut` event (UUID, item, member, volunteer, device time) locally and shows "pending sync".
+
+### 6.2 Reconnect and Sync
+1. The tablet sends pending events in order, in batches.
+2. The server applies each UUID once; duplicates are no-ops.
+3. The server returns ACCEPTED or CONFLICT per event.
+4. The tablet deletes accepted events and refreshes its snapshot.
+5. CONFLICT events stay visible to administrators; the tablet shows the count.
+
+### 6.3 Reservation E-mail
+1. The web app writes the reservation and an outbox row in one transaction.
+2. The mail worker sends pending rows and marks them sent.
+3. On failure, it retries with backoff; after 72 h it marks the row dead and alerts an administrator.
+
+## 7 Deployment
+- One server (VM or container host) runs the web app and mail worker; one PostgreSQL instance with WAL archiving to separate storage.
+- One counter tablet on library Wi-Fi with the PWA installed and cached.
+- The server's TLS endpoint is the only public entry point.
+
+## 8 Crosscutting Concepts
+- **Idempotency:** every counter event carries a client UUID.
+- **Time:** the server's clock orders the ledger; device time is kept for display and review.
+- **Audit:** ledger changes are append-only and record actor, device, and time.
+- **Data minimization:** the tablet stores only names and loan status, not contact data.
+
+## 9 Architecture Decisions
+
+### ADR-001: Local-First Counter with Event Sync
+- **Status:** Accepted
+- **Context:** The counter must work without internet (quality goal 1). The ledger lives on the server, so an online-only counter fails during outages.
+- **Decision:** The tablet records lending events locally and syncs them. The server applies them idempotently and keeps the first-received claim on conflict.
+- **Consequences:** The ledger lags during outages; conflicts need admin handling (TD-01); unsynced events on a lost tablet are lost (R-01).
+- **Pugh matrix** (datum: online-only counter; scores −1, 0, +1 relative to datum)
+
+| Criterion | Online-only (datum) | Local-first events (chosen) | Paper fallback + re-entry |
+|---|---|---|---|
+| Counter works offline | 0 | +1 | +1 |
+| Ledger accurate without re-entry | 0 | +1 | −1 |
+| Live availability visible to admins | 0 | +1 | −1 |
+| Implementation effort | 0 | −1 | +1 |
+| **Total** | **0** | **+2** | **0** |
+
+### ADR-002: Transactional Outbox for E-mail
+- **Status:** Accepted
+- **Context:** An e-mail provider outage must not block lending or reservations.
+- **Decision:** Write e-mails to an outbox table in the same transaction as the business change; a worker sends them with retries.
+- **Consequences:** Mails may arrive late; a worker process joins the single server.
+- **Pugh matrix** (datum: send inline during the request)
+
+| Criterion | Inline send (datum) | Outbox table (chosen) | External queue service |
+|---|---|---|---|
+| Lending unaffected by provider outage | 0 | +1 | +1 |
+| Extra operational components | 0 | 0 | −1 |
+| Fits one-server, one-database constraint | 0 | +1 | −1 |
+| Delivery survives crashes | 0 | +1 | +1 |
+| **Total** | **0** | **+3** | **0** |
+
+## 10 Quality Requirements
+
+### QAS-1 Counter Availability (quality goal 1)
+- **Source:** Volunteer at the counter
+- **Stimulus:** Checks out or checks in an item while the internet is down
+- **Artifact:** Counter app and local event store
+- **Environment:** Normal operation; outage of up to 8 hours
+- **Response:** Records the event locally and shows it as pending sync
+- **Response Measure:** 100% of counter actions during the outage recorded; p95 completion under 2 s; 0 events lost while the tablet is intact
+
+### QAS-2 Lending Integrity (quality goal 2)
+- **Source:** Two counter events, or a counter event and a reservation
+- **Stimulus:** Sync reports competing claims on the same item
+- **Artifact:** Server loan ledger
+- **Environment:** Reconnection after an outage
+- **Response:** Accepts the first-received event, stores the other as CONFLICT, notifies an administrator
+- **Response Measure:** 0 items with two active loans; 100% of CONFLICT events visible in the admin view within 1 minute of sync
+
+### QAS-3 Recoverability (quality goal 3)
+- **Source:** Administrator
+- **Stimulus:** Database corruption or accidental deletion
+- **Artifact:** PostgreSQL database
+- **Environment:** Production; server otherwise running
+- **Response:** Restores the database to a chosen point in time
+- **Response Measure:** RPO ≤ 5 min; RTO ≤ 4 h; restore test passes every quarter
+
+### QAS-4 E-mail Resilience (not a quality goal, so not in 1.2)
+- **Source:** E-mail provider
+- **Stimulus:** Returns errors for 6 hours
+- **Artifact:** Mail worker and outbox
+- **Environment:** Normal operation
+- **Response:** Holds mails in the outbox and retries with backoff
+- **Response Measure:** 100% of mails sent within 15 min after the provider recovers; 0 mails lost within the 72 h retry window
+
+## 11 Risks and Technical Debt
+
+### 11.1 Risks
+
+| ID | Risk | Linked | Mitigation |
+|---|---|---|---|
+| R-01 | Tablet lost or broken with unsynced events | ADR-001 | Sync after every event when online; show pending count |
+| R-02 | Conflicts grow if the counter runs on two devices | ADR-001 | One counter tablet; admin alert on every CONFLICT |
+| R-03 | E-mail provider changes or ends its API | ADR-002 | Provider behind a single adapter module |
+
+### 11.2 Technical Debt
+
+| ID | Debt | Repayment plan |
+|---|---|---|
+| TD-01 | Conflict resolution is a basic admin list | Guided resolution after the first season |
+| TD-02 | Single server, no failover | Accepted by constraint; restore procedure in QAS-3 |
+| TD-03 | Offline token cannot be revoked until next sync | Shorten token lifetime |
+
+## 12 Glossary
+- **Event:** a counter action (check-out or check-in) recorded with a UUID.
+- **Pending sync:** an event stored on the tablet but not yet acknowledged by the server.
+- **Outbox:** database table of e-mails waiting to be sent.
+- **CONFLICT:** an event kept out of the ledger because another event already holds the item.

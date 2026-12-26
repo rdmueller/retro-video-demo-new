@@ -1,0 +1,153 @@
+# 8. Crosscutting Concepts
+
+This chapter describes concepts that apply across the whole system. The sections are: domain model (8.1), threat model (8.2), security (8.3), testing (8.4), observability (8.5), and error handling (8.6). Persistence, configuration, and performance are not separate concepts here because they have no special cross-cutting rules beyond what is described below.
+
+## 8.1 Domain Model
+
+**Terms**
+
+| Term | Meaning |
+|---|---|
+| Item | A lendable object from the library's stock of 900. |
+| Member | A registered borrower. The library has about 400. |
+| Reservation | A member's claim on an item that is currently available, held for pickup. |
+| Loan | An item physically handed to a member at the counter, open until returned. |
+| Volunteer | A person operating the counter tablet. Each volunteer has an ID. |
+| Counter Device | A tablet at the counter, identified by device ID. |
+
+**States**
+
+- Item: `Available` → `Reserved` → `OnLoan` → `Available`. An item can also be `Withdrawn` (lost, damaged) and leaves the cycle until reinstated.
+- Reservation: `Active` → `Fulfilled` (on checkout), or `Active` → `Expired` (no pickup in time), or `Active` → `Cancelled` (by member).
+- Loan: `Open` → `Returned` (on check-in). A loan is never deleted.
+
+**Business rules**
+
+- BR-01: An item has at most one open reservation or open loan at any time.
+- BR-02: A reservation can only be created for an item in state `Available`.
+- BR-03: An active reservation expires after 48 hours without pickup `[assumption, to confirm with the library]`.
+- BR-04: Checkout requires either an active reservation of the same member, or an item in state `Available` with no reservation held by another member.
+- BR-05: Check-in closes the open loan. The item becomes `Reserved` if a reservation is waiting, otherwise `Available`.
+- BR-06: A member may hold at most 3 open loans `[assumption]`.
+- BR-07: A member with an overdue loan cannot reserve new items `[assumption]`.
+
+## 8.2 Threat Model
+
+The threat model uses STRIDE. Each threat has an ID so that mitigations in 8.3 can reference it.
+
+| ID | STRIDE | Threat | Affected |
+|---|---|---|---|
+| T-001 | Spoofing | A non-volunteer uses the counter tablet or a volunteer session to check out items. | UC-2, UC-3 |
+| T-002 | Spoofing | Someone logs into the web app as another member and reserves items in their name. | UC-1 |
+| T-003 | Tampering | Loan or reservation records are altered directly in the database or via API parameters. | UC-1–3 |
+| T-004 | Tampering | A stolen or lost tablet is used to alter cached offline data. | UC-2, UC-3 |
+| T-005 | Repudiation | A volunteer denies having checked out or returned an item. | UC-2, UC-3 |
+| T-006 | Information disclosure | Member personal data leaks through the web app, logs, or e-mails. | UC-1 |
+| T-007 | Information disclosure | Credentials for the e-mail provider leak from configuration. | E-mail |
+| T-008 | Denial of service | Mass reservation requests exhaust all items for legitimate members. | UC-1 |
+| T-009 | Denial of service | Internet outage stops the counter. | UC-2, UC-3 |
+| T-010 | Elevation of privilege | A member gains volunteer rights through web app manipulation. | UC-2, UC-3 |
+| T-011 | Elevation of privilege | Offline sync lets a stale or forged request bypass BR-01 or BR-04. | UC-2, UC-3 |
+
+## 8.3 Security
+
+Every mitigation lists the threat IDs it closes.
+
+- **Authentication**: Members log in with password and e-mail verification. Volunteers log in on the tablet with personal accounts plus a device registration. Closes T-001, T-002.
+- **Authorization**: Role checks run on the server for every request. Members can only read and modify their own reservations. Only volunteers can call checkout and check-in. Closes T-002, T-010.
+- **Device binding**: The counter tablet is enrolled once. Offline access requires a device-bound, encrypted local store, and the enrollment can be revoked centrally. Closes T-004, T-001.
+- **Local encryption**: The offline cache on the tablet is encrypted at rest with a key held in the platform keystore. Closes T-004.
+- **Integrity of records**: All writes go through the server's domain services. The database user used by the app has no direct update rights on loan history. Loans are soft-closed, never deleted. Closes T-003.
+- **Server-side rule enforcement**: BR-01 and BR-04 are enforced by database constraints (unique partial index on open loans and active reservations per item), not only in application code. Closes T-003, T-011.
+- **Offline sync validation**: Offline actions carry a client timestamp and a version of the item state. The server re-validates each action against current state and rejects or flags conflicts instead of applying them. Closes T-011.
+- **Rate limiting**: Reservation requests are limited per member and per IP address, and a member can hold at most 3 open loans (BR-06). Closes T-008.
+- **Personal data minimisation**: Logs do not contain e-mail addresses or names; only member IDs. E-mail bodies contain no more personal data than needed. Closes T-006.
+- **Secrets management**: Provider credentials are stored in the secret store and injected at runtime. They are never committed to the repository. Closes T-007.
+- **Transport security**: All connections use TLS, including tablet-to-server and server-to-e-mail-provider. Closes T-006, T-007.
+- **TLS for offline sync**: Pending offline actions are sent only over an authenticated TLS session with a device token. Closes T-011.
+
+## 8.4 Test
+
+**Testing pyramid**
+
+- Unit tests (base, most numerous): domain rules BR-01 to BR-07 as pure functions on item, reservation, and loan states.
+- Integration tests: server services against a real PostgreSQL instance (containerised in CI), including the unique constraints from 8.3.
+- Contract tests: the e-mail provider adapter against a recorded contract and a sandbox account.
+- End-to-end tests (top, fewest): UC-1, UC-2, UC-3 through the web app and the tablet UI.
+- Resilience tests: tablet in airplane mode for UC-2 and UC-3, followed by reconnection and sync (see 8.6).
+
+**Traceability**
+
+| Use case | Business rules | Test levels |
+|---|---|---|
+| UC-1 Reserve an item | BR-01, BR-02, BR-03, BR-07 | Unit, integration, E2E |
+| UC-2 Check out | BR-01, BR-04, BR-06, BR-07 | Unit, integration, E2E, offline |
+| UC-3 Check in | BR-01, BR-05 | Unit, integration, E2E, offline |
+
+Every test name references its use case and business rule ID, for example `UC2_BR04_checkout_rejected_when_reserved_by_other_member`.
+
+Security threats T-001 to T-011 have at least one test each, tagged with the threat ID.
+
+## 8.5 Observability
+
+**Logs**
+
+- Structured JSON logs with fields: timestamp, level, service, correlation ID, member ID or volunteer ID, device ID.
+- No personal data in logs (see 8.3).
+
+**Metrics**
+
+- Reservations created, expired, cancelled per day.
+- Checkouts and check-ins per hour, per counter device.
+- Items per state (Available, Reserved, OnLoan, Withdrawn), refreshed every minute.
+- E-mail queue length, send failures, and circuit breaker state.
+- Offline queue length on each tablet, time since last successful sync.
+- Sync conflicts per day (rejected offline actions, see 8.3).
+
+**Traces**
+
+- Each request carries a correlation ID from the tablet or browser to the server and to the e-mail provider call.
+- Offline actions keep their original client timestamp and correlation ID so they can be traced after sync.
+
+**Audit trail**
+
+- Every state change of Item, Reservation, and Loan writes an audit record: who (volunteer or member ID), which device, when (client and server time), what changed, and whether the action was made offline.
+- Audit records are append-only and kept for the retention period defined by the library. Closes T-005 together with the volunteer login (8.3).
+
+**Alerts**
+
+- Sync backlog older than 1 hour on any tablet.
+- E-mail queue older than 15 minutes.
+- Server error rate above 2% over 5 minutes.
+
+## 8.6 Error Handling
+
+**Offline counter operation (UC-2, UC-3)**
+
+- The tablet keeps a local copy of items and open loans, refreshed when online.
+- While offline, checkout and check-in are recorded as events in the local encrypted queue. The volunteer sees the result immediately.
+- When connectivity returns, the queue is sent to the server in order. The server validates each event against current state (BR-01, BR-04, BR-05) and writes audit records marked as offline.
+- Conflicts (for example, an item checked out offline that was reserved online by another member) are not applied silently. They are listed for a volunteer to resolve at the counter.
+- Fallback: if the local cache is empty or corrupt, the volunteer can record the loan on a paper form, which is entered later by a volunteer through the normal online flow.
+- Closes T-009 and the operational side of T-011.
+
+**Retry**
+
+- Server-to-e-mail-provider calls retry up to 3 times with exponential backoff (1 s, 4 s, 16 s) on timeouts and HTTP 5xx.
+- Offline sync retries with backoff until the server acknowledges each event. Events are idempotent by event ID, so a retry never creates a second loan.
+
+**Circuit breaker**
+
+- The e-mail adapter opens the circuit after 5 consecutive failures and stays open for 60 seconds.
+- While open, e-mails are queued, not dropped.
+
+**Fallback**
+
+- If e-mail is unavailable, reservation and checkout still succeed. The confirmation e-mail is sent later from the queue, and the web app shows the reservation as confirmed.
+- If the web app is unavailable, the counter continues under the offline rules above.
+
+**Recovery**
+
+- The e-mail queue is durable in PostgreSQL, so a server restart does not lose pending messages.
+- The tablet queue survives app restarts and device reboots.
+- A nightly reconciliation job compares item states with open loans and active reservations and reports any inconsistency to the library team.

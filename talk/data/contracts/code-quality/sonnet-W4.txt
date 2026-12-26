@@ -1,0 +1,81 @@
+**`ToolLibrary.java`**
+
+```java
+import java.math.BigDecimal;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+public final class ToolLibrary {
+
+    public record Member(String name) {}
+
+    public record Item(String name) {}
+
+    public record Loan(Member member, Item item, BigDecimal deposit) {}
+
+    private final Set<Item> shelf;
+    private final Map<Item, Loan> openLoans = new HashMap<>();
+    private final Map<Item, Loan> inspection = new HashMap<>();
+    private final Map<Item, Loan> workshop = new HashMap<>();
+
+    public ToolLibrary(Collection<Item> items) {
+        shelf = new HashSet<>(items);
+    }
+
+    public Loan borrow(Member member, Item item, BigDecimal deposit) {
+        Objects.requireNonNull(member, "member");
+        if (deposit.signum() <= 0) {
+            throw new IllegalArgumentException("Deposit must be positive: " + deposit);
+        }
+        if (!shelf.remove(item)) {
+            throw new IllegalStateException("Item is not on the shelf: " + item);
+        }
+        var loan = new Loan(member, item, deposit);
+        openLoans.put(item, loan);
+        return loan;
+    }
+
+    /** The item comes back: its loan is closed and it goes into inspection. */
+    public void comeBack(Item item) {
+        var loan = openLoans.remove(item);
+        if (loan == null) {
+            throw new IllegalStateException("Item has no open loan: " + item);
+        }
+        inspection.put(item, loan);
+    }
+
+    /** The warden passes the inspection. Returns the refunded deposit. */
+    public BigDecimal pass(Item item) {
+        var loan = endInspection(item);
+        shelf.add(item);
+        return loan.deposit();
+    }
+
+    /** The warden fails the inspection. The deposit is not refunded. */
+    public void fail(Item item) {
+        workshop.put(item, endInspection(item));
+    }
+
+    private Loan endInspection(Item item) {
+        var loan = inspection.remove(item);
+        if (loan == null) {
+            throw new IllegalStateException("Item is not in inspection: " + item);
+        }
+        return loan;
+    }
+}
+```
+
+I haven't compiled or run this.
+
+The specification leaves these points open, so check my choices:
+
+- **Deposit after a failed inspection:** it isn't refunded, and the loan with its deposit stays recorded under `workshop`. The specification doesn't say whether the library keeps it, partly refunds it or decides later.
+- **Deposit amount:** the caller passes it to `borrow`, and it must be positive.
+- **Payment:** `pass` returns the amount to refund but moves no money. A payment system would be an external system, and so a reason to add an interface.
+- **Warden:** there is no `Warden` type and no permission check. The caller has to make sure that only the warden calls `pass` and `fail`.
+- **Leaving the workshop:** the specification describes no way back to the shelf, so there is none.

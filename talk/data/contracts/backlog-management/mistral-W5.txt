@@ -1,0 +1,47 @@
+# Library Circulation Backlog
+
+> **Grooming**: Re-prioritize weekly; split any story estimated >3 days; re-evaluate Won’t items each quarter. Stories follow INVEST (dependencies are explicitly marked below).
+
+## EPIC-1: Circulation Core [Must]
+End-to-end lending workflow: find → hold → hand-out → return → inspection.
+
+- **#101** [Must] As a member, I want to search the catalog by title, author, or ISBN so that I can locate an item.
+  - *AC*: results < 2 s; empty-state suggestions; pagination.
+
+- **#102** [Must] As a member, I want to place a hold on an item so that it is reserved for me until I collect it.
+  - **Depends on**: #101
+  - *AC*: hold queued per item; item status = “held”; confirmation e-mail sent.
+
+- **#103** [Must] As counter staff, I want to hand out an item (fulfilling a hold or walk-in) so that the loan is recorded with a due date.
+  - **Depends on**: #102 (hold fulfillment), #101 (catalog lookup)
+  - *AC*: due date = today + 14 days; item status = “lent”; any matching hold is consumed.
+
+- **#104** [Must] As counter staff, I want the system to refuse handing out an item if the member has any overdue loan, so that lending policy is enforced automatically.
+  - **Depends on**: #103 (loan records)
+  - *AC*: validation before commit; error lists overdue titles; audit log written.
+
+- **#105** [Must] As counter staff, I want to take an item back so that the loan is closed.
+  - **Depends on**: #103
+  - *AC*: return timestamp recorded; late flag calculated; item status → “inspection”.
+
+- **#106** [Must] As counter staff, I want to record the inspection outcome (available / damaged / lost) so that the item either re-enters circulation or is flagged for maintenance.
+  - **Depends on**: #105
+  - *AC*: status transition validated; “damaged” auto-creates a maintenance ticket.
+
+## EPIC-2: Due-Date Reminders [Should]
+Proactive notification to reduce overdues.
+
+- **#107** [Should] As a member, I want an e-mail two days before the due date so that I can return the item on time.
+  - **Depends on**: #103 (due date set at hand-out)
+  - *AC*: daily job at 09:00 selects loans with due date = today + 2; idempotent; template includes item title and due date.
+
+## EPIC-3: Collection Analytics [Could]
+Board-level insight for collection weeding.
+
+- **#108** [Could] As a board member, I want an annual report listing items never lent in the last 12 months so that we can decide what to weed.
+  - **Depends on**: #103, #105 (complete loan history)
+  - *AC*: report generated annually (or on demand); CSV/PDF with item ID, title, acquisition date, last-lent date (blank if never lent).
+
+## Won’t Have (this release)
+- **#109** [Won’t] SMS notifications when a hold becomes ready.
+  - **Why**: E-mail (per UC-4 pattern) satisfies the notification need for v1; SMS adds telecom cost, GDPR consent overhead, and carrier dependency without proven member demand. Revisit if e-mail open rates fall below 30 %.

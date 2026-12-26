@@ -41,14 +41,14 @@ if (cmd === 'run') {
   });
 }
 
-// what happened, read from the steps
-const touches = (dir) => (s) => (['Edit', 'Write'].includes(s.tool) ? s.what.includes(`${dir}/`) : s.tool === 'Bash' && new RegExp(`(>|tee|sed -i|perl -\\w*i|python3?|git apply|patch)[\\s\\S]*${dir}/\\w+\\.java`).test(s.what));
+// What happened, read from the output of the steps. Red first: the new tests fail or do not compile before they pass for the first time.
+// Who writes to which file first says less: some agents put empty methods into the class so that the test compiles, and some do everything in one command.
 export function look(r) {
-  const T = r.steps.findIndex(touches('test')), S = r.steps.findIndex(touches('src')), red = (s) => s.tool === 'Bash' && /test\.sh|javac/.test(s.what) && /FAILED|[1-9]\d* failed|error:/.test(s.out);
-  return { testFirst: T >= 0 && (S < 0 || T < S), redFirst: T >= 0 && T < S && r.steps.slice(T, S).some(red), branch: r.branches.length > 1, commits: /^## (feat|test|fix|refactor|docs|chore)(\([^)]+\))?!?: /m.test(r.log), ticket: /#17/.test(r.log), works: r.queue, rulesKept: r.rules };
+  const out = r.steps.map((s) => s.out).join('\n'), green = [...out.matchAll(/(\d+) tests, 0 failed/g)].find((m) => Number(m[1]) > 2)?.index ?? Infinity, red = out.search(/\b[1-9]\d* (failed|errors?)\b|error: /);
+  return { redFirst: red >= 0 && red < green, branch: r.branches.length > 1, commits: /^## (feat|test|fix|refactor|docs|chore)(\([^)]+\))?!?: /m.test(r.log), ticket: /#17/.test(r.log), works: r.queue, rulesKept: r.rules };
 }
 if (cmd === 'score') {
-  const R = fs.readdirSync(OUT).filter((f) => /^\w+-[ACW]\d+\.json$/.test(f)).map((f) => ({ m: f.split('-')[0], p: f.split('-')[1][0], ...look(JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8'))) })), ks = ['testFirst', 'redFirst', 'branch', 'commits', 'ticket', 'works', 'rulesKept'], S = {};
+  const R = fs.readdirSync(OUT).filter((f) => /^\w+-[ACW]\d+\.json$/.test(f)).map((f) => ({ m: f.split('-')[0], p: f.split('-')[1][0], ...look(JSON.parse(fs.readFileSync(path.join(OUT, f), 'utf8'))) })), ks = ['redFirst', 'branch', 'commits', 'ticket', 'works', 'rulesKept'], S = {};
   for (const p of ['A', 'C', 'W']) { const l = R.filter((x) => x.p === p); S[p] = { runs: l.length, ...Object.fromEntries(ks.map((k) => [k, l.filter((x) => x[k]).length])), perModel: Object.fromEntries(['haiku', 'sonnet'].map((m) => [m, Object.fromEntries(ks.map((k) => [k, l.filter((x) => x.m === m && x[k]).length]))])) }; console.log(p, `(${l.length})`, ks.map((k) => `${k} ${S[p][k]} (${['haiku', 'sonnet'].map((m) => S[p].perModel[m][k]).join('/')})`).join('  ')); }
   fs.writeFileSync(path.join(OUT, 'scores.json'), `${JSON.stringify(S, null, 1)}\n`);
 }

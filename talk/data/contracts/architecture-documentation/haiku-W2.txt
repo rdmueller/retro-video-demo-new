@@ -1,0 +1,229 @@
+# Architecture Documentation: Tool Lending Library
+
+Structure follows arc42. Items marked **[A]** are assumptions to confirm with the team.
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements
+- A tool library lends 900 items to 400 members.
+- Members reserve items in a web app.
+- Volunteers check items out and in at the counter on a tablet.
+- The counter keeps working when the internet is down.
+- Transactional e-mails go out through an external provider.
+
+### 1.2 Quality Goals (summary; detail in chapter 10)
+1. **Counter works offline**: QA-01
+2. **No unrecorded or silently double-booked loans**: QA-02
+3. **Member reservations respond quickly**: QA-03
+
+### 1.3 Stakeholders
+- Members (400): reserve and view their own loans.
+- Volunteers: operate the counter.
+- Library admin **[A]**: owns catalog, member records, and conflict resolution.
+
+## 2. Constraints
+- One server and one PostgreSQL instance.
+- E-mail only through the external provider.
+- One counter tablet with a browser **[A]**.
+- Volunteers receive a short briefing only, no technical training **[A]**.
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Checks items in and out")
+Person(admin, "Library admin", "Maintains catalog and members")
+System(lib, "Lending System", "Reservations, loans, notifications")
+System_Ext(mail, "E-mail provider", "Sends transactional e-mail")
+Rel(member, lib, "Reserves via", "HTTPS")
+Rel(volunteer, lib, "Checks out/in via", "Tablet")
+Rel(admin, lib, "Manages via", "HTTPS")
+Rel(lib, mail, "Sends e-mail via", "HTTPS API")
+@enduml
+```
+
+## 4. Solution Strategy
+- **Local-first counter**: the tablet stores every counter event locally and syncs when online. The server is authoritative after sync (ADR-001).
+- **Append-only loan events** with server-side conflict state (ADR-003).
+- **Transactional outbox** for e-mail (ADR-002).
+- **Single server, single PostgreSQL**: simple to operate. Its single point of failure is accepted (R-02).
+
+## 5. Building Blocks
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(mail, "E-mail provider")
+System_Boundary(lib, "Lending System") {
+  Container(web, "Web app", "Browser SPA", "Catalog, reservations")
+  Container(counter, "Counter app", "Tablet PWA", "Offline check-in/out, local event queue")
+  Container(api, "API server", "Application service", "Business rules, sync endpoint, outbox relay")
+  ContainerDb(db, "PostgreSQL", "Relational DB", "Items, members, loan events, reservations, outbox")
+}
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses")
+Rel(web, api, "Calls", "HTTPS/JSON")
+Rel(counter, api, "Syncs event queue", "HTTPS, when online")
+Rel(api, db, "Reads/writes", "SQL")
+Rel(api, mail, "Sends via outbox relay", "HTTPS API")
+@enduml
+```
+
+## 6. Runtime View and Failure Behavior
+
+### 6.1 Check-out (normal operation)
+1. Volunteer scans member card and item. The counter app validates against its local catalog copy.
+2. The app appends `CheckedOut{eventId, item, member, counterId, clientTime}` to the local queue and updates local state.
+3. Sync sends the event. The server applies it in one transaction if the item is available. It returns an ack, and the tablet marks the event synced.
+
+### 6.2 Failure Behavior
+
+| Failure | Behavior | Restore |
+|---|---|---|
+| Internet down | Counter runs on local data; queue grows; UI shows "not yet synced" | Queue drains in order on reconnect |
+| Server or API down | Counter as above; web app unavailable | Restart; restore DB if lost (6.3) |
+| PostgreSQL down | API returns 503; sync retried with backoff | Restore from backup (6.3); sync resumes |
+| Sync request times out after server applied it | Retry sends same `eventId`; server ignores duplicate | Automatic (idempotency) |
+| Same item checked out on two tablets offline | Second event applied as conflict; both events kept | Admin resolves in web app |
+| Tablet lost or broken before sync | Unsynced events are lost | Mitigated by syncing each event when online (R-01) |
+| E-mail provider down | Outbox rows stay pending; relay retries with exponential backoff for up to 24 h | Automatic; alert if a row is pending over 1 h |
+
+### 6.3 Data Restore
+- **Server DB [A]**: nightly full `pg_dump` plus continuous WAL archiving to off-server storage. Target RPO 15 min, RTO 4 h. Restore tested quarterly.
+- **Tablet queue**: persisted in IndexedDB. An event is removed only after the server acknowledges it.
+- **Tablet catalog cache**: rebuilt from the server by full resync.
+- **Loan state**: derived by replaying the append-only event log, so it can be rebuilt after a restore.
+
+## 7. Deployment
+- One server runs the API and PostgreSQL **[A]**.
+- Backups are stored off the server.
+- The counter tablet runs an installed PWA in its browser. It is usable offline after first load and sync.
+- Mail goes to the provider over HTTPS.
+
+## 8. Crosscutting Concepts
+- **Roles and authorization**:
+  - Member: reserve and cancel own reservations; view own loans.
+  - Volunteer: check out and in; view conflicts; no catalog or member edits.
+  - Admin: all volunteer rights; catalog and member management; conflict resolution.
+- **Offline login [A]**: the tablet caches a salted credential hash for volunteers, valid for 12 h.
+- **Idempotency**: every counter event carries a client-generated UUID, unique on the server.
+- **Time**: the server sets the authoritative `appliedAt`; the tablet records `clientTime`.
+- **Audit**: every loan event records actor, counter, and time.
+- **Personal data**: member e-mails only; retention policy to be defined **[A]**.
+
+## 9. Architecture Decisions
+
+### ADR-001: Local-first counter with event queue
+- **Status**: Accepted
+- **Context**: The counter must work during internet outages.
+- **Decision**: The tablet stores events locally and syncs when online. The server is authoritative.
+- **Consequences**: Offline conflicts become possible (R-03). Admin conflict resolution is needed.
+- **Gates**: G1 works offline; G2 no unrecorded loans (QA-02).
+- **Pugh matrix** (reference: online-only tablet app):
+
+| Criterion | Online-only (ref) | Local-first queue | Paper only |
+|---|---|---|---|
+| G1 Works offline | FAIL | PASS | PASS |
+| G2 No unrecorded loans | PASS | PASS | FAIL |
+| Member availability is current | 0 | - | excluded |
+| Conflict control | 0 | - | excluded |
+| Build complexity | 0 | - | excluded |
+| Staff effort after outage | 0 | + | excluded |
+| **Sum (passing options)** | 0 | -2 | excluded |
+
+Online-only fails G1 and paper fails G2. Local-first is the only option that passes both gates, so it is chosen despite its negative sum.
+
+### ADR-002: E-mail through transactional outbox
+- **Status**: Accepted
+- **Context**: E-mail provider outages must not break reservations or loans.
+- **Decision**: Write the e-mail row in the same transaction as the business change. A relay sends pending rows with retries and an idempotency key.
+- **Consequences**: E-mails are delayed slightly. The relay runs inside the API server (R-04).
+- **Pugh matrix** (reference: inline send in request):
+
+| Criterion | Inline send (ref) | Outbox |
+|---|---|---|
+| Mail survives crash or timeout | 0 | + |
+| Request path unaffected by provider | 0 | + |
+| Delivery delay | 0 | - |
+| Build complexity | 0 | - |
+| **Sum** | 0 | **+1** |
+
+### ADR-003: Append-only loan events with conflict state
+- **Status**: Accepted
+- **Context**: Last-write-wins on mutable loan rows can silently discard a check-out made offline.
+- **Decision**: Store loan changes as append-only events. The server marks a conflicting event as `conflict` and keeps it visible until an admin resolves it.
+- **Consequences**: Read queries are more complex. Conflicts are visible and auditable (R-03).
+- **Pugh matrix** (reference: mutable rows, last write wins):
+
+| Criterion | Mutable rows (ref) | Event log |
+|---|---|---|
+| Auditability | 0 | + |
+| Conflict visibility | 0 | + |
+| Implementation effort | 0 | - |
+| Read query complexity | 0 | - |
+| **Sum** | 0 | **0** |
+
+## 10. Quality Requirements
+
+**QA-01 Counter works offline** (goal 1)
+- **Source**: Volunteer at the counter
+- **Stimulus**: Internet connection is lost during opening hours
+- **Artifact**: Counter app and local store
+- **Environment**: One tablet, 900 items, 400 members, normal load
+- **Response**: Volunteer completes check-outs and check-ins without interruption
+- **Response Measure**: 100% of local check-out/in operations succeed; p95 local response under 1 s; queue of up to 500 events syncs within 2 min of reconnection
+
+**QA-02 No unrecorded or silent double-bookings** (goal 2)
+- **Source**: Two counter tablets, or the network
+- **Stimulus**: Same item checked out offline on two tablets, or a sync request is retried
+- **Artifact**: Sync endpoint and event store
+- **Environment**: Offline for up to 24 h
+- **Response**: Duplicates are ignored; conflicts are recorded and listed for the admin
+- **Response Measure**: 0 events lost and 0 duplicate applications in 1,000 simulated retry runs; 100% of conflicts appear in the admin list within one sync cycle after reconnection
+
+**QA-03 Reservations respond quickly** (goal 3)
+- **Source**: Member
+- **Stimulus**: Submits a reservation during peak use
+- **Artifact**: Web app and API
+- **Environment**: Online, 50 concurrent users
+- **Response**: Reservation is confirmed
+- **Response Measure**: p95 server-side response under 800 ms
+
+**QA-04 E-mail delivery survives provider outage**
+- **Source**: Relay process
+- **Stimulus**: E-mail provider unavailable for 2 h
+- **Artifact**: Outbox relay
+- **Environment**: Normal load
+- **Response**: Pending e-mails are sent after recovery
+- **Response Measure**: 100% of e-mails sent within 15 min of provider recovery; 0 duplicate sends
+
+**QA-05 Server data restored**
+- **Source**: Operator
+- **Stimulus**: Database lost
+- **Artifact**: Backup and restore procedure
+- **Environment**: Single server
+- **Response**: Database restored and counter sync resumes
+- **Response Measure**: RPO at most 15 min; RTO at most 4 h
+
+## 11. Risks and Technical Debt
+
+### Risks
+
+| ID | Risk | Likelihood / Impact | Mitigation | Linked |
+|---|---|---|---|---|
+| R-01 | Unsynced events lost with a broken or lost tablet | Low / Medium | Sync each event when online; encrypted local storage | ADR-001, QA-01 |
+| R-02 | Single server and DB: outage stops web app and sync | Low / High | Restore procedure; accepted | QA-05 |
+| R-03 | Offline conflicts add admin workload | Medium / Low | Conflict list; event log | ADR-001, ADR-003, QA-02 |
+| R-04 | E-mail provider outage or lock-in | Medium / Low | Outbox retries; provider behind an adapter | ADR-002, QA-04 |
+
+### Technical Debt
+
+| ID | Debt | Plan |
+|---|---|---|
+| TD-01 | Restore procedure not yet rehearsed | Rehearse before go-live, then quarterly |
+| TD-02 | Single counter tablet assumed; no second-device handling | Revisit if a second counter opens |
+| TD-03 | Retention policy for member e-mails undefined | Define with admin before go-live |

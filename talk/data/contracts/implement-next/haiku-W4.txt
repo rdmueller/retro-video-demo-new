@@ -1,0 +1,149 @@
+I can't run code or tests in this environment, so the red and green steps below are expected results, not observed ones.
+
+**Step 1: failing tests (red).** `src/test/java/library/loans/LateFeeCalculatorTest.java`
+
+```java
+package library.loans;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2027, 1, 10);
+    private static final BigDecimal FIFTY_CENTS = new BigDecimal("0.50");
+    private static final BigDecimal TWENTY_EUROS = new BigDecimal("20.00");
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
+
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    // UC-3
+    @Test
+    void returnedOnDueDateCostsNothing() {
+        assertEquals(ZERO, calc.lateFee(DUE, DUE));
+    }
+
+    // UC-3
+    @Test
+    void returnedEarlyCostsNothing() {
+        assertEquals(ZERO, calc.lateFee(DUE, DUE.minusDays(3)));
+    }
+
+    // UC-3
+    @Test
+    void oneDayLateCostsFiftyCents() {
+        assertEquals(FIFTY_CENTS, calc.lateFee(DUE, DUE.plusDays(1)));
+    }
+
+    // UC-3
+    @Test
+    void feeIsCappedAtTwentyEuros() {
+        assertEquals(TWENTY_EUROS, calc.lateFee(DUE, DUE.plusDays(400)));
+    }
+
+    // UC-3 invariant: fee == 0.50 EUR * min(daysLate, 40) for every lateness in range
+    @Test
+    void feeIsFiftyCentsPerLateDayCappedAtTwentyEuros() {
+        IntStream.range(-5, 120).forEach(offset -> {
+            long daysLate = Math.max(0, offset);
+            BigDecimal expected = FIFTY_CENTS.multiply(BigDecimal.valueOf(Math.min(daysLate, 40)));
+            assertEquals(expected, calc.lateFee(DUE, DUE.plusDays(offset)), "offset=" + offset);
+        });
+    }
+
+    // UC-3 invariant: fee is non-decreasing in lateness and always a whole multiple of 0.50 EUR
+    @Test
+    void feeIsMonotonicAndQuantisedToFiftyCents() {
+        BigDecimal previous = ZERO;
+        for (int offset = 0; offset <= 120; offset++) {
+            BigDecimal fee = calc.lateFee(DUE, DUE.plusDays(offset));
+            org.junit.jupiter.api.Assertions.assertTrue(fee.compareTo(previous) >= 0, "offset=" + offset);
+            org.junit.jupiter.api.Assertions.assertEquals(0, fee.remainder(FIFTY_CENTS).signum(), "offset=" + offset);
+            previous = fee;
+        }
+    }
+}
+```
+
+Running this gives a compilation failure, because `LateFeeCalculator` does not exist yet. That is the red state.
+
+**Step 2: implementation (green).** `src/main/java/library/loans/LateFeeCalculator.java`
+
+```java
+package library.loans;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** UC-3 "take an item back": late fee when an item is returned. */
+public final class LateFeeCalculator {
+
+    static final BigDecimal FEE_PER_LATE_DAY = new BigDecimal("0.50");
+    static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+
+    /**
+     * 0.50 EUR for each calendar day that has begun after the due date, capped at 20 EUR.
+     * Returning on or before the due date costs nothing.
+     */
+    public BigDecimal lateFee(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnedOn, "returnedOn");
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return FEE_PER_LATE_DAY.multiply(BigDecimal.valueOf(daysLate)).min(MAX_FEE);
+    }
+}
+```
+
+**Invariant check.** The question to ask is which tests fail if a change alters units, granularity, or cardinality:
+- **Units** (for example, counting hours instead of days): `oneDayLateCostsFiftyCents` fails, since one day becomes 24 hours and costs 12.00 EUR. The invariant test fails too.
+- **Granularity** (for example, a fee rounded to whole euros): `feeIsMonotonicAndQuantisedToFiftyCents` fails on any value that is not a multiple of 0.50.
+- **Cardinality** (for example, counting the due date itself as a late day): `returnedOnDueDateCostsNothing` fails, and so does the invariant test at offset 0.
+- **Cap:** a changed cap moves the boundary in the invariant test, which asserts `min(daysLate, 40)`, and fails.
+
+**Commit messages**
+
+```
+test(loans): add UC-3 late fee cases and invariants
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+```
+feat(loans): calculate UC-3 late fee at 0.50 EUR/day, capped at 20 EUR
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+**Pull request text** (for when the EPIC is complete)
+
+Title: `feat(loans): UC-3 late fee calculation (#17)`
+
+Body:
+
+Adds `LateFeeCalculator.lateFee(dueDate, returnedOn)`. It charges 0.50 EUR per calendar day that begins after the due date, capped at 20 EUR. Returns on or before the due date cost 0.00 EUR.
+
+**Merge risk**
+- *New public class `LateFeeCalculator`.* Two-way door. A revert removes the class and leaves nothing behind: no persisted data, no schema, no config.
+- *Calculation rule (0.50 EUR/day, 20 EUR cap, day granularity via `LocalDate`).* Two-way door. A revert removes the rule; no stored fees exist to reconcile.
+- *Blast radius:* none observed. The change adds one class and its tests, and nothing in this diff calls it.
+
+**Not checked**
+- Whether the return flow or any other caller should use this class (not verified; no repository access in this session).
+- Whether the tests pass in CI (not run).
+- Time zones and time-of-day semantics (the rule is modelled on dates only).
+- Whether the business rule matches the issue text in edge cases, such as currency rounding or a fee on a due date that falls on a holiday.
+- Whether the spec and architecture docs need updating for UC-3 (not verified, per AGENTS.md).
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+**Not done from AGENTS.md:** I could not create the feature branch, post the analysis comment on issue #17, or verify the spec and architecture docs, because this environment has no tools for git, GitHub, or file access.

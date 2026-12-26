@@ -1,0 +1,83 @@
+I can't create GitHub issues from here, so these are drafts. IDs like `US-1` stand in for issue numbers.
+
+# Backlog
+
+| ID | Story | Epic | MoSCoW | Depends on |
+|----|-------|------|--------|------------|
+| US-0 | Have items and members on record | all | Must | none |
+| US-1 | Find an item | E1 | Must | US-0 |
+| US-2 | Place a hold | E1 | Must | US-1 |
+| US-3 | Hand out an item | E2 | Must | US-0 |
+| US-4 | Refuse hand-out when overdue | E2 | Must | US-3 |
+| US-5 | Take an item back | E2 | Must | US-3 |
+| US-6 | Record the inspection result | E2 | Must | US-5 |
+| US-7 | E-mail a due date reminder | E3 | Should | US-3 |
+| US-8 | List items never lent | E4 | Could | US-3 |
+
+## EPIC E1: Find and hold (UC-1)
+
+**US-0: Have items and members on record** (prerequisite, not in the spec)
+As counter staff, I want items and members to be on record, so that holds and loans can refer to them.
+- [ ] Each item and member can be uniquely identified.
+- [ ] Each member has an e-mail address.
+
+**US-1: Find an item**
+As a member, I want to search for an item, so that I can see whether I can get it.
+- [ ] A search shows matching items and their availability.
+- [ ] A search without matches says so.
+
+**US-2: Place a hold**
+As a member, I want to place a hold on an item I found, so that I can get it.
+- [ ] The hold is recorded for that member and item.
+- [ ] The member gets a confirmation on screen.
+
+## EPIC E2: Counter (UC-2, UC-3)
+
+**US-3: Hand out an item**
+As counter staff, I want to record a hand-out, so that we know who has the item and until when.
+- [ ] The loan stores member, item, hand-out date and due date.
+- [ ] The item is no longer available.
+
+**US-4: Refuse hand-out when overdue**
+As counter staff, I want a hand-out refused if the member has an overdue item, so that it is returned first.
+- [ ] With an overdue item, no loan is created and the reason is shown.
+- [ ] An item due today is not overdue (assumption).
+
+**US-5: Take an item back**
+As counter staff, I want to record a return, so that the member's loan ends.
+- [ ] The loan is closed with the return date.
+- [ ] The item stays unavailable until inspected.
+
+**US-6: Record the inspection result**
+As an inspector, I want to record the result, so that only fit items become available again.
+- [ ] A passed item becomes available.
+- [ ] A failed item stays unavailable.
+
+## EPIC E3: Reminders (UC-4)
+
+**US-7: E-mail a due date reminder**
+As a member, I want an e-mail two days before the due date, so that I can return the item in time.
+- [ ] One e-mail is sent per loan, two days before it is due.
+- [ ] No e-mail is sent for items already returned.
+
+## EPIC E4: Board report (UC-5)
+
+**US-8: List items never lent**
+As a board member, I want a yearly list of items never lent, so that I can review the collection.
+- [ ] The list contains every item with no loan on record.
+- [ ] Each entry shows when the item was added, if known.
+
+## Won't (this time)
+
+- **SMS or push reminders:** UC-4 asks only for e-mail, and another channel would add contact data and running costs.
+
+## Open questions
+
+1. Does a hold block hand-out to other members? If so, US-3 will depend on US-2.
+2. Can an item that is on loan be held? How long does a hold last?
+3. How long is the loan period? US-3 needs it to set the due date.
+4. What happens to an item that fails inspection (repair, disposal)?
+5. Does "never lent" mean ever, or within the past year?
+6. Do items and members already exist in another system? That would change US-0.
+
+Questions 1 and 3 should be answered before work on US-2 and US-3 starts.

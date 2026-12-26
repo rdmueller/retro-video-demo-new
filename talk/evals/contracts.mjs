@@ -38,14 +38,15 @@ if (cmd === 'run') {
 
 const asked = (c) => Object.entries(TASKS[c].criteria).filter(([, d]) => typeof d[1] !== 'function').map(([k, d]) => [k, d[1]]);
 if (cmd === 'judge') {
+  // The judge sees q1, q2 ... and not our names: with "noDraftYet" as a name and "does it contain a draft?" as the question, it answered the name about half of the time.
   const store = path.join(OUT, 'verdicts.json'), V = fs.existsSync(store) ? read(store) : {}, flat = (s) => s.toLowerCase().replace(/[^\p{L}\d]+/gu, ' ').trim(), jobs = [];
   for (const c of Object.keys(TASKS)) { if (!asked(c).length) continue; const todo = shuffle(answers().filter((x) => x.c === c && !V[x.id]), dice(11)); for (let i = 0; i < todo.length; i += 3) jobs.push({ c, xs: todo.slice(i, i + 3) }); }
   console.log(`${jobs.length} calls of the judge`); let cost = 0;
   await pool(jobs, Number(opt('side', 5)), async ({ c, xs }) => {
-    const qs = asked(c), prompt = `Several models were given this task:\n\n<task>\n${TASKS[c].task}\n</task>\n\nRead their answers. Judge each one on its own; do not compare them.\n\n${xs.map((x, i) => `<answer number="${i + 1}">\n${x.text.trim()}\n</answer>`).join('\n\n')}\n\nDecide for every answer:\n${qs.map(([k, q]) => `${k}: ${q.ask}`).join('\n')}\n\nReply with a JSON array and nothing else, one object per answer, in order: [{${qs.map(([k]) => `"${k}": {"yes": true or false, "line": "the line of this answer that decides it, copied word for word, or an empty string if nothing in the answer matches"}`).join(', ')}}, ...]`;
+    const qs = asked(c), prompt = `Several models were given this task:\n\n<task>\n${TASKS[c].task}\n</task>\n\nRead their answers. Judge each one on its own; do not compare them.\n\n${xs.map((x, i) => `<answer number="${i + 1}">\n${x.text.trim()}\n</answer>`).join('\n\n')}\n\nDecide for every answer:\n${qs.map(([, q], i) => `q${i + 1}: ${q.ask}`).join('\n')}\n\nReply with a JSON array and nothing else, one object per answer, in order: [{${qs.map((_, i) => `"q${i + 1}": {"yes": true or false, "line": "the line of this answer that decides it, copied word for word, or an empty string if nothing in the answer matches"}`).join(', ')}}, ...]`;
     for (let i = 0; i < 3; i++) try {
       const r = await ask('sonnet', prompt), a = JSON.parse(r.text.slice(r.text.indexOf('['), r.text.lastIndexOf(']') + 1)); cost += r.cost; log({ what: `judge ${c}`, cost: r.cost }); if (a.length !== xs.length) throw new Error(`${a.length} verdicts for ${xs.length} answers`);
-      xs.forEach((x, k) => { V[x.id] = Object.fromEntries(qs.map(([q]) => { const v = a[k][q]; return [q, { yes: v.yes === true, line: v.line || '', found: !v.line || flat(x.text).includes(flat(v.line).slice(0, 60)) }]; })); }); break;
+      xs.forEach((x, k) => { V[x.id] = Object.fromEntries(qs.map(([q], i) => { const v = a[k][`q${i + 1}`]; return [q, { yes: v.yes === true, line: v.line || '', found: !v.line || flat(x.text).includes(flat(v.line).slice(0, 60)) }]; })); }); break;
     } catch (e) { if (i === 2) console.error(c, e.message.slice(0, 200)); }
   });
   write(store, Object.fromEntries(Object.entries(V).sort())); const all = Object.values(V).flatMap((v) => Object.values(v)); console.log(`done, $${cost.toFixed(2)}; ${all.filter((v) => !v.found).length} of ${all.length} quotes are not in the answer`);

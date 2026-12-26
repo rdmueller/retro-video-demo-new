@@ -1,0 +1,147 @@
+# Tool Library — Architecture Documentation (arc42)
+
+## 1. Introduction and Goals
+### 1.1 Problem Statement
+A tool library lends 900 items to 400 members. Members reserve items in a web app;
+volunteers check items in/out on a tablet at the counter. One server, one PostgreSQL
+database; e-mail via an external provider. The counter must keep working with no internet.
+
+### 1.2 Quality Goals
+| ID | Quality goal | Scenario |
+|----|--------------|----------|
+| QG-1 | Counter works fully offline | §10.1 |
+| QG-2 | An item is never loaned twice | §10.2 |
+| QG-3 | p95 API latency ≤ 300 ms at 50 concurrent users | §10.3 |
+| QG-4 | Only authorized roles may act | §10.4 |
+
+## 2. Constraints
+- Single server and single PostgreSQL database — no cluster.
+- The counter tablet must work with no internet connection.
+- E-mail only via the external provider's API.
+- Volunteer-operated: the stack must stay simple to run and repair.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+LAYOUT_WITH_LEGEND()
+title System Context — Tool Library
+Person(member, "Member", "Reserves items in the web app")
+Person(volunteer, "Counter Volunteer", "Checks items in/out on a tablet")
+System(sys, "Tool Library System", "Reservations, loans, inventory, notifications")
+System_Ext(mail, "E-mail Provider", "Transactional e-mail")
+Rel(member, sys, "HTTPS")
+Rel(volunteer, sys, "HTTPS — or fully offline")
+Rel(sys, mail, "HTTPS API")
+@enduml
+```
+
+## 4. Solution Strategy
+- Offline-first counter: the tablet holds a local replica plus a queue of pending
+  operations; on reconnect a sync worker applies them idempotently in server transactions.
+- Single-writer consistency: PostgreSQL row locks (`FOR UPDATE`) plus a unique
+  "one active loan per item" constraint guarantee QG-2, even for replayed offline ops.
+- Decoupled e-mail: notifications go to an outbox table; a background worker sends them
+  via the external provider, so a mail outage never blocks the counter.
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+LAYOUT_WITH_LEGEND()
+title Containers — Tool Library System
+Person(member, "Member")
+Person(volunteer, "Counter Volunteer")
+System_Boundary(sys, "Tool Library System") {
+  Container(web, "Web App", "Static SPA", "Reservations, member self-service")
+  Container(tab, "Counter Tablet App", "Offline-first SPA + local DB", "Check-in/out, op queue")
+  Container(api, "API Server", "One process, one server", "Auth, rules, sync, outbox worker")
+  ContainerDb(db, "PostgreSQL", "One database", "items, members, reservations, loans, outbox")
+}
+System_Ext(mail, "E-mail Provider")
+Rel(member, web, "HTTPS")
+Rel(web, api, "HTTPS")
+Rel(volunteer, tab, "runs locally on the tablet")
+Rel(tab, api, "syncs queued ops when online")
+Rel(api, db, "SQL, transactions")
+Rel(api, mail, "HTTPS, via outbox")
+@enduml
+```
+
+API server components: Auth (roles: member, volunteer); Reservation service (FIFO queue
+per item; an item with an active reservation is loanable only to that member); Loan
+service (check-in/out with row locking); Sync service (idempotency keys, conflicts
+rejected with a reason shown on the tablet); Outbox worker (e-mail, retry/backoff).
+
+## 6. Runtime View — offline check-out
+1. Volunteer scans item and member card; tablet validates against its local replica.
+2. Tablet writes the loan locally and queues the op (`pending`, idempotency key).
+3. On reconnect, the sync worker sends queued ops to the API.
+4. Server applies each op in one transaction with `FOR UPDATE` on the item row; if the
+   item is already on loan the op is rejected and the tablet shows the reason (QG-2).
+5. On success the tablet marks the op `synced`; a receipt e-mail is queued in the outbox.
+
+## 7. Deployment View
+- One server: reverse proxy (TLS) → API process → PostgreSQL on the same host; web app as static files.
+- Tablets: any modern browser; local store (IndexedDB/SQLite) for replica and op queue.
+- Data restore: nightly `pg_dump` to a second, off-site location; restore runbook in ops docs.
+- External: e-mail provider API over HTTPS.
+
+## 8. Cross-Cutting Concepts
+- Who may do what: members reserve/cancel their own reservations; volunteers perform all
+  counter operations. Every API call is authenticated; counter endpoints require the volunteer role.
+- Failure behavior: internet down → counter unaffected (local mode), members cannot reserve;
+  server down → counter unaffected; DB loss → restore last nightly backup (RPO 24 h, R-1);
+  mail provider down → outbox retries, dead-letter + alert after 48 h (R-3).
+- Notifications (reservation ready, due reminders, receipts) all flow through the outbox.
+
+## 9. Architecture Decisions
+### ADR-1 — Offline-first counter tablet
+- Status: accepted.
+- Context: the counter must work without internet; the data is small (900 items, 400
+  members, a few hundred active loans), so a tablet can hold a full replica.
+- Decision: local replica + queued mutations + sync on reconnect.
+- Pugh matrix (−1 / 0 / +1):
+
+| Criterion | A: replica + sync queue | B: require connectivity | C: end-of-day export/import |
+|---|---|---|---|
+| Works offline | +1 | −1 | +1 |
+| Prevents double loans | +1 | +1 | −1 |
+| Simple to operate | 0 | +1 | −1 |
+| **Total** | **+2** | **+1** | **−1** |
+
+- Consequences: sync conflicts possible but rejected server-side (R-2); replica may be
+  stale between syncs (TD-1).
+
+### ADR-2 — E-mail via external provider behind an outbox
+- Status: accepted.
+- Context: receipts/reminders by e-mail; provider may be down; the counter must never wait on e-mail.
+- Decision: outbox table + background worker calling the provider API.
+- Pugh matrix (−1 / 0 / +1):
+
+| Criterion | A: outbox + provider | B: send in request | C: self-hosted MTA |
+|---|---|---|---|
+| Mail outage doesn't block ops | +1 | −1 | −1 |
+| Deliverability (SPF/DKIM) | +1 | 0 | −1 |
+| Ops effort | +1 | 0 | −1 |
+| **Total** | **+3** | **−1** | **−3** |
+
+- Consequences: e-mail delayed during provider outages (R-3); backoff retry, dead-letter after 48 h.
+
+## 10. Quality Requirements (six-part scenarios)
+### 10.1 QG-1 — Counter offline
+Source: counter volunteer. Stimulus: internet down during check-out. Artifact: tablet app + sync queue. Environment: normal counter operation, no connectivity. Response: loan recorded locally, queued, synced on reconnect. **Response measure:** 100% of counter operations succeed offline; 100% of queued ops synced within 5 min of reconnect.
+### 10.2 QG-2 — No double loans
+Source: two volunteers, or volunteer + member. Stimulus: same item checked out twice concurrently, incl. offline replay. Artifact: loan table + loan service. Environment: concurrent requests, one server. Response: exactly one loan persisted, the other rejected with a reason. **Response measure:** 0 double loans (unique active-loan-per-item constraint + `FOR UPDATE`), verified in tests and production.
+### 10.3 QG-3 — Performance
+Source: 50 concurrent members. Stimulus: reserving a popular item. Artifact: API + PostgreSQL. Environment: production load. Response: reservation confirmed. **Response measure:** p95 ≤ 300 ms, p99 ≤ 1 s.
+### 10.4 QG-4 — Authorization
+Source: any API caller. Stimulus: counter endpoint called with member credentials. Artifact: auth layer. Environment: production. Response: request rejected. **Response measure:** 100% of counter-only endpoints reject non-volunteer roles (automated test).
+
+## 11. Risks and Technical Debt
+| ID | Type | Risk / debt | Mitigation / plan | Wired to |
+|----|------|-------------|-------------------|----------|
+| R-1 | Risk | Single server + DB = SPOF; DB loss up to 24 h | Nightly off-site `pg_dump`, restore runbook, monitoring | §2, §7 |
+| R-2 | Risk | Offline sync conflict (same item twice offline) | Server rejects with reason; volunteer resolves on tablet | ADR-1, QG-2 |
+| R-3 | Risk | E-mail provider outage delays notifications | Outbox retry + dead-letter alert after 48 h | ADR-2, §8 |
+| TD-1 | Debt | Tablet replica can be stale; no admin UI in v1 | Accepted for v1; sync status visible to volunteer | ADR-1 |

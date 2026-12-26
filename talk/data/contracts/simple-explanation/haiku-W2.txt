@@ -1,0 +1,17 @@
+A **database index** is like the index at the back of a textbook. Say you want every page that mentions "volcanoes." Without an index, you'd have to flip through every page of the book. With an index, you look up "volcanoes" in the alphabetical list, see "pages 12, 87, 203," and go straight there.
+
+A database is a large, organized collection of information, like a giant filing cabinet. Each entry in it is like one index card. Without an index, when you ask for "the card for customer Maria," the system checks every card one by one. With an index, it looks in a sorted list of names, finds "Maria" quickly, and goes straight to her card.
+
+**Why an index can make things slower:**
+
+1. **Every change means updating the index too.** If you add a new card to the filing cabinet, you also have to add its name to the sorted list. Adding, changing, or deleting cards takes longer because the list must stay up to date.
+
+2. **The index takes up space.** It's a second copy of some of the information, sorted differently. More indexes mean more storage used.
+
+3. **Too many indexes slow everything down.** Imagine a book with fifty indexes: one for places, one for dates, one for names, and so on. Every edit means updating all fifty. Writing new information becomes sluggish.
+
+4. **Sometimes the index isn't helpful.** If you want "every card in the cabinet," it's faster to just pull out all the cards than to look up each one in the index and then fetch it. The system may still spend time consulting the index first.
+
+5. **Indexes must be chosen wisely.** A useful index is one that matches the questions you ask often. An index nobody uses is just extra work every time the data changes.
+
+**In short:** an index trades some extra work when saving information for much faster finding. Reading becomes quicker, but writing becomes slower, and each extra index adds more of that cost.

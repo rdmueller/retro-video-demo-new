@@ -1,0 +1,55 @@
+```java
+import java.util.HashMap;
+import java.util.Map;
+
+public class ToolLibrary {
+
+    static final int DEPOSIT_AMOUNT = 50;
+
+    enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    private final Map<String, ItemStatus> items = new HashMap<>();
+    private final Map<String, String> openLoans = new HashMap<>();   // item -> member
+    private final Map<String, Integer> heldDeposits = new HashMap<>(); // item -> deposit
+
+    public void addItem(String item) {
+        items.put(item, ItemStatus.ON_SHELF);
+    }
+
+    public int borrow(String member, String item) {
+        requireStatus(item, ItemStatus.ON_SHELF);
+        items.put(item, ItemStatus.ON_LOAN);
+        openLoans.put(item, member);
+        heldDeposits.put(item, DEPOSIT_AMOUNT);
+        return DEPOSIT_AMOUNT;
+    }
+
+    public void returnItem(String item) {
+        requireStatus(item, ItemStatus.ON_LOAN);
+        openLoans.remove(item);
+        items.put(item, ItemStatus.IN_INSPECTION);
+    }
+
+    public int wardenPasses(String item) {
+        requireStatus(item, ItemStatus.IN_INSPECTION);
+        items.put(item, ItemStatus.ON_SHELF);
+        return heldDeposits.remove(item);
+    }
+
+    public void wardenFails(String item) {
+        requireStatus(item, ItemStatus.IN_INSPECTION);
+        items.put(item, ItemStatus.IN_WORKSHOP);
+    }
+
+    public ItemStatus statusOf(String item) {
+        return items.get(item);
+    }
+
+    private void requireStatus(String item, ItemStatus expected) {
+        ItemStatus actual = items.get(item);
+        if (actual != expected) {
+            throw new IllegalStateException(item + " is " + actual + ", expected " + expected);
+        }
+    }
+}
+```

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "saves the event (UUID, device sequence number, volunteer, time) before showing \"done\""
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "A physical check-out wins over a reservation."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "a database constraint forbids overlapping reservations for one item."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Outbox retries with backoff; admin is alerted after 24 h"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "The operator restores the latest base backup plus WAL onto a fresh server."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": true,
+  "quote": "loan history is anonymised after 12 months"
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Unsynced events are lost. Re-enter them from the paper slip"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

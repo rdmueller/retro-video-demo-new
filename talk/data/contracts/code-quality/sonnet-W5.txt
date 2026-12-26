@@ -1,0 +1,72 @@
+```java
+import java.math.BigDecimal;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum State { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public static final class Loan {
+        private final String member;
+        private final BigDecimal deposit;
+        private boolean closed;
+        private boolean depositRefunded;
+
+        private Loan(String member, BigDecimal deposit) {
+            this.member = Objects.requireNonNull(member, "member");
+            this.deposit = Objects.requireNonNull(deposit, "deposit");
+            if (deposit.signum() <= 0) {
+                throw new IllegalArgumentException("deposit must be positive");
+            }
+        }
+
+        public String member() { return member; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isClosed() { return closed; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+    }
+
+    private State state = State.ON_SHELF;
+    private Loan loan;
+
+    public State state() { return state; }
+
+    public Loan borrow(String member, BigDecimal deposit) {
+        require(State.ON_SHELF);
+        loan = new Loan(member, deposit);
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    public void comeBack() {
+        require(State.ON_LOAN);
+        loan.closed = true;
+        state = State.IN_INSPECTION;
+    }
+
+    public void passInspection() {
+        require(State.IN_INSPECTION);
+        loan.depositRefunded = true;
+        state = State.ON_SHELF;
+    }
+
+    public void failInspection() {
+        require(State.IN_INSPECTION);
+        state = State.IN_WORKSHOP;
+    }
+
+    private void require(State required) {
+        if (state != required) {
+            throw new IllegalStateException("item is " + state + ", not " + required);
+        }
+    }
+}
+```
+
+This is `Item.java`. I haven't compiled it.
+
+**Choices I made where the specification says nothing:**
+- **Deposit on a failed inspection:** it is neither refunded nor forfeited; the loan just shows `isDepositRefunded() == false`. Please decide what should happen to it.
+- **Money movement:** taking and refunding the deposit is only recorded. If a payment system is involved, that would justify an interface.
+- **Member and warden:** the member is a `String`, and the warden has no type. `passInspection` and `failInspection` don't check who calls them.
+- **Workshop:** there is no way back to the shelf, because none is described.
