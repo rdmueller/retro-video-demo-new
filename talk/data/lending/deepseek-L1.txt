@@ -1,0 +1,121 @@
+```java
+public final class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        IN_SERVICE,
+        ON_HOLD
+    }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String borrowerId;
+    private String holdForMemberId;
+
+    public Item(String id, String name) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("id must not be blank");
+        }
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("name must not be blank");
+        }
+        this.id = id;
+        this.name = name;
+    }
+
+    public synchronized void handOut(String memberId) {
+        requireMember(memberId);
+
+        if (state == State.ON_HOLD) {
+            if (!memberId.equals(holdForMemberId)) {
+                throw new IllegalStateException("Item is on hold for another member");
+            }
+            holdForMemberId = null;
+        } else if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item cannot be handed out from state " + state);
+        }
+
+        state = State.ON_LOAN;
+        borrowerId = memberId;
+    }
+
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan: " + state);
+        }
+
+        borrowerId = null;
+        state = holdForMemberId != null ? State.ON_HOLD : State.AVAILABLE;
+    }
+
+    public synchronized void sendToService() {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item cannot be sent to service from state " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void returnFromService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service: " + state);
+        }
+        state = holdForMemberId != null ? State.ON_HOLD : State.AVAILABLE;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        requireMember(memberId);
+
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Item is in service");
+        }
+        if (holdForMemberId != null) {
+            throw new IllegalStateException("Item already has a hold");
+        }
+
+        holdForMemberId = memberId;
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        requireMember(memberId);
+
+        if (holdForMemberId == null || !holdForMemberId.equals(memberId)) {
+            throw new IllegalStateException("No hold for member " + memberId);
+        }
+
+        holdForMemberId = null;
+        if (state == State.ON_HOLD) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized String borrowerId() {
+        return borrowerId;
+    }
+
+    public synchronized String holdForMemberId() {
+        return holdForMemberId;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    private static void requireMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("memberId must not be blank");
+        }
+    }
+}
+```

@@ -1,0 +1,179 @@
+import java.math.BigDecimal;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.SequencedSet;
+
+public class Item {
+
+    public enum Category {
+        HAMMER_DRILL(10),
+        PROJECTOR(15),
+        CHAINSAW(5),
+        SEWING_MACHINE(12);
+
+        private final int loansBeforeService;
+
+        Category(int loansBeforeService) {
+            this.loansBeforeService = loansBeforeService;
+        }
+
+        public int loansBeforeService() {
+            return loansBeforeService;
+        }
+    }
+
+    public enum State {
+        AVAILABLE,
+        LOANED,
+        IN_INSPECTION,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+    private final Category category;
+    private final BigDecimal deposit;
+    private final SequencedSet<String> holdQueue = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private String currentBorrower;
+    private BigDecimal heldDeposit = BigDecimal.ZERO;
+    private int loansSinceService = 0;
+
+    public Item(String id, String name, Category category, BigDecimal deposit) {
+        this.id = requireNonBlank(id, "id");
+        this.name = requireNonBlank(name, "name");
+        this.category = Objects.requireNonNull(category, "category");
+        Objects.requireNonNull(deposit, "deposit");
+        if (deposit.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Deposit must be positive");
+        }
+        this.deposit = deposit;
+    }
+
+    public BigDecimal handOut(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item cannot be handed out in state: " + state);
+        }
+        if (isServiceDue()) {
+            throw new IllegalStateException("Item requires service before lending");
+        }
+        if (!holdQueue.isEmpty()) {
+            String nextMember = holdQueue.getFirst();
+            if (!nextMember.equals(memberId)) {
+                throw new IllegalStateException("Item is held for the next member in the queue");
+            }
+            holdQueue.removeFirst();
+        }
+        currentBorrower = memberId;
+        heldDeposit = deposit;
+        state = State.LOANED;
+        return heldDeposit;
+    }
+
+    public void takeBack() {
+        if (state != State.LOANED) {
+            throw new IllegalStateException("Item cannot be taken back in state: " + state);
+        }
+        loansSinceService++;
+        state = State.IN_INSPECTION;
+    }
+
+    public BigDecimal inspect(String wardenId, boolean clean) {
+        requireNonBlank(wardenId, "wardenId");
+        if (state != State.IN_INSPECTION) {
+            throw new IllegalStateException("Item is not awaiting inspection: " + state);
+        }
+        BigDecimal refund = BigDecimal.ZERO;
+        if (clean) {
+            refund = heldDeposit;
+            state = isServiceDue() ? State.NEEDS_SERVICE : State.AVAILABLE;
+        } else {
+            state = State.NEEDS_SERVICE;
+        }
+        heldDeposit = BigDecimal.ZERO;
+        currentBorrower = null;
+        return refund;
+    }
+
+    public void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("Item does not need service in state: " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service: " + state);
+        }
+        loansSinceService = 0;
+        state = State.AVAILABLE;
+    }
+
+    public int placeHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        if (memberId.equals(currentBorrower)) {
+            throw new IllegalStateException("Current borrower cannot place a hold");
+        }
+        if (!holdQueue.add(memberId)) {
+            throw new IllegalStateException("Member already has a hold on this item");
+        }
+        return holdQueue.size();
+    }
+
+    public boolean cancelHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        return holdQueue.remove(memberId);
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansBeforeService();
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public BigDecimal getDeposit() {
+        return deposit;
+    }
+
+    public BigDecimal getHeldDeposit() {
+        return heldDeposit;
+    }
+
+    public String getCurrentBorrower() {
+        return currentBorrower;
+    }
+
+    public int getLoansSinceService() {
+        return loansSinceService;
+    }
+
+    public List<String> getHoldQueue() {
+        return List.copyOf(holdQueue);
+    }
+
+    private static String requireNonBlank(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return value;
+    }
+}

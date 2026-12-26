@@ -1,0 +1,255 @@
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.SequencedSet;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL(3),
+        PROJECTOR(10),
+        CHAINSAW(1),
+        SEWING_MACHINE(5);
+
+        private final int maxLoansBeforeService;
+
+        ToolType(int maxLoansBeforeService) {
+            this.maxLoansBeforeService = maxLoansBeforeService;
+        }
+
+        public int maxLoansBeforeService() {
+            return maxLoansBeforeService;
+        }
+    }
+
+    public sealed interface State
+            permits State.Available, State.OnHold, State.OnLoan, State.NeedsService, State.InService {
+
+        record Available() implements State {}
+
+        record OnHold(String memberId) implements State {
+            public OnHold {
+                requireNonBlank(memberId, "memberId");
+            }
+        }
+
+        record OnLoan(String memberId, Instant loanedAt) implements State {
+            public OnLoan {
+                requireNonBlank(memberId, "memberId");
+                Objects.requireNonNull(loanedAt, "loanedAt");
+            }
+        }
+
+        record NeedsService(String reason) implements State {
+            public NeedsService {
+                requireNonBlank(reason, "reason");
+            }
+        }
+
+        record InService(String technicianId, Instant startedAt) implements State {
+            public InService {
+                requireNonBlank(technicianId, "technicianId");
+                Objects.requireNonNull(startedAt, "startedAt");
+            }
+        }
+    }
+
+    private final String id;
+    private final ToolType toolType;
+    private final SequencedSet<String> holds = new LinkedHashSet<>();
+    private State state;
+    private int loansSinceLastService;
+    private String pendingServiceReason;
+
+    public Item(String id, ToolType toolType) {
+        this.id = requireNonBlank(id, "id");
+        this.toolType = Objects.requireNonNull(toolType, "toolType");
+        this.state = new State.Available();
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public ToolType toolType() {
+        return toolType;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public int loansSinceLastService() {
+        return loansSinceLastService;
+    }
+
+    public boolean needsService() {
+        return state instanceof State.NeedsService
+                || pendingServiceReason != null
+                || loansSinceLastService >= toolType.maxLoansBeforeService();
+    }
+
+    public void placeHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        switch (state) {
+            case State.Available() -> state = new State.OnHold(memberId);
+            case State.OnHold(var holder) -> {
+                if (holder.equals(memberId) || holds.contains(memberId)) {
+                    throw new IllegalStateException("Member already has a hold on this item");
+                }
+                holds.addLast(memberId);
+            }
+            case State.OnLoan(var borrower, var loanedAt) -> {
+                if (borrower.equals(memberId)) {
+                    throw new IllegalStateException("Borrower already has this item on loan");
+                }
+                if (!holds.add(memberId)) {
+                    throw new IllegalStateException("Member already has a hold on this item");
+                }
+            }
+            case State.NeedsService(var reason) -> {
+                if (!holds.add(memberId)) {
+                    throw new IllegalStateException("Member already has a hold on this item");
+                }
+            }
+            case State.InService(var technicianId, var startedAt) -> {
+                if (!holds.add(memberId)) {
+                    throw new IllegalStateException("Member already has a hold on this item");
+                }
+            }
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        if (state instanceof State.OnHold(var holder) && holder.equals(memberId)) {
+            state = nextAvailableOrHoldState();
+            return;
+        }
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException("Member does not have a hold on this item");
+        }
+    }
+
+    public void handOut(String memberId) {
+        requireNonBlank(memberId, "memberId");
+        if (pendingServiceReason != null) {
+            if (state instanceof State.Available || state instanceof State.OnHold) {
+                if (state instanceof State.OnHold(var holder)) {
+                    holds.addFirst(holder);
+                }
+                state = new State.NeedsService(pendingServiceReason);
+            }
+            throw new IllegalStateException("Unsafe to lend: " + pendingServiceReason);
+        }
+        if (loansSinceLastService >= toolType.maxLoansBeforeService()) {
+            if (state instanceof State.OnHold(var holder)) {
+                holds.addFirst(holder);
+            }
+            String reason = "Mandatory safety service interval reached (" + loansSinceLastService + " loans)";
+            state = new State.NeedsService(reason);
+            throw new IllegalStateException("Unsafe to lend: " + reason);
+        }
+        switch (state) {
+            case State.Available() -> state = new State.OnLoan(memberId, Instant.now());
+            case State.OnHold(var holder) -> {
+                if (!holder.equals(memberId)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                state = new State.OnLoan(memberId, Instant.now());
+            }
+            case State.OnLoan(var borrower, var loanedAt) ->
+                throw new IllegalStateException("Item is already on loan to " + borrower);
+            case State.NeedsService(var reason) ->
+                throw new IllegalStateException("Unsafe to lend: item needs service (" + reason + ")");
+            case State.InService(var technicianId, var startedAt) ->
+                throw new IllegalStateException("Unsafe to lend: item is currently in service");
+        }
+    }
+
+    public void takeBack(boolean safeForNextMember, String inspectionNotes) {
+        if (!(state instanceof State.OnLoan)) {
+            throw new IllegalStateException("Cannot take back item that is not on loan");
+        }
+        loansSinceLastService++;
+        if (!safeForNextMember) {
+            String reason = requireNonBlank(inspectionNotes, "inspectionNotes");
+            pendingServiceReason = reason;
+            state = new State.NeedsService(reason);
+            return;
+        }
+        if (pendingServiceReason != null) {
+            state = new State.NeedsService(pendingServiceReason);
+            return;
+        }
+        if (loansSinceLastService >= toolType.maxLoansBeforeService()) {
+            state = new State.NeedsService(
+                    "Mandatory safety service after " + loansSinceLastService + " loan(s)");
+            return;
+        }
+        state = nextAvailableOrHoldState();
+    }
+
+    public void flagForService(String reason) {
+        requireNonBlank(reason, "reason");
+        pendingServiceReason = reason;
+        switch (state) {
+            case State.Available() -> state = new State.NeedsService(reason);
+            case State.OnHold(var holder) -> {
+                holds.addFirst(holder);
+                state = new State.NeedsService(reason);
+            }
+            case State.OnLoan(var borrower, var loanedAt) -> {
+                // Pending service reason will move item to NeedsService upon takeBack.
+            }
+            case State.NeedsService(var existingReason) -> state = new State.NeedsService(reason);
+            case State.InService(var technicianId, var startedAt) -> {
+                // Technician is already servicing the item; pendingServiceReason remains recorded.
+            }
+        }
+    }
+
+    public void startService(String technicianId) {
+        requireNonBlank(technicianId, "technicianId");
+        switch (state) {
+            case State.NeedsService(var reason), State.Available() ->
+                state = new State.InService(technicianId, Instant.now());
+            case State.OnHold(var holder) -> {
+                holds.addFirst(holder);
+                state = new State.InService(technicianId, Instant.now());
+            }
+            case State.OnLoan(var borrower, var loanedAt) ->
+                throw new IllegalStateException("Cannot start service while item is on loan");
+            case State.InService(var currentTech, var startedAt) ->
+                throw new IllegalStateException("Item is already in service with " + currentTech);
+        }
+    }
+
+    public void completeService(boolean passedSafetyCheck, String serviceNotes) {
+        if (!(state instanceof State.InService)) {
+            throw new IllegalStateException("Item is not currently in service");
+        }
+        if (!passedSafetyCheck) {
+            String reason = requireNonBlank(serviceNotes, "serviceNotes");
+            pendingServiceReason = reason;
+            state = new State.NeedsService(reason);
+            return;
+        }
+        loansSinceLastService = 0;
+        pendingServiceReason = null;
+        state = nextAvailableOrHoldState();
+    }
+
+    private State nextAvailableOrHoldState() {
+        return holds.isEmpty()
+                ? new State.Available()
+                : new State.OnHold(holds.removeFirst());
+    }
+
+    private static String requireNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+        return value;
+    }
+}

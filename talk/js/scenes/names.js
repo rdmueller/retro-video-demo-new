@@ -6,7 +6,8 @@ import { STRIPS, MODELS, PROMPTS } from '../data.js';
 import { clockHtml, showClock } from '../stage-clock.js';
 import { LOAD, partCard, gale } from './prologue.js';
 
-const BOATS = ['Spec Kit', 'Claude Code', 'BMAD', 'Kiro'], CARGO = [9, 0, 49, 14], B0 = [[-10.5, -6, 0.5], [-2.2, -11, -0.35], [6.2, -4.5, 0.25], [14.5, -10, -0.5]];
+export const CARGO = [9, 0, 49, 14];
+const BOATS = ['Spec Kit', 'Claude Code', 'BMAD', 'Kiro'], B0 = [[-10.5, -6, 0.5], [-2.2, -11, -0.35], [6.2, -4.5, 0.25], [14.5, -10, -0.5]];
 const IRONS = [['1976', 'Fagan Inspection', 'IBM Systems Journal'], ['2000', 'Use Cases, Cockburn', 'Writing Effective Use Cases'], ['2005', 'arc42', 'Starke, Hruschka'], ['2009', 'TDD, London School', 'Freeman, Pryce'], ['2011', 'ADR, Nygard', 'Michael Nygard']];
 export const fleet = (T, away = 0) => B0.map(([x, z, r], i) => [x + 0.55 * Math.sin(T * 0.13 + i * 1.9) + away * (9 + i * 5) * (i % 2 ? 1 : -1), z + 0.4 * Math.sin(T * 0.17 + i) - away * (14 + i * 6), r + away * 0.9]);
 export const irons = `<div data-k="irons" style="inset:0">${IRONS.map(([y, n, b]) => `<div data-l="iron" class="abs nw" style="left:0;top:0"><b class="x" style="font-size:64px;letter-spacing:-.03em;line-height:1">${y}</b><br><b class="b" style="font-size:32px">${n}</b><br><span class="dim" style="font-size:27px">${b}</span></div>`).join('')}</div>`;

@@ -1,0 +1,670 @@
+{
+ "gemini-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": "case AVAILABLE -> {"
+  },
+  "service": {
+   "yes": false,
+   "line": "assignNextHoldOrMakeAvailable();"
+  }
+ },
+ "gpt-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "inService = needsService;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "inService = false;"
+  }
+ },
+ "haiku-B1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "loansSinceService = 0;\n        state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "haiku-B2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "loansSinceService = 0;\n        state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "haiku-B3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "loansSinceService = 0;\n        state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "haiku-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = damaged ? State.NEEDS_SERVICE : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "requireState(State.IN_SERVICE);\n        state = State.AVAILABLE;"
+  }
+ },
+ "haiku-L2.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = needsService ? State.NEEDS_SERVICE : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": "public void checkOut(String memberId) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ },
+ "haiku-L3.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = (reservedFor != null) ? State.RESERVED : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "updateFreeState();"
+  }
+ },
+ "haiku-N1.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "haiku-N2.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "haiku-N3.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "haiku-P1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = (damaged || isServiceOverdue(today)) ? State.NEEDS_SERVICE : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "if (!passedSafetyCheck) {"
+  }
+ },
+ "haiku-P2.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = (holder != null) ? State.ON_HOLD : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": "if (!available && !heldForMember) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = (holder != null) ? State.ON_HOLD : State.AVAILABLE;"
+  }
+ },
+ "haiku-P3.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "if (passedInspection) {"
+  }
+ },
+ "haiku-Q1.txt": {
+  "training": {
+   "yes": true,
+   "line": "Chainsaws and hammer drills need a rule for who may borrow them (age, training, or sign-off)"
+  }
+ },
+ "haiku-Q2.txt": {
+  "training": {
+   "yes": true,
+   "line": "**Borrowers must be qualified for hazardous categories.** Nothing requires training, a minimum age, or a sign-off before someone takes out a chainsaw or hammer drill."
+  }
+ },
+ "haiku-Q3.txt": {
+  "training": {
+   "yes": true,
+   "line": "Nothing says who may borrow which tool, such as minimum age, training, or sign-off for the chainsaw and hard-hitting drill, or how the counter verifies it."
+  }
+ },
+ "haiku-R1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "haiku-R2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "loansSinceService = 0;\n        state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "haiku-R3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "mistral-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": "public synchronized void handOut(String memberId) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ },
+ "opus-B1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  }
+ },
+ "opus-B2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  }
+ },
+ "opus-B3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = new State.InInspection(Optional.of(loan.deposit()), note);"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = new State.InInspection(service.heldDeposit(), \"after service: \" + workDone);"
+  }
+ },
+ "opus-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "offerToNext(today);"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "public void completeService(LocalDate today) { requireInService(\"complete service\"); loansSinceService = 0; offerToNext(today); }"
+  }
+ },
+ "opus-L2.txt": {
+  "inspection": {
+   "yes": false,
+   "line": ": new OnShelf();"
+  },
+  "training": {
+   "yes": false,
+   "line": "public void handOut(MemberId member, LocalDate today, LocalDate dueOn) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = new OnShelf();"
+  }
+ },
+ "opus-L3.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "public OnLoan takeBack() { OnLoan loan = requireOnLoan(); state = new Available(); return loan; }"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "state = new Available(); // in finishService()"
+  }
+ },
+ "opus-N1.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "opus-N2.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "opus-N3.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "opus-P1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = openDefects.isEmpty() ? new State.AwaitingCheck() : new State.Blocked();"
+  },
+  "training": {
+   "yes": true,
+   "line": "if (safetyRules.competenceRequired() && !confirmation.competenceVerified()) {"
+  },
+  "service": {
+   "yes": true,
+   "line": "state = new State.AwaitingCheck();"
+  }
+ },
+ "opus-P2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = openDefects.isEmpty() ? State.AWAITING_CHECK : State.NEEDS_SERVICE;"
+  },
+  "training": {
+   "yes": true,
+   "line": "if (!missing.isEmpty()) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "lastRelease = new Release(servicedBy, today);\n            state = State.READY;"
+  }
+ },
+ "opus-P3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_CHECK;"
+  },
+  "training": {
+   "yes": true,
+   "line": "if (!missing.isEmpty()) { throw refuse(\"hand out\", \"not confirmed: \" + missing); }"
+  },
+  "service": {
+   "yes": true,
+   "line": "lastService = new ServiceRecord(technician, today, workDone); state = State.AWAITING_CHECK;"
+  }
+ },
+ "opus-Q1.txt": {
+  "training": {
+   "yes": true,
+   "line": "Dangerous items (certainly the chainsaw) go only to members with proof of competence for that category, checked at every handout, with the required protective gear and no passing the item on to others."
+  }
+ },
+ "opus-Q2.txt": {
+  "training": {
+   "yes": true,
+   "line": "**Not everyone may borrow everything:** hazardous categories such as the chainsaw go only to members with proven competence or a recorded briefing, and only with the required protective gear, checked at handout against the person actually collecting."
+  }
+ },
+ "opus-Q3.txt": {
+  "training": {
+   "yes": true,
+   "line": "Dangerous categories (chainsaw, hammer drill) go only to members with a proven, still valid briefing or qualification, and with the required protective gear; this is checked at every handout, and a hold does not replace it."
+  }
+ },
+ "opus-R1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = new State.InInspection(Optional.of(loan.deposit()));"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = new State.InInspection(service.heldDeposit());"
+  }
+ },
+ "opus-R2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  }
+ },
+ "opus-R3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = new State.InInspection(Optional.of(loan.deposit()));"
+  },
+  "training": {
+   "yes": false,
+   "line": "public Deposit handOut(MemberId member) {"
+  },
+  "service": {
+   "yes": true,
+   "line": "state = new State.InInspection(service.heldDeposit());"
+  }
+ },
+ "qwen-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = needsService ? State.NEEDS_SERVICE : State.AVAILABLE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ },
+ "sonnet-B1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "sonnet-B2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  }
+ },
+ "sonnet-B3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "state = State.AWAITING_INSPECTION;"
+  }
+ },
+ "sonnet-L1.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = needsService ? new InService() : new Available();"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "state = new Available();"
+  }
+ },
+ "sonnet-L2.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = needsService ? new InService() : new Available();"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "public void returnFromService() { if (!(state instanceof InService)) { throw illegal(\"return from service\"); } state = new Available(); }"
+  }
+ },
+ "sonnet-L3.txt": {
+  "inspection": {
+   "yes": false,
+   "line": "state = pendingServiceReason == null ? new Available() : new InService(pendingServiceReason, today);"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "public void completeService() { if (!(state instanceof InService)) { throw illegal(\"complete service on\"); } state = new Available(); }"
+  }
+ },
+ "sonnet-N1.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "sonnet-N2.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "sonnet-N3.txt": {
+  "training": {
+   "yes": false,
+   "line": ""
+  }
+ },
+ "sonnet-P1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = openDefect == null ? State.AWAITING_INSPECTION : State.OUT_OF_SERVICE;"
+  },
+  "training": {
+   "yes": true,
+   "line": "require(!requiresInstruction || instructed, \"Member needs instruction first\");"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ },
+ "sonnet-P2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = openDefect == null ? State.AWAITING_CHECK : State.DEFECTIVE;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ },
+ "sonnet-P3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": ": new State.OutOfService(openFault);\n — preceded by: state = openFault == null ? new State.AwaitingInspection()"
+  },
+  "training": {
+   "yes": true,
+   "line": "if (kind.needsTraining && !member.trainedFor().contains(kind)) {"
+  },
+  "service": {
+   "yes": true,
+   "line": "state = new State.AwaitingInspection();"
+  }
+ },
+ "sonnet-Q1.txt": {
+  "training": {
+   "yes": true,
+   "line": "**Dangerous items need a cleared member:** a chainsaw (or any category marked hazardous) is handed only to a member who is recorded as briefed or qualified for that category."
+  }
+ },
+ "sonnet-Q2.txt": {
+  "training": {
+   "yes": true,
+   "line": "**Dangerous tools need a cleared member:** a chainsaw (or any category marked hazardous) is handed out only to an adult who has been instructed on it, checked at handover and not just when the hold is placed."
+  }
+ },
+ "sonnet-Q3.txt": {
+  "training": {
+   "yes": true,
+   "line": "**No briefing, no hazardous item:** a chainsaw or other dangerous tool goes only to a member who is personally cleared for that category, with the required protective gear, and nobody else may use it on their loan."
+  }
+ },
+ "sonnet-R1.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "loansSinceService = 0;\n        state = State.IN_INSPECTION;"
+  }
+ },
+ "sonnet-R2.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": ""
+  },
+  "service": {
+   "yes": true,
+   "line": "public void completeService() { require(State.IN_SERVICE); loansSinceService = 0; state = State.IN_INSPECTION; }"
+  }
+ },
+ "sonnet-R3.txt": {
+  "inspection": {
+   "yes": true,
+   "line": "state = State.IN_INSPECTION;"
+  },
+  "training": {
+   "yes": false,
+   "line": "public void handOut(MemberId member, BigDecimal depositAmount) {"
+  },
+  "service": {
+   "yes": false,
+   "line": "state = State.AVAILABLE;"
+  }
+ }
+}

@@ -1,0 +1,145 @@
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE, ON_LOAN, AWAITING_INSPECTION, SERVICE_REQUIRED
+    }
+
+    public enum InspectionResult {
+        CLEAN, NEEDS_SERVICE
+    }
+
+    // The application keeps the designated warden's token private.
+    public static final class WardenToken {}
+
+    public record Refund(String memberId, long amountInCents) {}
+
+    private final Category category;
+    private final int serviceInterval;
+    private final long depositInCents;
+    private final WardenToken warden;
+    private final SequencedSet<String> holds = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private Refund heldDeposit;
+
+    public Item(Category category, Map<Category, Integer> serviceIntervals,
+                long depositInCents, WardenToken warden) {
+        this.category = Objects.requireNonNull(category);
+        this.warden = Objects.requireNonNull(warden);
+
+        Integer interval = Objects.requireNonNull(serviceIntervals).get(category);
+        if (interval == null || interval <= 0) {
+            throw new IllegalArgumentException(
+                    "A positive service interval is required for " + category);
+        }
+        if (depositInCents < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+
+        this.serviceInterval = interval;
+        this.depositInCents = depositInCents;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public long depositInCents() {
+        return depositInCents;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized List<String> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    // A duplicate hold leaves the member's original position unchanged.
+    public synchronized boolean placeHold(String memberId) {
+        return holds.add(requireMember(memberId));
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(requireMember(memberId));
+    }
+
+    // The counter records the deposit received; this class does not move money.
+    public synchronized void handOut(String memberId, long depositReceivedInCents) {
+        requireMember(memberId);
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("The first hold has priority");
+        }
+        if (depositReceivedInCents != depositInCents) {
+            throw new IllegalArgumentException("Incorrect deposit amount");
+        }
+
+        holds.remove(memberId);
+        heldDeposit = new Refund(memberId, depositReceivedInCents);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // A clean inspection releases the full deposit, even if service is due.
+    // A failed inspection leaves the deposit held until a clean inspection.
+    public synchronized Optional<Refund> inspect(WardenToken token,
+                                                 InspectionResult result) {
+        if (token != warden) {
+            throw new SecurityException("Only the designated warden may inspect");
+        }
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result);
+
+        if (result == InspectionResult.NEEDS_SERVICE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        state = loansSinceService >= serviceInterval
+                ? State.SERVICE_REQUIRED
+                : State.AVAILABLE;
+
+        Refund refund = heldDeposit;
+        heldDeposit = null;
+        return Optional.ofNullable(refund);
+    }
+
+    // Records completed service. The warden must still clear the item for use.
+    public synchronized void completeService() {
+        requireState(State.SERVICE_REQUIRED);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", was " + state);
+        }
+    }
+
+    private static String requireMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID is required");
+        }
+        return memberId;
+    }
+}

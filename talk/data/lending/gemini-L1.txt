@@ -1,0 +1,164 @@
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.SequencedSet;
+import java.util.Set;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        ON_HOLD,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final ToolType toolType;
+    private final SequencedSet<String> holdQueue = new LinkedHashSet<>();
+
+    private State state;
+    private String currentBorrowerId;
+    private String heldForMemberId;
+
+    public Item(String id, ToolType toolType) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("Item id must not be blank");
+        }
+        this.id = id;
+        this.toolType = Objects.requireNonNull(toolType, "Tool type must not be null");
+        this.state = State.AVAILABLE;
+    }
+
+    public void handOut(String memberId) {
+        String validMemberId = validateMemberId(memberId);
+        switch (state) {
+            case AVAILABLE -> {
+                state = State.ON_LOAN;
+                currentBorrowerId = validMemberId;
+            }
+            case ON_HOLD -> {
+                if (!validMemberId.equals(heldForMemberId)) {
+                    throw new IllegalStateException("Item is on hold for another member");
+                }
+                heldForMemberId = null;
+                state = State.ON_LOAN;
+                currentBorrowerId = validMemberId;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Item is already on loan");
+            case IN_SERVICE -> throw new IllegalStateException("Item is currently in service");
+        }
+    }
+
+    public void takeBack() {
+        takeBack(false);
+    }
+
+    public void takeBack(boolean needsService) {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not currently on loan");
+        }
+        currentBorrowerId = null;
+        if (needsService) {
+            state = State.IN_SERVICE;
+        } else {
+            assignNextHoldOrMakeAvailable();
+        }
+    }
+
+    public void sendToService() {
+        switch (state) {
+            case AVAILABLE -> state = State.IN_SERVICE;
+            case ON_HOLD -> {
+                if (heldForMemberId != null) {
+                    holdQueue.addFirst(heldForMemberId);
+                    heldForMemberId = null;
+                }
+                state = State.IN_SERVICE;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Cannot service item while on loan");
+            case IN_SERVICE -> throw new IllegalStateException("Item is already in service");
+        }
+    }
+
+    public void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not currently in service");
+        }
+        assignNextHoldOrMakeAvailable();
+    }
+
+    public void placeHold(String memberId) {
+        String validMemberId = validateMemberId(memberId);
+        if (validMemberId.equals(currentBorrowerId)
+                || validMemberId.equals(heldForMemberId)
+                || holdQueue.contains(validMemberId)) {
+            throw new IllegalStateException("Member already has this item or a hold on it");
+        }
+
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+            heldForMemberId = validMemberId;
+        } else {
+            holdQueue.addLast(validMemberId);
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        String validMemberId = validateMemberId(memberId);
+        if (state == State.ON_HOLD && validMemberId.equals(heldForMemberId)) {
+            heldForMemberId = null;
+            assignNextHoldOrMakeAvailable();
+        } else if (!holdQueue.remove(validMemberId)) {
+            throw new IllegalStateException("Member does not have a hold on this item");
+        }
+    }
+
+    private void assignNextHoldOrMakeAvailable() {
+        if (!holdQueue.isEmpty()) {
+            heldForMemberId = holdQueue.removeFirst();
+            state = State.ON_HOLD;
+        } else {
+            heldForMemberId = null;
+            state = State.AVAILABLE;
+        }
+    }
+
+    private String validateMemberId(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member id must not be blank");
+        }
+        return memberId;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public ToolType getToolType() {
+        return toolType;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public String getCurrentBorrowerId() {
+        return currentBorrowerId;
+    }
+
+    public String getHeldForMemberId() {
+        return heldForMemberId;
+    }
+
+    public Set<String> getHoldQueue() {
+        return Collections.unmodifiableSet(holdQueue);
+    }
+}

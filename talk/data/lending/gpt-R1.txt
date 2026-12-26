@@ -1,0 +1,130 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+    public enum Category {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE, ON_LOAN, AWAITING_INSPECTION, SERVICE_REQUIRED, IN_SERVICE
+    }
+
+    public enum InspectionResult {
+        CLEAN, NEEDS_SERVICE
+    }
+
+    public record DepositRefund(String memberId, long amountInCents) {}
+
+    private final Category category;
+    private final int loansBetweenServices;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private DepositRefund pendingRefund;
+
+    // Supply the library's configured loan limit for each category.
+    public Item(Category category, Map<Category, Integer> serviceLimits) {
+        this.category = Objects.requireNonNull(category, "category");
+        Integer limit = Objects.requireNonNull(serviceLimits, "serviceLimits").get(category);
+        if (limit == null || limit < 1) {
+            throw new IllegalArgumentException("Missing or invalid service limit for " + category);
+        }
+        this.loansBetweenServices = limit;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<String> nextHold() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    public synchronized void placeHold(String memberId) {
+        validateMemberId(memberId);
+        if (!holds.contains(memberId)) {
+            holds.addLast(memberId);
+        }
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        validateMemberId(memberId);
+        return holds.removeFirstOccurrence(memberId);
+    }
+
+    public synchronized void handOut(String memberId, long depositInCents) {
+        requireState(State.AVAILABLE);
+        validateMemberId(memberId);
+        if (depositInCents < 0) {
+            throw new IllegalArgumentException("Deposit cannot be negative");
+        }
+
+        String first = holds.peekFirst();
+        if (first != null && !first.equals(memberId)) {
+            throw new IllegalStateException("Item is held for the first member in the queue");
+        }
+
+        if (first != null) {
+            holds.removeFirst();
+        }
+        pendingRefund = new DepositRefund(memberId, depositInCents);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    // The caller must authorize the warden before recording an inspection.
+    // A clean inspection releases the full deposit even if service is due.
+    public synchronized Optional<DepositRefund> recordWardenInspection(InspectionResult result) {
+        requireState(State.AWAITING_INSPECTION);
+        Objects.requireNonNull(result, "result");
+
+        if (result == InspectionResult.NEEDS_SERVICE) {
+            state = State.SERVICE_REQUIRED;
+            return Optional.empty();
+        }
+
+        DepositRefund refund = pendingRefund;
+        pendingRefund = null;
+        state = loansSinceService >= loansBetweenServices
+                ? State.SERVICE_REQUIRED
+                : State.AVAILABLE;
+        return Optional.ofNullable(refund);
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void finishService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", but item is " + state);
+        }
+    }
+
+    private static void validateMemberId(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("Member ID is required");
+        }
+    }
+}

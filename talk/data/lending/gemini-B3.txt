@@ -1,0 +1,214 @@
+import java.math.BigDecimal;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+public class Item {
+
+    public enum Category {
+        HAMMER_DRILL(5, new BigDecimal("50.00")),
+        PROJECTOR(10, new BigDecimal("80.00")),
+        CHAINSAW(3, new BigDecimal("100.00")),
+        SEWING_MACHINE(8, new BigDecimal("60.00"));
+
+        private final int loansBeforeService;
+        private final BigDecimal depositAmount;
+
+        Category(int loansBeforeService, BigDecimal depositAmount) {
+            this.loansBeforeService = loansBeforeService;
+            this.depositAmount = depositAmount;
+        }
+
+        public int loansBeforeService() {
+            return loansBeforeService;
+        }
+
+        public BigDecimal depositAmount() {
+            return depositAmount;
+        }
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    public record LoanReceipt(
+            String itemId,
+            String memberId,
+            BigDecimal depositHeld,
+            int loanCountSinceService
+    ) {}
+
+    public record InspectionReport(
+            String itemId,
+            String wardenId,
+            String returnedByMemberId,
+            boolean clean,
+            BigDecimal depositRefunded,
+            State resultingState,
+            String notes
+    ) {}
+
+    private final String id;
+    private final String name;
+    private final Category category;
+    private final SequencedSet<String> holdQueue = new LinkedHashSet<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceLastService = 0;
+    private String currentBorrower;
+    private BigDecimal heldDeposit = BigDecimal.ZERO;
+
+    public Item(String id, String name, Category category) {
+        this.id = requireNonBlank(id, "Item id must not be blank");
+        this.name = requireNonBlank(name, "Item name must not be blank");
+        this.category = Objects.requireNonNull(category, "Category must not be null");
+    }
+
+    public LoanReceipt handOut(String memberId, BigDecimal deposit) {
+        requireNonBlank(memberId, "Member id must not be blank");
+        Objects.requireNonNull(deposit, "Deposit must not be null");
+
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item cannot be handed out in state: " + state);
+        }
+        if (isServiceDue()) {
+            throw new IllegalStateException("Item is due for service and cannot be handed out");
+        }
+        if (deposit.compareTo(category.depositAmount()) != 0) {
+            throw new IllegalArgumentException(
+                    "Deposit must equal required amount of " + category.depositAmount());
+        }
+        if (!holdQueue.isEmpty()) {
+            String nextInQueue = holdQueue.getFirst();
+            if (!nextInQueue.equals(memberId)) {
+                throw new IllegalStateException("Item is held for the next member in queue");
+            }
+            holdQueue.removeFirst();
+        }
+
+        this.state = State.ON_LOAN;
+        this.currentBorrower = memberId;
+        this.heldDeposit = deposit;
+        this.loansSinceLastService++;
+
+        return new LoanReceipt(id, memberId, heldDeposit, loansSinceLastService);
+    }
+
+    public void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Only an item on loan can be taken back; current state: " + state);
+        }
+        this.state = State.AWAITING_INSPECTION;
+    }
+
+    public InspectionReport inspect(String wardenId, boolean clean, String notes) {
+        requireNonBlank(wardenId, "Warden id must not be blank");
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException("Item is not awaiting inspection; current state: " + state);
+        }
+
+        String returnedBy = this.currentBorrower;
+        BigDecimal refund = clean ? this.heldDeposit : BigDecimal.ZERO;
+
+        this.currentBorrower = null;
+        this.heldDeposit = BigDecimal.ZERO;
+
+        if (!clean || isServiceDue()) {
+            this.state = State.NEEDS_SERVICE;
+        } else {
+            this.state = State.AVAILABLE;
+        }
+
+        return new InspectionReport(
+                id,
+                wardenId,
+                returnedBy,
+                clean,
+                refund,
+                this.state,
+                notes == null ? "" : notes
+        );
+    }
+
+    public void sendToService() {
+        if (state != State.NEEDS_SERVICE && state != State.AVAILABLE) {
+            throw new IllegalStateException("Item cannot be sent to service from state: " + state);
+        }
+        this.state = State.IN_SERVICE;
+    }
+
+    public void completeService(String technicianId) {
+        requireNonBlank(technicianId, "Technician id must not be blank");
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service; current state: " + state);
+        }
+        this.loansSinceLastService = 0;
+        this.state = State.AVAILABLE;
+    }
+
+    public int placeHold(String memberId) {
+        requireNonBlank(memberId, "Member id must not be blank");
+        if (memberId.equals(currentBorrower)) {
+            throw new IllegalStateException("Current borrower cannot place a hold on the item");
+        }
+        if (!holdQueue.add(memberId)) {
+            throw new IllegalStateException("Member already has a hold on this item");
+        }
+        return holdQueue.size();
+    }
+
+    public boolean cancelHold(String memberId) {
+        requireNonBlank(memberId, "Member id must not be blank");
+        return holdQueue.remove(memberId);
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceLastService >= category.loansBeforeService();
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public State getState() {
+        return state;
+    }
+
+    public int getLoansSinceLastService() {
+        return loansSinceLastService;
+    }
+
+    public Optional<String> getCurrentBorrower() {
+        return Optional.ofNullable(currentBorrower);
+    }
+
+    public BigDecimal getHeldDeposit() {
+        return heldDeposit;
+    }
+
+    public List<String> getHoldQueue() {
+        return List.copyOf(holdQueue);
+    }
+
+    private static String requireNonBlank(String value, String message) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(message);
+        }
+        return value;
+    }
+}

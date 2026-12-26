@@ -1,0 +1,139 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        INSPECTION,
+        IN_SERVICE
+    }
+
+    public enum Category {
+        HAMMER_DRILL(10),
+        PROJECTOR(5),
+        CHAINSAW(3),
+        SEWING_MACHINE(8);
+
+        private final int serviceAfterLoans;
+
+        Category(int serviceAfterLoans) {
+            if (serviceAfterLoans <= 0) {
+                throw new IllegalArgumentException("serviceAfterLoans must be positive");
+            }
+            this.serviceAfterLoans = serviceAfterLoans;
+        }
+
+        public int serviceAfterLoans() {
+            return serviceAfterLoans;
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final Deque<String> holds = new ArrayDeque<>();
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private String loanedTo;
+    private long depositHeldCents;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+    }
+
+    public synchronized String id() {
+        return id;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean serviceDue() {
+        return loansSinceService >= category.serviceAfterLoans();
+    }
+
+    public synchronized void placeHold(String member) {
+        Objects.requireNonNull(member, "member");
+        if (loanedTo != null && loanedTo.equals(member)) {
+            throw new IllegalStateException("borrower cannot hold the item they have");
+        }
+        if (holds.contains(member)) {
+            throw new IllegalStateException("member already holds this item");
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized void cancelHold(String member) {
+        Objects.requireNonNull(member, "member");
+        holds.remove(member);
+    }
+
+    public synchronized void lendTo(String member) {
+        lendTo(member, 0L);
+    }
+
+    public synchronized void lendTo(String member, long depositCents) {
+        Objects.requireNonNull(member, "member");
+        if (depositCents < 0) {
+            throw new IllegalArgumentException("depositCents must not be negative");
+        }
+        requireState(State.AVAILABLE);
+        if (serviceDue()) {
+            throw new IllegalStateException("service is due");
+        }
+        if (!holds.isEmpty()) {
+            String next = holds.peekFirst();
+            if (!next.equals(member)) {
+                throw new IllegalStateException("member is not next in hold queue");
+            }
+            holds.removeFirst();
+        }
+        state = State.ON_LOAN;
+        loanedTo = member;
+        depositHeldCents = depositCents;
+        loansSinceService++;
+    }
+
+    public synchronized void returnBy(String member) {
+        Objects.requireNonNull(member, "member");
+        requireState(State.ON_LOAN);
+        if (!member.equals(loanedTo)) {
+            throw new IllegalStateException("member is not the borrower");
+        }
+        loanedTo = null;
+        state = State.INSPECTION;
+    }
+
+    public synchronized long inspect(boolean clean) {
+        requireState(State.INSPECTION);
+        if (!clean) {
+            state = State.IN_SERVICE;
+            return 0L;
+        }
+        long refund = depositHeldCents;
+        depositHeldCents = 0L;
+        if (serviceDue()) {
+            state = State.IN_SERVICE;
+        } else {
+            state = State.AVAILABLE;
+        }
+        return refund;
+    }
+
+    public synchronized void completeService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.INSPECTION;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                "item " + id + " is " + state + ", expected " + expected
+            );
+        }
+    }
+}

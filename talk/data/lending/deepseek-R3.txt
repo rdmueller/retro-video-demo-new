@@ -1,0 +1,154 @@
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public final class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        INSPECTION,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    public enum Category {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    private final String id;
+    private final Category category;
+    private final int serviceAfterLoans;
+    private final BigDecimal deposit;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private int loansSinceService;
+    private String loanedTo;
+    private boolean depositHeld;
+
+    public Item(String id, Category category, int serviceAfterLoans, BigDecimal deposit) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+        if (serviceAfterLoans <= 0) {
+            throw new IllegalArgumentException("serviceAfterLoans must be positive");
+        }
+        this.serviceAfterLoans = serviceAfterLoans;
+        this.deposit = Objects.requireNonNull(deposit, "deposit");
+        if (deposit.signum() < 0) {
+            throw new IllegalArgumentException("deposit must be non-negative");
+        }
+    }
+
+    public synchronized void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Not available: " + state);
+        }
+        if (!holds.isEmpty()) {
+            String next = holds.peekFirst();
+            if (!next.equals(memberId)) {
+                throw new IllegalStateException("Next hold is " + next);
+            }
+            holds.removeFirst();
+        }
+        state = State.ON_LOAN;
+        loanedTo = memberId;
+        depositHeld = true;
+        loansSinceService++;
+    }
+
+    public synchronized void takeBack(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Not on loan: " + state);
+        }
+        if (!memberId.equals(loanedTo)) {
+            throw new IllegalStateException("Wrong borrower");
+        }
+        loanedTo = null;
+        state = State.INSPECTION;
+    }
+
+    public synchronized BigDecimal inspect(boolean clean) {
+        if (state != State.INSPECTION) {
+            throw new IllegalStateException("Not in inspection: " + state);
+        }
+        BigDecimal refund = BigDecimal.ZERO;
+        if (clean) {
+            if (depositHeld) {
+                depositHeld = false;
+                refund = deposit;
+            }
+            state = serviceDue() ? State.NEEDS_SERVICE : State.AVAILABLE;
+        } else {
+            state = State.NEEDS_SERVICE;
+        }
+        return refund;
+    }
+
+    public synchronized void startService() {
+        if (state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("Service not required: " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void finishService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Not in service: " + state);
+        }
+        loansSinceService = 0;
+        state = State.INSPECTION;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Already held");
+        }
+        holds.addLast(memberId);
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (!holds.remove(memberId)) {
+            throw new IllegalStateException("No hold");
+        }
+    }
+
+    public synchronized boolean serviceDue() {
+        return loansSinceService >= serviceAfterLoans;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized String id() {
+        return id;
+    }
+
+    public synchronized Category category() {
+        return category;
+    }
+
+    public synchronized int loanCountSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized String loanedTo() {
+        return loanedTo;
+    }
+
+    public synchronized boolean depositHeld() {
+        return depositHeld;
+    }
+
+    public synchronized int holdCount() {
+        return holds.size();
+    }
+}

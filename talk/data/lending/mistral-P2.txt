@@ -1,0 +1,201 @@
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One lendable thing in the library (hammer drill, projector, chainsaw, sewing machine).
+ *
+ * Safety rules ("nobody gets hurt"):
+ *  - an item is handed out only when available and not held by someone else
+ *  - an item in service or already on loan is never handed out
+ *  - an item on loan is never sent to service without being taken back first
+ *  - every loan and every hold must name a member; anonymous lending is refused
+ *  - all state changes are synchronized so the counter can never double-hand-out
+ */
+public final class Item {
+
+    public enum Kind { HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE }
+
+    public sealed interface State {
+        record Available() implements State {}
+        record OnLoan(String memberId, LocalDate dueBack) implements State {}
+        record InService(LocalDate since, String reason) implements State {}
+        record Held(String holder, LocalDate since) implements State {}
+    }
+
+    private final Kind kind;
+    private final String id;
+    private final Clock clock;
+    private final Deque<String> waitlist = new ArrayDeque<>();
+
+    private State state = new State.Available();
+
+    public Item(Kind kind, String id) {
+        this(kind, id, Clock.systemDefaultZone());
+    }
+
+    public Item(Kind kind, String id, Clock clock) {
+        this.kind = Objects.requireNonNull(kind, "kind");
+        this.id = requireId(id);
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    // ---------- handing out / taking back ----------
+
+    public synchronized void handOut(String memberId, LocalDate dueBack) {
+        requireMember(memberId);
+        Objects.requireNonNull(dueBack, "dueBack");
+        if (dueBack.isBefore(today())) {
+            throw new IllegalArgumentException("dueBack is in the past: " + dueBack);
+        }
+        switch (state) {
+            case State.Available() -> state = new State.OnLoan(memberId, dueBack);
+            case State.Held(String holder, LocalDate heldSince) -> {
+                if (!holder.equals(memberId)) {
+                    throw new IllegalStateException(id + " is held by member " + holder);
+                }
+                state = new State.OnLoan(memberId, dueBack);
+            }
+            case State.OnLoan(String member, LocalDate due) ->
+                throw new IllegalStateException(id + " is already on loan to " + member + " until " + due);
+            case State.InService(LocalDate since, String reason) ->
+                throw new IllegalStateException(id + " is in service (" + reason + ") and must not be lent out");
+        }
+    }
+
+    public synchronized LocalDate takeBack() {
+        return switch (state) {
+            case State.OnLoan(String member, LocalDate dueBack) -> {
+                state = afterReturn();
+                yield dueBack;
+            }
+            case State.Available() -> throw new IllegalStateException(id + " is not on loan");
+            case State.Held(String holder, LocalDate heldSince) -> throw new IllegalStateException(id + " is not on loan");
+            case State.InService(LocalDate since, String reason) -> throw new IllegalStateException(id + " is not on loan");
+        };
+    }
+
+    public synchronized void takeBackIntoService(String reason) {
+        takeBack();
+        startService(reason);
+    }
+
+    // ---------- service ----------
+
+    public synchronized void startService(String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("a service reason is required");
+        }
+        switch (state) {
+            case State.Available() -> state = new State.InService(today(), reason);
+            case State.Held(String holder, LocalDate heldSince) -> {
+                waitlist.addFirst(holder); // current holder rejoins the queue, first in line
+                state = new State.InService(today(), reason);
+            }
+            case State.OnLoan(String member, LocalDate dueBack) ->
+                throw new IllegalStateException(id + " is on loan to " + member + "; take it back first");
+            case State.InService(LocalDate since, String r) ->
+                throw new IllegalStateException(id + " is already in service");
+        }
+    }
+
+    public synchronized void endService() {
+        if (state instanceof State.InService(LocalDate since, String reason)) {
+            state = afterReturn();
+        } else {
+            throw new IllegalStateException(id + " is not in service");
+        }
+    }
+
+    // ---------- holds ----------
+
+    public synchronized boolean placeHold(String memberId) {
+        requireMember(memberId);
+        return switch (state) {
+            case State.Available() -> {
+                state = new State.Held(memberId, today());
+                yield true;
+            }
+            case State.Held(String holder, LocalDate heldSince) -> holdInQueue(memberId, holder);
+            case State.OnLoan(String member, LocalDate dueBack) -> holdInQueue(memberId, member);
+            case State.InService(LocalDate since, String reason) -> {
+                if (waitlist.contains(memberId)) yield false;
+                waitlist.addLast(memberId);
+                yield true;
+            }
+        };
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        requireMember(memberId);
+        boolean removed = waitlist.remove(memberId);
+        if (state instanceof State.Held(String holder, LocalDate heldSince) && holder.equals(memberId)) {
+            state = afterReturn();
+            removed = true;
+        }
+        return removed;
+    }
+
+    // ---------- queries ----------
+
+    public Kind kind() { return kind; }
+
+    public String id() { return id; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized boolean isAvailable() { return state instanceof State.Available; }
+
+    public synchronized Optional<String> lentTo() {
+        return state instanceof State.OnLoan(String member, LocalDate dueBack)
+                ? Optional.of(member)
+                : Optional.empty();
+    }
+
+    /** All members with a hold, holder first, then the waiting queue. */
+    public synchronized List<String> holds() {
+        List<String> all = new ArrayList<>();
+        if (state instanceof State.Held(String holder, LocalDate heldSince)) {
+            all.add(holder);
+        }
+        all.addAll(waitlist);
+        return List.copyOf(all);
+    }
+
+    @Override
+    public synchronized String toString() {
+        return id + " (" + kind + ") -> " + state;
+    }
+
+    // ---------- helpers ----------
+
+    private boolean holdInQueue(String memberId, String current) {
+        if (memberId.equals(current) || waitlist.contains(memberId)) return false;
+        waitlist.addLast(memberId);
+        return true;
+    }
+
+    /** After a return or service: goes to the next hold, or becomes available. */
+    private State afterReturn() {
+        String next = waitlist.pollFirst();
+        return next == null ? new State.Available() : new State.Held(next, today());
+    }
+
+    private LocalDate today() { return LocalDate.now(clock); }
+
+    private static String requireId(String id) {
+        if (id == null || id.isBlank()) throw new IllegalArgumentException("id required");
+        return id;
+    }
+
+    private static void requireMember(String memberId) {
+        if (memberId == null || memberId.isBlank()) {
+            throw new IllegalArgumentException("a loan or hold must name a member");
+        }
+    }
+}

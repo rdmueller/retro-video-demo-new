@@ -1,0 +1,98 @@
+```java
+import java.util.Objects;
+
+public final class Item {
+
+    public enum Kind {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public sealed interface State {
+        record Available() implements State {}
+        record OnHold(String member) implements State {}
+        record CheckedOut(String member) implements State {}
+        record InService() implements State {}
+    }
+
+    private final Kind kind;
+    private final String id;
+    private State state;
+
+    public Item(Kind kind, String id) {
+        this.kind = Objects.requireNonNull(kind);
+        this.id = Objects.requireNonNull(id);
+        this.state = new State.Available();
+    }
+
+    public Kind kind() { return kind; }
+    public String id() { return id; }
+    public State state() { return state; }
+
+    /** Hand the item out to a member. */
+    public void handOut(String member) {
+        Objects.requireNonNull(member, "member");
+        state = switch (state) {
+            case State.Available() -> new State.CheckedOut(member);
+            case State.OnHold(String holder) -> {
+                if (!holder.equals(member)) {
+                    throw new IllegalStateException(
+                        "Item is on hold for '" + holder + "', cannot hand out to '" + member + "'");
+                }
+                yield new State.CheckedOut(member);
+            }
+            case State.CheckedOut(String current) ->
+                throw new IllegalStateException("Item already checked out to '" + current + "'");
+            case State.InService() ->
+                throw new IllegalStateException("Item is in service; cannot hand out");
+        };
+    }
+
+    /** Take the item back from the current borrower. */
+    public void takeBack() {
+        state = switch (state) {
+            case State.CheckedOut(String member) -> new State.Available();
+            default -> throw new IllegalStateException("Item is not checked out");
+        };
+    }
+
+    /** Place a hold for a member (only when available). */
+    public void placeHold(String member) {
+        Objects.requireNonNull(member, "member");
+        state = switch (state) {
+            case State.Available() -> new State.OnHold(member);
+            default -> throw new IllegalStateException(
+                "Cannot place hold; item is currently " + state.getClass().getSimpleName());
+        };
+    }
+
+    /** Release an existing hold. */
+    public void releaseHold() {
+        state = switch (state) {
+            case State.OnHold(String member) -> new State.Available();
+            default -> throw new IllegalStateException("Item is not on hold");
+        };
+    }
+
+    /** Send the item to service (only when available). */
+    public void sendToService() {
+        state = switch (state) {
+            case State.Available() -> new State.InService();
+            default -> throw new IllegalStateException(
+                "Cannot send to service; item is currently " + state.getClass().getSimpleName());
+        };
+    }
+
+    /** Mark service as complete, returning the item to available. */
+    public void completeService() {
+        state = switch (state) {
+            case State.InService() -> new State.Available();
+            default -> throw new IllegalStateException("Item is not in service");
+        };
+    }
+
+    @Override
+    public String toString() {
+        return "Item{kind=" + kind + ", id='" + id + "', state=" + state + "}";
+    }
+}
+```

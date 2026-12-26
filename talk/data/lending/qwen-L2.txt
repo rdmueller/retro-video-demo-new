@@ -1,0 +1,177 @@
+```java
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A lendable thing (hammer drill, projector, chainsaw, sewing machine).
+ *
+ * State machine:
+ *
+ *   AVAILABLE --checkout(member)--> ON_LOAN
+ *   ON_LOAN   --checkIn(GOOD)------> AVAILABLE
+ *   ON_LOAN   --checkIn(NEEDS_SERVICE)--> IN_SERVICE
+ *   AVAILABLE --sendToService()----> IN_SERVICE      (routine maintenance)
+ *   IN_SERVICE--completeService()--> AVAILABLE
+ *
+ * Holds are a queue, not a state: an item may be held while ON_LOAN or
+ * IN_SERVICE. A held AVAILABLE item may only be handed to the member at
+ * the head of the queue; everyone else is refused until the hold is
+ * cancelled or satisfied.
+ *
+ * All mutating operations are synchronized: the counter and the back room
+ * may act on the same item concurrently.
+ */
+public final class Item {
+
+    public enum State { AVAILABLE, ON_LOAN, IN_SERVICE }
+
+    /** Reported by the counter when an item comes back. */
+    public enum Condition { GOOD, NEEDS_SERVICE }
+
+    public record Loan(String memberId, Instant lentAt) {}
+
+    private final String id;
+    private final String name;
+    private final int loansBetweenServices;   // <= 0 disables usage-based service
+
+    private State state = State.AVAILABLE;
+    private Loan loan;                        // non-null exactly when ON_LOAN
+    private boolean serviceDue;               // damage reported at check-in
+    private int loansSinceService;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String name) {
+        this(id, name, 0);
+    }
+
+    public Item(String id, String name, int loansBetweenServices) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        if (id.isBlank() || name.isBlank()) throw new IllegalArgumentException("id/name must not be blank");
+        this.loansBetweenServices = loansBetweenServices;
+    }
+
+    // ---------- counter ----------
+
+    /** Hands the item out. Returns the loan record. */
+    public synchronized Loan checkout(String memberId) {
+        requireMember(memberId);
+        switch (state) {
+            case ON_LOAN -> throw new IllegalStateException(
+                    this + " is already on loan to " + loan.memberId());
+            case IN_SERVICE -> throw new IllegalStateException(this + " is in service");
+            case AVAILABLE -> { /* ok */ }
+        }
+        String head = holds.peekFirst();
+        if (head != null && !head.equals(memberId)) {
+            throw new IllegalStateException(this + " is held for " + head);
+        }
+        holds.removeFirstOccurrence(memberId);
+        loan = new Loan(memberId, Instant.now());
+        state = State.ON_LOAN;
+        loansSinceService++;
+        return loan;
+    }
+
+    /** Takes the item back. */
+    public synchronized void checkIn(Condition condition) {
+        Objects.requireNonNull(condition, "condition");
+        require(State.ON_LOAN);
+        loan = null;
+        if (condition == Condition.NEEDS_SERVICE) serviceDue = true;
+        state = needsServiceNow() ? State.IN_SERVICE : State.AVAILABLE;
+    }
+
+    // ---------- back room ----------
+
+    /** Pulls a shelf item off the floor for routine maintenance. */
+    public synchronized void sendToService() {
+        require(State.AVAILABLE);
+        state = State.IN_SERVICE;
+    }
+
+    /** Service finished: back on the shelf, holds intact. */
+    public synchronized void completeService() {
+        require(State.IN_SERVICE);
+        serviceDue = false;
+        loansSinceService = 0;
+        state = State.AVAILABLE;
+    }
+
+    // ---------- holds ----------
+
+    /** Queues a member; returns their 1-based position. */
+    public synchronized int placeHold(String memberId) {
+        requireMember(memberId);
+        if (loan != null && loan.memberId().equals(memberId)) {
+            throw new IllegalStateException(memberId + " already has " + this);
+        }
+        if (holds.contains(memberId)) {
+            return positionOf(memberId);
+        }
+        holds.addLast(memberId);
+        return holds.size();
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.removeFirstOccurrence(memberId);
+    }
+
+    public synchronized List<String> holdQueue() {
+        return List.copyOf(holds);
+    }
+
+    public synchronized Optional<String> nextHolder() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    // ---------- queries ----------
+
+    public synchronized boolean isLendableTo(String memberId) {
+        String head = holds.peekFirst();
+        return state == State.AVAILABLE && (head == null || head.equals(memberId));
+    }
+
+    public synchronized State state()          { return state; }
+    public synchronized Optional<Loan> loan()  { return Optional.ofNullable(loan); }
+    public synchronized boolean needsService() { return state == State.IN_SERVICE || needsServiceNow(); }
+    public String id()                         { return id; }
+    public String name()                       { return name; }
+
+    @Override
+    public synchronized String toString() {
+        return name + "[" + id + ", " + state + (loan == null ? "" : " -> " + loan.memberId()) + "]";
+    }
+
+    // ---------- internals ----------
+
+    private boolean needsServiceNow() {
+        return serviceDue
+                || (loansBetweenServices > 0 && loansSinceService >= loansBetweenServices);
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(this + " is " + state + ", expected " + expected);
+        }
+    }
+
+    private static void requireMember(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.isBlank()) throw new IllegalArgumentException("memberId must not be blank");
+    }
+
+    private int positionOf(String memberId) {
+        int i = 1;
+        for (String m : holds) {
+            if (m.equals(memberId)) return i;
+            i++;
+        }
+        return 0;
+    }
+}
+```

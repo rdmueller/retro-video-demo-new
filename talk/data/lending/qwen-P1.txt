@@ -1,0 +1,412 @@
+// Item.java — a lendable thing in a library of things.
+//
+// Safety invariants (the whole point of this class):
+//  1. Nothing leaves the counter unless it is AVAILABLE *and* holds an unexpired safety
+//     certificate *and* the member is competent, briefed and (where required) in PPE.
+//  2. A return NEVER goes back on the shelf. Every return lands in AWAITING_INSPECTION
+//     or IN_SERVICE. Clearance is a separate, deliberate act by an authorised inspector.
+//  3. Service is two-step: beginService() withdraws the certificate, completeService()
+//     restores it. There is no shortcut from "returned" to "lendable".
+//  4. Clearance expires on a fixed per-kind interval that the caller cannot extend.
+//  5. An item involved in an incident cannot be cleared until the incident is investigated.
+//  6. RETIRED is terminal. A condemned chainsaw never comes back.
+//  7. takeBack() never refuses: the counter always accepts an item, and an unrecognised
+//     return is quarantined rather than shelved.
+//  8. Fail closed: unknown state, missing certificate, missing paperwork => do not lend.
+//  9. Every transition and every refusal is written to an append-only audit log.
+// 10. One item = one monitor. All mutations are atomic; all exported values are immutable.
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+public final class Item {
+
+    // ---------------------------------------------------------------- vocabulary
+
+    public enum Kind {
+        //                competency  PPE     loan period            certificate life
+        HAMMER_DRILL      (true,      true,   Duration.ofDays(3),    Duration.ofDays(30)),
+        PROJECTOR         (false,     false,  Duration.ofDays(7),    Duration.ofDays(180)),
+        CHAINSAW          (true,      true,   Duration.ofDays(2),    Duration.ofDays(14)),
+        SEWING_MACHINE    (true,      false,  Duration.ofDays(7),    Duration.ofDays(90));
+
+        private final boolean competencyRequired;
+        private final boolean ppeRequired;
+        private final Duration loanPeriod;
+        private final Duration certificateLife;
+
+        Kind(boolean competencyRequired, boolean ppeRequired,
+             Duration loanPeriod, Duration certificateLife) {
+            this.competencyRequired = competencyRequired;
+            this.ppeRequired = ppeRequired;
+            this.loanPeriod = loanPeriod;
+            this.certificateLife = certificateLife;
+        }
+
+        public boolean competencyRequired() { return competencyRequired; }
+        public boolean ppeRequired()        { return ppeRequired; }
+        public Duration loanPeriod()        { return loanPeriod; }
+        public Duration certificateLife()   { return certificateLife; }
+    }
+
+    /** Lifecycle. Only AVAILABLE can ever be handed out. RETIRED is a sink. */
+    public enum State { AVAILABLE, ON_LOAN, AWAITING_INSPECTION, IN_SERVICE, RETIRED }
+
+    /** What the counter observes when the item comes back. */
+    public enum Condition { INTACT, DAMAGED, INCIDENT }
+
+    public enum Reason {
+        RETIRED, ALREADY_ON_LOAN, NOT_INSPECTED, IN_SERVICE,
+        CERTIFICATE_MISSING_OR_EXPIRED, RECALLED,
+        NOT_COMPETENT, PPE_NOT_CONFIRMED, BRIEFING_NOT_CONFIRMED,
+        HELD_FOR_ANOTHER_MEMBER,
+        WRONG_STATE, INSPECTOR_NOT_AUTHORISED, INCIDENT_OPEN, INCOMPLETE_RECORD
+    }
+
+    /** Checked on purpose: a refusal cannot be ignored by the caller. */
+    public static final class Refusal extends Exception {
+        private static final long serialVersionUID = 1L;
+        private final Reason reason;
+        Refusal(Reason reason, String detail) {
+            super(reason + ": " + detail);
+            this.reason = reason;
+        }
+        public Reason reason() { return reason; }
+    }
+
+    public record Member(String id, Set<Kind> competencies) {
+        public Member {
+            Objects.requireNonNull(id, "member id");
+            Objects.requireNonNull(competencies, "competencies");
+            if (id.isBlank()) throw new IllegalArgumentException("blank member id");
+            competencies = Set.copyOf(competencies);
+        }
+        boolean competentFor(Kind k) { return competencies.contains(k); }
+    }
+
+    public record Inspector(String id, Set<Kind> authorisedFor) {
+        public Inspector {
+            Objects.requireNonNull(id, "inspector id");
+            Objects.requireNonNull(authorisedFor, "authorisations");
+            if (id.isBlank()) throw new IllegalArgumentException("blank inspector id");
+            authorisedFor = Set.copyOf(authorisedFor);
+        }
+        boolean authorisedFor(Kind k) { return authorisedFor.contains(k); }
+    }
+
+    /** The counter's handover checklist. It is a value, so it can be logged and audited. */
+    public record Handover(Member member, boolean ppeFittedAndChecked, boolean safeUseBriefingGiven) {
+        public Handover { Objects.requireNonNull(member, "member"); }
+    }
+
+    public record Loan(String loanId, String itemId, String memberId, Instant startedAt, Instant dueBack) {
+        public Loan {
+            Objects.requireNonNull(loanId); Objects.requireNonNull(itemId);
+            Objects.requireNonNull(memberId); Objects.requireNonNull(startedAt);
+            Objects.requireNonNull(dueBack);
+            if (!dueBack.isAfter(startedAt)) throw new IllegalArgumentException("dueBack must follow start");
+        }
+    }
+
+    public record Certificate(Inspector inspector, Instant issuedAt, Instant expiresAt, String checklistId) {
+        public Certificate {
+            Objects.requireNonNull(inspector); Objects.requireNonNull(issuedAt);
+            Objects.requireNonNull(expiresAt); Objects.requireNonNull(checklistId);
+            if (!expiresAt.isAfter(issuedAt)) throw new IllegalArgumentException("expired on issue");
+        }
+        boolean validAt(Instant now) { return !now.isBefore(issuedAt) && now.isBefore(expiresAt); }
+    }
+
+    /** Outcome of a service visit. Exhaustive by construction: no "default" wriggle room. */
+    public sealed interface InspectionResult permits Cleared, FaultFound, Condemned {}
+    public record Cleared(String checklistId, String workDone) implements InspectionResult {}
+    public record FaultFound(String fault) implements InspectionResult {}
+    public record Condemned(String why) implements InspectionResult {}
+
+    public record Event(Instant at, String action, String actor, String detail) {}
+    private record Hold(String memberId, Instant expiresAt) {}
+
+    // ---------------------------------------------------------------- state
+
+    private final String id;
+    private final Kind kind;
+    private final Clock clock;
+    private final List<Event> audit = new ArrayList<>();
+    private final Deque<Hold> holds = new ArrayDeque<>();
+
+    private State state = State.AWAITING_INSPECTION;   // new stock is never lendable on arrival
+    private Certificate certificate;                  // null unless currently cleared
+    private Loan loan;                                // non-null iff ON_LOAN
+    private String fault;                             // open fault, blocks silent clearance
+    private boolean incidentOpen;
+    private boolean recallNotice;
+    private String retiredReason;
+
+    public Item(String id, Kind kind, Clock clock) {
+        Objects.requireNonNull(id, "id");
+        Objects.requireNonNull(kind, "kind");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        if (id.isBlank()) throw new IllegalArgumentException("blank asset id");
+        this.id = id;
+        this.kind = kind;
+        record("ACCESSIONED", "system", kind + " awaiting commissioning inspection");
+    }
+
+    // ---------------------------------------------------------------- handing out
+
+    public synchronized Loan handOut(Handover handover) throws Refusal {
+        Objects.requireNonNull(handover, "handover");
+        Instant now = clock.instant();
+        Member member = handover.member();
+        pruneHolds(now);
+
+        requireAvailable();
+
+        // Shelf time can outlive a certificate: re-check, and demote rather than lend.
+        if (certificate == null || !certificate.validAt(now)) {
+            certificate = null;
+            state = State.AWAITING_INSPECTION;
+            record("DEMOTED", "system", "certificate lapsed while on the shelf");
+            throw refusal(Reason.CERTIFICATE_MISSING_OR_EXPIRED, "needs inspection before lending");
+        }
+        if (recallNotice) {
+            state = State.IN_SERVICE;
+            throw refusal(Reason.RECALLED, "safety notice outstanding");
+        }
+        if (kind.competencyRequired() && !member.competentFor(kind)) {
+            throw refusal(Reason.NOT_COMPETENT, member.id() + " not signed off for " + kind);
+        }
+        if (kind.ppeRequired() && !handover.ppeFittedAndChecked()) {
+            throw refusal(Reason.PPE_NOT_CONFIRMED, kind + " requires fitted PPE");
+        }
+        if (!handover.safeUseBriefingGiven()) {
+            throw refusal(Reason.BRIEFING_NOT_CONFIRMED, "safe-use briefing not given");
+        }
+
+        // Fairness only. A hold never relaxes any safety check above.
+        Hold head = holds.peekFirst();
+        if (head != null && !head.memberId().equals(member.id())) {
+            throw refusal(Reason.HELD_FOR_ANOTHER_MEMBER, "held for " + head.memberId());
+        }
+        if (head != null) holds.removeFirst();
+
+        loan = new Loan(UUID.randomUUID().toString(), id, member.id(), now, now.plus(kind.loanPeriod()));
+        state = State.ON_LOAN;
+        record("HAND_OUT", member.id(),
+               "loan " + loan.loanId() + " due " + loan.dueBack()
+               + "; cert " + certificate.checklistId() + " expires " + certificate.expiresAt()
+               + "; ppe=" + handover.ppeFittedAndChecked() + " briefed=" + handover.safeUseBriefingGiven());
+        return loan;
+    }
+
+    private void requireAvailable() throws Refusal {
+        switch (state) {
+            case AVAILABLE -> { /* the only lendable state */ }
+            case ON_LOAN -> throw refusal(Reason.ALREADY_ON_LOAN,
+                    "with " + (loan == null ? "unknown" : loan.memberId()));
+            case AWAITING_INSPECTION -> throw refusal(Reason.NOT_INSPECTED, "returned, not yet inspected");
+            case IN_SERVICE -> throw refusal(Reason.IN_SERVICE, fault == null ? "under service" : fault);
+            case RETIRED -> throw refusal(Reason.RETIRED, retiredReason);
+        }
+    }
+
+    // ---------------------------------------------------------------- taking back
+
+    /**
+     * Always accepts the item. Never throws, never shelves it. A missing or mismatched loan
+     * record is an anomaly to investigate, not a reason to turn a member away at the counter.
+     */
+    public synchronized State takeBack(Loan presented, Condition condition, String notes) {
+        Objects.requireNonNull(condition, "condition");
+        Instant now = clock.instant();
+        String detail = (notes == null || notes.isBlank()) ? "no detail supplied" : notes.strip();
+        String who = presented != null ? presented.memberId()
+                   : (loan != null ? loan.memberId() : "unknown");
+        boolean anomaly = loan == null || presented == null || !loan.loanId().equals(presented.loanId());
+        boolean overdue = loan != null && now.isAfter(loan.dueBack());
+
+        loan = null;
+        certificate = null;                    // clearance never survives a loan
+
+        if (state != State.RETIRED) {          // retired stays retired
+            state = switch (condition) {
+                case INTACT   -> (recallNotice || anomaly) ? State.IN_SERVICE : State.AWAITING_INSPECTION;
+                case DAMAGED  -> State.IN_SERVICE;
+                case INCIDENT -> State.IN_SERVICE;
+            };
+            if (condition == Condition.DAMAGED)  fault = detail;
+            if (condition == Condition.INCIDENT) { incidentOpen = true; fault = detail; }
+            if (anomaly && fault == null)        fault = "returned without a matching loan record";
+        }
+        record("TAKE_BACK", who, condition + (overdue ? " OVERDUE" : "") + (anomaly ? " ANOMALY" : "")
+               + " -> " + state + "; " + detail);
+        return state;
+    }
+
+    // ---------------------------------------------------------------- service
+
+    /** Step one: take it out of circulation and destroy any existing clearance. */
+    public synchronized void beginService(Inspector inspector) throws Refusal {
+        Objects.requireNonNull(inspector, "inspector");
+        if (state == State.RETIRED)   throw refusal(Reason.RETIRED, retiredReason);
+        if (state == State.ON_LOAN)   throw refusal(Reason.WRONG_STATE, "in the field; issue a recall first");
+        if (!inspector.authorisedFor(kind)) {
+            throw refusal(Reason.INSPECTOR_NOT_AUTHORISED, inspector.id() + " not authorised for " + kind);
+        }
+        certificate = null;
+        state = State.IN_SERVICE;
+        record("SERVICE_OPEN", inspector.id(), "withdrawn from circulation");
+    }
+
+    /** Step two: the only route back to AVAILABLE. */
+    public synchronized void completeService(Inspector inspector, InspectionResult result) throws Refusal {
+        Objects.requireNonNull(inspector, "inspector");
+        Objects.requireNonNull(result, "result");
+        if (state != State.IN_SERVICE) {
+            throw refusal(Reason.WRONG_STATE, "clearance requires an open service visit, state=" + state);
+        }
+        if (!inspector.authorisedFor(kind)) {
+            throw refusal(Reason.INSPECTOR_NOT_AUTHORISED, inspector.id() + " not authorised for " + kind);
+        }
+        Instant now = clock.instant();
+
+        switch (result) {
+            case Cleared c -> {
+                if (incidentOpen) {
+                    throw refusal(Reason.INCIDENT_OPEN, "investigation must be closed before clearance");
+                }
+                if (c.checklistId() == null || c.checklistId().isBlank()) {
+                    throw refusal(Reason.INCOMPLETE_RECORD, "safety checklist reference required");
+                }
+                if (fault != null && (c.workDone() == null || c.workDone().isBlank())) {
+                    throw refusal(Reason.INCOMPLETE_RECORD, "open fault needs a work record: " + fault);
+                }
+                certificate = new Certificate(inspector, now, now.plus(kind.certificateLife()), c.checklistId().strip());
+                fault = null;
+                recallNotice = false;
+                state = State.AVAILABLE;
+                record("CLEARED", inspector.id(),
+                       "checklist " + certificate.checklistId() + " expires " + certificate.expiresAt()
+                       + "; work=" + (c.workDone() == null ? "routine check" : c.workDone().strip()));
+            }
+            case FaultFound f -> {
+                fault = (f.fault() == null || f.fault().isBlank()) ? "unspecified fault" : f.fault().strip();
+                certificate = null;
+                record("FAULT", inspector.id(), fault);   // stays IN_SERVICE
+            }
+            case Condemned c -> {
+                String why = (c.why() == null || c.why().isBlank()) ? "condemned at inspection" : c.why().strip();
+                record("CONDEMNED", inspector.id(), why);
+                retire(why);
+            }
+        }
+    }
+
+    /** An injury or near-miss freezes the item until someone accountable signs the investigation. */
+    public synchronized void closeIncident(Inspector investigator, String investigationRef) throws Refusal {
+        Objects.requireNonNull(investigator, "investigator");
+        if (!incidentOpen) throw refusal(Reason.WRONG_STATE, "no open incident");
+        if (!investigator.authorisedFor(kind)) {
+            throw refusal(Reason.INSPECTOR_NOT_AUTHORISED, investigator.id() + " not authorised for " + kind);
+        }
+        if (investigationRef == null || investigationRef.isBlank()) {
+            throw refusal(Reason.INCOMPLETE_RECORD, "investigation reference required");
+        }
+        incidentOpen = false;
+        record("INCIDENT_CLOSED", investigator.id(), investigationRef.strip() + "; still needs clearance");
+    }
+
+    /** Safety notice. Reaches items already in members' hands: their return is forced into service. */
+    public synchronized void recall(String reason) {
+        recallNotice = true;
+        certificate = null;
+        if (state == State.AVAILABLE || state == State.AWAITING_INSPECTION) state = State.IN_SERVICE;
+        record("RECALL", "safety-officer", reason == null ? "no reason given" : reason.strip());
+    }
+
+    /** Terminal withdrawal, available from any state, at any time, by anyone. */
+    public synchronized void retire(String reason) {
+        retiredReason = (reason == null || reason.isBlank()) ? "no reason given" : reason.strip();
+        certificate = null;
+        recallNotice = false;
+        holds.clear();
+        state = State.RETIRED;
+        record("RETIRED", "safety-officer", retiredReason + (loan != null ? "; loan still open" : ""));
+    }
+
+    // ---------------------------------------------------------------- holds
+
+    public synchronized void placeHold(String memberId, Duration validFor) throws Refusal {
+        Objects.requireNonNull(memberId, "memberId");
+        Objects.requireNonNull(validFor, "validFor");
+        if (memberId.isBlank() || validFor.isNegative() || validFor.isZero()) {
+            throw refusal(Reason.INCOMPLETE_RECORD, "member id and positive hold duration required");
+        }
+        if (state == State.RETIRED) throw refusal(Reason.RETIRED, retiredReason);
+        if (holds.stream().anyMatch(h -> h.memberId().equals(memberId))) return;   // idempotent
+        Instant expiry = clock.instant().plus(validFor);
+        holds.addLast(new Hold(memberId, expiry));
+        record("HOLD_PLACED", memberId, "expires " + expiry + "; confers no safety exemption");
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        if (holds.removeIf(h -> h.memberId().equals(memberId))) record("HOLD_CANCELLED", memberId, "");
+    }
+
+    public synchronized List<String> holdQueue() {
+        pruneHolds(clock.instant());
+        return holds.stream().map(Hold::memberId).toList();
+    }
+
+    private void pruneHolds(Instant now) {
+        holds.removeIf(h -> !now.isBefore(h.expiresAt()));
+    }
+
+    // ---------------------------------------------------------------- reads
+
+    public String id()   { return id; }
+    public Kind kind()   { return kind; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized boolean isLendable() {
+        return state == State.AVAILABLE
+            && !recallNotice
+            && certificate != null
+            && certificate.validAt(clock.instant());
+    }
+
+    public synchronized boolean isOverdue() {
+        return loan != null && clock.instant().isAfter(loan.dueBack());
+    }
+
+    public synchronized Optional<Loan> currentLoan()          { return Optional.ofNullable(loan); }
+    public synchronized Optional<Certificate> certificate()   { return Optional.ofNullable(certificate); }
+    public synchronized Optional<String> openFault()          { return Optional.ofNullable(fault); }
+    public synchronized boolean incidentOpen()                { return incidentOpen; }
+    public synchronized List<Event> auditLog()                { return List.copyOf(audit); }
+
+    @Override public String toString() {
+        return "Item[" + id + " " + kind + " " + state() + "]";
+    }
+
+    // ---------------------------------------------------------------- internals
+
+    private void record(String action, String actor, String detail) {
+        audit.add(new Event(clock.instant(), action, actor, detail));
+    }
+
+    private Refusal refusal(Reason reason, String detail) {
+        record("REFUSED", "counter", reason + " (" + state + "): " + detail);
+        return new Refusal(reason, detail);
+    }
+}

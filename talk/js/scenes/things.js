@@ -8,7 +8,7 @@ import { box } from './names.js';
 const lab = (l, t) => `<b data-l="${l}" class="b nw panel" style="left:0;top:0;font-size:29px;padding:5px 14px">${t}</b>`;
 const pin = (st, el, p, f, dx = 0, dy = 0) => { const q = st.world ? st.world.at(...p) : { x: 800, y: 450 }; el.style.transform = `translate(${q.x + dx}px, ${q.y + dy}px) translate(-50%, -100%)`; show(el, f); };
 const ground = (s, k, y = 846) => resample([[-60, 0], [1660, 0]], 160).map(([x], i) => [x, y + gale(i / 159, s.T, k)]);
-const DOOR = [6.4, 1.3, 3.4];
+export const DOOR = [6.4, 1.3, 3.4], TURN = -0.5;
 
 // ------------------------------------------------------------------ the saw comes back
 scene('lib', { theme: 'day', over: true,
@@ -17,13 +17,13 @@ scene('lib', { theme: 'day', over: true,
     <div data-k="av" class="panel mono" style="${at(90, 158, 720)}padding:20px 28px;font-size:30px;line-height:1.4">returnItem() <span class="dim">→</span> <b>AVAILABLE</b><div class="b" style="font-family:Next;font-size:32px;margin-top:4px">${de ? 'sofort wieder im Regal: 9 von 9' : 'back on the shelf at once: 9 of 9'}</div></div>
     <div data-k="nb" class="panel" style="${at(1010, 158, 500)}padding:20px 28px;font-size:32px;line-height:1.3"><b class="b red">${de ? 'Kettenbremse geprüft?' : 'Chain brake checked?'}</b><br>${de ? 'Danach fragt keines.' : 'Not one of them asks.'}</div>`; },
   world(s) {
-    const back = s.p('back', 2.2), sh = s.p('shelf', 1.6, 0.3), nb = s.p('nobody', 2.0), bk = s.p('book', 1.8), in3 = s.p('lib', 2.4), z = nb * (1 - bk), saw = sh > 0 ? carry(COUNTER, HOME, sh, 0.5, 0, 0.7) : s.on('back') ? carry(DOOR, COUNTER, back, 0.9, 0.5, 0.2) : [...HOME, 0];
+    const back = s.p('back', 2.2), sh = s.p('shelf', 1.6, 0.3), nb = s.p('nobody', 2.0), bk = s.p('book', 1.8), in3 = s.p('lib', 2.4), z = nb * (1 - bk), near = s.p('t1', 1.4, -0.8) * (1 - s.p('why', 1.6)), saw = sh > 0 ? carry(COUNTER, HOME, sh, 0.5, TURN, 0.7) : s.on('back') ? carry(DOOR, COUNTER, back, 0.9, 0.5, 0.2) : [...HOME, TURN];
     return { T: s.T, place: 'lib', deep: 0, a: s.on('lib') ? in3 : 0, fog: [16, 46], fov: 36, saw: s.on('ask') && !s.on('back') ? [40, 0, 0, 0] : saw, books: bk, person: s.p('back', 1.2) * (1 - s.p('shelf', 1.6, 1.4)), brake: 0.5 + 0.5 * z, hot: 0.9 * z,
-      cam: [lerp(lerp(1.4, 0.4, in3), 1.5, z), lerp(lerp(3.4, 2.9, in3), 2.3, z), lerp(lerp(13.5, 11.2, in3), 3.4, z)], look: [lerp(0.4, HOME[0] + 0.25, z), lerp(1.65, HOME[1] + 0.35, z), lerp(-1, -2.1, z)] };
+      cam: [lerp(lerp(1.4, 0.4, in3), 1.3, z) - 0.2 * near, lerp(lerp(3.4, 2.9, in3), 2.3, z), lerp(lerp(13.5, 11.2, in3), 3.6, z) - 3.6 * near], look: [lerp(0.4, HOME[0] + 0.25, z) - 0.3 * near, lerp(1.65, HOME[1] + 0.35, z) + 0.45 * near, lerp(-1, -2.1, z)] };
   },
   frame(s, r, st) {
-    show(r.part, s.p('two', 0.5) * (1 - s.p('lib', 0.3))); show(r.h2q, s.p('lib', 0.5) * (1 - s.p('book', 0.25)));
-    const T = [SLOT(0, 1), SLOT(1, 1), SLOT(3, 1), HOME]; r.t.forEach((el, i) => pin(st, el, [T[i][0], T[i][1] + 1.0, T[i][2] + 0.4], s.p(`t${i + 1}`, 0.35) * (1 - s.p('ask', 0.3)), 0, 0));
+    show(r.part, s.p('two', 0.5) * (1 - s.p('lib', 0.3))); show(r.h2q, s.p('lib', 0.5) * (1 - s.p('nobody', 0.3))); show(r.h2, s.p('book', 0.5, 0.4));
+    const T = [SLOT(0, 1), SLOT(1, 1), SLOT(3, 1), HOME]; r.t.forEach((el, i) => pin(st, el, [T[i][0], T[i][1] + 1.0, T[i][2] + 0.4], s.p(`t${i + 1}`, 0.3) * (1 - (i < 3 ? s.p(`t${i + 2}`, 0.25) : s.p('why', 0.3))), 0, 0));
     show(r.pr, s.p('ask', 0.4) * (1 - s.p('shelf', 0.3))); show(r.pr2, s.p('ask', 0.4, 1.6)); show(r.av, s.p('shelf', 0.4, 0.6)); show(r.nb, s.p('nobody', 0.4) * (1 - s.p('book', 0.4)));
   },
   thread(s, r, st) {                       // the way of the saw: from the door over the counter straight to the shelf
@@ -35,14 +35,14 @@ scene('lib', { theme: 'day', over: true,
 // ------------------------------------------------------------------ four sentences
 export const RULES = { de: ['Zurück heißt nicht fertig: Nur der Werkstattwart gibt eine Sache wieder frei.', 'Zur Wartung geht es nach Nutzung, nie nach Kalender.', 'Das Pfand ist kein Preis.', 'Eine Vormerkung ist ein Platz in der Schlange, kein Termin.'], en: ['Back does not mean done: only the warden makes an item available again.', 'Service comes with use, never with the calendar.', 'The deposit is not a price.', 'A hold is a place in the queue, not a date.'] };
 const LONG = [[COUNTER, BENCH, -0.2, 0.9], [BENCH, HOME, 0, 0.7]];
-scene('rules', { theme: 'day', over: true,
-  html: (L) => { const de = L === 'de'; return `<div data-k="sheet" class="panel" style="${at(830, 158, 680)}padding:22px 32px;box-shadow:0 18px 44px rgba(14,42,47,.2)"><div data-k="cn" style="margin-bottom:10px"><b class="x red" style="font-size:36px;letter-spacing:-.015em">${de ? 'Semantischer Contract' : 'Semantic contract'}</b></div>${RULES[L].map((t, i) => `<div data-l="ru" style="font-size:30px;line-height:1.28;margin-bottom:${i < 3 ? 12 : 4}px">${t}</div>`).join('')}</div>
+scene('rules', { theme: 'day',
+  html: (L) => { const de = L === 'de'; return `<div data-k="sheet" class="panel" style="${at(950, 158, 560)}padding:22px 30px;box-shadow:0 18px 44px rgba(14,42,47,.2)"><div data-k="cn" style="margin-bottom:10px"><b class="x red" style="font-size:36px;letter-spacing:-.015em">${de ? 'Semantischer Contract' : 'Semantic contract'}</b></div>${RULES[L].map((t, i) => `<div data-l="ru" style="font-size:30px;line-height:1.28;margin-bottom:${i < 3 ? 12 : 4}px">${t}</div>`).join('')}</div>
     <div data-k="nr" class="panel" style="${at(90, 158, 600)}padding:20px 28px;font-size:34px;line-height:1.3"><span class="big" style="font-size:92px">9<span class="dim" style="font-size:50px"> / 9</span></span><br>${de ? 'gehen erst zur Prüfung' : 'go to inspection first'}</div>
     <div data-k="def" class="b" style="${at(90, 158, 640)}font-size:44px;line-height:1.2;letter-spacing:-.015em">${de ? 'Du schreibst auf, was ein Wort bei euch heißt.' : 'You write down what a word means to you.'}</div>${lab('wl', de ? 'Werkstattwart' : 'warden')}`; },
   world(s) {
     const a = s.p('r1', 1.8, 1.2), b = s.p('r1', 1.6, 4.6), again = s.on('again'), a2 = s.p('insp', 1.5), b2 = s.p('four', 1.6), h = s.p('h', 2.2);
-    const saw = again ? (b2 > 0 ? carry(BENCH, HOME, b2, -0.2, 0, 0.7) : a2 > 0 ? carry(COUNTER, BENCH, a2, 0.5, -0.2, 0.9) : carry(HOME, COUNTER, s.p('again', 1.2), 0, 0.5, 0.6)) : b > 0 ? carry(BENCH, HOME, b, -0.2, 0, 0.7) : a > 0 ? carry(COUNTER, BENCH, a, 0.5, -0.2, 0.9) : [...COUNTER, 0.5];
-    return { T: s.T, place: 'lib', deep: 0, fog: [16, 46], saw, books: 1 - s.p('h', 1.6, 0.6), warden: s.p('r1', 1.0), lamp: clamp(s.p('r1', 0.6, 2.2) - s.p('r1', 0.6, 5) + s.p('insp', 0.6, 1.0) - 0.6 * s.p('con', 0.6)), cam: [lerp(0.4, -0.2, h), 2.9, lerp(11.2, 11.8, h)], look: [lerp(0.4, 0.3, h), lerp(1.65, 2.0, h), -1] };
+    const saw = again ? (b2 > 0 ? carry(BENCH, HOME, b2, -0.2, TURN, 0.7) : a2 > 0 ? carry(COUNTER, BENCH, a2, 0.5, -0.2, 0.9) : carry(HOME, COUNTER, s.p('again', 1.2), TURN, 0.5, 0.6)) : b > 0 ? carry(BENCH, HOME, b, -0.2, TURN, 0.7) : a > 0 ? carry(COUNTER, BENCH, a, 0.5, -0.2, 0.9) : [...COUNTER, 0.5];
+    return { T: s.T, place: 'lib', deep: 0, fog: [16, 46], saw, books: 1 - s.p('h', 1.6, 0.6), warden: s.p('r1', 1.0), lamp: clamp(s.p('r1', 0.6, 2.2) - s.p('r1', 0.6, 5) + s.p('insp', 0.6, 1.0) - 0.6 * s.p('con', 0.6)), cam: [lerp(0.4, 0.9, h), 2.9, lerp(11.2, 11.9, h)], look: [lerp(0.4, 1.15, h), lerp(1.65, 2.0, h), -1] };
   },
   frame(s, r, st) {
     show(r.sheet, s.p('r1', 0.4)); r.ru.forEach((el, i) => show(el, i ? s.p('write', 0.4, 0.5 + i * 0.45) : s.p('r1', 0.4))); show(r.cn, s.p('con', 0.4)); r.cn.style.display = s.on('con') ? '' : 'none';
@@ -76,10 +76,10 @@ scene('manual', { theme: 'day', over: true,
 // ------------------------------------------------------------------ the example is the test
 const G = { de: [['Angenommen', 'die Säge ist ausgeliehen'], ['Wenn', 'sie zurückkommt'], ['Dann', 'ist sie in Prüfung'], ['Und', 'niemand kann sie ausleihen']], en: [['Given', 'the saw is on loan'], ['When', 'it comes back'], ['Then', 'it is in inspection'], ['And', 'nobody can borrow it']] }, ST = [250, 800, 1350];
 scene('gherkin', { theme: 'day', over: true,
-  html: (L) => { const de = L === 'de'; return `<div data-k="ex" class="panel" style="${at(90, 170, 960, 372)}padding:34px 44px;box-sizing:border-box;box-shadow:0 18px 44px rgba(14,42,47,.18)">${G[L].map(([k, t]) => `<div data-l="g" style="font-size:42px;line-height:1.75;display:flex"><b class="x" style="width:${de ? 270 : 160}px">${k}</b><span>${t}</span></div>`).join('')}</div>
+  html: (L) => { const de = L === 'de'; return `<div data-k="ex" class="panel" style="${at(90, 170, 960, 372)}padding:34px 44px;box-sizing:border-box;box-shadow:0 18px 44px rgba(14,42,47,.18)">${G[L].map(([k, t]) => `<div data-l="g" style="font-size:42px;line-height:1.75;display:flex"><b class="x" style="width:${de ? 304 : 160}px">${k}</b><span>${t}</span></div>`).join('')}</div>
     <div data-k="tn" class="panel mono" style="${at(1096, 170, 414)}padding:24px 28px;font-size:29px;line-height:1.45"><span class="dim">ReturnTest</span><br><b data-k="red" class="red">● ${de ? 'rot' : 'red'}</b><br><span class="dim">${de ? 'es gibt ja noch keinen Code' : 'there is no code yet'}</span></div>
     ${(de ? ['Spec', 'Test', 'Code'] : ['Spec', 'Test', 'Code']).map((t, i) => `<b data-l="s" class="x c" style="${at(ST[i] - 150, 716, 300)}font-size:58px;letter-spacing:-.03em">${t}</b>`).join('')}
-    <div data-k="beh" style="${at(1096, 386, 414)}font-size:32px;line-height:1.3">${de ? 'Er prüft, was der Verein erlebt.' : 'It checks what the club sees.'}</div>`; },
+    <div data-k="beh" style="${at(1096, 408, 414)}font-size:32px;line-height:1.3">${de ? 'Er prüft, was der Verein erlebt.' : 'It checks what the club sees.'}</div>`; },
   frame(s, r) { ['given', 'when', 'then', 'and'].forEach((c, i) => show(r.g[i], s.p(c, 0.35))); show(r.ex, s.p('given', 0.4)); show(r.tn, s.p('test', 0.4)); r.s.forEach((el, i) => { show(el, s.p('before', 0.4, i * 0.7)); el.style.opacity = i === 2 ? 0.4 * s.p('before', 0.4, 1.4) : el.style.opacity; }); show(r.beh, s.p('beh', 0.4)); },
   thread(s) { const k = s.p('before', 2.0), idle = ground(s, 0.18, 836); if (k <= 0) return { pts: idle, w: 9 }; const P = idle.map(([x], i) => [x, 660 + gale(i / 159, s.T, 0.12 * (1 - k))]), y = 660; return { pts: P, w: 9, a: 1, more: [0, 1].filter((i) => k > 0.1 + i * 0.4).map((i) => ({ pts: resample([[ST[i], y - 15], [ST[i] + 15, y], [ST[i], y + 15], [ST[i] - 15, y], [ST[i], y - 15]], 40), w: 13 })) }; } });
 
@@ -92,5 +92,25 @@ scene('file', { theme: 'day', over: true,
     <div data-k="share" style="${at(1096, 288, 414)}font-size:32px;line-height:1.3">${de ? 'im Repository, für alle dieselbe' : 'in the repository, the same for everyone'}</div>
     <div data-k="study" style="${at(1096, 420, 414)}font-size:32px;line-height:1.25"><span class="big nw" style="font-size:88px">+ 20 %</span><br>${de ? 'Kosten im Schnitt, ohne bessere Ergebnisse' : 'cost on average, without better results'}<br><span class="dim" style="font-size:27px">arXiv 2602.11988</span></div>
     <div data-k="keep" class="b" style="${at(1096, 664, 414)}font-size:34px;line-height:1.25">${de ? 'Nur, was es nicht wissen kann.' : 'Only what it cannot know.'}</div>`; },
-  frame(s, r) { show(r.file, s.p('h', 0.5)); show(r.nm, s.p('h', 0.4, 0.5)); const d = s.p('done', 0.4), un = 1 - s.p('short', 0.4), kp = s.p('keep', 0.4); r.word.forEach((el) => { el.style.color = 'var(--thread)'; }); r.ln.forEach((el) => { const k = el.dataset.d, i = 'd1d2d3'.includes(k) && k ? Number(k[1]) : 0; el.style.opacity = i ? Math.max(s.p(`d${i}`, 0.35), 0) : 1 - 0.62 * d * un - 0.55 * kp * (k === 'n' ? 0 : 0); }); show(r.share, s.p('share', 0.4)); show(r.study, s.p('short', 0.4, 1.4)); show(r.keep, s.p('keep', 0.4)); },
+  frame(s, r) { show(r.file, s.p('h', 0.5)); show(r.nm, s.p('h', 0.4, 0.5)); const d = s.p('done', 0.4), un = 1 - s.p('short', 0.4), kp = s.p('keep', 0.4); r.word.forEach((el) => { el.style.color = 'var(--thread)'; }); r.ln.forEach((el) => { const k = el.dataset.d, i = 'd1d2d3'.includes(k) && k ? Number(k[1]) : 0; el.style.opacity = i ? Math.max(s.p(`d${i}`, 0.35), 0) : 1 - 0.62 * d * un - 0.6 * kp * (k === 'o' || k === 'h' ? 0 : 1); }); show(r.share, s.p('share', 0.4)); show(r.study, s.p('short', 0.4, 1.4)); show(r.keep, s.p('keep', 0.4)); },
   thread(s) { return { pts: [[90, 160], [90, lerp(162, 806, s.p('h', 0.9))]], w: 9, a: s.p('h', 0.2) }; } });
+
+// ------------------------------------------------------------------ every rule is met, and the saw goes to somebody who never held one
+const TARGET = [1392, 716], miss = (u, t, k) => 716 + 118 * ease((u - 0.35) / 0.5) * (1 - k) + gale(u, t, 0.05);
+export const target = (x, y) => `<svg data-k="tg" class="abs" viewBox="-70 -70 140 140" width="150" height="150" style="left:${x - 75}px;top:${y - 75}px"><circle r="62" fill="var(--panel)" stroke="var(--fg)" stroke-width="8"/><circle r="36" fill="none" stroke="var(--fg)" stroke-width="8"/><circle r="10" fill="var(--fg)"/></svg>`;
+scene('wrong', { theme: 'day', over: true,
+  html: (L) => { const de = L === 'de', W = de ? ['Namen', 'Regeln', 'Prüfungen'] : ['Names', 'Rules', 'Checks']; return `<div data-k="sum" style="inset:0">${W.map((w, i) => `<b data-l="w" class="x c" style="${at(120 + i * 480, 270, 400)}font-size:76px;letter-spacing:-.03em">${w}</b><i data-l="gate" class="abs" style="left:${316 + i * 480}px;top:384px;width:8px;height:300px;background:var(--fg)"></i>`).join('')}</div>
+    <div data-k="nv" class="panel b" style="left:0;top:0;font-size:32px;padding:8px 18px">${de ? 'zum ersten Mal' : 'for the first time'}</div>
+    <div data-k="hand" class="panel mono" style="${at(90, 158, 640)}padding:20px 28px;font-size:29px;line-height:1.5"><b>handOut(member)</b><br>${de ? 'Zustand AVAILABLE?' : 'state AVAILABLE?'} <b style="color:var(--ok)">✓</b><br>${de ? 'Pfand hinterlegt?' : 'deposit paid?'} <b style="color:var(--ok)">✓</b><div data-k="no" style="margin-top:4px"><b class="red">${de ? 'Einweisung?' : 'training?'}</b> <span class="dim">0 / 9</span></div></div>
+    <div data-k="ok" class="panel" style="${at(90, 158, 640)}padding:22px 30px;font-size:36px;line-height:1.4"><b class="b" style="color:var(--ok)">✓</b> ${de ? 'alle Tests grün' : 'all tests green'}<br><b class="b" style="color:var(--ok)">✓</b> ${de ? 'alle vier Regeln erfüllt' : 'all four rules met'}</div>${target(...TARGET)}`; },
+  world(s) {
+    const t = s.p('take', 1.5), go = s.p('take', 2.4, 1.3), z = s.p('never', 1.8) * (1 - s.p('green', 1.6)), saw = go > 0 ? carry(COUNTER, [4.75, 0.62, 2.95], go, 0.5, 0.35, 0.1) : carry(HOME, COUNTER, t, TURN, 0.5, 0.6);
+    return { T: s.T, place: 'lib', deep: 0, fog: [16, 46], a: s.p('lib', 1.2), saw, person: s.p('take', 1.2), walk: go, cam: [lerp(0.6, 2.4, z), lerp(2.9, 2.5, z), lerp(11.6, 9.4, z)], look: [lerp(0.8, 2.0, z), lerp(1.9, 1.75, z), -0.6] };
+  },
+  frame(s, r, st) {
+    const a = s.p('lib', 0.4), w = st.world; show(r.sum, 1 - a); r.w.forEach((el, i) => show(el, s.p('h', 0.4, 0.2 + i * 0.55))); r.gate.forEach((el, i) => { el.style.transform = `scaleY(${s.p('h', 0.5, 0.2 + i * 0.55)})`; });
+    pin(st, r.nv, [lerp(3.2, 5.0, s.p('take', 2.4, 1.3)), 1.95, 2.2], s.p('never', 0.4) * (1 - s.p('green', 0.3))); show(r.hand, s.p('nobody', 0.4) * (1 - s.p('green', 0.3))); show(r.no, s.p('nobody', 0.4, 0.9)); show(r.ok, s.p('green', 0.4)); show(r.tg, s.p('miss', 0.5));
+  },
+  thread(s) {                              // calm at last, and it runs past the target
+    const a = s.p('lib', 0.8), m = s.p('miss', 1.6), k = [0, 1, 2].map((i) => s.p('h', 0.8, 0.2 + i * 0.55)), P = []; for (let i = 0; i <= 199; i++) { const u = i / 199, x = -60 + i * 8.65, left = k.reduce((q, f, j) => q * (1 - 0.8 * f * ease((x - (320 + j * 480)) / 90 + 0.5)), 1); P.push([x, lerp(lerp(534 + gale(u, s.T, left), 846 + gale(u, s.T, 0.05), a), miss(u, s.T, 0), m)]); } return { pts: P, w: 10 };
+  } });

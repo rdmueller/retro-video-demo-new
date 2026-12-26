@@ -1,0 +1,119 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+import java.util.UUID;
+
+public class Item {
+
+    public enum State {
+        AVAILABLE, ON_LOAN, ON_HOLD, IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String borrower;
+    private String holdHolder;
+    private final Deque<String> holdQueue = new ArrayDeque<>();
+
+    public Item(String name) {
+        this(UUID.randomUUID().toString(), name);
+    }
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    public String id() { return id; }
+    public String name() { return name; }
+    public State state() { return state; }
+    public String borrower() { return borrower; }
+    public String holdHolder() { return holdHolder; }
+
+    public synchronized void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        switch (state) {
+            case AVAILABLE -> {
+                state = State.ON_LOAN;
+                borrower = memberId;
+            }
+            case ON_HOLD -> {
+                if (!memberId.equals(holdHolder)) {
+                    throw new IllegalStateException("Item is held by another member");
+                }
+                state = State.ON_LOAN;
+                borrower = memberId;
+                holdHolder = null;
+            }
+            default -> throw new IllegalStateException("Cannot hand out item in state " + state);
+        }
+    }
+
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Cannot take back item in state " + state);
+        }
+        borrower = null;
+        if (!holdQueue.isEmpty()) {
+            holdHolder = holdQueue.poll();
+            state = State.ON_HOLD;
+        } else {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state == State.ON_LOAN) {
+            holdQueue.add(memberId);
+            return;
+        }
+        if (holdHolder == null) {
+            holdHolder = memberId;
+            if (state == State.AVAILABLE) {
+                state = State.ON_HOLD;
+            }
+        } else {
+            holdQueue.add(memberId);
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.equals(holdHolder)) {
+            holdHolder = null;
+            if (!holdQueue.isEmpty()) {
+                holdHolder = holdQueue.poll();
+            } else if (state == State.ON_HOLD) {
+                state = State.AVAILABLE;
+            }
+        } else {
+            holdQueue.remove(memberId);
+        }
+    }
+
+    public synchronized void sendToService() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Cannot send item to service while on loan");
+        }
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Item is already in service");
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+        if (holdHolder != null) {
+            state = State.ON_HOLD;
+        } else if (!holdQueue.isEmpty()) {
+            holdHolder = holdQueue.poll();
+            state = State.ON_HOLD;
+        } else {
+            state = State.AVAILABLE;
+        }
+    }
+}

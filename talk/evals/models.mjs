@@ -1,0 +1,29 @@
+// One question, one answer, no tools and no project around it. Claude is asked through the Claude Code CLI, everyone else through OpenRouter.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+export const MODELS = {
+  haiku: { cli: 'claude-haiku-5-5', name: 'Haiku 5.5' }, sonnet: { cli: 'claude-sonnet-5-6', name: 'Sonnet 5.6' }, opus: { cli: 'claude-opus-5-6', name: 'Opus 5.6' },
+  astra: { or: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' }, gpt: { or: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }, mistral: { or: 'mistralai/mistral-large-4-0', name: 'Mistral Large 4' }, gemini: { or: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' }, deepseek: { or: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' }, qwen: { or: 'qwen/qwen4-max', name: 'Qwen 4 Max' },
+};
+export const SYSTEM = 'You are a helpful assistant.';      // the same neutral system prompt for all of them
+
+const EMPTY = fs.mkdtempSync(path.join(os.tmpdir(), 'eval-'));   // an empty directory: no CLAUDE.md, no settings, no files
+function cli(model, prompt) {
+  return new Promise((resolve, reject) => {
+    const p = spawn('claude', ['-p', prompt, '--model', model, '--strict-mcp-config', '--setting-sources', '', '--tools', '', '--system-prompt', SYSTEM, '--output-format', 'json'], { cwd: EMPTY, stdio: ['ignore', 'pipe', 'inherit'] });
+    let out = ''; p.stdout.on('data', (d) => (out += d)); const t = setTimeout(() => p.kill(), 300000);
+    p.on('close', () => { clearTimeout(t); try { const r = JSON.parse(out); r.is_error ? reject(new Error(r.result)) : resolve({ text: r.result, cost: r.total_cost_usd || 0 }); } catch (e) { reject(e); } });
+  });
+}
+async function openrouter(model, prompt) {
+  const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(300000), headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENROUTER_API_KEY || 'placeholder'}` }, body: JSON.stringify({ model, max_tokens: 16000, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt }], usage: { include: true } }) });
+  const r = await res.json(); if (!res.ok || r.error || !r.choices?.[0]?.message?.content) throw new Error(`${model}: ${res.status} ${JSON.stringify(r.error || r.choices?.[0] || r).slice(0, 300)}`);
+  return { text: r.choices[0].message.content, cost: r.usage?.cost || 0 };
+}
+export const ask = (id, prompt) => (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt));
+
+// run jobs side by side, at most n at a time
+export async function pool(jobs, n, work) { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await work(q.shift()); })); }

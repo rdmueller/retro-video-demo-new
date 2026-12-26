@@ -1,0 +1,116 @@
+import java.util.Objects;
+import java.util.UUID;
+
+/**
+ * Lending and safety state for one physical item.
+ * Only trusted counter staff may record handouts and returns. Inspection and
+ * service results must come from qualified staff following the item's procedure.
+ */
+public final class Item {
+    public enum State {
+        INSPECTION_REQUIRED,
+        AVAILABLE,
+        HELD,
+        ON_LOAN,
+        ON_LOAN_RECALL_REQUIRED,
+        SERVICE_REQUIRED,
+        IN_SERVICE
+    }
+
+    private State state = State.INSPECTION_REQUIRED;
+    private UUID heldFor;
+    private UUID borrower;
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized UUID borrower() {
+        return borrower;
+    }
+
+    // One pending hold. A hold reserves priority, not permission to lend.
+    public synchronized void placeHold(UUID member) {
+        Objects.requireNonNull(member, "member");
+        if (member.equals(heldFor)) {
+            return;
+        }
+        if (heldFor != null) {
+            throw new IllegalStateException("Item already has a hold");
+        }
+        heldFor = member;
+        if (state == State.AVAILABLE) {
+            state = State.HELD;
+        }
+    }
+
+    public synchronized void cancelHold(UUID member) {
+        Objects.requireNonNull(member, "member");
+        if (!member.equals(heldFor)) {
+            throw new IllegalStateException("No hold for this member");
+        }
+        heldFor = null;
+        if (state == State.HELD) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized void handOut(UUID member) {
+        Objects.requireNonNull(member, "member");
+        if (state != State.AVAILABLE
+                && !(state == State.HELD && member.equals(heldFor))) {
+            throw new IllegalStateException("Item cannot be lent to this member");
+        }
+        borrower = member;
+        heldFor = null;
+        state = State.ON_LOAN;
+    }
+
+    // Record only once the physical item is back at the counter.
+    public synchronized void takeBack() {
+        State next = switch (state) {
+            case ON_LOAN -> State.INSPECTION_REQUIRED;
+            case ON_LOAN_RECALL_REQUIRED -> State.SERVICE_REQUIRED;
+            default -> throw new IllegalStateException("Item is not on loan");
+        };
+        borrower = null;
+        state = next;
+    }
+
+    // If on loan, staff must contact the borrower to stop use and arrange return.
+    public synchronized void requireService() {
+        state = switch (state) {
+            case ON_LOAN, ON_LOAN_RECALL_REQUIRED -> State.ON_LOAN_RECALL_REQUIRED;
+            case IN_SERVICE -> State.IN_SERVICE;
+            default -> State.SERVICE_REQUIRED;
+        };
+    }
+
+    public synchronized void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    // Successful repair does not itself clear the item for lending.
+    public synchronized void finishService(boolean completedSuccessfully) {
+        requireState(State.IN_SERVICE);
+        state = completedSuccessfully
+                ? State.INSPECTION_REQUIRED
+                : State.SERVICE_REQUIRED;
+    }
+
+    public synchronized void recordInspection(boolean passed) {
+        requireState(State.INSPECTION_REQUIRED);
+        if (!passed) {
+            state = State.SERVICE_REQUIRED;
+        } else {
+            state = heldFor == null ? State.AVAILABLE : State.HELD;
+        }
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", found " + state);
+        }
+    }
+}

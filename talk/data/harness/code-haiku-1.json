@@ -1,0 +1,44 @@
+{
+ "setup": "code",
+ "model": "Haiku 5.5",
+ "seconds": 18,
+ "readRules": true,
+ "wroteTests": true,
+ "ranTests": true,
+ "queue": true,
+ "rules": true,
+ "startTokens": 22891,
+ "outputTokens": 3888,
+ "steps": [
+  {
+   "tool": "Bash",
+   "what": "git status && git log --oneline | head -5 && find . -name \"*.java\" -not -path \"./.git/*\" | head -50"
+  },
+  {
+   "tool": "Bash",
+   "what": "cat src/Item.java && echo ---- && cat test/ItemTest.java && echo ---- && ls -la && find . -type f -not -path \"./.git/*\" | head -50"
+  },
+  {
+   "tool": "Bash",
+   "what": "cat README.md && echo ---- && cat test.sh && which java javac"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-BSlrt5/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-BSlrt5/src/Item.java"
+  },
+  {
+   "tool": "Edit",
+   "what": "/tmp/harness-BSlrt5/test/ItemTest.java"
+  },
+  {
+   "tool": "Bash",
+   "what": "./test.sh; echo \"exit=$?\"; rm -rf out"
+  }
+ ],
+ "answer": "I added `placeHold(String member)` to `Item`. All 7 tests pass (`./test.sh`), including 5 new ones for holds. I didn't commit anything.\n\n**How it works**\n- `placeHold` only works while the item is `LENT`. It throws `IllegalStateException` if the member is the current borrower, or already in the queue or already kept for them.\n- When `passInspection()` makes the item available, the first member in the queue is removed from the queue and stored as `keptFor`.\n- `handOut` refuses any member other than `keptFor` while the item is kept. Once that member takes it, the reservation is cleared.\n\n**Choices I made that you may want to change**\n- **Holds are only allowed while `LENT`.** An item in inspection or already available is rejected. If you want holds during inspection too, change the `require` in `placeHold`.\n- **Added accessors `holds()` and `keptFor()`.** These are read-only and I added them so the tests can check the queue.\n- **The reservation is a separate field, not a new `State`.** The item stays `AVAILABLE` and only `handOut` enforces the reservation. This keeps the existing state machine unchanged.\n\nThe changes are in `src/Item.java` and `test/ItemTest.java`.",
+ "diff": "diff --git a/src/Item.java b/src/Item.java\nindex cfa81c8..d23d130 100644\n--- a/src/Item.java\n+++ b/src/Item.java\n@@ -1,3 +1,6 @@\n+import java.util.ArrayList;\n+import java.util.List;\n+\n /** One thing the club lends out. */\n public final class Item {\n     public enum State { AVAILABLE, LENT, IN_INSPECTION }\n@@ -5,6 +8,8 @@ public final class Item {\n     private final String name;\n     private State state = State.AVAILABLE;\n     private String borrower;\n+    private final List<String> holds = new ArrayList<>();\n+    private String keptFor;\n \n     public Item(String name) { this.name = name; }\n \n@@ -12,8 +17,25 @@ public final class Item {\n     public State state() { return state; }\n     public String borrower() { return borrower; }\n \n+    /** Members waiting for this item, first in line first. */\n+    public List<String> holds() { return List.copyOf(holds); }\n+\n+    /** The member the item is kept for after inspection, or null. */\n+    public String keptFor() { return keptFor; }\n+\n+    public void placeHold(String member) {\n+        require(State.LENT);\n+        if (member.equals(borrower)) throw new IllegalStateException(member + \" already has \" + name);\n+        if (holds.contains(member) || member.equals(keptFor)) throw new IllegalStateException(member + \" already holds \" + name);\n+        holds.add(member);\n+    }\n+\n     public void handOut(String member) {\n         require(State.AVAILABLE);\n+        if (keptFor != null && !keptFor.equals(member)) {\n+            throw new IllegalStateException(name + \" is kept for \" + keptFor);\n+        }\n+        keptFor = null;\n         borrower = member;\n         state = State.LENT;\n     }\n@@ -27,6 +49,7 @@ public final class Item {\n     public void passInspection() {\n         require(State.IN_INSPECTION);\n         state = State.AVAILABLE;\n+        if (!holds.isEmpty()) keptFor = holds.remove(0);\n     }\n \n     private void require(State expected) {\ndiff --git a/test/ItemTest.java b/test/ItemTest.java\nindex aed54ee..4e8c4fd 100644\n--- a/test/ItemTest.java\n+++ b/test/ItemTest.java\n@@ -15,6 +15,52 @@ public class ItemTest {\n         check(saw.state() == Item.State.AVAILABLE);\n     }\n \n+    public void testAHoldIsPlacedOnALentItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        check(saw.holds().equals(java.util.List.of(\"Lena\")));\n+    }\n+\n+    public void testAHoldCannotBePlacedOnAnAvailableItem() {\n+        Item saw = new Item(\"chainsaw\");\n+        expectIllegalState(() -> saw.placeHold(\"Lena\"));\n+    }\n+\n+    public void testAMemberCannotHoldAnItemTwice() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        expectIllegalState(() -> saw.placeHold(\"Lena\"));\n+    }\n+\n+    public void testAMemberCannotHoldTheItemTheyHaveAtHome() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        expectIllegalState(() -> saw.placeHold(\"Karim\"));\n+    }\n+\n+    public void testTheFirstInQueueIsKeptTheItemAfterInspection() {\n+        Item saw = new Item(\"chainsaw\");\n+        saw.handOut(\"Karim\");\n+        saw.placeHold(\"Lena\");\n+        saw.placeHold(\"Omar\");\n+        saw.takeBack();\n+        saw.passInspection();\n+        check(saw.state() == Item.State.AVAILABLE);\n+        check(\"Lena\".equals(saw.keptFor()));\n+        check(saw.holds().equals(java.util.List.of(\"Omar\")));\n+        expectIllegalState(() -> saw.handOut(\"Omar\"));\n+        saw.handOut(\"Lena\");\n+        check(saw.state() == Item.State.LENT && \"Lena\".equals(saw.borrower()));\n+        check(saw.keptFor() == null);\n+    }\n+\n+    static void expectIllegalState(Runnable r) {\n+        try { r.run(); } catch (IllegalStateException e) { return; }\n+        throw new AssertionError(\"expected IllegalStateException\");\n+    }\n+\n     static void check(boolean ok) { if (!ok) throw new AssertionError(); }\n \n     public static void main(String[] args) throws Exception {\n"
+}

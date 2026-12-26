@@ -1,0 +1,155 @@
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    /** Category decides after how many loans service becomes due. Never by time. */
+    public enum Category {
+        POWER_TOOL(5),      // hammer drill, chainsaw
+        PROJECTOR(8),
+        SEWING_MACHINE(10);
+
+        private final int serviceDueAfterLoans;
+
+        Category(int serviceDueAfterLoans) {
+            this.serviceDueAfterLoans = serviceDueAfterLoans;
+        }
+
+        public int serviceDueAfterLoans() {
+            return serviceDueAfterLoans;
+        }
+    }
+
+    /** Lifecycle states. */
+    public sealed interface State {
+        record Available() implements State {}
+        record OnLoan(String member) implements State {}
+        record InInspection() implements State {}
+        record InService(Reason reason) implements State {}
+
+        enum Reason { SERVICE_DUE, FAILED_INSPECTION }
+    }
+
+    private final String id;
+    private final String name;
+    private final Category category;
+    private final BigDecimal deposit;
+
+    private State state = new State.Available();
+    private int loansSinceService;
+    private int totalLoans;
+    private BigDecimal depositHeld = BigDecimal.ZERO;
+
+    /** Holds: a FIFO queue of member ids, a place in line, not a date. */
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String name, Category category, BigDecimal deposit) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        this.category = Objects.requireNonNull(category, "category");
+        this.deposit = Objects.requireNonNull(deposit, "deposit");
+        if (deposit.signum() < 0) {
+            throw new IllegalArgumentException("deposit must not be negative");
+        }
+    }
+
+    /** Hands the item out. Only from AVAILABLE, only when service is not due. */
+    public void handOut(String member) {
+        Objects.requireNonNull(member, "member");
+        if (!(state instanceof State.Available)) {
+            throw new IllegalStateException("cannot hand out, item is " + state);
+        }
+        if (serviceDue()) {
+            throw new IllegalStateException("cannot hand out, service is due");
+        }
+        depositHeld = deposit;              // collateral, not a price
+        state = new State.OnLoan(member);
+    }
+
+    /** Takes the item back. A return is not a completion: it goes into inspection. */
+    public void takeBack() {
+        if (!(state instanceof State.OnLoan)) {
+            throw new IllegalStateException("cannot take back, item is " + state);
+        }
+        loansSinceService++;                // service becomes due through use
+        totalLoans++;
+        state = new State.InInspection();
+    }
+
+    /**
+     * The warden's inspection. Only a clean inspection can make the item available
+     * again; a clean inspection also sends it to service when service is due.
+     * Returns the deposit refunded: in full after a clean inspection, zero otherwise.
+     */
+    public BigDecimal inspect(boolean clean) {
+        if (!(state instanceof State.InInspection)) {
+            throw new IllegalStateException("cannot inspect, item is " + state);
+        }
+        if (clean) {
+            state = serviceDue()
+                    ? new State.InService(State.Reason.SERVICE_DUE)
+                    : new State.Available();
+            BigDecimal refund = depositHeld;   // full refund after a clean inspection
+            depositHeld = BigDecimal.ZERO;
+            return refund;
+        }
+        state = new State.InService(State.Reason.FAILED_INSPECTION); // nobody gets hurt
+        return BigDecimal.ZERO;
+    }
+
+    /** Performs the due service and makes the item available again. */
+    public void completeService() {
+        if (!(state instanceof State.InService)) {
+            throw new IllegalStateException("cannot complete service, item is " + state);
+        }
+        loansSinceService = 0;
+        state = new State.Available();
+    }
+
+    // ---- holds: a place in a queue, not a date ----
+
+    public void placeHold(String member) {
+        holds.addLast(Objects.requireNonNull(member, "member"));
+    }
+
+    public boolean cancelHold(String member) {
+        return holds.remove(member);
+    }
+
+    /** 1-based position in the hold queue; 0 if the member holds no place. */
+    public int holdPosition(String member) {
+        int position = 1;
+        for (String m : holds) {
+            if (m.equals(member)) {
+                return position;
+            }
+            position++;
+        }
+        return 0;
+    }
+
+    public Optional<String> nextInHoldQueue() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    // ---- queries ----
+
+    public State state() { return state; }
+    public boolean isAvailable() { return state instanceof State.Available; }
+    public boolean serviceDue() { return loansSinceService >= category.serviceDueAfterLoans(); }
+    public int loansSinceService() { return loansSinceService; }
+    public int totalLoans() { return totalLoans; }
+    public Category category() { return category; }
+    public BigDecimal deposit() { return deposit; }
+    public BigDecimal depositHeld() { return depositHeld; }
+    public String id() { return id; }
+    public String name() { return name; }
+
+    @Override
+    public String toString() {
+        return id + " (" + name + ") [" + state + "]";
+    }
+}

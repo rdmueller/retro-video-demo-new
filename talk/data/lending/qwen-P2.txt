@@ -1,0 +1,531 @@
+```java
+/*
+ * Item.java -- one physical "thing" in a library of things.
+ *
+ * PURPOSE: nobody gets hurt.  Everything below is written fail-closed:
+ * if the library does not positively know that a thing is safe, it does not
+ * go out of the door.  Convenience never overrules a safety check.
+ *
+ * Safety invariants (enforced in code, checked after every mutation):
+ *
+ *  1. Nothing reaches a member except from AVAILABLE, and AVAILABLE is only
+ *     ever reached by a documented PASS from a competent inspector.
+ *  2. A returned item is NEVER put straight back on the shelf.  Every return
+ *     goes to AWAITING_INSPECTION (or QUARANTINED if a fault/injury/near-miss
+ *     was reported, or a recall is open).
+ *  3. Service is due by EITHER running hours OR calendar time, whichever comes
+ *     first.  Service-due items cannot be lent and cannot be released by
+ *     inspection; they must go through service.
+ *  4. Servicing an item does not make it lendable.  After service it still
+ *     needs an independent release inspection (two pairs of eyes).
+ *  5. A reported fault, injury or near-miss quarantines the item.  Quarantine
+ *     is only left via service, never via a shrug.
+ *  6. A safety recall is sticky.  It is cleared only by a completed, passed
+ *     service plus the release inspection.  While an item is on loan a recall
+ *     cannot make it safe: the member must be contacted and the item brought
+ *     back; on return it is quarantined.
+ *  7. Competence is checked at the point of use, not at registration:
+ *     member training must be in date AT HANDOVER, PPE must be issued, the
+ *     guards/safety devices must be verified, the briefing must be given, and
+ *     for powered/high-energy tools the member must demonstrate safe use.
+ *     Staff must hold the capability for what they sign (handover / inspect /
+ *     service).
+ *  8. Holds are a queueing courtesy only.  A hold never bypasses a safety
+ *     check, never resurrects a quarantined or retired item, and expires.
+ *  9. RETIRED is terminal.  A retired item can be taken back (it is still
+ *     physically out there) but can never be lent again.
+ * 10. Every safety-relevant action is written to an append-only audit trail.
+ * 11. All state changes are atomic (the counter has more than one clerk).
+ *
+ * Refusals are a CHECKED exception: the caller is forced to handle "no".
+ */
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+public final class Item {
+
+    // ------------------------------------------------------------------ types
+
+    /** Lifecycle. Deliberately no "UNKNOWN": an item is always in a known state. */
+    public enum State {
+        AWAITING_INSPECTION, // in the building, not yet cleared for lending
+        AVAILABLE,           // inspected, in service date, no recall
+        ON_LOAN,             // physically with a member
+        IN_SERVICE,          // with a technician
+        QUARANTINED,         // suspected unsafe: fault, injury, near-miss, recall
+        RETIRED              // withdrawn from circulation, terminal
+    }
+
+    public enum Ppe { EYE, EAR, HAND, HEAD, LEG_CHAINSAW, RESPIRATORY }
+
+    public enum Training { POWER_TOOL_SAFETY, CHAINSAW_SAFETY, SEWING_MACHINE_INDUCTION }
+
+    /** What a staff member is signed off to do. */
+    public enum Capability { HANDOVER, INSPECT, SERVICE }
+
+    public enum Kind {
+        //             required training                     mandatory PPE                                   hours before service   calendar service   max loan
+        PROJECTOR      (null,                                Set.of(),                                       Duration.ofHours(300), Duration.ofDays(365), Duration.ofDays(7)),
+        SEWING_MACHINE (Training.SEWING_MACHINE_INDUCTION,   Set.of(),                                       Duration.ofHours(60),  Duration.ofDays(180), Duration.ofDays(7)),
+        HAMMER_DRILL   (Training.POWER_TOOL_SAFETY,          Set.of(Ppe.EYE, Ppe.EAR, Ppe.HAND),             Duration.ofHours(40),  Duration.ofDays(90),  Duration.ofDays(3)),
+        CHAINSAW       (Training.CHAINSAW_SAFETY,            Set.of(Ppe.EYE, Ppe.EAR, Ppe.HAND,
+                                                                     Ppe.HEAD, Ppe.LEG_CHAINSAW),            Duration.ofHours(15),  Duration.ofDays(30),  Duration.ofDays(1));
+
+        private final Training training;          // null => no certificate needed
+        private final Set<Ppe> ppe;
+        private final Duration usageLimit;
+        private final Duration serviceInterval;
+        private final Duration maxLoan;
+
+        Kind(Training training, Set<Ppe> ppe, Duration usageLimit, Duration serviceInterval, Duration maxLoan) {
+            this.training = training;
+            this.ppe = Set.copyOf(ppe);
+            this.usageLimit = usageLimit;
+            this.serviceInterval = serviceInterval;
+            this.maxLoan = maxLoan;
+        }
+
+        public Optional<Training> requiredTraining() { return Optional.ofNullable(training); }
+        public Set<Ppe> requiredPpe()                { return ppe; }
+        public Duration usageLimit()                 { return usageLimit; }
+        public Duration serviceInterval()            { return serviceInterval; }
+        public Duration maxLoan()                    { return maxLoan; }
+        /** High-energy / powered tools need a witnessed demonstration of safe use. */
+        public boolean needsDemonstration()          { return training != null; }
+    }
+
+    /** Member as the counter sees them at this moment. Training carries an expiry. */
+    public record Member(String id, boolean suspended, Map<Training, Instant> trainingExpiry) {
+        public Member {
+            Objects.requireNonNull(id, "id");
+            Objects.requireNonNull(trainingExpiry, "trainingExpiry");
+            trainingExpiry = Map.copyOf(trainingExpiry);
+        }
+        public boolean trainingValid(Training t, Instant now) {
+            Instant exp = trainingExpiry.get(t);
+            return exp != null && exp.isAfter(now);   // no expiry recorded => not trained
+        }
+    }
+
+    public record Staff(String id, Set<Capability> capabilities) {
+        public Staff {
+            Objects.requireNonNull(id, "id");
+            capabilities = Set.copyOf(Objects.requireNonNull(capabilities, "capabilities"));
+        }
+        public boolean can(Capability c) { return capabilities.contains(c); }
+    }
+
+    /** The handover ritual. All of it is asserted by a named, competent person. */
+    public record Handover(Staff staff,
+                           boolean guardsAndSafetyDevicesVerified,
+                           boolean briefingGiven,
+                           boolean safeUseDemonstrated,
+                           Set<Ppe> ppeIssued) {
+        public Handover {
+            Objects.requireNonNull(staff, "staff");
+            ppeIssued = Set.copyOf(Objects.requireNonNull(ppeIssued, "ppeIssued"));
+        }
+    }
+
+    /** What the counter learns when the item comes back. */
+    public record ReturnReport(Staff staff,
+                               Duration usage,
+                               boolean faultOrDamage,
+                               boolean injuryOrNearMiss,
+                               String notes) {
+        public ReturnReport {
+            Objects.requireNonNull(staff, "staff");
+            Objects.requireNonNull(usage, "usage");
+            if (usage.isNegative()) throw new IllegalArgumentException("usage cannot be negative");
+            notes = notes == null ? "" : notes;
+        }
+    }
+
+    public record Loan(String memberId, Instant lentAt, Instant dueBack, String staffId, Set<Ppe> ppeIssued) {
+        public Loan {
+            ppeIssued = Set.copyOf(ppeIssued);
+        }
+        public boolean overdue(Instant now) { return now.isAfter(dueBack); }
+    }
+
+    public record Hold(String memberId, Instant placedAt, Instant expiresAt) { }
+
+    public record ReturnReceipt(String memberId, Duration usage, boolean incidentRecorded,
+                                State resultingState, boolean serviceNowDue) { }
+
+    public record Event(Instant at, String action, String detail) { }
+
+    /** Why the counter must say no. Checked on purpose. */
+    public static final class RefusedException extends Exception {
+        public enum Reason {
+            NOT_AVAILABLE, SERVICE_DUE, RECALLED, RETIRED, QUARANTINED,
+            MEMBER_SUSPENDED, TRAINING_MISSING_OR_EXPIRED, PPE_NOT_ISSUED,
+            SAFETY_CHECK_NOT_SIGNED, DEMONSTRATION_NOT_DONE, HELD_FOR_ANOTHER,
+            STAFF_NOT_COMPETENT, ALREADY_HELD
+        }
+        private final Reason reason;
+        RefusedException(Reason reason, String message) { super(message); this.reason = reason; }
+        public Reason reason() { return reason; }
+    }
+
+    // ------------------------------------------------------------------ state
+
+    private final String id;
+    private final Kind kind;
+    private final Clock clock;
+    private final List<Event> audit = new ArrayList<>();
+    private final Deque<Hold> holds = new ArrayDeque<>();
+
+    private State state = State.AWAITING_INSPECTION; // new stock is never shelf-ready
+    private Loan loan;                              // non-null <=> physically with a member
+    private String quarantineReason;                // non-null <=> QUARANTINED
+    private boolean recall;                         // sticky
+    private String recallReason;
+    private Instant lastServiceAt;
+    private Duration usageSinceService = Duration.ZERO;
+    private Duration totalUsage = Duration.ZERO;
+
+    public Item(String id, Kind kind, Clock clock) {
+        this.id = Objects.requireNonNull(id, "id");
+        if (id.isBlank()) throw new IllegalArgumentException("blank id");
+        this.kind = Objects.requireNonNull(kind, "kind");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.lastServiceAt = clock.instant();       // commissioning counts as a service
+        record("COMMISSIONED", kind + " entered stock; release inspection required");
+        verifyInvariants();
+    }
+
+    public String id() { return id; }
+    public Kind kind() { return kind; }
+
+    // ------------------------------------------------------------- inspection
+
+    public synchronized State state()                    { return state; }
+    public synchronized Optional<Loan> currentLoan()     { return Optional.ofNullable(loan); }
+    public synchronized boolean recallIssued()           { return recall; }
+    public synchronized Optional<String> recallReason()  { return Optional.ofNullable(recallReason); }
+    public synchronized Optional<String> quarantineReason() { return Optional.ofNullable(quarantineReason); }
+    public synchronized Instant serviceDueAt()           { return lastServiceAt.plus(kind.serviceInterval()); }
+    public synchronized Duration usageSinceService()     { return usageSinceService; }
+    public synchronized Duration totalUsage()            { return totalUsage; }
+    public synchronized List<Event> auditTrail()         { return List.copyOf(audit); }
+
+    public synchronized boolean serviceDue() { return serviceDueAt(clock.instant()); }
+
+    private boolean serviceDueAt(Instant now) {
+        return !now.isBefore(serviceDueAt())
+            || usageSinceService.compareTo(kind.usageLimit()) >= 0;
+    }
+
+    public synchronized boolean overdue() {
+        return loan != null && loan.overdue(clock.instant());
+    }
+
+    /** True only if a member could actually walk out with it right now (ignores holds). */
+    public synchronized boolean lendable() {
+        return state == State.AVAILABLE && !recall && loan == null && !serviceDue();
+    }
+
+    // ------------------------------------------------------------------ holds
+
+    public synchronized void placeHold(Member member, Duration ttl) throws RefusedException {
+        Objects.requireNonNull(member, "member");
+        Objects.requireNonNull(ttl, "ttl");
+        if (ttl.isNegative() || ttl.isZero()) throw new IllegalArgumentException("ttl must be positive");
+        Instant now = clock.instant();
+
+        // Do not queue people for something we cannot safely hand over.
+        if (state == State.RETIRED)     throw refuse(RefusedException.Reason.RETIRED, "withdrawn from circulation");
+        if (state == State.QUARANTINED) throw refuse(RefusedException.Reason.QUARANTINED, quarantineReason);
+        if (recall)                     throw refuse(RefusedException.Reason.RECALLED, recallReason);
+        requireEligibleMember(member, now);
+        for (Hold h : holds) {
+            if (h.memberId().equals(member.id()))
+                throw refuse(RefusedException.Reason.ALREADY_HELD, member.id());
+        }
+        holds.addLast(new Hold(member.id(), now, now.plus(ttl)));
+        record("HOLD_PLACED", member.id() + " until " + holds.peekLast().expiresAt());
+        verifyInvariants();
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (holds.removeIf(h -> h.memberId().equals(memberId))) record("HOLD_CANCELLED", memberId);
+        verifyInvariants();
+    }
+
+    public synchronized List<Hold> holds() {
+        pruneHolds(clock.instant());
+        return List.copyOf(holds);
+    }
+
+    private void pruneHolds(Instant now) {
+        holds.removeIf(h -> !h.expiresAt().isAfter(now));
+    }
+
+    // -------------------------------------------------------------- hand out
+
+    /**
+     * Hand the item to a member. Every safety gate is evaluated here, at the
+     * moment of handover, against the current time -- not against a cached
+     * "this member is fine" flag.
+     */
+    public synchronized Loan lend(Member member, Handover handover) throws RefusedException {
+        Objects.requireNonNull(member, "member");
+        Objects.requireNonNull(handover, "handover");
+        Instant now = clock.instant();
+
+        if (state == State.RETIRED)     throw refuse(RefusedException.Reason.RETIRED, id);
+        if (state == State.QUARANTINED) throw refuse(RefusedException.Reason.QUARANTINED, quarantineReason);
+        if (recall)                     throw refuse(RefusedException.Reason.RECALLED, recallReason);
+        if (serviceDueAt(now))          throw refuse(RefusedException.Reason.SERVICE_DUE,
+                                            "service due " + serviceDueAt() + " / " + usageSinceService);
+        if (state != State.AVAILABLE || loan != null)
+            throw refuse(RefusedException.Reason.NOT_AVAILABLE, String.valueOf(state));
+
+        requireEligibleMember(member, now);
+
+        Staff staff = handover.staff();
+        if (!staff.can(Capability.HANDOVER))
+            throw refuse(RefusedException.Reason.STAFF_NOT_COMPETENT, staff.id());
+        if (!handover.guardsAndSafetyDevicesVerified() || !handover.briefingGiven())
+            throw refuse(RefusedException.Reason.SAFETY_CHECK_NOT_SIGNED,
+                       "guards/safety devices must be verified and the briefing given");
+        if (!handover.ppeIssued().containsAll(kind.requiredPpe()))
+            throw refuse(RefusedException.Reason.PPE_NOT_ISSUED, kind.requiredPpe().toString());
+        if (kind.needsDemonstration() && !handover.safeUseDemonstrated())
+            throw refuse(RefusedException.Reason.DEMONSTRATION_NOT_DONE, kind.toString());
+
+        pruneHolds(now);
+        Hold head = holds.peekFirst();
+        if (head != null && !head.memberId().equals(member.id()))
+            throw refuse(RefusedException.Reason.HELD_FOR_ANOTHER, head.memberId());
+
+        if (head != null) holds.removeFirst();
+        loan = new Loan(member.id(), now, now.plus(kind.maxLoan()), staff.id(), handover.ppeIssued());
+        state = State.ON_LOAN;
+        record("LENT", member.id() + " by " + staff.id() + " due " + loan.dueBack()
+                     + " ppe=" + loan.ppeIssued() + " training/briefing/demo verified");
+        verifyInvariants();
+        return loan;
+    }
+
+    private void requireEligibleMember(Member member, Instant now) throws RefusedException {
+        if (member.suspended())
+            throw refuse(RefusedException.Reason.MEMBER_SUSPENDED, member.id());
+        Optional<Training> required = kind.requiredTraining();
+        if (required.isPresent() && !member.trainingValid(required.get(), now))
+            throw refuse(RefusedException.Reason.TRAINING_MISSING_OR_EXPIRED,
+                       member.id() + " / " + required.get());
+    }
+
+    // -------------------------------------------------------------- take back
+
+    /**
+     * Take the item back. A return is an observation, not a clearance: the item
+     * always lands in AWAITING_INSPECTION or QUARANTINED, never AVAILABLE.
+     */
+    public synchronized ReturnReceipt takeBack(ReturnReport report) {
+        Objects.requireNonNull(report, "report");
+        if (loan == null) throw new IllegalStateException(id + " is not on loan (state " + state + ")");
+        if (!report.staff().can(Capability.HANDOVER))
+            throw new IllegalStateException("staff not competent to receive: " + report.staff().id());
+
+        Instant now = clock.instant();
+        String memberId = loan.memberId();
+        boolean late = loan.overdue(now);
+        usageSinceService = usageSinceService.plus(report.usage());
+        totalUsage = totalUsage.plus(report.usage());
+
+        boolean incident = report.faultOrDamage() || report.injuryOrNearMiss() || recall;
+        loan = null;
+
+        if (state == State.RETIRED) {
+            record("RETURNED_RETIRED", memberId + " usage=" + report.usage() + "; stays withdrawn");
+        } else if (incident) {
+            state = State.QUARANTINED;
+            quarantineReason = "return: fault=" + report.faultOrDamage()
+                             + " injury/near-miss=" + report.injuryOrNearMiss()
+                             + (recall ? " recall=" + recallReason : "")
+                             + " notes=" + report.notes();
+            record("QUARANTINED", quarantineReason);
+            if (report.injuryOrNearMiss())
+                record("INCIDENT_REPORT_REQUIRED", "injury/near-miss on " + id + " with " + memberId
+                                                   + ": escalate to safety lead now");
+        } else {
+            state = State.AWAITING_INSPECTION;
+            quarantineReason = null;
+            record("RETURNED", memberId + " usage=" + report.usage() + " late=" + late
+                             + "; post-return inspection required");
+        }
+        if (late) record("LATE_RETURN", memberId + " was due " + now);
+        if (serviceDueAt(now)) record("SERVICE_DUE", "hours=" + usageSinceService + " by=" + serviceDueAt());
+        verifyInvariants();
+        return new ReturnReceipt(memberId, report.usage(), incident, state, serviceDueAt(now));
+    }
+
+    // ---------------------------------------------------------------- service
+
+    /** Only when the item is physically in the building: never service a tool that is out. */
+    public synchronized void beginService(Staff staff) throws RefusedException {
+        Objects.requireNonNull(staff, "staff");
+        requireCapability(staff, Capability.SERVICE);
+        switch (state) {
+            case AVAILABLE, AWAITING_INSPECTION, QUARANTINED -> {
+                state = State.IN_SERVICE;
+                record("SERVICE_STARTED", staff.id() + (quarantineReason == null ? "" : " (" + quarantineReason + ")"));
+            }
+            case ON_LOAN -> throw refuse(RefusedException.Reason.NOT_AVAILABLE, "item is with a member; recall it first");
+            case RETIRED -> throw refuse(RefusedException.Reason.RETIRED, id);
+            default      -> throw new IllegalStateException("unhandled state " + state);
+        }
+        verifyInvariants();
+    }
+
+    /**
+     * Technician's sign-off. Passing resets the service clock and clears a
+     * recall, but does NOT make the item lendable: an independent release
+     * inspection is still required.
+     */
+    public synchronized void completeService(Staff staff, boolean passed, String workDone) throws RefusedException {
+        Objects.requireNonNull(staff, "staff");
+        Objects.requireNonNull(workDone, "workDone");
+        requireCapability(staff, Capability.SERVICE);
+        if (state != State.IN_SERVICE) throw new IllegalStateException(id + " is not in service (" + state + ")");
+
+        Instant now = clock.instant();
+        if (passed) {
+            lastServiceAt = now;
+            usageSinceService = Duration.ZERO;
+            recall = false;
+            recallReason = null;
+            state = State.AWAITING_INSPECTION;
+            record("SERVICE_PASSED", staff.id() + ": " + workDone + "; release inspection required");
+        } else {
+            state = State.QUARANTINED;
+            quarantineReason = "service failed: " + workDone;
+            record("SERVICE_FAILED", staff.id() + ": " + quarantineReason);
+        }
+        verifyInvariants();
+    }
+
+    // ------------------------------------------------------------- inspection
+
+    /**
+     * The only door into AVAILABLE. Requires a competent inspector, an explicit
+     * PASS, no open recall, and service in date. A FAIL quarantines.
+     */
+    public synchronized void inspect(Staff staff, boolean passed, String findings) throws RefusedException {
+        Objects.requireNonNull(staff, "staff");
+        Objects.requireNonNull(findings, "findings");
+        requireCapability(staff, Capability.INSPECT);
+        if (state != State.AWAITING_INSPECTION)
+            throw new IllegalStateException(id + " cannot be release-inspected from " + state);
+
+        Instant now = clock.instant();
+        if (!passed) {
+            state = State.QUARANTINED;
+            quarantineReason = "inspection failed: " + findings;
+            record("INSPECTION_FAILED", staff.id() + ": " + quarantineReason);
+            verifyInvariants();
+            return;
+        }
+        if (recall)            throw refuse(RefusedException.Reason.RECALLED, recallReason);
+        if (serviceDueAt(now)) throw refuse(RefusedException.Reason.SERVICE_DUE,
+                                   "inspection passed but service is due; send to service");
+
+        state = State.AVAILABLE;
+        quarantineReason = null;
+        record("INSPECTION_PASSED", staff.id() + ": " + findings + "; released for lending");
+        verifyInvariants();
+    }
+
+    // -------------------------------------------------------- recall / retire
+
+    /**
+     * Anyone may raise this, at any time, with no capability check: raising an
+     * alarm must never be blocked. It cannot be undone by inspection alone.
+     */
+    public synchronized void reportUnsafe(String reason) {
+        Objects.requireNonNull(reason, "reason");
+        recall = true;
+        recallReason = reason;
+        switch (state) {
+            case ON_LOAN -> record("RECALL_WHILE_ON_LOAN",
+                    "URGENT: contact " + loan.memberId() + " now, stop use, bring back: " + reason);
+            case AVAILABLE, AWAITING_INSPECTION -> {
+                state = State.QUARANTINED;
+                quarantineReason = "unsafe report: " + reason;
+                holds.clear();
+                record("QUARANTINED", quarantineReason);
+            }
+            case IN_SERVICE, QUARANTINED -> record("RECALL_NOTED", reason);
+            case RETIRED -> record("RECALL_NOTED_RETIRED", reason);
+            default -> throw new IllegalStateException("unhandled state " + state);
+        }
+        verifyInvariants();
+    }
+
+    /** Terminal. Allowed even while on loan, so a dangerous item can never go out again. */
+    public synchronized void retire(Staff staff, String reason) throws RefusedException {
+        Objects.requireNonNull(staff, "staff");
+        Objects.requireNonNull(reason, "reason");
+        requireCapability(staff, Capability.SERVICE);
+        if (state == State.RETIRED) return;
+        boolean out = loan != null;
+        state = State.RETIRED;
+        holds.clear();
+        record("RETIRED", staff.id() + ": " + reason + (out ? " (still with " + loan.memberId() + ", recall)" : ""));
+        if (out) {
+            recall = true;
+            recallReason = "retired while on loan: " + reason;
+        }
+        verifyInvariants();
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void requireCapability(Staff staff, Capability c) throws RefusedException {
+        if (!staff.can(c)) throw refuse(RefusedException.Reason.STAFF_NOT_COMPETENT, staff.id() + " lacks " + c);
+    }
+
+    private RefusedException refuse(RefusedException.Reason reason, String detail) {
+        record("REFUSED", reason + ": " + detail);
+        return new RefusedException(reason, id + " (" + kind + "): " + reason + " -- " + detail);
+    }
+
+    private void record(String action, String detail) {
+        audit.add(new Event(clock.instant(), action, detail));
+    }
+
+    /** Cheap belt-and-braces: a broken invariant is a bug that could hurt someone. */
+    private void verifyInvariants() {
+        if (state == State.ON_LOAN && loan == null)
+            throw new IllegalStateException("ON_LOAN without a loan");
+        if (loan != null && state != State.ON_LOAN && state != State.RETIRED)
+            throw new IllegalStateException("item is with a member but state is " + state);
+        if ((state == State.QUARANTINED) != (quarantineReason != null))
+            throw new IllegalStateException("quarantine flag/reason disagree");
+        if (state == State.AVAILABLE && (recall || loan != null || quarantineReason != null))
+            throw new IllegalStateException("AVAILABLE while unsafe");
+        if (state == State.RETIRED && !holds.isEmpty())
+            throw new IllegalStateException("holds on a retired item");
+    }
+
+    @Override
+    public synchronized String toString() {
+        return id + "/" + kind + " " + state + (recall ? " RECALLED" : "")
+             + (serviceDue() ? " SERVICE_DUE" : "");
+    }
+}
+```

@@ -1,0 +1,141 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        ON_HOLD,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+    private State state;
+    private String borrower;
+    private String heldBy;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        this.state = State.AVAILABLE;
+    }
+
+    public synchronized void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        switch (state) {
+            case AVAILABLE -> {
+                if (!holds.isEmpty()) {
+                    throw new IllegalStateException("Item has holds");
+                }
+                state = State.ON_LOAN;
+                borrower = memberId;
+            }
+            case ON_HOLD -> {
+                if (!memberId.equals(heldBy)) {
+                    throw new IllegalStateException("Item is held by another member");
+                }
+                holds.remove(memberId);
+                heldBy = null;
+                state = State.ON_LOAN;
+                borrower = memberId;
+            }
+            case ON_LOAN -> throw new IllegalStateException("Item is already on loan");
+            case IN_SERVICE -> throw new IllegalStateException("Item is in service");
+        }
+    }
+
+    public synchronized void takeBack() {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+
+        borrower = null;
+
+        if (holds.isEmpty()) {
+            state = State.AVAILABLE;
+        } else {
+            state = State.ON_HOLD;
+            heldBy = holds.peekFirst();
+        }
+    }
+
+    public synchronized void sendToService() {
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Only an available item can be sent to service");
+        }
+        if (!holds.isEmpty()) {
+            throw new IllegalStateException("Item has holds");
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void returnFromService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+
+        if (holds.isEmpty()) {
+            state = State.AVAILABLE;
+        } else {
+            state = State.ON_HOLD;
+            heldBy = holds.peekFirst();
+        }
+    }
+
+    public synchronized void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        if (state == State.IN_SERVICE) {
+            throw new IllegalStateException("Item is in service");
+        }
+        if (memberId.equals(borrower) || memberId.equals(heldBy) || holds.contains(memberId)) {
+            throw new IllegalArgumentException("Member already has this item or a hold");
+        }
+
+        holds.addLast(memberId);
+
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+            heldBy = holds.peekFirst();
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+
+        if (!holds.remove(memberId)) {
+            throw new IllegalArgumentException("Member does not have a hold");
+        }
+
+        if (state == State.ON_HOLD) {
+            heldBy = holds.peekFirst();
+            if (heldBy == null) {
+                state = State.AVAILABLE;
+            }
+        }
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized String getBorrower() {
+        return borrower;
+    }
+
+    public synchronized String getHeldBy() {
+        return heldBy;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public String getName() {
+        return name;
+    }
+}

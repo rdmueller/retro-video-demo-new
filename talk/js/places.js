@@ -28,7 +28,7 @@ const person = (c) => group(mesh(new THREE.CylinderGeometry(0.2, 0.36, 1.15, 7),
 
 // ------------------------------------------------------------------ the library of things
 // one shelf with four columns and three rows, the counter on the right, the warden's bench on the left
-export const SLOT = (c, r) => [-1.95 + c * 1.3, 0.3 + r * 1.16, -2.1], COUNTER = [2.9, 1.12, 0.55], BENCH = [-3.9, 0.92, 0.5], HOME = SLOT(2, 1);
+export const SLOT = (c, r) => [-1.95 + c * 1.3, 0.3 + r * 1.16, -2.1], COUNTER = [2.9, 1.12, 0.55], BENCH = [-3.9, 0.92, 0.5], HOME = [0.42, 1.46, -2.0];
 const COLS = 4, ROWS = 3, STOCK = [[pot, 0, 0], [toolbox, 1, 0], [drill, 0, 1], [projector, 1, 1], [sewing, 3, 1], [lamp, 1, 2], [toolbox, 2, 2], [drill, 3, 2], [projector, 2, 0], [pot, 3, 0], [sewing, 0, 2]];
 export class Library {
   constructor(scene) {
@@ -37,7 +37,7 @@ export class Library {
     this.stock = STOCK.map(([f, c, r], i) => { const m = f(), [x, y, z] = SLOT(c, r); m.position.set(x, y, z); m.rotation.y = [0.25, -0.2, 0.5, -0.3, 0.2, 0.3, -0.4, 2.7, 0.2, 0.1, -0.35][i]; g.add(m); return m; }); this.bike = bike(); this.bike.position.set(5.6, 0, -1.7); this.bike.rotation.y = 0.35; g.add(this.bike);
     g.add(box(2.5, 1.0, 0.85, TEAL, 2.9, 0.5, 0.5), box(2.66, 0.1, 1.0, PAPER, 2.9, 1.06, 0.5)); const bench = group(box(1.9, 0.09, 0.9, PAPER, 0, 0.86), ...[[-0.86, -0.36], [0.86, -0.36], [-0.86, 0.36], [0.86, 0.36]].map(([x, z]) => box(0.08, 0.84, 0.08, INK, x, 0.42, z)), box(1.7, 0.05, 0.7, GREY, 0, 0.3)); bench.position.set(-3.9, 0, 0.5); g.add(bench);
     this.lamp = lamp(); this.lamp.position.set(-4.55, 0.91, 0.35); g.add(this.lamp); this.glow = new THREE.SpotLight(0xfff1d0, 0, 7, 0.7, 0.6, 1.2); this.glow.position.set(-4.4, 3.1, 0.7); this.glow.target.position.set(...BENCH); g.add(this.glow, this.glow.target);
-    this.saw = chainsaw(); this.saw.scale.setScalar(0.86); g.add(this.saw); this.a = person(INK); this.a.position.set(3.2, 0, 1.85); this.a.rotation.y = Math.PI; g.add(this.a); this.w = person(TEAL); this.w.position.set(-3.75, 0, -0.5); g.add(this.w);
+    this.saw = chainsaw(); this.saw.scale.setScalar(0.74); g.add(this.saw); this.a = person(INK); this.a.position.set(3.2, 0, 1.85); this.a.rotation.y = Math.PI; g.add(this.a); this.w = person(TEAL); this.w.position.set(-3.75, 0, -0.5); g.add(this.w);
     // the shelf as it would look in a public library
     const r = rand(21), geo = new THREE.BoxGeometry(1, 1, 1), n = 150; this.books = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.95 }), n); this.books.castShadow = true; this.rows = []; const C = [PAPER, 0x7fa3a2, TEAL, INK, GREY, 0xd9e2df], tint = new THREE.Color(); let i = 0;
     for (let c = 0; c < COLS; c++) for (let w = 0; w < ROWS; w++) { const [x0, y0] = SLOT(c, w); let x = x0 - 0.58; while (x < x0 + 0.56 && i < n) { const t = 0.055 + r() * 0.05, h = 0.62 + r() * 0.3; if (!(c === 2 && w === 1)) { this.rows.push({ x: x + t / 2, y: y0, t, h, d: 0.5 + r() * 0.12, l: r() < 0.08 ? 0.12 : 0, at: r() }); this.books.setColorAt(i, tint.setHex(C[Math.floor(r() * C.length)])); i++; } x += t + 0.012; } } this.books.count = i; g.add(this.books);
@@ -47,7 +47,7 @@ export class Library {
   pose(o) {
     const [x, y, z, a] = o.saw; this.saw.position.set(x, y, z); this.saw.rotation.set(0, a, 0); this.saw.userData.brake.rotation.z = -0.25 + 0.9 * (o.brake || 0); this.saw.userData.brake.material = mat(o.hot ? RED : INK, o.hot ? { emissive: 0xff2a10, emissiveIntensity: o.hot } : {});
     const b = o.books || 0; this.stock.forEach((m, i) => { const k = 1 - ease(b * 1.8 - (i % 4) * 0.15); m.visible = k > 0.02; m.scale.setScalar(Math.max(0.001, k)); }); this.books.visible = b > 0.01; if (b > 0.01) { this.rows.forEach((r, i) => { const k = ease(b * 2.2 - r.at * 0.9 - 0.2); this.q.setFromAxisAngle(this.up, r.l * k); this.m.compose(this.v.set(r.x, r.y + (r.h * k) / 2 + 0.02, -2.02), this.q, this.k.set(r.t, Math.max(0.001, r.h * k), r.d)); this.books.setMatrixAt(i, this.m); }); this.books.instanceMatrix.needsUpdate = true; }
-    const put = (m, f, z0, z1) => { m.visible = f > 0.01; m.position.z = lerp(z0, z1, ease(f)); }; put(this.a, o.person || 0, 5.5, 1.62); put(this.w, o.warden || 0, -3.2, -0.42); this.glow.intensity = 26 * (o.lamp || 0);
+    const put = (m, f, z0, z1) => { m.visible = f > 0.01; m.position.z = lerp(z0, z1, ease(f)); }; put(this.a, o.person || 0, 5.5, 1.62); this.a.position.x = lerp(3.2, 5.0, ease(o.walk || 0)); if (o.walk) { this.a.position.z += 0.5 * ease(o.walk); this.a.rotation.y = lerp(Math.PI, Math.PI * 0.62, ease(o.walk)); } else this.a.rotation.y = Math.PI; put(this.w, o.warden || 0, -3.2, -0.42); this.glow.intensity = 26 * (o.lamp || 0);
   }
 }
 // the way of the saw from one place to the next, in an arc
@@ -64,5 +64,5 @@ export class Road {
     this.cars = Array.from({ length: 5 }, (_, i) => { const c = [PAPER, GREY, PAPER, 0x7fa3a2, PAPER][i], m = group(cut([[-1.05, 0.22], [1.05, 0.22], [1.05, 0.56], [0.55, 0.62], [0.24, 1.02], [-0.6, 1.02], [-0.92, 0.62], [-1.05, 0.58]], 0.86, c), cut([[0.46, 0.64], [0.2, 0.95], [-0.54, 0.95], [-0.8, 0.64]], 0.89, INK), ...[[-0.62, 0.42], [0.62, 0.42], [-0.62, -0.42], [0.62, -0.42]].map(([x, z]) => rod(0.21, 0.12, INK, x, 0.21, z, Math.PI / 2)), box(0.04, 0.12, 0.2, 0xfff1d0, 1.07, 0.44, 0.27, 0, 0, 0, { emissive: 0xffe9b0, emissiveIntensity: 1 }), box(0.04, 0.12, 0.2, 0xfff1d0, 1.07, 0.44, -0.27, 0, 0, 0, { emissive: 0xffe9b0, emissiveIntensity: 1 })); m.scale.setScalar(1.15); m.position.z = 1.35; g.add(m); return m; });
   }
   // o.cars: x of each car (undefined: not there), o.flash 0..1, o.turn: the sign turns over
-  pose(o) { this.cars.forEach((m, i) => { const x = o.cars[i]; m.visible = x !== undefined && x > -60; if (m.visible) { m.position.x = x; for (const w of m.children.slice(2, 6)) w.rotation.y = -x * 2; } }); const f = o.flash || 0; this.flash.intensity = 900 * f; this.bulb.material.emissiveIntensity = 0.1 + 6 * f; this.disc.rotation.y = 0.1 + (o.turn || 0) * Math.PI * 2; this.disc.visible = o.sign === undefined || o.sign > 0; this.disc.scale.setScalar(Math.max(0.001, o.sign ?? 1)); }
+  pose(o) { this.cars.forEach((m, i) => { const x = o.cars[i]; m.visible = x !== undefined && x > -60; if (m.visible) { m.position.x = x; for (const w of m.children.slice(2, 6)) w.rotation.y = -x * 2; } }); const f = o.flash || 0; this.flash.intensity = 130 * f; this.bulb.material.emissiveIntensity = 0.1 + 4 * f; this.disc.rotation.y = 0.1 + (o.turn || 0) * Math.PI * 2; this.disc.visible = o.sign === undefined || o.sign > 0; this.disc.scale.setScalar(Math.max(0.001, o.sign ?? 1)); }
 }

@@ -1,0 +1,181 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public class Item {
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        IN_SERVICE
+    }
+
+    public enum Category {
+        HAMMER_DRILL(25),
+        PROJECTOR(40),
+        CHAINSAW(5),
+        SEWING_MACHINE(30);
+
+        private final int serviceAfterLoans;
+
+        Category(int serviceAfterLoans) {
+            if (serviceAfterLoans <= 0) {
+                throw new IllegalArgumentException("serviceAfterLoans must be positive");
+            }
+            this.serviceAfterLoans = serviceAfterLoans;
+        }
+
+        public int serviceAfterLoans() {
+            return serviceAfterLoans;
+        }
+    }
+
+    public record DepositRefund(String member, int cents) {}
+
+    private final String id;
+    private final Category category;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private String currentHolder;
+    private int loansSinceService;
+    private int depositHeldCents;
+    private String depositOwner;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public synchronized boolean serviceDue() {
+        return loansSinceService >= category.serviceAfterLoans();
+    }
+
+    public synchronized void placeHold(String member) {
+        Objects.requireNonNull(member);
+        if (holds.contains(member)) {
+            throw new IllegalStateException("member already holds a place in queue");
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized boolean cancelHold(String member) {
+        Objects.requireNonNull(member);
+        return holds.remove(member);
+    }
+
+    public synchronized void handOut(String member) {
+        handOut(member, 0);
+    }
+
+    public synchronized void handOut(String member, int depositCents) {
+        Objects.requireNonNull(member);
+        if (depositCents < 0) {
+            throw new IllegalArgumentException("deposit cannot be negative");
+        }
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("item is not available: " + state);
+        }
+        if (serviceDue()) {
+            throw new IllegalStateException("service is due");
+        }
+        if (depositHeldCents != 0) {
+            throw new IllegalStateException("unrefunded deposit is still held");
+        }
+        if (!holds.isEmpty() && !holds.peekFirst().equals(member)) {
+            throw new IllegalStateException("member is not first in hold queue");
+        }
+        if (!holds.isEmpty()) {
+            holds.removeFirst();
+        }
+
+        state = State.ON_LOAN;
+        currentHolder = member;
+        depositHeldCents = depositCents;
+        depositOwner = depositCents > 0 ? member : null;
+        loansSinceService++;
+    }
+
+    public synchronized void takeBack(String member) {
+        Objects.requireNonNull(member);
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("item is not on loan: " + state);
+        }
+        if (!Objects.equals(currentHolder, member)) {
+            throw new IllegalStateException("item is held by another member");
+        }
+
+        state = State.AWAITING_INSPECTION;
+        currentHolder = null;
+    }
+
+    public synchronized DepositRefund inspectByWarden(boolean clean) {
+        if (state != State.AWAITING_INSPECTION) {
+            throw new IllegalStateException("item is not awaiting inspection: " + state);
+        }
+
+        if (!clean) {
+            state = State.IN_SERVICE;
+            return null;
+        }
+
+        DepositRefund refund = null;
+        if (depositHeldCents > 0) {
+            refund = new DepositRefund(depositOwner, depositHeldCents);
+            depositHeldCents = 0;
+            depositOwner = null;
+        }
+
+        state = serviceDue() ? State.IN_SERVICE : State.AVAILABLE;
+        return refund;
+    }
+
+    public synchronized void startService() {
+        if (state == State.IN_SERVICE) {
+            return;
+        }
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("item is on loan");
+        }
+        if (!serviceDue()) {
+            throw new IllegalStateException("service is not due");
+        }
+        if (state == State.AVAILABLE || state == State.AWAITING_INSPECTION) {
+            state = State.IN_SERVICE;
+            return;
+        }
+        throw new IllegalStateException("cannot start service from state: " + state);
+    }
+
+    public synchronized void completeService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("item is not in service: " + state);
+        }
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized String id() {
+        return id;
+    }
+
+    public synchronized Category category() {
+        return category;
+    }
+
+    public synchronized String currentHolder() {
+        return currentHolder;
+    }
+
+    public synchronized int depositHeldCents() {
+        return depositHeldCents;
+    }
+}

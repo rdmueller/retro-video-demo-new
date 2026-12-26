@@ -1,0 +1,138 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+/**
+ * Tracks one physical item. The counter must authenticate staff and members
+ * before calling this class. Only qualified staff may record inspection or
+ * service outcomes. A state change does not replace a physical safety check.
+ */
+public final class Item {
+    public enum Kind {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AWAITING_INSPECTION, AVAILABLE, ON_LOAN, NEEDS_SERVICE, IN_SERVICE
+    }
+
+    public enum InspectionResult {
+        SAFE_TO_LEND, NEEDS_SERVICE
+    }
+
+    private final String id;
+    private final Kind kind;
+    private final SequencedSet<String> holds = new LinkedHashSet<>();
+
+    private State state = State.AWAITING_INSPECTION;
+    private String borrowerId;
+    private boolean serviceRequiredOnReturn;
+
+    public Item(String id, Kind kind) {
+        this.id = requireId(id);
+        this.kind = Objects.requireNonNull(kind, "kind");
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    // Holds reserve queue position, not permission to borrow.
+    public synchronized boolean placeHold(String memberId) {
+        return holds.add(requireId(memberId));
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(requireId(memberId));
+    }
+
+    /**
+     * The counter must confirm current eligibility for this member and item,
+     * including any required training, briefing, or protective equipment.
+     */
+    public synchronized void handOut(String memberId, boolean safetyRequirementsMet) {
+        memberId = requireId(memberId);
+        requireState(State.AVAILABLE);
+        if (!safetyRequirementsMet) {
+            throw new IllegalStateException("Checkout safety requirements are not met");
+        }
+        if (!holds.isEmpty() && !holds.getFirst().equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+
+        holds.remove(memberId);
+        borrowerId = memberId;
+        state = State.ON_LOAN;
+    }
+
+    // Call only after the counter has physical custody of the item.
+    public synchronized void takeBack() {
+        requireState(State.ON_LOAN);
+        state = serviceRequiredOnReturn
+                ? State.NEEDS_SERVICE
+                : State.AWAITING_INSPECTION;
+        borrowerId = null;
+        serviceRequiredOnReturn = false;
+    }
+
+    public synchronized void recordInspection(InspectionResult result) {
+        requireState(State.AWAITING_INSPECTION);
+        state = switch (Objects.requireNonNull(result, "result")) {
+            case SAFE_TO_LEND -> State.AVAILABLE;
+            case NEEDS_SERVICE -> State.NEEDS_SERVICE;
+        };
+    }
+
+    /**
+     * Flags a fault or service due. If on loan, returns the borrower ID so
+     * the counter can promptly tell the borrower to stop using the item and
+     * arrange its return. This method does not send that notification.
+     */
+    public synchronized Optional<String> requireService() {
+        switch (state) {
+            case ON_LOAN -> {
+                serviceRequiredOnReturn = true;
+                return Optional.of(borrowerId);
+            }
+            case AVAILABLE, AWAITING_INSPECTION -> state = State.NEEDS_SERVICE;
+            case NEEDS_SERVICE, IN_SERVICE -> { }
+        }
+        return Optional.empty();
+    }
+
+    public synchronized void beginService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    // Completed service still requires a passing inspection before checkout.
+    public synchronized void finishService(boolean allServiceRequirementsMet) {
+        requireState(State.IN_SERVICE);
+        state = allServiceRequirementsMet
+                ? State.AWAITING_INSPECTION
+                : State.NEEDS_SERVICE;
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + ", found " + state);
+        }
+    }
+
+    private static String requireId(String value) {
+        Objects.requireNonNull(value, "id");
+        if (value.isBlank()) {
+            throw new IllegalArgumentException("ID must not be blank");
+        }
+        return value;
+    }
+}

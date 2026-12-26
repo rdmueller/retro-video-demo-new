@@ -1,0 +1,252 @@
+import java.util.Objects;
+
+public class Item {
+
+    public enum ToolType {
+        HAMMER_DRILL(1, true),
+        PROJECTOR(10, false),
+        CHAINSAW(1, true),
+        SEWING_MACHINE(5, false);
+
+        private final int maxUsesBeforeService;
+        private final boolean inspectAfterEveryReturn;
+
+        ToolType(int maxUsesBeforeService, boolean inspectAfterEveryReturn) {
+            this.maxUsesBeforeService = maxUsesBeforeService;
+            this.inspectAfterEveryReturn = inspectAfterEveryReturn;
+        }
+
+        public int maxUsesBeforeService() {
+            return maxUsesBeforeService;
+        }
+
+        public boolean inspectAfterEveryReturn() {
+            return inspectAfterEveryReturn;
+        }
+    }
+
+    public sealed interface State permits
+            State.Available,
+            State.OnHold,
+            State.LentOut,
+            State.NeedsService,
+            State.InService,
+            State.Retired {
+
+        record Available() implements State {}
+        record OnHold(String memberId) implements State {}
+        record LentOut(String memberId) implements State {}
+        record NeedsService(String reason) implements State {}
+        record InService(String technician) implements State {}
+        record Retired(String reason) implements State {}
+    }
+
+    private final String id;
+    private final ToolType type;
+    private State state;
+    private int usesSinceLastService;
+    private String pendingHoldMemberId;
+
+    public Item(String id, ToolType type) {
+        this.id = requireNonBlank(id, "id");
+        this.type = Objects.requireNonNull(type, "type must not be null");
+        this.state = new State.Available();
+        this.usesSinceLastService = 0;
+        this.pendingHoldMemberId = null;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        String member = requireNonBlank(memberId, "memberId");
+
+        switch (state) {
+            case State.Available() -> state = new State.OnHold(member);
+            case State.OnHold(String holder) ->
+                    throw new IllegalStateException("Item is already on hold for member: " + holder);
+            case State.LentOut(String borrower) -> {
+                if (borrower.equals(member)) {
+                    throw new IllegalStateException("Current borrower cannot place a hold");
+                }
+                assignPendingHold(member);
+            }
+            case State.NeedsService(String ignored) -> assignPendingHold(member);
+            case State.InService(String ignored) -> assignPendingHold(member);
+            case State.Retired(String reason) ->
+                    throw new IllegalStateException("Cannot place hold on retired item: " + reason);
+        }
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        String member = requireNonBlank(memberId, "memberId");
+
+        if (state instanceof State.OnHold(String holder) && holder.equals(member)) {
+            state = new State.Available();
+            return;
+        }
+        if (member.equals(pendingHoldMemberId)) {
+            pendingHoldMemberId = null;
+            return;
+        }
+        throw new IllegalStateException("No matching hold found for member: " + member);
+    }
+
+    public synchronized void handOut(String memberId, boolean safetyBriefingConfirmed) {
+        String member = requireNonBlank(memberId, "memberId");
+
+        if (!safetyBriefingConfirmed) {
+            throw new IllegalStateException("Cannot hand out item without confirmed safety briefing");
+        }
+
+        if (usesSinceLastService >= type.maxUsesBeforeService()) {
+            if (state instanceof State.Available || state instanceof State.OnHold) {
+                state = new State.NeedsService("Mandatory service interval reached");
+            }
+            throw new IllegalStateException("Item requires service before lending");
+        }
+
+        switch (state) {
+            case State.Available() -> state = new State.LentOut(member);
+            case State.OnHold(String holder) -> {
+                if (!holder.equals(member)) {
+                    throw new IllegalStateException("Item is on hold for another member: " + holder);
+                }
+                state = new State.LentOut(member);
+            }
+            case State.LentOut(String borrower) ->
+                    throw new IllegalStateException("Item is already lent out to: " + borrower);
+            case State.NeedsService(String reason) ->
+                    throw new IllegalStateException("Unsafe to lend; needs service: " + reason);
+            case State.InService(String technician) ->
+                    throw new IllegalStateException("Item is currently in service with: " + technician);
+            case State.Retired(String reason) ->
+                    throw new IllegalStateException("Item is permanently retired: " + reason);
+        }
+    }
+
+    public synchronized void takeBack(boolean safetyIssueReported, String notes) {
+        if (!(state instanceof State.LentOut)) {
+            throw new IllegalStateException("Cannot take back item that is not lent out");
+        }
+
+        usesSinceLastService++;
+
+        if (safetyIssueReported) {
+            String reason = (notes == null || notes.isBlank())
+                    ? "Safety issue reported on return"
+                    : notes.trim();
+            state = new State.NeedsService(reason);
+            return;
+        }
+
+        if (type.inspectAfterEveryReturn() || usesSinceLastService >= type.maxUsesBeforeService()) {
+            state = new State.NeedsService("Post-return safety inspection required");
+            return;
+        }
+
+        transitionToReadyState();
+    }
+
+    public synchronized void flagForService(String reason) {
+        String detail = requireNonBlank(reason, "reason");
+
+        switch (state) {
+            case State.Retired(String retiredReason) ->
+                    throw new IllegalStateException("Item is already retired: " + retiredReason);
+            case State.InService(String technician) ->
+                    throw new IllegalStateException("Item is already in service with: " + technician);
+            case State.LentOut(String ignored) ->
+                    throw new IllegalStateException("Item is currently lent out; take it back before servicing");
+            case State.Available(), State.OnHold(String ignored), State.NeedsService(String ignored2) ->
+                    state = new State.NeedsService(detail);
+        }
+    }
+
+    public synchronized void startService(String technician) {
+        String tech = requireNonBlank(technician, "technician");
+
+        switch (state) {
+            case State.NeedsService(String ignored),
+                 State.Available(),
+                 State.OnHold(String ignored2) -> state = new State.InService(tech);
+            case State.LentOut(String borrower) ->
+                    throw new IllegalStateException("Cannot start service while lent out to: " + borrower);
+            case State.InService(String currentTech) ->
+                    throw new IllegalStateException("Service already in progress with: " + currentTech);
+            case State.Retired(String reason) ->
+                    throw new IllegalStateException("Cannot service retired item: " + reason);
+        }
+    }
+
+    public synchronized void completeService(boolean passedSafetyCheck, String notes) {
+        if (!(state instanceof State.InService)) {
+            throw new IllegalStateException("Item is not currently in service");
+        }
+
+        if (!passedSafetyCheck) {
+            String reason = (notes == null || notes.isBlank())
+                    ? "Failed safety check during service"
+                    : notes.trim();
+            state = new State.NeedsService(reason);
+            return;
+        }
+
+        usesSinceLastService = 0;
+        transitionToReadyState();
+    }
+
+    public synchronized void retire(String reason) {
+        String detail = requireNonBlank(reason, "reason");
+        if (state instanceof State.LentOut(String borrower)) {
+            throw new IllegalStateException("Cannot retire item while lent out to: " + borrower);
+        }
+        pendingHoldMemberId = null;
+        state = new State.Retired(detail);
+    }
+
+    public synchronized boolean isSafeToLend() {
+        return (state instanceof State.Available || state instanceof State.OnHold)
+                && usesSinceLastService < type.maxUsesBeforeService();
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public ToolType type() {
+        return type;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized int usesSinceLastService() {
+        return usesSinceLastService;
+    }
+
+    public synchronized String pendingHoldMemberId() {
+        return pendingHoldMemberId;
+    }
+
+    private void assignPendingHold(String memberId) {
+        if (pendingHoldMemberId != null) {
+            throw new IllegalStateException("Item already has a pending hold for member: " + pendingHoldMemberId);
+        }
+        pendingHoldMemberId = memberId;
+    }
+
+    private void transitionToReadyState() {
+        if (pendingHoldMemberId != null) {
+            state = new State.OnHold(pendingHoldMemberId);
+            pendingHoldMemberId = null;
+        } else {
+            state = new State.Available();
+        }
+    }
+
+    private static String requireNonBlank(String value, String fieldName) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(fieldName + " must not be blank");
+        }
+        return value.trim();
+    }
+}

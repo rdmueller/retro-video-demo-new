@@ -1,0 +1,74 @@
+import java.util.LinkedHashSet;
+import java.util.Objects;
+import java.util.Set;
+
+public final class Item {
+    public enum State {
+        AVAILABLE, ON_HOLD, ON_LOAN, IN_SERVICE
+    }
+
+    private final String name;
+    private final Set<String> holds = new LinkedHashSet<>();
+    private String borrower;
+    private boolean inService;
+
+    public Item(String name) {
+        this.name = Objects.requireNonNull(name, "name");
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public synchronized State state() {
+        if (inService) return State.IN_SERVICE;
+        if (borrower != null) return State.ON_LOAN;
+        return holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    public synchronized boolean placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException("The member already has this item.");
+        }
+        return holds.add(memberId);
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(Objects.requireNonNull(memberId, "memberId"));
+    }
+
+    public synchronized void handOut(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (inService || borrower != null) {
+            throw new IllegalStateException("The item cannot be handed out.");
+        }
+        if (!holds.isEmpty() && !holds.iterator().next().equals(memberId)) {
+            throw new IllegalStateException("The item is held for another member.");
+        }
+        holds.remove(memberId);
+        borrower = memberId;
+    }
+
+    public synchronized void takeBack(boolean needsService) {
+        if (borrower == null) {
+            throw new IllegalStateException("The item is not on loan.");
+        }
+        borrower = null;
+        inService = needsService;
+    }
+
+    public synchronized void startService() {
+        if (borrower != null || inService) {
+            throw new IllegalStateException("The item cannot enter service.");
+        }
+        inService = true;
+    }
+
+    public synchronized void finishService() {
+        if (!inService) {
+            throw new IllegalStateException("The item is not in service.");
+        }
+        inService = false;
+    }
+}
