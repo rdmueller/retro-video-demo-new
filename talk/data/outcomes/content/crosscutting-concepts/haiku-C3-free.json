@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-out and check-in are written to a local, encrypted queue first."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the check-out is applied and the reservation is flagged for a volunteer"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "a partial unique index allows at most one active reservation or open loan"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mails are written to an outbox table in the same transaction"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "daily full backups and continuous WAL archiving, with a restore test"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteers authenticate with individual accounts and mandatory two-factor authentication."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Check-out is allowed only for an item that is reserved for that member"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet can be remotely wiped by an administrator"
+ },
+ "updates": {
+  "yes": true,
+  "quote": "schema changes are versioned, reviewed, and applied in CI and before deployment."
+ }
+}

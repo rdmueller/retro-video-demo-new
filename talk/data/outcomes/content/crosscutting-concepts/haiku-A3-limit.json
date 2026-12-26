@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Each action is written to a local, durable queue with a client-generated ID"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the conflict is recorded and shown to a volunteer for resolution."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "with a row lock on the item (`SELECT ... FOR UPDATE`)."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Failed sends are retried with increasing delays."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Check-out and check-in require `VOLUNTEER` or higher."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "**Item status** (derived from reservations and loans):"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

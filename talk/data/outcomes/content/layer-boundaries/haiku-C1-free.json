@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (loans.existsActiveLoanForItem(item.id())) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "boolean existsByItemIdAndReturnedAtIsNull(long itemId);"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "|| !STATUS_OK.equals(response.status())"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new DepositReservationException(\"Payment provider call failed\", e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the save fails, the provider hold is orphaned."
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "@NotNull @Positive Long memberId,"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": "/** Amount in minor units (cents). */"
+ }
+}

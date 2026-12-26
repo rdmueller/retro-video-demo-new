@@ -1,0 +1,24 @@
+**REVIEW — `LendingDesk` (Fagan + OWASP + ATAM)**
+
+**Critical / rule violations**
+1. **Rule 1** – `lend()` counts only open loans; items `SET_ASIDE` for the member are not counted toward the 5-item cap.
+2. **Rule 5** – dangerous-item check is skipped when lending a `SET_ASIDE` item (check happens after the `SET_ASIDE` branch). Also, instructions are not filtered by `item.category()`.
+3. **Rule 12 / concurrency** – `handOut()` ignores the return value of the `UPDATE … WHERE version = ?`; two counters can both hand out the same item. Throw `StaleException` when `changed != 1`. The loan-count check is also a check-then-act race — use `SELECT … FOR UPDATE` or a DB constraint.
+4. **Rule 8** – `fee()` uses floor (`days / 7`); “each week that has started” means ceiling (`(days + 6) / 7`).
+5. **Rule 4** – `release()` picks the hold with smallest `memberId`; must be oldest `Hold::created`. `passOn()` correctly uses `created`, so align them.
+6. **Rule 4** – `passOn()` sets next set-aside to `setAsideUntil + 3`; should be `today() + 3`.
+7. **Rule 10** – `passOn()` does not record `SET_ASIDE` in history when promoting the next waiter.
+8. **Rule 7** – `extend()` saves `loan.withDue(…)` but never sets the `extended` flag → unlimited extensions. Refuse if already returned. Add `@PreAuthorize("hasRole('COUNTER')")`.
+9. **Rule 11** – `forget()` deletes member data without checking for open fees.
+10. **Rule 9** – `remind()` never adds email-less members to the counter phone list.
+11. **Rule 4 (timing)** – nightly expiry uses `setAsideUntil.isBefore(today())`; should be `!setAsideUntil.isAfter(today())` (off-by-one).
+
+**Security (OWASP)**
+- `extend()` and `passOn()` have no `@PreAuthorize` — any authenticated caller can invoke them.
+- `history.add(…, counter)` stores raw input; sanitize if ever rendered in a UI (log injection).
+- SQL is parameterized (OK).
+
+**Architecture (ATAM)**
+- Single class handles lending, returns, holds, reminders, and GDPR purge — violates SRP; split into bounded contexts.
+- `this::passOn` inside `nightly()` bypasses the Spring proxy, so `@Transactional` is silently ignored — move to a separate bean or use `TransactionTemplate`.
+- Mixing repository optimistic locking (`items.save`) with manual versioned `UPDATE` is inconsistent; choose one concurrency strategy.

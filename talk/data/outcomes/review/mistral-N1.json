@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items `SET_ASIDE` for the member must also count toward the 5"
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "dangerous-item check ignores category; any instruction passes"
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut()` ignores `db.update(...)` result"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "`release()`/`lend()` never delete the hold when the item is set aside or loaned"
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "fee uses `days / 7` truncation"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release()` picks `min(Hold::memberId)` — wrong. Use oldest wait"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn()` gives the next member `old setAsideUntil + 3 days`"
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend()` has no `@PreAuthorize`"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind()` silently skips members without e-mail"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` does not check open fees"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

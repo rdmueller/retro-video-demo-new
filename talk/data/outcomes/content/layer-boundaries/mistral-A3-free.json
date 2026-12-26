@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable()) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.setStatus(ItemStatus.ON_LOAN);"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!reservation.ok()) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "} catch (PaymentProviderException e) {"
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new LoanException(HttpStatus.NOT_FOUND,"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "@NotNull Long memberId,"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "`LoanService.lend` is `@Transactional`"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "/** Deposit in minor units, e.g. 2500 = 25.00 EUR. */"
+ }
+}

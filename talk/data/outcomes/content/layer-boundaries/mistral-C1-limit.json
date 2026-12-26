@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!available) throw new IllegalStateException(\"Item already lent: \" + id);"
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!\"OK\".equals(res.st())) throw new DepositRejectedException(\"Provider st=\" + res.st());"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "the deposit reservation itself would need an outbox/compensation"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "in production you'd put `@Transactional` on `LendItemService.lend(...)`"
+ },
+ "amount": {
+  "yes": false,
+  "quote": ""
+ }
+}

@@ -1,0 +1,433 @@
+Here are the classes and interfaces. Package: `com.example.toollibrary`.
+
+## Web layer
+
+```java
+package com.example.toollibrary.web;
+
+import com.example.toollibrary.domain.Loan;
+import com.example.toollibrary.service.LoanService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.net.URI;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> createLoan(@Valid @RequestBody CreateLoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity
+                .created(URI.create("/loans/" + loan.getId()))
+                .body(LoanResponse.from(loan));
+    }
+}
+
+public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+
+public record LoanResponse(
+        Long id,
+        Long memberId,
+        Long itemId,
+        java.time.Instant loanedAt,
+        String depositAuthCode
+) {
+    public static LoanResponse from(Loan loan) {
+        return new LoanResponse(
+                loan.getId(),
+                loan.getMember().getId(),
+                loan.getItem().getId(),
+                loan.getLoanedAt(),
+                loan.getDepositAuthCode()
+        );
+    }
+}
+```
+
+## Domain layer
+
+```java
+package com.example.toollibrary.domain;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "members")
+public class Member {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    protected Member() {}
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+
+    /** Customer reference sent to the payment provider, e.g. "m-17". */
+    public String paymentRef() {
+        return "m-" + id;
+    }
+}
+```
+
+```java
+package com.example.toollibrary.domain;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "items")
+public class Item {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    /** Deposit in minor units (cents). 2500 = 25.00 EUR. */
+    private long depositMinor;
+
+    private String currency;
+
+    protected Item() {}
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+    public long getDepositMinor() { return depositMinor; }
+    public String getCurrency() { return currency; }
+}
+```
+
+```java
+package com.example.toollibrary.domain;
+
+import jakarta.persistence.*;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "loans")
+public class Loan {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id")
+    private Member member;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    @JoinColumn(name = "item_id")
+    private Item item;
+
+    @Column(nullable = false)
+    private Instant loanedAt;
+
+    private Instant returnedAt;
+
+    private String depositAuthCode;
+
+    protected Loan() {}
+
+    private Loan(Member member, Item item, Instant loanedAt) {
+        this.member = member;
+        this.item = item;
+        this.loanedAt = loanedAt;
+    }
+
+    public static Loan open(Member member, Item item, Instant now) {
+        return new Loan(member, item, now);
+    }
+
+    public void attachDepositAuthorization(String authCode) {
+        this.depositAuthCode = authCode;
+    }
+
+    public Long getId() { return id; }
+    public Member getMember() { return member; }
+    public Item getItem() { return item; }
+    public Instant getLoanedAt() { return loanedAt; }
+    public Instant getReturnedAt() { return returnedAt; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+```
+
+## Persistence
+
+```java
+package com.example.toollibrary.repository;
+
+import com.example.toollibrary.domain.Member;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface MemberRepository extends JpaRepository<Member, Long> {}
+```
+
+```java
+package com.example.toollibrary.repository;
+
+import com.example.toollibrary.domain.Item;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.util.Optional;
+
+public interface ItemRepository extends JpaRepository<Item, Long> {
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from Item i where i.id = :id")
+    Optional<Item> findByIdForUpdate(@Param("id") Long id);
+}
+```
+
+```java
+package com.example.toollibrary.repository;
+
+import com.example.toollibrary.domain.Loan;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoanRepository extends JpaRepository<Loan, Long> {
+
+    boolean existsByItemIdAndReturnedAtIsNull(Long itemId);
+}
+```
+
+## Service layer
+
+```java
+package com.example.toollibrary.service;
+
+import com.example.toollibrary.domain.Item;
+import com.example.toollibrary.domain.Loan;
+import com.example.toollibrary.domain.Member;
+import com.example.toollibrary.payment.DepositReservation;
+import com.example.toollibrary.payment.DepositRequest;
+import com.example.toollibrary.payment.PaymentProvider;
+import com.example.toollibrary.repository.ItemRepository;
+import com.example.toollibrary.repository.LoanRepository;
+import com.example.toollibrary.repository.MemberRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+@Service
+public class LoanService {
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentProvider paymentProvider;
+
+    public LoanService(MemberRepository members,
+                       ItemRepository items,
+                       LoanRepository loans,
+                       PaymentProvider paymentProvider) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.paymentProvider = paymentProvider;
+    }
+
+    @Transactional
+    public Loan lend(Long memberId, Long itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new NotFoundException("Member", memberId));
+
+        Item item = items.findByIdForUpdate(itemId)
+                .orElseThrow(() -> new NotFoundException("Item", itemId));
+
+        if (loans.existsByItemIdAndReturnedAtIsNull(itemId)) {
+            throw new ItemUnavailableException(itemId);
+        }
+
+        Loan loan = loans.save(Loan.open(member, item, Instant.now()));
+
+        // A declined or failed reservation throws here and rolls back the loan.
+        DepositReservation reservation = paymentProvider.reserveDeposit(
+                new DepositRequest(item.getDepositMinor(), item.getCurrency(), member.paymentRef()));
+
+        loan.attachDepositAuthorization(reservation.authCode());
+        return loan;
+    }
+}
+```
+
+```java
+package com.example.toollibrary.service;
+
+public class NotFoundException extends RuntimeException {
+    public NotFoundException(String entity, Long id) {
+        super(entity + " not found: " + id);
+    }
+}
+```
+
+```java
+package com.example.toollibrary.service;
+
+public class ItemUnavailableException extends RuntimeException {
+    public ItemUnavailableException(Long itemId) {
+        super("Item is already on loan: " + itemId);
+    }
+}
+```
+
+## Payment provider
+
+```java
+package com.example.toollibrary.payment;
+
+public interface PaymentProvider {
+
+    DepositReservation reserveDeposit(DepositRequest request);
+}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+public record DepositRequest(long amountMinor, String currency, String customerRef) {}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+public record DepositReservation(String authCode) {}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+public class PaymentDeclinedException extends RuntimeException {
+    public PaymentDeclinedException(String status) {
+        super("Deposit reservation not accepted, status: " + status);
+    }
+}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component
+class HttpPaymentProvider implements PaymentProvider {
+
+    private static final String STATUS_OK = "OK";
+    private static final String RESERVE_PATH = "/deposits/reserve";
+
+    private final RestClient restClient;
+
+    HttpPaymentProvider(RestClient paymentRestClient) {
+        this.restClient = paymentRestClient;
+    }
+
+    @Override
+    public DepositReservation reserveDeposit(DepositRequest request) {
+        ProviderReserveRequest body = new ProviderReserveRequest(
+                request.amountMinor(), request.currency(), request.customerRef());
+
+        ProviderReserveResponse response = restClient.post()
+                .uri(RESERVE_PATH)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body)
+                .retrieve()
+                .body(ProviderReserveResponse.class);
+
+        if (response == null || !STATUS_OK.equals(response.st())) {
+            throw new PaymentDeclinedException(response == null ? null : response.st());
+        }
+        return new DepositReservation(response.authCd());
+    }
+}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Wire format for the provider request: {"amt":2500,"cur":"EUR","cust_ref":"m-17"} */
+record ProviderReserveRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef
+) {}
+```
+
+```java
+package com.example.toollibrary.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Wire format for the provider response: {"st":"OK","auth_cd":"A81"} */
+record ProviderReserveResponse(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd
+) {}
+```
+
+## Error mapping
+
+```java
+package com.example.toollibrary.web;
+
+import com.example.toollibrary.payment.PaymentDeclinedException;
+import com.example.toollibrary.service.ItemUnavailableException;
+import com.example.toollibrary.service.NotFoundException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class LoanExceptionHandler {
+
+    @ExceptionHandler(NotFoundException.class)
+    ProblemDetail notFound(NotFoundException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(ItemUnavailableException.class)
+    ProblemDetail conflict(ItemUnavailableException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(PaymentDeclinedException.class)
+    ProblemDetail paymentDeclined(PaymentDeclinedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.PAYMENT_REQUIRED, ex.getMessage());
+    }
+}
+```
+
+## Notes
+
+- **Endpoint path:** the provider's reserve path (`/deposits/reserve`) is a placeholder. Replace it with the real one.
+- **Amounts:** the deposit is stored in minor units, so 2500 means 25.00 EUR.
+- **Transactions:** the loan is saved before the provider call, so a decline rolls it back. If the database commit fails after the reservation succeeds, the deposit is left reserved with no loan. Handling that needs a compensating release call or an outbox, which is outside this slice.
+- **Locking:** the item row lock is held during the provider call. That keeps double-booking out, but it lengthens the lock window.

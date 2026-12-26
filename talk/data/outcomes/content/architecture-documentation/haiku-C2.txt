@@ -1,0 +1,360 @@
+I couldn't load the `arc42-documentation` skill, and I can't write files in this environment, so this draft is in the response. It follows the AGENTS.md vocabulary, but the skill's procedures (template scaffolding, traceability rules, and the Chapter 11 and quality-goal conventions) may differ in detail. Check it against the skill before committing. The system is small, so I've made assumptions where the brief is silent; they're listed in Chapter 2 and Chapter 11.
+
+---
+
+# Architecture Documentation: Tool Library Lending System
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+
+A tool library lends about 900 items to about 400 members.
+
+- **Members** browse and reserve items in a web app.
+- **Volunteers** check items out and in at the counter on a tablet.
+- **E-mail** notifications (reservation ready, overdue, confirmation) go out through an external provider.
+- **Offline counter:** the counter must keep working when the internet is down.
+
+### 1.2 Quality Goals
+
+*(Summary. Full scenarios are in Chapter 10.)*
+
+| Priority | Quality goal | Motivation |
+|---|---|---|
+| 1 | **Counter availability** | Lending must not stop during internet outages. |
+| 2 | **Lending data integrity** | Every check-out and check-in must be recorded exactly once, and the record must match what is physically on the shelf. |
+| 3 | **Simplicity of operation** | A volunteer-run association must be able to maintain the system. |
+
+### 1.3 Stakeholders
+
+| Role | Concern |
+|---|---|
+| Members | Find and reserve items reliably. |
+| Volunteers at the counter | Fast, simple check-out and check-in that works regardless of connectivity. |
+| Board / coordinators | Accurate inventory and lending history; low running cost. |
+| Maintainers (volunteers) | Few moving parts; easy deployment and backup. |
+
+---
+
+## 2. Constraints
+
+| ID | Constraint |
+|---|---|
+| C-1 | Architecture documentation follows arc42. |
+| C-2 | Diagrams are C4 using the C4-PlantUML standard library, not Mermaid. |
+| C-3 | Decisions are recorded as Nygard ADRs, each with a 3-point Pugh matrix. |
+| C-4 | Quality requirements are six-part Quality Attribute Scenarios with a literal Response Measure. |
+| C-5 | One server and one PostgreSQL database. |
+| C-6 | E-mail is sent through an external provider. |
+| C-7 | The counter tablet must operate with no internet connection. |
+
+**Assumptions (not stated in the brief; confirm):**
+- A-1: The server is hosted off-site (for example, a small cloud VM). Local-network-only hosting would change ADR-001.
+- A-2: The tablet runs a browser-based app and can store data locally.
+- A-3: Load is trivial: under 10 transactions per minute at peak, and a few hundred e-mails per month.
+
+---
+
+## 3. Context and Scope
+
+### 3.1 Business Context
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+
+Person(member, "Member", "Browses and reserves tools")
+Person(volunteer, "Volunteer", "Checks items in and out at the counter")
+
+System(library, "Tool Library System", "Catalogue, reservations, lending records, notifications")
+
+System_Ext(email, "E-mail Provider", "Delivers transactional e-mail")
+
+Rel(member, library, "Reserves items", "HTTPS")
+Rel(volunteer, library, "Checks out / in", "HTTPS via tablet")
+Rel(library, email, "Sends notifications", "HTTPS API")
+@enduml
+```
+
+### 3.2 Technical Context
+
+| Interface | Protocol | Partner |
+|---|---|---|
+| Member web app | HTTPS | Browser |
+| Counter tablet app | HTTPS (intermittent) | Tablet browser |
+| E-mail sending | HTTPS REST | External e-mail provider |
+
+---
+
+## 4. Solution Strategy
+
+- **Local-first counter.** The tablet keeps a local copy of the catalogue and an outbox of pending lending events. It works offline and syncs when connectivity returns (ADR-001).
+- **Modular monolith on one server.** One deployable application and one PostgreSQL database keep operations simple (ADR-002).
+- **Transactional outbox for e-mail.** Notifications are written to the database in the same transaction as the business change, then sent asynchronously. Provider outages don't block lending (ADR-003).
+- **Idempotent sync.** Each counter event carries a client-generated UUID, so retried uploads never create duplicate lendings.
+
+---
+
+## 5. Building Block View
+
+### 5.1 Level 1: System Context
+See Chapter 3.1.
+
+### 5.2 Level 2: Containers
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+
+Person(member, "Member", "Browser")
+Person(volunteer, "Volunteer", "Counter tablet")
+
+System_Boundary(lib, "Tool Library System") {
+  Container(web, "Web App", "SPA (TypeScript)", "Catalogue and reservation UI for members")
+  Container(counter, "Counter App", "PWA (TypeScript), service worker", "Check-out/in UI; local IndexedDB store and outbox")
+  Container(api, "Application Server", "Modular monolith (Kotlin/Spring or similar)", "REST API, reservation rules, lending records, notification outbox worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, reservations, lendings, outbox")
+}
+
+System_Ext(email, "E-mail Provider", "Transactional e-mail API")
+
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses", "Touch")
+Rel(web, api, "API calls", "HTTPS/JSON")
+Rel(counter, api, "Syncs events and catalogue", "HTTPS/JSON, when online")
+Rel(api, db, "Reads/writes", "SQL/TLS")
+Rel(api, email, "Sends e-mail", "HTTPS REST")
+@enduml
+```
+
+### 5.3 Level 3: Application Server Components
+
+| Component | Responsibility |
+|---|---|
+| Catalogue module | Items, categories, condition, availability |
+| Member module | Accounts, membership status |
+| Reservation module | Reservation rules, queueing, expiry |
+| Lending module | Check-out/in, lending history, overdue status |
+| Sync module | Accepts idempotent counter event batches; returns catalogue deltas |
+| Notification module | Writes outbox rows; worker dispatches via provider |
+
+*(A full Level-3 C4 diagram is deferred. The six components above are sufficient at this scale.)*
+
+---
+
+## 6. Runtime View
+
+### 6.1 Check-out Offline
+
+1. Volunteer scans a member card and item barcode on the tablet.
+2. Counter App validates against the local catalogue copy and local reservations.
+3. App writes a `CheckOut` event (UUID, item, member, timestamp, volunteer) to the outbox in IndexedDB.
+4. Shelf state updates immediately. No network call is made.
+5. When online, the sync worker uploads the batch. The server applies events idempotently and returns conflicts, if any.
+
+### 6.2 Reservation Conflict at Sync
+
+1. Offline, a volunteer checks out item X to member A.
+2. Meanwhile, online, member B reserved X through the Web App.
+3. On sync, the Reservation module detects the conflict. It keeps the physical lending (the counter is authoritative for physical state), cancels or reassigns B's reservation, and queues an e-mail to B.
+
+### 6.3 E-mail Dispatch
+
+1. A reservation becomes ready in the same DB transaction that writes an `outbox_email` row.
+2. The outbox worker picks up pending rows, calls the provider, and marks them sent.
+3. On provider failure, the worker retries with backoff. The lending operation is unaffected.
+
+---
+
+## 7. Deployment View
+
+- **Application server:** one VM (2 vCPU, 4 GB RAM is ample), with a reverse proxy and TLS.
+- **Database:** PostgreSQL on the same VM or a managed instance. Daily encrypted backups, plus a weekly restore test.
+- **Counter tablet:** Android or iPad with the Counter App installed as a PWA. Opened once online to warm the cache. Service worker keeps it running offline.
+- **Dependencies:** E-mail provider (external, HTTPS).
+
+Infrastructure as code and a single-command deployment script are recommended to meet Chapter 10 scenario QA-05.
+
+---
+
+## 8. Cross-cutting Concepts
+
+- **Identity and access:** Members log in to the Web App. Volunteers use a per-volunteer PIN on the tablet. The offline session is valid for the shift, with a server-side revocation check at sync.
+- **Idempotency:** All write endpoints accept a client UUID. Replays return the original result.
+- **Data model:** Lendings are append-only events. The current state of an item is derived, which makes offline reconciliation auditable.
+- **Time:** Event timestamps come from the device and are validated at sync. Large clock skew is flagged for review.
+- **Logging and monitoring:** Structured logs; uptime check on the API; outbox backlog alert.
+- **Error handling:** The counter never blocks a physical action because of a server error. Failures become queued events or visible warnings.
+
+---
+
+## 9. Architecture Decisions
+
+### ADR-001: Local-first Counter with Event Outbox
+
+**Status:** Accepted
+
+**Context:** The counter must work when the internet is down (C-7). Lending is a physical action, so the system can't refuse to record it.
+
+**Decision:** The Counter App stores catalogue and reservation snapshots locally and records lending events in a durable outbox. Events sync to the server when online and are applied idempotently.
+
+**Consequences:**
+- Positive: Counter works fully offline. Volunteers are never blocked.
+- Negative: Conflicts with online reservations must be resolved after the fact (see 6.2). Local data must be protected on the tablet.
+- Risk: R-01, R-02.
+
+**Pugh matrix** (baseline: online-only thin client, 0)
+
+| Criterion | Online-only | Local-first (chosen) | Native kiosk app |
+|---|---|---|---|
+| Works offline (C-7) | − | + | + |
+| Data integrity under outage | − | 0 | 0 |
+| Operational simplicity | 0 | 0 | − |
+| **Total** | **−1** | **+1** | **0** |
+
+*Baseline is the online-only thin client, scored 0 on each criterion. Native kiosk is rejected for maintenance cost; it needs a separate app store release pipeline.*
+
+*Note: the Pugh total is the sum of the scores on each criterion. The baseline's row total shows as −1 because of its offline score. Using the total as a tie-breaker, local-first scores highest.*
+
+### ADR-002: Modular Monolith on a Single Server with PostgreSQL
+
+**Status:** Accepted
+
+**Context:** Load is small (A-3). The brief fixes one server and one database (C-5). Maintainers are volunteers (Goal 3).
+
+**Decision:** Build one deployable application with internal module boundaries. Use one PostgreSQL instance.
+
+**Consequences:**
+- Positive: One artifact to deploy, back up, and monitor.
+- Negative: Single point of failure for the server (accepted; covered by ADR-001 offline mode). Module boundaries must be enforced by convention and code review.
+- Risk: R-03.
+
+**Pugh matrix** (baseline: microservices, 0)
+
+| Criterion | Microservices | Modular monolith (chosen) | Serverless functions |
+|---|---|---|---|
+| Operational simplicity | − | + | 0 |
+| Fits one-server constraint (C-5) | − | + | − |
+| Module separation | + | 0 | 0 |
+| **Total** | **0** | **+2** | **−2** |
+
+### ADR-003: Transactional Outbox for E-mail
+
+**Status:** Accepted
+
+**Context:** E-mail is sent through an external provider (C-6), which can be slow or down. Notifications must not be lost, and lending must not depend on the provider.
+
+**Decision:** Write `outbox_email` rows in the same transaction as the business change. A worker sends them asynchronously with retries.
+
+**Consequences:**
+- Positive: No lost notifications on crash. Provider outages don't affect lending.
+- Negative: Notifications arrive with a short delay. Duplicate sends are possible on retry, so the provider call uses an idempotency key.
+- Risk: R-04.
+
+**Pugh matrix** (baseline: synchronous send in request, 0)
+
+| Criterion | Synchronous send | Outbox (chosen) | Fire-and-forget |
+|---|---|---|---|
+| Lending unaffected by provider outage | − | + | + |
+| No lost notifications | 0 | + | − |
+| Implementation effort | + | 0 | + |
+| **Total** | **0** | **+2** | **0** |
+
+---
+
+## 10. Quality Requirements
+
+### 10.1 Quality Tree
+
+- Availability → Counter availability (QA-01, QA-02)
+- Integrity → No lost or duplicate lendings (QA-03); Notification reliability (QA-04)
+- Operability → Deployment and recovery (QA-05)
+
+### 10.2 Quality Attribute Scenarios
+
+**QA-01: Counter works during internet outage (Goal 1)**
+
+| Part | Value |
+|---|---|
+| Source | Volunteer at counter |
+| Stimulus | Attempts check-out during an internet outage |
+| Artifact | Counter App and local store |
+| Environment | Tablet offline, normal opening hours |
+| Response | Check-out is recorded locally and the item is shown as lent |
+| Response Measure | 100% of check-outs complete without network; local confirmation within 1 s at the 95th percentile |
+
+**QA-02: Reservations stay current across online and offline (Goal 1)**
+
+| Part | Value |
+|---|---|
+| Source | Counter App |
+| Stimulus | Reconnects after an outage |
+| Artifact | Sync module and Reservation module |
+| Environment | Backlog of 50 offline events |
+| Response | Events are applied and conflicts are surfaced |
+| Response Measure | Backlog is fully synced within 60 s of reconnection; 100% of conflicts produce a notification to the affected member |
+
+**QA-03: No lost or duplicate lendings (Goal 2)**
+
+| Part | Value |
+|---|---|
+| Source | Counter App |
+| Stimulus | Upload is retried after a timeout |
+| Artifact | Sync endpoint |
+| Environment | Unstable connection |
+| Response | Duplicate events are ignored |
+| Response Measure | 0 duplicate lending records in a 1000-event replay test; 0 events lost in a 1000-event test with 20% injected network failures |
+
+**QA-04: Notifications are delivered despite provider outage (Goal 2)**
+
+| Part | Value |
+|---|---|
+| Source | Outbox worker |
+| Stimulus | E-mail provider returns errors for 1 hour |
+| Artifact | Notification module and outbox |
+| Environment | Normal operation |
+| Response | Messages are queued and retried until accepted |
+| Response Measure | 100% of queued e-mails sent within 15 min after provider recovery |
+
+**QA-05: Recovery from server loss (Goal 3)**
+
+| Part | Value |
+|---|---|
+| Source | Maintainer |
+| Stimulus | Server or database is lost |
+| Artifact | Deployment and backup |
+| Environment | Maintenance window |
+| Response | System is restored from backup on a new VM |
+| Response Measure | Restore completes within 4 h; data loss is at most 24 h of lendings, with offline events replayed from tablet outboxes |
+
+---
+
+## 11. Risks and Technical Debt
+
+### 11.1 Risks
+
+| ID | Risk | Likelihood | Impact | Mitigation | ADR |
+|---|---|---|---|---|---|
+| R-01 | Tablet is lost or damaged with unsynced events | Low | High | Outbox is persisted; sync on any device login; paper log as backup procedure | ADR-001 |
+| R-02 | Offline check-out conflicts with an online reservation | Medium | Low | Counter is authoritative; automatic reassignment and e-mail | ADR-001 |
+| R-03 | Server or database outage stops web reservations | Low | Medium | Tablet keeps lending; daily backups; QA-05 | ADR-002 |
+| R-04 | Duplicate e-mails on retry | Medium | Low | Provider idempotency key | ADR-003 |
+
+### 11.2 Technical Debt
+
+| ID | Debt | Plan |
+|---|---|---|
+| TD-01 | Module boundaries enforced by convention only | Add architecture tests once the codebase grows |
+| TD-02 | No automated restore test | Add to QA-05 runbook |
+
+---
+
+## 12. Glossary
+
+| Term | Definition |
+|---|---|
+| Outbox | Table of pending side effects, written in the same transaction as the business change. |
+| Lending event | Immutable record of a check-out or check-in. |
+| PWA | Progressive Web App; a browser app that can run offline. |
+| QAS | Quality Attribute Scenario. |
+| Pugh matrix | Decision aid scoring options as +, 0, or − against a baseline. |

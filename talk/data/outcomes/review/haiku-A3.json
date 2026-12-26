@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Loan limit ignores set-aside items (rule 1)."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "Dangerous-item check is skipped for set-aside items (rule 5)."
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Parent consent is not per loan (rule 6)."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`lend` ignores the update result (rule 12)."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "Holds are not removed on pickup."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`BigDecimal.equals` compares scale, so `!fee.equals(BigDecimal.ZERO)` is always true."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so a loan 1 to 6 days late"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the lowest `memberId`"
+ },
+ "ownThreeDays": {
+  "yes": false,
+  "quote": ""
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` sets an item aside for the next member without recording SET_ASIDE."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`nightly()` calls `this::passOn`, which bypasses the proxy"
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "one exception aborts the whole `forEach`"
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Add the member to the counter's phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "It must also require no open loans and no open fee."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "It must also require no open loans and no open fee."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "`mailer.send` runs inside the transaction, so a rollback still sends the mail."
+ }
+}

@@ -1,0 +1,93 @@
+# 8. Cross-cutting Concepts
+
+These concepts apply to UC-1 (reserve), UC-2 (check out) and UC-3 (check in). They are proposed design decisions, to be confirmed. They assume that the server is hosted outside the library and that the counter uses a single tablet.
+
+## 8.1 Domain model
+
+| Term | Meaning | Authoritative source |
+|---|---|---|
+| **Item** | One physical, labelled object. Two identical drills are two items. | Server |
+| **Member** | A person entitled to reserve and borrow | Server |
+| **Reservation** | A claim on an item for a date range | Server |
+| **Loan** | The period during which a member physically has an item | Counter |
+| **Counter event** | An immutable record of a check-out or check-in | Tablet, until synchronised |
+
+A reservation is a *plan*; a loan is a *fact*. The server may reject a plan, but never a fact: if a volunteer has handed over a saw, refusing to record it does not bring the saw back.
+
+An item's availability is derived from its loans, reservations and condition. It is not a status field that clients overwrite.
+
+## 8.2 Offline operation
+
+The counter works **offline first**: the tablet always uses the same path, with or without a connection.
+
+- The tablet holds a local copy of all items, the members' counter-relevant data, open loans and upcoming reservations. With 900 items and 400 members, a full copy is practical.
+- UC-2 and UC-3 write a counter event to a durable local queue before showing success.
+- The queue is sent to the server in order whenever a connection is available. Afterwards the tablet refreshes its copy.
+- Each event carries a UUID, a device sequence number, the volunteer, the item, the member (for check-out) and the device time. The server also records the time of receipt.
+- Processing is idempotent: an event sent twice has one effect.
+- An event is removed from the queue only after the server confirms it has stored it.
+- The tablet shows the number of unsent events and the time of the last synchronisation.
+
+UC-1 requires a connection. Members cannot reserve while the server is unreachable.
+
+## 8.3 Conflicts
+
+While the counter is offline, members can still reserve online, so both sides can diverge. The server accepts every counter event and flags contradictions for a person to resolve.
+
+| Situation | Handling |
+|---|---|
+| Item checked out offline, but reserved online by someone else in the meantime | Record the loan, flag the reservation, notify the affected member and the staff |
+| Check-out of an item that is still recorded as on loan | Record the new loan, close the old one as "return not recorded", flag it |
+| Check-in of an item with no open loan | Record the return, flag it |
+| Event refers to a deactivated member or retired item | Record it, flag it |
+
+Flags appear in a work list for staff. Nothing is resolved silently by "last write wins".
+
+## 8.4 Persistence and consistency
+
+- PostgreSQL is the single system of record. The tablet's copy is a cache plus a queue.
+- Each reservation or counter event is processed in one transaction.
+- Overlapping reservations of one item are prevented by an exclusion constraint on item and date range, so two members reserving at once cannot both succeed.
+- This constraint covers reservations only. Loans must be able to record what happened, even when it contradicts a reservation.
+- Timestamps are stored in UTC. Reservation periods are calendar dates in the library's time zone.
+
+## 8.5 E-mail
+
+Business transactions never call the e-mail provider directly. They write the message to an **outbox** table in the same transaction, and a background job on the server sends it and retries on failure.
+
+A provider outage therefore never blocks a use case. Delivery is at least once, so a rare duplicate is accepted. Messages triggered by offline events are sent after synchronisation, and their text states when the event happened. Overdue reminders should be held back or worded cautiously if the counter has not synchronised recently, because the item may already be back.
+
+## 8.6 Security and privacy
+
+- Three roles: **member**, **volunteer**, **staff**. The server checks authorisation on every request.
+- All traffic uses TLS.
+- Volunteers sign in individually, so that events are attributable. A registered tablet allows a volunteer PIN while offline. PINs are stored only as salted, slow hashes, and attempts are limited. A short PIN remains weak if the tablet is stolen.
+- The tablet stores only the personal data the counter needs. It has a screen lock and device encryption, and its access can be revoked on the server.
+- A revoked tablet may hold unsent events. These are quarantined for staff review, not discarded.
+- Retention periods for loan history and member data must be defined.
+
+## 8.7 Error handling
+
+- Messages say what happened and what to do next, in plain language for volunteers.
+- A lost connection is a normal state at the counter, not an error.
+- An event the server cannot process is kept on the server for staff to inspect. It does not block the events behind it.
+
+## 8.8 Operation
+
+- **Logging:** structured logs, correlated by event UUID, without unnecessary personal data.
+- **Monitoring:** alerts for a growing outbox, unprocessed events, a tablet that has not synchronised during opening hours, and failed backups.
+- **Backup:** automated database backups stored off the server, with regular restore tests.
+- **Updates:** the server accepts events from older tablet versions, and a tablet update preserves the queue.
+
+**Accepted risk:** events exist only on the tablet until synchronised. If it is lost or damaged during an outage, they are gone. A stock check of the affected items and a paper fallback cover this.
+
+## 8.9 Testing
+
+Automated tests cover every row in 8.3, duplicate delivery, interrupted synchronisation, restarting the tablet with a full queue, and concurrent reservations against a real PostgreSQL instance.
+
+## Open questions
+
+1. Will there ever be a second tablet? Two offline devices can contradict each other, and device sequence numbers do not order events between them.
+2. When an offline check-out collides with a reservation, who contacts the member, and is a substitute item offered?
+3. Does "internet down" also include power cuts? That would add requirements for battery life and labelling.
+4. How long may the tablet stay offline before volunteers should be warned that its reservation data is stale?

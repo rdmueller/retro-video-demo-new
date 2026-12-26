@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "The tablet therefore maintains a **local write‑ahead cache** of the relevant domain data"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the physical check‑out (UC‑2) wins because the item is already"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Uses optimistic locking on the Item row (version column or status check)"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "the row stays `pending` and is retried with exponential back‑off."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "role‑based access (volunteer can only perform UC‑2/UC‑3, not manage members)"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "The state of every item is explicit and transitions are guarded"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

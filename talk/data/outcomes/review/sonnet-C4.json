@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "the limit ignores set-aside items (rule 1)"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a reserved dangerous item goes out without one (rule 5)"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction counts. Also match `item.category()`"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "consent is needed for each loan (rule 6)"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored. Two counters can both lend the same item"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the hold is never deleted on pickup"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00` does not `equals(ZERO)`, so every on-time return is \"charged\""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1–6 days late are free"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member ID, not the longest wait"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` can set a deadline already in the past"
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy, so there is no transaction"
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "stops the remaining items, reminders and deletions"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "`withDue` must mark the loan as extended, or it can be extended forever"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` has no `@PreAuthorize`. If members may call it, also check"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "there is no phone list for members without e-mail"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "it deletes members with open fees (rule 11)"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "also members with current loans or holds"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent inside transactions. A rollback can't unsend it"
+ }
+}

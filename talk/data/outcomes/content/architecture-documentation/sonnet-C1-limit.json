@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "It stores a check-out event (UUID, sequence number, time) and confirms"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Sync accepts every handover and flags conflicting reservations."
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "E-mails are queued in the database and sent with retries (ADR-3)."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly database dump, stored off the server, with a restore test"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Persistent storage, device lock, paper fallback"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

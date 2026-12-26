@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "set-aside items don't count."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "collecting a set-aside item returns early and **skips the safety instruction check**"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction passes. It must match the item's category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a flag on the member. Consent is needed for each loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored, so two counters can both lend one item."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the borrower's hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false, so every return is charged and mailed."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1–6 days late is free."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`min(memberId)` picks the lowest number, not the longest wait."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the new deadline builds on the old one."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "passing to the next member leaves no history entry."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy, so there is no transaction."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "Later pass-ons, reminders and deletions are skipped"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Does `withDue` set `extended`? If not, loans can be extended forever"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "any caller can extend any loan by its ID."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are skipped. The phone list is missing."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "open fees are not checked, so those members are deleted."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "a member with an old return and a **current loan** is deleted too."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Send after commit, with retry (outbox)"
+ }
+}

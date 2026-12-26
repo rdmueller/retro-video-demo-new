@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Each check-out or check-in is written to a durable local queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server applies the operation and flags conflicts for staff review"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "The server uses row-level locking on the item"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Sending failures are retried with backoff."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Automated daily full backups plus continuous write-ahead log archiving"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Members may create and cancel only their own reservations."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Has a status: `available`, `reserved`, `on loan`, or `withdrawn`."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "A lost tablet can be revoked, which prevents further synchronization from it."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema changes are applied through versioned migrations."
+ }
+}

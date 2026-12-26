@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "R1: set-aside items are not counted."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the set-aside branch returns before the instruction check"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction counts, whatever its category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a stored member flag, not consent for this loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored. Two counters can both create a loan"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the hold is never deleted on collection."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false. Every on-time return is charged 0.00"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1–6 days late is free."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member ID, not the longest waiting."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the deadline builds on the old one."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "passing to the next member leaves no history."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy, so there is no transaction."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One exception (stale item, mail error) stops the other items, reminders"
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "anyone can extend any loan by its ID."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail never reach the phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes members with open fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "members who still have items on loan."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail inside a transaction can announce a change that is rolled back."
+ }
+}

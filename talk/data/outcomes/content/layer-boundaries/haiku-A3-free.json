@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (loans.existsByItemIdAndReturnedAtIsNull(itemId)) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "Loan loan = loans.save(Loan.open(member, item, Instant.now()));"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (response == null || !STATUS_OK.equals(response.st())) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "// A declined or failed reservation throws here and rolls back the loan."
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the database commit fails after the reservation succeeds, the deposit"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "@Lock(LockModeType.PESSIMISTIC_WRITE)"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "/** Deposit in minor units (cents). 2500 = 25.00 EUR. */"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!available) throw new ItemUnavailableException(id);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "available = false;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loan.reject();"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "} catch (RestClientException e) {"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "or the second transaction fails, after the provider has reserved the money."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new NotFoundException(\"Item\", itemId));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "private long version;   // two concurrent loans of one item: only one commits"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "runs **outside** any database transaction, between two short ones."
+ },
+ "amount": {
+  "yes": true,
+  "quote": ".body(new ReserveRequest(amount.cents(), amount.currency(), memberId))"
+ }
+}

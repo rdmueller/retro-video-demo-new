@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-in/out actions are written immediately to a local outbox"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server rejects the action and returns current state"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Queue persists on server; retried 72h; fallback is manual contact by volunteer."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly `pg_dump` + WAL archiving to remote storage."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "volunteers use PIN + device registration (short-lived JWT)."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

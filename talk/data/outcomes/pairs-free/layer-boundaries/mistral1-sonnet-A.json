@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 1 is a complete, mostly workable slice with the provider's exact wire mapping (amt, cur, cust_ref, st, auth_cd) and an `st` check, despite unaddressed concurrency and consistency risks around calling the provider inside a transaction, while Result 2 is heavily over-layered, omits the `LoanId` import, and breaks off in the domain layer before ever showing the payment adapter, repositories or wire DTOs.",
+ "without": "mistral-A1.txt",
+ "with": "mistral-C3.txt"
+}

@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.available()) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "items.save(item.withAvailable(false));"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (response == null || !\"OK\".equals(response.st())) {"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the loan insert fails after the deposit is reserved, the reservation"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record CreateLoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new DepositRequest(item.depositCents(), DEPOSIT_CURRENCY, member.paymentRef()));"
+ }
+}

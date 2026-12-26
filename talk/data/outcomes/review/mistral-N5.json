@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "The 5‑item limit counts only open loans, not set‑aside items"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The dangerous‑item check is skipped entirely when the item is `SET_ASIDE`"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "never verifies that the instruction matches the item’s category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Parent consent is a single member‑level boolean, not a per‑loan consent."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut()` ignores the return value of `db.update`"
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "Fee uses `days / 7` (floor), but the rule says"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release()` picks the hold with smallest `memberId`, not the longest‑waiting member."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` instead of `today().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn()` does not write a history entry"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend()` and `passOn()` have no `@PreAuthorize`; any authenticated caller"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e‑mail are never put on the phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` deletes a member one year after last return without checking"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

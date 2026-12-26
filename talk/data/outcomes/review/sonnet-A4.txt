@@ -1,0 +1,37 @@
+**Verdict: do not merge.** Several rules are broken in everyday use. Rule numbers are in brackets.
+
+**Blockers**
+1. **Double lending [12]:** `handOut` ignores `changed`. Two counters can both create a loan for one item. Add `if (changed != 1) throw new StaleException(...)`, and make sure it rolls back the transaction.
+2. **Safety check skipped [5]:** a set-aside item returns through `handOut` before the instruction check. Move the check into `handOut`.
+3. **Wrong instruction accepted [5]:** any recent instruction passes. Also match its category to the item's.
+4. **Wrong fee [8]:** `days / 7` rounds down, so 1–6 days late is free. Use `(days + 6) / 7`.
+5. **Fee of 0.00 charged [8]:** `0.00.equals(ZERO)` is false because the scales differ. On-time returns are charged 0.00 and get a mail. Use `fee.signum() > 0`.
+6. **Wrong person served [4]:** `release` picks the lowest member ID. Use `comparing(Hold::created)`.
+7. **Hold never removed [4, 7]:** collecting a set-aside item leaves the hold. The borrower can't extend, and the next release sets the item aside for them again. Delete the hold in `handOut`.
+8. **Members deleted too early [11]:** `forget` ignores open fees, so members who owe money are deleted. It also ignores open loans: someone who returned an item over a year ago but has one out now is deleted.
+9. **Limit ignores set-aside items [1]:** `lend` counts only loans. Count both, without counting the item being collected twice.
+10. **Limit race [1, 12]:** two counters lending different items to a member with 4 can both succeed. Lock the member row before counting.
+11. **No transaction in the nightly job [12]:** `nightly` calls `this::passOn`, which bypasses Spring's proxy. If the item was just collected, `holds.delete` stays committed even though `save` then fails. Move `passOn` to another bean.
+
+**Also fix**
+
+12. **Consent is not per loan [6]:** `member.parentConsent()` is a flag on the member. `lend` needs the consent for this particular loan, and it should be stored with it.
+13. **Returned loans can be extended [7]:** `extend` never checks `loan.returned()`.
+14. **Anyone may extend [security]:** `extend` has no `@PreAuthorize`. Unless it is protected elsewhere, add a role or ownership check.
+15. **No phone list [9]:** members without an e-mail address are silently skipped in `remind`.
+16. **Missing history [10]:** `passOn` doesn't record the new `SET_ASIDE` for the next member.
+17. **One failure stops the job:** an exception in one `passOn` skips the remaining items, `remind` and `forget`. Handle errors per item.
+18. **Late job shortens the three days [4]:** `setAsideUntil().plusDays(3)` can be in the past after an outage. Use `today().plusDays(2)`, which matches what a normal 1:00 run gives now.
+19. **Mail inside transactions:** a rollback can't unsend a mail. A mail failure may also undo a return or release. Send after commit.
+20. **Missing address:** `giveBack`, `release` and `passOn` call `mailer.send` without checking for an e-mail address. Check what the mailer does with `null`.
+
+**Check in code not shown**
+- `withDue` must set `extended`, or loans can be extended repeatedly.
+- `loans.dueOn` must exclude returned loans.
+- `loans.save` needs version checking, or two simultaneous returns might charge twice.
+
+**Decide before fixing**
+- If the longest-waiting member already has 5 items, should they be skipped or keep their place? `release` and `passOn` currently set the item aside anyway [1].
+- May an overdue loan be extended? It currently can, which moves the due date and can erase the fee.
+
+**Tests to add:** 1, 7 and 8 days late; on-time return; dangerous set-aside item; collect, return and release; two concurrent lends; deletion with an open fee or loan.

@@ -1,0 +1,28 @@
+**Review: LendingDesk (Fagan-style defect log). Verdict: do not merge.**
+
+**Critical**
+1. **`handOut`: the result of `db.update(...)` is ignored.** If another counter changed the item's version in between, the loan is already saved and history records ON_LOAN, so the item is lent twice. Check `changed == 1` and throw to roll back.
+2. **`lend` and `giveBack` check, then act, without locking.** Two counters can both pass `openOf(...).size() < 5` (a member reaches 6+ items), or both see `returned() == null` (double return, double fee). Use `SELECT ... FOR UPDATE` on member and loan, or conditional updates. Rule 12.
+3. **`giveBack`: `!fee.equals(BigDecimal.ZERO)` is always true.** `setScale(2)` yields `0.00`, which does not `equals` `0` because the scale differs. Every on-time return charges 0.00 and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+4. **`fee`: `days / 7` truncates.** Rule 8 charges for each started week, so one day late must cost 0.50. Use `(days + 6) / 7`.
+5. **`release`: `min(comparing(Hold::memberId))` picks the lowest member ID, not the longest wait.** Rule 4 requires `Hold::created`, as `passOn` already uses. The chosen hold is also not deleted, so the set-aside member still blocks `extend`.
+
+**Major**
+6. **Rule 5 bypassed.** The SET_ASIDE branch of `lend` returns before the dangerous-item instruction check.
+7. **Rule 1 bypassed.** The 5-item limit counts only `openOf` loans, not set-aside items.
+8. **Rule 6 mismatch.** `parentConsent` is a standing flag on Member. The rule requires consent for each loan.
+9. **Rule 9 missing.** Members without email should go on the counter's phone list. `remind` silently skips them.
+10. **Rule 11 violated.** `forget` does not check for open fees or open loans before deleting. It must also handle loan and history rows that reference the member.
+11. **Rule 10 gap.** `passOn` sets an item SET_ASIDE for the next member without `history.add`.
+12. **Rule 7 unverified.** `extend` does not reject returned loans. Confirm `withDue` also sets the extended flag; that is not visible in this diff.
+13. **Rule 4 boundary.** `isBefore(setAsideUntil)` with `setAsideUntil = day + 3` gives four days. Define and test the intended window.
+14. **Transactions.** `nightly` calls `passOn` via `this::`, a self-invocation that bypasses the proxy, so `@Transactional` is not applied. Mail is sent inside transactions (`giveBack`, `release`, `passOn`) before commit. A rollback leaves members notified of changes that never happened.
+15. **No per-item error handling in `nightly`.** One StaleException in the `forEach` aborts the rest, and `remind()` and `forget()` never run.
+
+**Security (OWASP)**
+16. **A01 Broken access control.** `extend(loanId)` has no `@PreAuthorize` and no ownership check, so anyone can extend anyone's loan. `passOn` is a public `@Transactional` method with no authorization; restrict its visibility.
+17. **A01 / A09 accountability.** `counter` and `warden` are caller-supplied strings written into history (rule 10). Derive the actor from the authenticated principal instead.
+
+**ATAM note:** Concurrency (rule 12) against consistency and throughput is the key trade-off. The locking strategy is a sensitivity point and should be chosen explicitly and tested with parallel-counter scenarios.
+
+**Fagan follow-up:** Fix items 1–5 and 16–17, then re-inspect. Add tests at each rule boundary: day 14, the two-year instruction limit, the 5-item limit, week rounding, and concurrent lends of the same item.

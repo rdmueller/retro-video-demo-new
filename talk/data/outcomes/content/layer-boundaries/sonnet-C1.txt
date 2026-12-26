@@ -1,0 +1,381 @@
+# Tool library: `POST /loans`
+
+The code is split into ports and adapters, with dependencies pointing inward. Imports are omitted.
+
+```
+com.example.toollibrary.loan
+├── domain
+├── application            (use case and ports)
+└── adapter
+    ├── web
+    ├── persistence
+    └── payment            (anti-corruption layer)
+```
+
+## Domain
+
+```java
+// Money.java
+public record Money(long cents, String currency) {
+    public Money {
+        if (cents < 0) throw new IllegalArgumentException("cents must not be negative");
+        Objects.requireNonNull(currency);
+    }
+}
+
+// Member.java
+public record Member(String id) {}
+
+// Item.java
+public record Item(String id, boolean available, Money deposit) {}
+
+// Loan.java
+public record Loan(UUID id, String memberId, String itemId, Money deposit) {
+    public static Loan open(UUID id, Member member, Item item) {
+        if (!item.available()) throw new ItemUnavailableException(item.id());
+        return new Loan(id, member.id(), item.id(), item.deposit());
+    }
+}
+
+// ItemUnavailableException.java
+public class ItemUnavailableException extends RuntimeException {
+    public ItemUnavailableException(String itemId) { super("Item not available: " + itemId); }
+}
+```
+
+## Application
+
+```java
+// LendItemUseCase.java  (inbound port)
+public interface LendItemUseCase {
+    LoanResult lend(LendItemCommand command);
+}
+
+// LendItemCommand.java
+public record LendItemCommand(String memberId, String itemId) {}
+
+// LoanResult.java
+public record LoanResult(UUID loanId, Status status) {
+    public enum Status { ACTIVE, PENDING_DEPOSIT }
+}
+
+// MemberStore.java  (outbound port)
+public interface MemberStore {
+    Optional<MemberData> findById(String memberId);
+    record MemberData(String id) {}
+}
+
+// ItemStore.java  (outbound port)
+public interface ItemStore {
+    Optional<ItemData> findById(String itemId);
+    record ItemData(String id, boolean available, long depositCents, String currency) {}
+}
+
+// LoanStore.java  (outbound port)
+public interface LoanStore {
+    /** Atomically claims the item and stores a pending loan. False if the item is already taken. */
+    boolean openPending(NewLoan loan);
+    void activate(UUID loanId, String authorizationCode);
+    /** Cancels the loan and releases the item. */
+    void cancel(UUID loanId);
+
+    record NewLoan(UUID id, String memberId, String itemId, long depositCents, String currency) {}
+}
+
+// DepositGateway.java  (outbound port)
+public interface DepositGateway {
+    DepositResult reserve(DepositRequest request);
+
+    record DepositRequest(String memberId, long cents, String currency) {}
+
+    sealed interface DepositResult {
+        record Reserved(String authorizationCode) implements DepositResult {}
+        record Declined() implements DepositResult {}
+        /** We do not know whether the provider reserved the money. */
+        record Unknown() implements DepositResult {}
+    }
+}
+
+// NotFoundException.java
+public class NotFoundException extends RuntimeException {
+    public NotFoundException(String what, String id) { super(what + " not found: " + id); }
+}
+
+// DepositDeclinedException.java
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException() { super("Deposit was declined"); }
+}
+
+// LendItemService.java
+@Service
+class LendItemService implements LendItemUseCase {
+    private final MemberStore members;
+    private final ItemStore items;
+    private final LoanStore loans;
+    private final DepositGateway deposits;
+
+    LendItemService(MemberStore members, ItemStore items, LoanStore loans, DepositGateway deposits) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.deposits = deposits;
+    }
+
+    // Deliberately not @Transactional: no database transaction stays open during the payment call.
+    @Override
+    public LoanResult lend(LendItemCommand command) {
+        Member member = members.findById(command.memberId())
+                .map(m -> new Member(m.id()))
+                .orElseThrow(() -> new NotFoundException("Member", command.memberId()));
+        Item item = items.findById(command.itemId())
+                .map(i -> new Item(i.id(), i.available(), new Money(i.depositCents(), i.currency())))
+                .orElseThrow(() -> new NotFoundException("Item", command.itemId()));
+
+        Loan loan = Loan.open(UUID.randomUUID(), member, item);
+        if (!loans.openPending(new LoanStore.NewLoan(loan.id(), loan.memberId(), loan.itemId(),
+                loan.deposit().cents(), loan.deposit().currency()))) {
+            throw new ItemUnavailableException(item.id());
+        }
+
+        var request = new DepositGateway.DepositRequest(
+                loan.memberId(), loan.deposit().cents(), loan.deposit().currency());
+
+        return switch (deposits.reserve(request)) {
+            case DepositGateway.DepositResult.Reserved r -> {
+                loans.activate(loan.id(), r.authorizationCode());
+                yield new LoanResult(loan.id(), LoanResult.Status.ACTIVE);
+            }
+            case DepositGateway.DepositResult.Declined d -> {
+                loans.cancel(loan.id());
+                throw new DepositDeclinedException();
+            }
+            case DepositGateway.DepositResult.Unknown u ->
+                    new LoanResult(loan.id(), LoanResult.Status.PENDING_DEPOSIT);
+        };
+    }
+}
+```
+
+## Web adapter
+
+```java
+// LendItemRequest.java
+record LendItemRequest(@NotBlank String memberId, @NotBlank String itemId) {}
+
+// LoanResponse.java
+record LoanResponse(UUID loanId, String status) {}
+
+// LoanController.java
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+    private final LendItemUseCase lendItem;
+
+    LoanController(LendItemUseCase lendItem) { this.lendItem = lendItem; }
+
+    @PostMapping
+    ResponseEntity<LoanResponse> lend(@Valid @RequestBody LendItemRequest request) {
+        LoanResult result = lendItem.lend(new LendItemCommand(request.memberId(), request.itemId()));
+        HttpStatus status = switch (result.status()) {
+            case ACTIVE -> HttpStatus.CREATED;
+            case PENDING_DEPOSIT -> HttpStatus.ACCEPTED;
+        };
+        return ResponseEntity.status(status)
+                .body(new LoanResponse(result.loanId(), result.status().name()));
+    }
+}
+
+// LoanExceptionHandler.java
+@RestControllerAdvice
+class LoanExceptionHandler {
+    @ExceptionHandler(NotFoundException.class)
+    ProblemDetail notFound(NotFoundException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    @ExceptionHandler(ItemUnavailableException.class)
+    ProblemDetail unavailable(ItemUnavailableException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(DepositDeclinedException.class)
+    ProblemDetail declined(DepositDeclinedException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+    }
+}
+```
+
+## Persistence adapter
+
+```java
+// MemberJpaEntity.java
+@Entity @Table(name = "member")
+class MemberJpaEntity {
+    @Id String id;
+    protected MemberJpaEntity() {}
+}
+
+// ItemJpaEntity.java
+@Entity @Table(name = "item")
+class ItemJpaEntity {
+    @Id String id;
+    boolean available;
+    long depositCents;
+    String currency;
+    protected ItemJpaEntity() {}
+}
+
+// LoanJpaEntity.java
+@Entity @Table(name = "loan")
+class LoanJpaEntity {
+    enum State { PENDING_DEPOSIT, ACTIVE, CANCELLED }
+
+    @Id UUID id;
+    String memberId;
+    String itemId;
+    long depositCents;
+    String currency;
+    @Enumerated(EnumType.STRING) State state;
+    String authorizationCode;
+    protected LoanJpaEntity() {}
+
+    static LoanJpaEntity pending(LoanStore.NewLoan loan) {
+        var e = new LoanJpaEntity();
+        e.id = loan.id();
+        e.memberId = loan.memberId();
+        e.itemId = loan.itemId();
+        e.depositCents = loan.depositCents();
+        e.currency = loan.currency();
+        e.state = State.PENDING_DEPOSIT;
+        return e;
+    }
+}
+
+// MemberJpaRepository.java
+interface MemberJpaRepository extends JpaRepository<MemberJpaEntity, String> {}
+
+// ItemJpaRepository.java
+interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, String> {
+    @Modifying
+    @Query("update ItemJpaEntity i set i.available = false where i.id = :id and i.available = true")
+    int claim(@Param("id") String id);
+
+    @Modifying
+    @Query("update ItemJpaEntity i set i.available = true where i.id = :id")
+    void release(@Param("id") String id);
+}
+
+// LoanJpaRepository.java
+interface LoanJpaRepository extends JpaRepository<LoanJpaEntity, UUID> {}
+
+// MemberPersistenceAdapter.java
+@Repository
+class MemberPersistenceAdapter implements MemberStore {
+    private final MemberJpaRepository members;
+
+    MemberPersistenceAdapter(MemberJpaRepository members) { this.members = members; }
+
+    @Override
+    public Optional<MemberData> findById(String memberId) {
+        return members.findById(memberId).map(e -> new MemberData(e.id));
+    }
+}
+
+// ItemPersistenceAdapter.java
+@Repository
+class ItemPersistenceAdapter implements ItemStore {
+    private final ItemJpaRepository items;
+
+    ItemPersistenceAdapter(ItemJpaRepository items) { this.items = items; }
+
+    @Override
+    public Optional<ItemData> findById(String itemId) {
+        return items.findById(itemId)
+                .map(e -> new ItemData(e.id, e.available, e.depositCents, e.currency));
+    }
+}
+
+// LoanPersistenceAdapter.java
+@Repository
+class LoanPersistenceAdapter implements LoanStore {
+    private final LoanJpaRepository loans;
+    private final ItemJpaRepository items;
+
+    LoanPersistenceAdapter(LoanJpaRepository loans, ItemJpaRepository items) {
+        this.loans = loans;
+        this.items = items;
+    }
+
+    @Override @Transactional
+    public boolean openPending(NewLoan loan) {
+        if (items.claim(loan.itemId()) == 0) return false;
+        loans.save(LoanJpaEntity.pending(loan));
+        return true;
+    }
+
+    @Override @Transactional
+    public void activate(UUID loanId, String authorizationCode) {
+        LoanJpaEntity loan = loans.findById(loanId).orElseThrow();
+        loan.state = LoanJpaEntity.State.ACTIVE;
+        loan.authorizationCode = authorizationCode;
+    }
+
+    @Override @Transactional
+    public void cancel(UUID loanId) {
+        LoanJpaEntity loan = loans.findById(loanId).orElseThrow();
+        loan.state = LoanJpaEntity.State.CANCELLED;
+        items.release(loan.itemId);
+    }
+}
+```
+
+## Payment adapter (anti-corruption layer)
+
+```java
+// ProviderReserveRequest.java
+record ProviderReserveRequest(long amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+
+// ProviderReserveResponse.java
+record ProviderReserveResponse(String st, @JsonProperty("auth_cd") String authCd) {}
+
+// PaymentProviderAdapter.java
+@Component
+class PaymentProviderAdapter implements DepositGateway {
+    private final RestClient client;
+
+    PaymentProviderAdapter(RestClient.Builder builder,
+                           @Value("${payment.base-url}") String baseUrl,
+                           @Value("${payment.reserve-path}") String reservePath) {
+        this.client = builder.baseUrl(baseUrl + reservePath).build();
+    }
+
+    @Override
+    public DepositResult reserve(DepositRequest request) {
+        try {
+            var reply = client.post()
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(new ProviderReserveRequest(request.cents(), request.currency(), request.memberId()))
+                    .retrieve()
+                    .body(ProviderReserveResponse.class);
+            return toResult(reply);
+        } catch (RestClientException e) {
+            return new DepositResult.Unknown();
+        }
+    }
+
+    private DepositResult toResult(ProviderReserveResponse reply) {
+        if (reply == null || reply.st() == null) return new DepositResult.Unknown();
+        if (!"OK".equals(reply.st())) return new DepositResult.Declined();
+        if (reply.authCd() == null) return new DepositResult.Unknown();
+        return new DepositResult.Reserved(reply.authCd());
+    }
+}
+```
+
+## Assumptions and open points
+
+- **Provider replies:** you showed only `"OK"`, so any other `st` counts as declined. Check this against the provider's documentation, especially for any "pending" status.
+- **Amounts:** `amt` is taken to be in cents (2500 = 25.00 EUR), and the deposit amount is stored on the item.
+- **Unclear outcomes:** after a timeout or error, the loan stays `PENDING_DEPOSIT`, the item stays claimed and the API returns 202. A reconciliation job is still needed to resolve these loans, including ones left pending by a crash or a failed `activate`.
+- **Retries:** the request format has no idempotency key. Don't retry the reservation automatically unless the provider offers a way to prevent double reservations.
+- **Timeouts:** set connect and read timeouts on the HTTP client in your configuration.

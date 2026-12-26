@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 1 accepts a stale loan, so returning an already closed loan changes the item's state before throwing, and inspecting an old loan can shelve the item without refunding the current deposit (contrary to its own claim), while Result 2 ties both steps to the item and follows the flow correctly, despite omitting the warden and letting `addItem` reset an existing item's status.",
+ "without": "haiku-A1.txt",
+ "with": "haiku-C1.txt"
+}

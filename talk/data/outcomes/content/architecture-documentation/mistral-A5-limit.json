@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-in/out actions write to a local transaction queue when offline"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "if a conflicting reservation exists, the volunteer is alerted on sync completion"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "If the provider is down, messages queue locally for 24h."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly `pg_dump` encrypted and pushed to offsite object storage (S3)."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Server retains all synced data; reinstall PWA and re-sync"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

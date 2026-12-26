@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (status != ItemStatus.AVAILABLE) throw new ItemNotAvailableException(id);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "public void markOnLoan() { this.status = ItemStatus.ON_LOAN; }"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "throw new DepositDeclinedException(declined.reason());"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new MemberNotFoundException(command.memberId()));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record LendItemRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "long minorUnits = deposit.amount().movePointRight(2).longValueExact(); // 25.00 EUR -> 2500"
+ }
+}

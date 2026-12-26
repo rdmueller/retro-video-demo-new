@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": false,
+  "quote": ""
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "public ResponseEntity<Void> notFound() { return ResponseEntity.notFound().build(); }"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": "return new ProviderReserveRequest(d.cents(), d.currency(), \"m-\" + memberId);"
+ }
+}

@@ -1,0 +1,219 @@
+# Tool Library: Architecture Documentation
+
+**Status:** Proposed design, structured after arc42. Your description gives the scale, the main parts and the offline requirement. Everything else is my proposal, and assumptions are marked **[A]**.
+
+## 1. Introduction and goals
+
+A tool library lends 900 items to 400 members. Members reserve items online, and volunteers check them out and in at the counter.
+
+| Priority | Quality goal | Meaning |
+|---|---|---|
+| 1 | Offline capability | Check-out and check-in work without internet |
+| 2 | No lost transactions | Every counter action eventually reaches the database |
+| 3 | Simple operation | A volunteer-run organisation can maintain it |
+| 4 | Usability | A new volunteer can serve a member after a short introduction |
+
+| Stakeholder | Expectation |
+|---|---|
+| Members | Reliable reservations and timely reminders |
+| Counter volunteers | Fast handling, clear warnings |
+| Coordinator **[A]** | Manages inventory and members, resolves conflicts |
+| Maintainer **[A]** | Few moving parts, easy restore |
+
+## 2. Constraints
+
+- One server with one PostgreSQL database.
+- E-mail is sent through an external provider.
+- The counter uses a tablet and must work without internet.
+- **[A]** The server is hosted off-site, so an internet outage at the counter cuts the tablet off from it.
+- **[A]** Personal data is subject to GDPR.
+
+## 3. Context and scope
+
+```mermaid
+flowchart LR
+    M[Member] -->|reserves| S[Tool library system]
+    V[Volunteer] -->|checks out and in| S
+    C[Coordinator] -->|administers| S
+    S -->|send request| E[E-mail provider]
+    E -->|e-mail| M
+```
+
+Out of scope **[A]**: payments, membership fee collection, accounting.
+
+## 4. Solution strategy
+
+- **One application** serves the member web app, the counter app and the API. The load is small.
+- **The counter app is an offline-first PWA.** It always reads and writes locally and synchronises in the background, so offline is not a special mode.
+- **Counter actions are events.** A check-out that happened is a fact. The server records it even if it contradicts a reservation, and flags the conflict.
+- **E-mail is decoupled** through an outbox table, so a provider outage never blocks a transaction.
+
+## 5. Building blocks
+
+```mermaid
+flowchart TB
+    subgraph Tablet
+        UI[Counter PWA] --> LS[(IndexedDB:<br/>snapshot and event queue)]
+        SY[Sync client] --> LS
+    end
+    B[Member web app<br/>in browser]
+    subgraph Server
+        API[Web and API]
+        DOM[Domain: inventory, members,<br/>reservations, loans]
+        SYNC[Sync endpoint]
+        W[Worker: e-mail, reminders]
+        DB[(PostgreSQL)]
+    end
+    B --> API
+    SY --> SYNC
+    API --> DOM
+    SYNC --> DOM
+    DOM --> DB
+    W --> DB
+    W --> EP[E-mail provider]
+```
+
+| Block | Responsibility |
+|---|---|
+| Counter PWA | Scan or search items and members, check out and in, show warnings |
+| Sync client | Upload queued events in order, download a fresh snapshot |
+| Domain | Lending rules; the only code that changes lending data |
+| Sync endpoint | Apply events exactly once, detect conflicts |
+| Worker | Send queued mail, create due-date reminders |
+
+### Core data
+
+| Entity | Key content |
+|---|---|
+| `item` | label code, name, category, condition |
+| `member` | member number, name, e-mail, status |
+| `reservation` | item, member, date range, state |
+| `loan` | item, member, checked out at, due date, returned at |
+| `counter_event` | event UUID, device, sequence number, type, payload, result |
+| `conflict` | event, reason, resolution |
+| `mail_outbox` | recipient, template, attempts, sent at |
+
+A PostgreSQL exclusion constraint (`btree_gist`) prevents overlapping active reservations for the same item. Loans carry no such constraint, because the server must accept what happened at the counter.
+
+## 6. Runtime view
+
+### Reservation
+
+1. A member picks an item and a date range.
+2. The server checks reservations and open loans.
+3. In one transaction it inserts the reservation and the confirmation mail into the outbox.
+4. The worker sends the mail and retries with increasing delay on failure.
+
+### Check-out, online or offline
+
+```mermaid
+sequenceDiagram
+    participant V as Volunteer
+    participant T as Tablet
+    participant S as Server
+    V->>T: Scan member and item
+    T->>T: Check against local snapshot
+    T->>T: Store event (UUID, sequence number)
+    T-->>V: Done
+    Note over T,S: Later, when the server is reachable
+    T->>S: Upload events in order
+    S->>S: Apply once, record conflicts
+    S-->>T: Acknowledge each event
+    T->>S: Request snapshot
+    S-->>T: Items, members, loans, reservations
+```
+
+### Synchronisation rules
+
+- The tablet deletes an event only after the server acknowledges it.
+- The event UUID makes repeated uploads harmless.
+- Events are ordered by device sequence number, not by the tablet's clock.
+- An event that breaks a rule is stored and listed for the coordinator. It is never discarded.
+- The tablet lays unacknowledged events over each new snapshot, so local changes do not disappear.
+
+### Conflicts
+
+| Situation | Handling |
+|---|---|
+| Item lent offline although a member reserved it online during the outage | Loan stands; coordinator is alerted and contacts the member |
+| Member blocked after the last sync borrows offline | Loan stands; flagged |
+| Returned item is unknown or has no open loan | Return is recorded; flagged |
+
+To make the first case rarer, online reservations should need at least one day's notice **[A]**. This does not remove it, since a walk-in loan can still run into a future reservation.
+
+## 7. Deployment
+
+```mermaid
+flowchart LR
+    Tab[Counter tablet] -->|HTTPS| RP
+    Br[Member browser] -->|HTTPS| RP
+    subgraph Host[Single server]
+        RP[Reverse proxy, TLS] --> App[Application and worker]
+        App --> PG[(PostgreSQL)]
+    end
+    App -->|HTTPS or SMTP| Mail[E-mail provider]
+    PG -->|nightly encrypted dump| Off[Off-site backup]
+```
+
+The single server is a single point of failure. The counter keeps working while it is down, but member reservations and e-mail do not.
+
+## 8. Cross-cutting concepts
+
+**Offline behaviour.** A service worker caches the app, so it starts without a network. The app requests persistent storage and always shows the age of the snapshot and the number of unsent events.
+
+**Security.** Members sign in by e-mail link **[A]**. The tablet is enrolled as a device with a revocable token, and volunteers identify themselves with a PIN that can be checked offline **[A]**. An expired token must never delete queued events.
+
+**Privacy.** The snapshot holds only member number, name and lending status, with no addresses or e-mail. The tablet has a screen lock and disk encryption.
+
+**Time.** Timestamps are stored in UTC and due dates as local calendar dates.
+
+**Backup and recovery.** Dumps run nightly and a restore is tested twice a year. A restore can lose up to 24 hours of data. Counter events already acknowledged are included in that loss unless the tablet keeps them, so it retains acknowledged events for 7 days for re-upload.
+
+**Monitoring.** Alert on failed backups, a growing mail outbox, and a tablet that has not synced for a day when the library was open.
+
+## 9. Architecture decisions
+
+| ID | Decision | Reason | Cost | Rejected |
+|---|---|---|---|---|
+| ADR-1 | Modular monolith | Small load, one server | Parts deploy together | Microservices |
+| ADR-2 | Counter as PWA | One codebase, no app store | Browser storage can be cleared | Native app |
+| ADR-3 | Event queue for sync | Keeps intent and order, auditable | Own sync code | Database replication to the tablet |
+| ADR-4 | Counter facts override reservations | The tool has already left the building | Some members are disappointed | Rejecting events at sync |
+| ADR-5 | Mail outbox in PostgreSQL | No extra infrastructure | Worker polls the database | Message broker |
+
+## 10. Quality scenarios
+
+| Scenario | Expected result |
+|---|---|
+| Internet fails for a whole opening session | All check-outs and check-ins work and sync afterwards |
+| Tablet restarts while offline | App starts and queued events are still there |
+| Connection drops during upload | Retry creates no duplicate loans |
+| E-mail provider is down for a day | Lending is unaffected; mail is sent later |
+| Server is lost | Restored from backup within one day **[A]** |
+
+## 11. Risks and technical debt
+
+| Risk | Mitigation |
+|---|---|
+| Tablet breaks or is lost with unsent events | Sync often; keep a paper fallback form |
+| Browser evicts local data | Install the PWA, request persistent storage, test on the actual tablet |
+| Snapshot is stale after a long outage | Show its age and warn the volunteer |
+| Only one person can maintain the system | Written runbook, scripted deployment |
+
+## 12. Glossary
+
+| Term | Meaning |
+|---|---|
+| Reservation | A member's claim on an item for a date range |
+| Loan | An item actually handed out |
+| Snapshot | The tablet's local copy of the data it needs |
+| Counter event | A recorded check-out or check-in |
+| Conflict | A counter event that contradicts server data |
+
+## Open questions
+
+1. Is the server on the library's premises or hosted elsewhere? If it is on the local network, the counter could reach it during an internet outage, and much of the offline design might be unnecessary.
+2. Is there one tablet or several? With several, offline tablets do not see each other's loans.
+3. Do items have scannable labels?
+4. Are there deposits, fees or item-specific borrowing rules?
+5. Which technology stack can your maintainers support?

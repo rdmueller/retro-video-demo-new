@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Tablet writes LocalStore + Outbox and confirms immediately"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "conflicts logged, last-writer-wins"
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "worker drains outbox, calls provider, retries on failure"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "resilience via nightly backup + tested restore runbook."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Mitigation: device encryption, PIN, remote wipe, minimal PII cached."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

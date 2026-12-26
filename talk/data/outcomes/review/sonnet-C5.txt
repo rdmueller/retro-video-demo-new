@@ -1,0 +1,49 @@
+**Verdict: do not merge.** This is a static review. Nothing was run, and I saw only this class.
+
+**Critical**
+1. `handOut`: the `changed` count is ignored. Two counters can both lend one item, leaving two open loans. Throw `StaleException` on 0.
+2. `handOut`: the member's hold is never deleted. After the next return the item can be set aside for them again, and `extend` stays blocked. (R4, R7)
+3. `lend`: the set-aside path returns before the instruction check, so dangerous items go out unchecked. (R5)
+4. `lend`: any recent instruction counts. Match it to the item's category. (R5)
+5. `forget`: ignores open fees and open loans. A member who still holds an item can be deleted. (R11)
+6. `extend`: no `@PreAuthorize` and no ownership check here. Unless callers enforce both, anyone can extend any loan (OWASP A01).
+
+**Major**
+
+7. `lend`: set-aside items don't count towards the limit of 5. Exclude the one being collected when counting. (R1)
+8. `lend`: two counters can each see 4 items and both lend. Lock or version the member. (R1, R12)
+9. `handOut`: consent is a stored member flag, not given for each loan. (R6)
+10. `release`: picks the lowest member ID, not the longest wait. Compare `Hold::created`. (R4)
+11. `fee`: `days / 7` rounds down, so 1 to 6 days late is free. Use `(days + 6) / 7`. (R8)
+12. `giveBack`: `0.00.equals(ZERO)` is false, so every return is charged and mailed. Use `signum() > 0`.
+13. `remind`: members without e-mail are not put on the phone list. (R9)
+14. `passOn`: setting aside for the next member writes no history. (R10)
+15. `passOn`: the self-call `this::passOn` bypasses `@Transactional`. If `save` fails, the hold is already deleted. Move it to another bean.
+16. `nightly`: one failing item stops the remaining items, the reminders and the deletions. Isolate each step and item.
+17. `passOn`: the new deadline counts from the old one. After a missed run, the next member gets less than three days. Use `today()`. (R4)
+18. `extend`: a returned loan can be extended. An overdue one can too, which can erase its fee (please confirm the intent).
+
+**Minor**
+
+19. The history actor is a caller-supplied string. Take it from the authenticated principal (OWASP A09).
+20. `lend` does not check `setAsideUntil`, so an expired reservation can be collected if the job did not run.
+
+**Check outside this class**
+- `withDue` must set `extended`, or loans can be extended without limit. (R7)
+- `Mailer.send` must cope with a missing address. Otherwise returns and releases may roll back.
+- Without a version on `Loan`, overlapping returns might charge twice.
+- With several application instances, the nightly job needs a scheduler lock.
+
+**Architecture (ATAM scenarios)**
+
+| Scenario | Current result | Decision needed |
+|---|---|---|
+| Two counters act at once | Double loan, limit exceeded | One versioned write path for items; drop the raw SQL |
+| Commit fails after mailing | Member gets false news | Send after commit, or use an outbox (more reliable, more work) |
+| Nightly job fails or is skipped | Lost reminders, short reservations | Make each step repeatable and able to catch up |
+
+**Questions on the rules**
+- A waiting member already has 5 items: skip them, or keep their turn? `release` and `passOn` currently ignore the limit. (R1, R4)
+- Does an extension by a minor need new consent? (R6)
+
+**Before merging:** fix 1–18 and add tests for two concurrent loans, 1/7/8 days late, an on-time return, collecting a dangerous reserved item, and deletion with an open loan or fee. Then re-inspect.

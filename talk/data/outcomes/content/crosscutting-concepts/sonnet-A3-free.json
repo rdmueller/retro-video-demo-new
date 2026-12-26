@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Every check-out and check-in is first written to a local **outbox**"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "**The server never rejects a counter event because of a business rule.**"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Overlapping reservations for one item are prevented by the database"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "sends it through the provider and retries on failure."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "The database is backed up daily to a location off the server"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "A reservation is an **intention**, which the system may refuse."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet is registered once and can be revoked."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

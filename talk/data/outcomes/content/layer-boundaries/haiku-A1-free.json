@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "item.ensureAvailable();"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.markOnLoan();"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (response == null || !OK_STATUS.equals(response.st())) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new PaymentProviderException(\"Deposit reservation request failed\", e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the commit fails after the deposit is authorized, the hold is orphaned."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new ItemNotFoundException(itemId));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "I've assumed amounts are in minor units (2500 = €25.00)"
+ }
+}

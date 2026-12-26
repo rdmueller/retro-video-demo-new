@@ -1,0 +1,37 @@
+**Verdict: do not merge.** Several rule violations and concurrency bugs would cause wrong loans, wrong fees, and data loss.
+
+**Blocking: lending and holds**
+
+1. **`handOut`: the `changed` count is ignored.** If another counter changed the item first, the update matches zero rows, but the loan is already saved and the item is handed out anyway. Throw when `changed == 0`, or use `items.save` so `StaleException` fires.
+2. **Loan limit is racy (rule 12).** Two counters can both read 4 open loans and both succeed. Lock the member row or re-check inside the same locked transaction.
+3. **Limit ignores set-aside items (rule 1).** `loans.openOf` counts loans only. Rule 1 counts set-aside items too.
+4. **Dangerous-item check is skipped on the set-aside path.** The instruction check runs only when the item is `AVAILABLE`. Move it into `handOut` so both paths run it.
+5. **Hold is never removed on pickup.** `handOut` does not delete the member's `Hold`. On the next return, the item is set aside for the same member again, and `extend` is blocked by the stale hold.
+6. **Under-18 consent is per member, not per loan (rule 6).** `member.parentConsent()` is a standing flag. Store consent on the loan or check it for each loan.
+
+**Blocking: returns and fees**
+
+7. **Every return charges and mails, even at 0.00.** `fee.equals(BigDecimal.ZERO)` is false for `0.00` because the scale differs. Use `fee.signum() > 0`.
+8. **Partial weeks are dropped (rule 8).** `days / 7` floors, so one day late costs nothing. Rule 8 counts any started week: use `(days + 6) / 7`.
+9. **`giveBack` has no lock on the loan.** Two concurrent returns can both pass `returned() != null` and both charge. Use a conditional update on the loan.
+
+**Blocking: release and nightly job**
+
+10. **`release` picks the wrong waiter (rule 4).** It uses `min(comparing(Hold::memberId))`. The rule says the longest-waiting member, so use `Hold::created`, as `passOn` already does.
+11. **Next member's window can already be expired.** `passOn` uses `item.setAsideUntil().plusDays(3)`. If the job ran late, the window may be in the past, so the member loses it immediately. Rule 4 says three days of their own: use `today().plusDays(3)`.
+12. **`@Transactional` on `passOn` has no effect.** `nightly` calls it through `this::passOn`, which bypasses the proxy. The hold is deleted before the save with no transaction around them.
+13. **No history entry when passing to the next member (rule 10).** Only the "available" branch records history.
+14. **`forget` ignores open fees and open loans (rule 11).** It deletes members who still owe a fee or still hold items. Check both before deleting.
+
+**Other rule gaps**
+
+15. **`remind` skips members without email (rule 9).** The rule requires them on the counter's phone list. Nothing is added to any list.
+16. **`extend` does not check that the loan is open.** A returned loan can be extended. Add a `returned() == null` check.
+17. **Hold-based extension and handout are not locked.** Between the `holds.of(...).isEmpty()` check and the save, a new hold can appear. Lock the item.
+
+**Questions for the author**
+
+- Can an `AVAILABLE` item have holds? `lend` does not check for them, so a walk-in could take an item someone is waiting for.
+- Should fee and reminder mails be sent inside the transaction? If the commit fails after the mail goes out, the member gets a notice for a change that never happened.
+
+I reviewed this by reading only. I did not run it or any tests.

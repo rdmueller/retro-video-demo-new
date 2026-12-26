@@ -37,3 +37,17 @@ export const CONTRACTS = [
   ['writing-style', 284, 62, null, 78, 33, 62],
   ['code-quality', 23, 65, null, 59, 33, 33],
 ];
+
+// are the results better? id, without / with the names of the anchors only / with the contract, and the chance of such a difference if the contract did nothing
+export const OUTCOMES = [
+  ['found', 14.8, 15.2, 15.6, 0.05],
+  ['facts', 11.1, 12, 11.7, 0.58],
+  ['invented', 9.1, 8.7, 6.4, 0.15],
+  ['same', 92, 94, 97, 0.67],
+  ['architecture-documentation-limit', 5.9, null, 4.5, 0.004],
+  ['crosscutting-concepts-limit', 6.6, null, 5.9, 0.11],
+  ['layer-boundaries-limit', 6.9, null, 5.9, 0.01],
+  ['architecture-documentation-free', 7.4, null, 6.2, 0.04],
+  ['crosscutting-concepts-free', 7.7, null, 7.6, 1],
+  ['layer-boundaries-free', 8.4, null, 7.3, 0.15],
+];

@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 2 rejects unavailable items before reserving money, returns sensible 404/409/402 errors and registers the service as a bean, whereas Result 1 reserves the deposit before checking availability (stranding it for a lent item), yields 500s for missing or rejected cases and has no bean annotations, though neither persists the item as lent.",
+ "without": "mistral-A1.txt",
+ "with": "mistral-C1.txt"
+}

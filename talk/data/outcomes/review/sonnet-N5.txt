@@ -1,0 +1,56 @@
+**Verdict: do not merge. Rework and re-inspect.** This is a static review only; nothing was run. Types follow Fagan: W = wrong, M = missing. R = rule.
+
+**Critical**
+
+| # | Where | Type | Defect | Fix |
+|---|---|---|---|---|
+|1|`lend`|W|R5: the set-aside branch returns before the instruction check, so dangerous items go to uninstructed members.|Check before branching|
+|2|`lend`|M|R5: any recent instruction counts, whatever its category.|Match the category|
+|3|`handOut`|M|R12: `changed` is ignored. Two counters can both create a loan for one item.|Throw if `changed != 1`|
+|4|`forget`|M|R11: deletes members with open fees, and members who still have items on loan.|Exclude both, and set-asides|
+
+**Major**
+
+| # | Where | Type | Defect | Fix |
+|---|---|---|---|---|
+|5|`lend`|M|R1: set-aside items are not counted.|Count both, the collected item once|
+|6|`release`, `passOn`|M|R1: a member with 5 items can get a sixth set aside.|Define how the queue treats them|
+|7|`lend`|M|R1/R12: two parallel loans of different items can both pass the limit check.|Lock or version the member|
+|8|`release`|W|R4: picks the lowest member ID, not the longest waiting.|Compare `Hold::created`|
+|9|`lend`|M|R4: the hold is never deleted on collection. After the return, the item is set aside for the same member again, and `extend` may be blocked.|Delete the hold|
+|10|`fee`|W|R8: `days / 7` rounds down, so 1–6 days late is free.|`(days + 6) / 7`|
+|11|`giveBack`|W|`0.00.equals(ZERO)` is false. Every on-time return is charged 0.00 and mailed.|`fee.signum() > 0`|
+|12|`lend`|W|R6: `parentConsent()` is a stored member flag, not consent for this loan.|Record consent per loan|
+|13|`remind`|M|R9: members without e-mail never reach the phone list.|Add them|
+|14|`extend`|M|OWASP A01: no `@PreAuthorize`. Unless callers are restricted elsewhere, anyone can extend any loan by its ID.|Add role or ownership check|
+|15|`extend`|M|Returned loans can be extended.|Refuse them|
+|16|`nightly`|W|`this::passOn` bypasses the Spring proxy, so there is no transaction. A failed save leaves the hold deleted.|Move to another bean|
+|17|`nightly`|M|One exception (stale item, mail error) stops the other items, reminders and deletion.|Isolate each step and item|
+|18|mail calls|W|Mail inside a transaction can announce a change that is rolled back. A mail error can roll back a return or release.|Send after commit, with retry|
+
+**Minor**
+- 19 `passOn` (W, R4): the deadline builds on the old one. After missed runs, the next member gets less than three days. Base it on `today()`.
+- 20 `lend` (M, R4): `setAsideUntil` is not checked, so an expired set-aside can be collected if the job has not run.
+- 21 `lend`, `giveBack`, `release` (W, R10, OWASP A09): the actor is a caller-supplied string and can be forged. Take it from the security context.
+- 22 `passOn` (M, R10): passing to the next member leaves no history. The status stays `SET_ASIDE`, but an audit entry would help.
+
+**ATAM view**
+
+| Scenario | Assessment |
+|---|---|
+|Two counters act at once|**Risk:** defects 3 and 7. Versioning is a sensitivity point.|
+|Mail server is down at return or release|**Risk:** availability of the desk depends on mail (18).|
+|Nightly job fails halfway|**Risk:** inconsistent queue, skipped reminders that are never retried (16, 17).|
+|Membership grows|**Risk:** `forget` loads all members and queries loans for each one.|
+|Raw SQL next to `items.save`|**Tradeoff:** explicit control, but version handling is duplicated and failures differ.|
+
+**OWASP:** the SQL is parameterized, so I see no injection there. Access control (14) and audit integrity (21) need work.
+
+**Questions for the author** (not visible in this code)
+- Does `withDue` set `extended`? If not, loans can be extended forever (R7).
+- Is `loans` versioned? If not, check parallel returns for double charging.
+- Does `dueOn` exclude returned loans?
+- May an overdue loan be extended? Doing so currently reduces or erases the fee.
+- Does a minor need new consent for an extension?
+
+**Re-inspection needs tests for:** 1 and 8 days late, on-time return, dangerous set-aside pickup, parallel lending, queue after collection, deletion with an open loan or fee.

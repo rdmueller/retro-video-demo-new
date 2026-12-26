@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "`lend` ignores set-aside items. Count them"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The early `return handOut(...)` bypasses it. Move the check into `handOut`."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "Filter by the item's category as well as the date."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`member.parentConsent()` is a flag on the member, not consent for this loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores `changed`. If the version is stale, the loan is still saved"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The hold is never deleted on lending"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(BigDecimal.ZERO)` is false because the scales differ."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so 1–6 days late is free."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` takes the lowest `memberId`. Use `comparing(Hold::created)`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` gives the next member less than three days."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` records nothing when it sets the item aside"
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "An exception in `passOn` skips the other items, `remind` and `forget`."
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "any caller can extend any loan."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` silently skips members without e-mail."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Members are deleted despite open fees (rule 11)."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "It also deletes members who have an old return and an item still on loan."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "A rollback cannot recall it, and a mail error can undo a return"
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "The limit also counts only `loans.openOf`, not items set aside"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a member can take a dangerous item without a valid instruction"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Consent must be checked for each loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores `changed` from the `update`."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "`handOut` never removes the member's hold."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`BigDecimal.equals` compares scale, so `!fee.equals(BigDecimal.ZERO)` is always true."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, but a started week counts."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks `min(comparing(Hold::memberId))`"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` uses `item.setAsideUntil().plusDays(3)`."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`@Transactional` on `passOn` does nothing."
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "confirm that `withDue` sets the flag that `extended()` reads."
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "`remind` silently skips members without an e-mail address."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` ignores open fees and open loans."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "`forget` ignores open fees and open loans."
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

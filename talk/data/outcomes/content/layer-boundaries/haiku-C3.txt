@@ -1,0 +1,626 @@
+## Package layout
+
+```
+com.toollib.loans
+├── api                          // inbound adapter (HTTP)
+│   ├── CreateLoanRequest
+│   ├── LoanResponse
+│   ├── LoanWebMapper
+│   └── LoanController
+├── application                  // use cases, depends only on domain
+│   ├── LendItemUseCase          // inbound port
+│   ├── LendItemCommand
+│   ├── LoanSummary
+│   ├── LendItemService
+│   └── port.out                 // outbound ports + their contract types
+│       ├── MemberRepository, ItemRepository, LoanRepository
+│       ├── DepositPort, DepositRequest
+│       └── DepositRejectedException, DepositGatewayException
+├── domain                       // pure Java, no framework imports
+│   └── model
+│       ├── MemberId, ItemId, LoanId, Money, DepositReference
+│       ├── Member, Item, Loan
+│       └── LendingRuleViolationException
+└── infrastructure
+    └── payment                  // anti-corruption layer for the payment provider
+        ├── PaymentProviderDepositAdapter  // implements DepositPort (public)
+        ├── PaymentProviderClient          // wire-level client interface
+        ├── PaymentProviderHttpClient
+        ├── ProviderReserveRequest         // provider wire DTOs, package-private
+        └── ProviderReserveResponse
+```
+
+## Domain
+
+```java
+// domain/model/MemberId.java
+package com.toollib.loans.domain.model;
+
+public record MemberId(long value) {}
+```
+
+```java
+// domain/model/ItemId.java
+package com.toollib.loans.domain.model;
+
+public record ItemId(long value) {}
+```
+
+```java
+// domain/model/LoanId.java
+package com.toollib.loans.domain.model;
+
+import java.util.UUID;
+
+public record LoanId(UUID value) {
+    public static LoanId newId() {
+        return new LoanId(UUID.randomUUID());
+    }
+}
+```
+
+```java
+// domain/model/Money.java
+package com.toollib.loans.domain.model;
+
+import java.util.Currency;
+import java.util.Objects;
+
+/** Amount in minor units (cents for EUR). 2500 EUR-cents = 25.00 EUR. */
+public record Money(long minorUnits, Currency currency) {
+    public Money {
+        Objects.requireNonNull(currency, "currency");
+        if (minorUnits < 0) {
+            throw new IllegalArgumentException("amount must not be negative");
+        }
+    }
+}
+```
+
+```java
+// domain/model/DepositReference.java
+package com.toollib.loans.domain.model;
+
+/** Domain-level proof that a deposit is held. Provider details stay out. */
+public record DepositReference(String authorizationCode) {
+    public DepositReference {
+        if (authorizationCode == null || authorizationCode.isBlank()) {
+            throw new IllegalArgumentException("authorization code required");
+        }
+    }
+}
+```
+
+```java
+// domain/model/LendingRuleViolationException.java
+package com.toollib.loans.domain.model;
+
+public class LendingRuleViolationException extends RuntimeException {
+    public LendingRuleViolationException(String message) {
+        super(message);
+    }
+}
+```
+
+```java
+// domain/model/Member.java
+package com.toollib.loans.domain.model;
+
+public final class Member {
+    private final MemberId id;
+    private final boolean suspended;
+
+    public Member(MemberId id, boolean suspended) {
+        this.id = id;
+        this.suspended = suspended;
+    }
+
+    public MemberId id() {
+        return id;
+    }
+
+    public boolean canBorrow() {
+        return !suspended;
+    }
+}
+```
+
+```java
+// domain/model/Item.java
+package com.toollib.loans.domain.model;
+
+public final class Item {
+    private final ItemId id;
+    private final Money deposit;
+    private boolean onLoan;
+
+    public Item(ItemId id, Money deposit, boolean onLoan) {
+        this.id = id;
+        this.deposit = deposit;
+        this.onLoan = onLoan;
+    }
+
+    public ItemId id() {
+        return id;
+    }
+
+    public Money deposit() {
+        return deposit;
+    }
+
+    public void lend() {
+        if (onLoan) {
+            throw new LendingRuleViolationException("item " + id.value() + " is already on loan");
+        }
+        onLoan = true;
+    }
+}
+```
+
+```java
+// domain/model/Loan.java
+package com.toollib.loans.domain.model;
+
+import java.time.Instant;
+import java.util.Objects;
+
+public final class Loan {
+    private final LoanId id;
+    private final MemberId memberId;
+    private final ItemId itemId;
+    private final Instant startedAt;
+    private DepositReference deposit;
+
+    private Loan(LoanId id, MemberId memberId, ItemId itemId, Instant startedAt) {
+        this.id = id;
+        this.memberId = memberId;
+        this.itemId = itemId;
+        this.startedAt = startedAt;
+    }
+
+    public static Loan start(LoanId id, Member member, Item item, Instant now) {
+        if (!member.canBorrow()) {
+            throw new LendingRuleViolationException("member " + member.id().value() + " may not borrow");
+        }
+        item.lend();
+        return new Loan(id, member.id(), item.id(), now);
+    }
+
+    public void recordDeposit(DepositReference reference) {
+        if (this.deposit != null) {
+            throw new IllegalStateException("deposit already recorded for loan " + id.value());
+        }
+        this.deposit = Objects.requireNonNull(reference, "reference");
+    }
+
+    public LoanId id() { return id; }
+    public MemberId memberId() { return memberId; }
+    public ItemId itemId() { return itemId; }
+    public Instant startedAt() { return startedAt; }
+    public DepositReference deposit() { return deposit; }
+}
+```
+
+## Application
+
+```java
+// application/port/out/MemberRepository.java
+package com.toollib.loans.application.port.out;
+
+import com.toollib.loans.domain.model.Member;
+import com.toollib.loans.domain.model.MemberId;
+import java.util.Optional;
+
+public interface MemberRepository {
+    Optional<Member> findById(MemberId id);
+}
+```
+
+```java
+// application/port/out/ItemRepository.java
+package com.toollib.loans.application.port.out;
+
+import com.toollib.loans.domain.model.Item;
+import com.toollib.loans.domain.model.ItemId;
+import java.util.Optional;
+
+public interface ItemRepository {
+    Optional<Item> findById(ItemId id);
+    void save(Item item);
+}
+```
+
+```java
+// application/port/out/LoanRepository.java
+package com.toollib.loans.application.port.out;
+
+import com.toollib.loans.domain.model.Loan;
+
+public interface LoanRepository {
+    void save(Loan loan);
+}
+```
+
+```java
+// application/port/out/DepositRequest.java
+package com.toollib.loans.application.port.out;
+
+import com.toollib.loans.domain.model.Money;
+import com.toollib.loans.domain.model.MemberId;
+
+public record DepositRequest(MemberId memberId, Money amount) {}
+```
+
+```java
+// application/port/out/DepositPort.java
+package com.toollib.loans.application.port.out;
+
+import com.toollib.loans.domain.model.DepositReference;
+
+/** Outbound port. Implemented by an anti-corruption layer in infrastructure. */
+public interface DepositPort {
+    DepositReference reserve(DepositRequest request);
+}
+```
+
+```java
+// application/port/out/DepositRejectedException.java
+package com.toollib.loans.application.port.out;
+
+/** The provider answered, but did not accept the reservation. */
+public class DepositRejectedException extends RuntimeException {
+    public DepositRejectedException(String providerStatus) {
+        super("deposit rejected, provider status: " + providerStatus);
+    }
+}
+```
+
+```java
+// application/port/out/DepositGatewayException.java
+package com.toollib.loans.application.port.out;
+
+/** The provider could not be reached or returned something unusable. */
+public class DepositGatewayException extends RuntimeException {
+    public DepositGatewayException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+```java
+// application/LendItemUseCase.java
+package com.toollib.loans.application;
+
+/** Inbound port. */
+public interface LendItemUseCase {
+    LoanSummary lend(LendItemCommand command);
+}
+```
+
+```java
+// application/LendItemCommand.java
+package com.toollib.loans.application;
+
+import com.toollib.loans.domain.model.ItemId;
+import com.toollib.loans.domain.model.MemberId;
+
+public record LendItemCommand(MemberId memberId, ItemId itemId) {}
+```
+
+```java
+// application/LoanSummary.java
+package com.toollib.loans.application;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/** Application-level result DTO. Never exposes the Loan entity. */
+public record LoanSummary(
+        UUID loanId,
+        long memberId,
+        long itemId,
+        Instant startedAt,
+        String depositAuthorizationCode) {}
+```
+
+```java
+// application/LendItemService.java
+package com.toollib.loans.application;
+
+import com.toollib.loans.application.port.out.DepositPort;
+import com.toollib.loans.application.port.out.DepositRequest;
+import com.toollib.loans.application.port.out.ItemRepository;
+import com.toollib.loans.application.port.out.LoanRepository;
+import com.toollib.loans.application.port.out.MemberRepository;
+import com.toollib.loans.domain.model.DepositReference;
+import com.toollib.loans.domain.model.Item;
+import com.toollib.loans.domain.model.ItemId;
+import com.toollib.loans.domain.model.Loan;
+import com.toollib.loans.domain.model.LoanId;
+import com.toollib.loans.domain.model.Member;
+import com.toollib.loans.domain.model.MemberId;
+import java.time.Clock;
+import java.util.NoSuchElementException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class LendItemService implements LendItemUseCase {
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositPort deposits;
+    private final Clock clock;
+
+    public LendItemService(MemberRepository members,
+                           ItemRepository items,
+                           LoanRepository loans,
+                           DepositPort deposits,
+                           Clock clock) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.deposits = deposits;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public LoanSummary lend(LendItemCommand command) {
+        Member member = members.findById(command.memberId())
+                .orElseThrow(() -> new NoSuchElementException("member " + command.memberId().value()));
+        Item item = items.findById(command.itemId())
+                .orElseThrow(() -> new NoSuchElementException("item " + command.itemId().value()));
+
+        Loan loan = Loan.start(LoanId.newId(), member, item, clock.instant());
+
+        DepositReference reference = deposits.reserve(
+                new DepositRequest(member.id(), item.deposit()));
+        loan.recordDeposit(reference);
+
+        items.save(item);
+        loans.save(loan);
+
+        return toSummary(loan);
+    }
+
+    private static LoanSummary toSummary(Loan loan) {
+        return new LoanSummary(
+                loan.id().value(),
+                loan.memberId().value(),
+                loan.itemId().value(),
+                loan.startedAt(),
+                loan.deposit().authorizationCode());
+    }
+}
+```
+
+The service references `LendItemUseCase` in the same package, so it needs no import.
+
+## API (inbound adapter)
+
+```java
+// api/CreateLoanRequest.java
+package com.toollib.loans.api;
+
+import jakarta.validation.constraints.Positive;
+
+public record CreateLoanRequest(
+        @Positive long memberId,
+        @Positive long itemId) {}
+```
+
+```java
+// api/LoanResponse.java
+package com.toollib.loans.api;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record LoanResponse(
+        UUID loanId,
+        long memberId,
+        long itemId,
+        Instant startedAt,
+        String depositAuthorizationCode) {}
+```
+
+```java
+// api/LoanWebMapper.java
+package com.toollib.loans.api;
+
+import com.toollib.loans.application.LendItemCommand;
+import com.toollib.loans.application.LoanSummary;
+import com.toollib.loans.domain.model.ItemId;
+import com.toollib.loans.domain.model.MemberId;
+import org.springframework.stereotype.Component;
+
+@Component
+public class LoanWebMapper {
+
+    public LendItemCommand toCommand(CreateLoanRequest request) {
+        return new LendItemCommand(
+                new MemberId(request.memberId()),
+                new ItemId(request.itemId()));
+    }
+
+    public LoanResponse toResponse(LoanSummary summary) {
+        return new LoanResponse(
+                summary.loanId(),
+                summary.memberId(),
+                summary.itemId(),
+                summary.startedAt(),
+                summary.depositAuthorizationCode());
+    }
+}
+```
+
+```java
+// api/LoanController.java
+package com.toollib.loans.api;
+
+import com.toollib.loans.application.LendItemUseCase;
+import jakarta.validation.Valid;
+import java.net.URI;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LendItemUseCase lendItem;
+    private final LoanWebMapper mapper;
+
+    public LoanController(LendItemUseCase lendItem, LoanWebMapper mapper) {
+        this.lendItem = lendItem;
+        this.mapper = mapper;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> create(@Valid @RequestBody CreateLoanRequest request) {
+        LoanResponse body = mapper.toResponse(lendItem.lend(mapper.toCommand(request)));
+        return ResponseEntity.created(URI.create("/loans/" + body.loanId())).body(body);
+    }
+}
+```
+
+## Infrastructure: anti-corruption layer for the payment provider
+
+The provider's wire format (`amt`, `cur`, `cust_ref`, `st`, `auth_cd`) is confined to this package. Nothing above it sees those names.
+
+```java
+// infrastructure/payment/ProviderReserveRequest.java
+package com.toollib.loans.infrastructure.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Provider wire DTO. Never leaves this package. */
+record ProviderReserveRequest(
+        @JsonProperty("amt") long amount,
+        @JsonProperty("cur") String currency,
+        @JsonProperty("cust_ref") String customerRef) {}
+```
+
+```java
+// infrastructure/payment/ProviderReserveResponse.java
+package com.toollib.loans.infrastructure.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Provider wire DTO. Never leaves this package. */
+record ProviderReserveResponse(
+        @JsonProperty("st") String status,
+        @JsonProperty("auth_cd") String authorizationCode) {}
+```
+
+```java
+// infrastructure/payment/PaymentProviderClient.java
+package com.toollib.loans.infrastructure.payment;
+
+interface PaymentProviderClient {
+    ProviderReserveResponse reserveDeposit(ProviderReserveRequest request);
+}
+```
+
+```java
+// infrastructure/payment/PaymentProviderHttpClient.java
+package com.toollib.loans.infrastructure.payment;
+
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component
+class PaymentProviderHttpClient implements PaymentProviderClient {
+
+    private final RestClient restClient;
+
+    PaymentProviderHttpClient(RestClient paymentProviderRestClient) {
+        this.restClient = paymentProviderRestClient;
+    }
+
+    @Override
+    public ProviderReserveResponse reserveDeposit(ProviderReserveRequest request) {
+        return restClient.post()
+                .uri("/deposits")  // path is a placeholder; use the provider's real endpoint
+                .contentType(APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ProviderReserveResponse.class);
+    }
+}
+```
+
+```java
+// infrastructure/payment/PaymentProviderDepositAdapter.java
+package com.toollib.loans.infrastructure.payment;
+
+import com.toollib.loans.application.port.out.DepositGatewayException;
+import com.toollib.loans.application.port.out.DepositPort;
+import com.toollib.loans.application.port.out.DepositRejectedException;
+import com.toollib.loans.application.port.out.DepositRequest;
+import com.toollib.loans.domain.model.DepositReference;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
+
+/**
+ * Anti-corruption layer: translates between the domain/application model
+ * and the payment provider's wire contract.
+ */
+@Component
+public class PaymentProviderDepositAdapter implements DepositPort {
+
+    private static final String STATUS_OK = "OK";
+
+    private final PaymentProviderClient client;
+
+    PaymentProviderDepositAdapter(PaymentProviderClient client) {
+        this.client = client;
+    }
+
+    @Override
+    public DepositReference reserve(DepositRequest request) {
+        ProviderReserveRequest wireRequest = toProvider(request);
+
+        ProviderReserveResponse wireResponse;
+        try {
+            wireResponse = client.reserveDeposit(wireRequest);
+        } catch (RestClientException e) {
+            throw new DepositGatewayException("payment provider call failed", e);
+        }
+
+        return toDomain(wireResponse);
+    }
+
+    private static ProviderReserveRequest toProvider(DepositRequest request) {
+        return new ProviderReserveRequest(
+                request.amount().minorUnits(),                  // assumes provider takes minor units
+                request.amount().currency().getCurrencyCode(),
+                "m-" + request.memberId().value());             // provider's customer-reference format
+    }
+
+    private static DepositReference toDomain(ProviderReserveResponse response) {
+        if (response == null || response.status() == null) {
+            throw new DepositGatewayException("empty response from payment provider", null);
+        }
+        if (!STATUS_OK.equals(response.status())) {
+            throw new DepositRejectedException(response.status());
+        }
+        return new DepositReference(response.authorizationCode());
+    }
+}
+```
+
+## Notes on the design
+
+- **Boundaries:** The API layer exposes only `CreateLoanRequest` and `LoanResponse`. The application layer returns `LoanSummary`. `Loan`, `Member`, and `Item` never cross a boundary.
+- **Explicit mapping:** Each seam has its own mapping code: `LoanWebMapper` (HTTP ↔ application), `toSummary` (domain → application), and `toProvider` / `toDomain` (domain ↔ provider).
+- **Dependency direction:** The domain has no framework imports. `application` depends only on `domain` and its own ports. `infrastructure` implements the outbound ports. `api` calls the inbound port. The `application` package uses Spring's `@Service` and `@Transactional`, which is a common and acceptable pragmatic choice.
+- **Ordering trade-off:** The deposit is reserved before the loan is saved. If the database write fails after a successful reservation, a hold is left at the provider. Options to address this include an outbox, a compensating "release" call, or an idempotency key sent to the provider. I have not added any of these because they are outside the scope you asked for.
+- **Omitted:** JPA entities and persistence adapters for the repositories, exception-to-HTTP mapping (`@RestControllerAdvice`), and all configuration (`RestClient` bean, `Clock` bean, component scanning).

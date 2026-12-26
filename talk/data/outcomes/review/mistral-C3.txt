@@ -1,0 +1,24 @@
+**Review (Fagan Inspection / OWASP / ATAM)**
+
+Critical defects – rule violations
+1. **R1** – `lend` counts only open loans toward the 5-item limit; items currently set aside for the member are not counted.
+2. **R8** – `fee()` uses integer floor `days / 7`; a return 1‑6 days late yields €0. Use ceiling division `(days + 6) / 7` so every started week is charged.
+3. **R5** – dangerous-item check does not compare the instruction’s category with the item’s category; it accepts any valid instruction.
+4. **R4** – `release` selects the hold with smallest `memberId` (`comparing(Hold::memberId)`); it must pick the longest‑waiting hold (`comparing(Hold::created)`).
+5. **R4** – `passOn` calculates the next set‑aside deadline as `item.setAsideUntil().plusDays(3)` (a past date); it must be `today().plusDays(3)`.
+6. **R4** – `lend` lets a member pick up a set‑aside item even after the 3‑day window has expired (if the nightly job has not yet run); verify `setAsideUntil.isAfter(today())`.
+7. **R10** – `passOn` does not write a history entry when it sets the item aside for the next waiting member.
+8. **R9** – `remind()` ignores members without an e‑mail; they must be added to the counter’s phone list.
+9. **R11** – `forget()` deletes a member one year after the last return without checking for open fees; add a `hasOpenFee` guard.
+
+Concurrency (R12)
+10. `handOut` executes a conditional `UPDATE … WHERE version = ?` but ignores the returned row count. If the row was stale (0 rows), it must throw (e.g. `StaleException`) so the loan insert rolls back; otherwise two counters can lend the same item.
+11. The “≥ 5 items” check is a check‑then‑act race; protect it with a database constraint or `SELECT … FOR UPDATE` on the member row.
+
+Security (OWASP Top 10)
+12. `extend()` has no `@PreAuthorize`; restrict it to `COUNTER` (or the borrowing member) to prevent unauthorized due‑date changes.
+13. No validation that `memberId` / `itemId` are positive; a negative or zero ID could bypass logic (minor, defense‑in‑depth).
+
+Architecture (ATAM)
+14. `handOut` mixes a JPA save (`loans.save`) with a raw SQL update on `item`; use the repository’s optimistic‑locking save consistently so the version check is atomic and the whole transaction rolls back on conflict.
+15. `nightly` iterates all set‑aside items and opens a transaction per `passOn`; acceptable at small scale, but consider batching if the item count grows.

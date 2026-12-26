@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "The tablet records these operations in a local transaction queue"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server accepts the earliest timestamp and rejects the later one"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "The server wraps each use case in a database transaction to ensure atomicity"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "notifications stay queued and are retried later"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "members can only reserve, while volunteers can only check in/out"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "lifecycle state: *available*, *reserved*, or *checked out*."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

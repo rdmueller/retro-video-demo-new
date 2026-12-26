@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "void markLent() { if (lent) throw new ItemUnavailableException(); lent = true; }"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "if (lent) throw new ItemUnavailableException(); lent = true;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loan.reject();"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "if the payment call times out or fails, or step 3 fails,"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "This is deliberate, because the deposit may already have been reserved."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "Item item = items.findById(itemId).orElseThrow(NotFoundException::new);"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "@Version private long version;   // stops two members borrowing the same item"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "// 1. Claim the item and record the intent, then commit"
+ },
+ "amount": {
+  "yes": true,
+  "quote": ".body(new Request(cents, \"EUR\", memberId))"
+ }
+}

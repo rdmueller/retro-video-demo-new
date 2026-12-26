@@ -1,0 +1,449 @@
+Here's a compact slice of the backend, split by package. The provider payloads map 1:1 to the exact wire format (`amt`/`cur`/`cust_ref` out, `st`/`auth_cd` in) via `@JsonProperty` on records.
+
+```java
+// web/LoanController.java
+package com.toollibrary.web;
+
+import com.toollibrary.loan.Loan;
+import com.toollibrary.loan.LoanException;
+import com.toollibrary.loan.LoanService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody LoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanResponse.from(loan));
+    }
+
+    @ExceptionHandler(LoanException.class)
+    ProblemDetail onLoanException(LoanException ex) {
+        ProblemDetail detail = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        detail.setTitle("Could not create loan");
+        return detail;
+    }
+}
+```
+
+```java
+// web/LoanRequest.java
+package com.toollibrary.web;
+
+import jakarta.validation.constraints.NotNull;
+
+public record LoanRequest(
+        @NotNull Long memberId,
+        @NotNull Long itemId) {
+}
+```
+
+```java
+// web/LoanResponse.java
+package com.toollibrary.web;
+
+import com.toollibrary.loan.Loan;
+import com.toollibrary.loan.LoanStatus;
+
+import java.time.Instant;
+
+public record LoanResponse(
+        Long id,
+        Long memberId,
+        Long itemId,
+        LoanStatus status,
+        String depositAuthCode,
+        Instant lentAt) {
+
+    public static LoanResponse from(Loan loan) {
+        return new LoanResponse(
+                loan.getId(),
+                loan.getMember().getId(),
+                loan.getItem().getId(),
+                loan.getStatus(),
+                loan.getDepositAuthCode(),
+                loan.getLentAt());
+    }
+}
+```
+
+```java
+// loan/LoanService.java
+package com.toollibrary.loan;
+
+import com.toollibrary.item.Item;
+import com.toollibrary.item.ItemRepository;
+import com.toollibrary.item.ItemStatus;
+import com.toollibrary.member.Member;
+import com.toollibrary.member.MemberRepository;
+import com.toollibrary.payments.DepositRequest;
+import com.toollibrary.payments.DepositReservation;
+import com.toollibrary.payments.PaymentGateway;
+import com.toollibrary.payments.PaymentProviderException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+@Service
+public class LoanService {
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentGateway payments;
+
+    public LoanService(MemberRepository members, ItemRepository items,
+                       LoanRepository loans, PaymentGateway payments) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.payments = payments;
+    }
+
+    @Transactional
+    public Loan lend(long memberId, long itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new LoanException(HttpStatus.NOT_FOUND,
+                        "member %d not found".formatted(memberId)));
+
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new LoanException(HttpStatus.NOT_FOUND,
+                        "item %d not found".formatted(itemId)));
+
+        if (!item.isAvailable()) {
+            throw new LoanException(HttpStatus.CONFLICT,
+                    "item %d is not available".formatted(itemId));
+        }
+
+        // Stored first as PENDING_DEPOSIT; rolls back if the reservation fails.
+        Loan loan = loans.save(new Loan(member, item, Instant.now()));
+
+        DepositReservation reservation;
+        try {
+            reservation = payments.reserveDeposit(new DepositRequest(
+                    item.getDepositCents(),
+                    item.getCurrency(),
+                    "m-" + member.getId()));
+        } catch (PaymentProviderException e) {
+            throw new LoanException(HttpStatus.BAD_GATEWAY,
+                    "payment provider unreachable: " + e.getMessage());
+        }
+        if (!reservation.ok()) {
+            throw new LoanException(HttpStatus.BAD_GATEWAY,
+                    "deposit reservation refused, st=" + reservation.st());
+        }
+
+        loan.confirmDeposit(reservation.authCd());
+        item.setStatus(ItemStatus.ON_LOAN);
+        return loan;
+    }
+}
+```
+
+```java
+// loan/Loan.java
+package com.toollibrary.loan;
+
+import com.toollibrary.item.Item;
+import com.toollibrary.member.Member;
+import jakarta.persistence.*;
+
+import java.time.Instant;
+
+@Entity
+@Table(name = "loans")
+public class Loan {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(optional = false)
+    private Member member;
+
+    @ManyToOne(optional = false)
+    private Item item;
+
+    @Enumerated(EnumType.STRING)
+    private LoanStatus status = LoanStatus.PENDING_DEPOSIT;
+
+    private String depositAuthCode;
+
+    private Instant lentAt;
+
+    protected Loan() {
+    }
+
+    public Loan(Member member, Item item, Instant lentAt) {
+        this.member = member;
+        this.item = item;
+        this.lentAt = lentAt;
+    }
+
+    public void confirmDeposit(String authCode) {
+        this.depositAuthCode = authCode;
+        this.status = LoanStatus.ACTIVE;
+    }
+
+    public Long getId() { return id; }
+    public Member getMember() { return member; }
+    public Item getItem() { return item; }
+    public LoanStatus getStatus() { return status; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+    public Instant getLentAt() { return lentAt; }
+}
+```
+
+```java
+// loan/LoanStatus.java
+package com.toollibrary.loan;
+
+public enum LoanStatus { PENDING_DEPOSIT, ACTIVE, RETURNED }
+```
+
+```java
+// loan/LoanRepository.java
+package com.toollibrary.loan;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoanRepository extends JpaRepository<Loan, Long> {
+}
+```
+
+```java
+// loan/LoanException.java
+package com.toollibrary.loan;
+
+import org.springframework.http.HttpStatus;
+
+public class LoanException extends RuntimeException {
+
+    private final HttpStatus status;
+
+    public LoanException(HttpStatus status, String message) {
+        super(message);
+        this.status = status;
+    }
+
+    public HttpStatus status() {
+        return status;
+    }
+}
+```
+
+```java
+// member/Member.java
+package com.toollibrary.member;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "members")
+public class Member {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+
+    protected Member() {
+    }
+
+    public Member(String name) {
+        this.name = name;
+    }
+
+    public Long getId() { return id; }
+    public String getName() { return name; }
+}
+```
+
+```java
+// member/MemberRepository.java
+package com.toollibrary.member;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface MemberRepository extends JpaRepository<Member, Long> {
+}
+```
+
+```java
+// item/Item.java
+package com.toollibrary.item;
+
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "items")
+public class Item {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+
+    @Enumerated(EnumType.STRING)
+    private ItemStatus status = ItemStatus.AVAILABLE;
+
+    /** Deposit in minor units, e.g. 2500 = 25.00 EUR. */
+    private long depositCents;
+
+    private String currency;
+
+    protected Item() {
+    }
+
+    public Item(String title, long depositCents, String currency) {
+        this.title = title;
+        this.depositCents = depositCents;
+        this.currency = currency;
+    }
+
+    public boolean isAvailable() {
+        return status == ItemStatus.AVAILABLE;
+    }
+
+    public Long getId() { return id; }
+    public ItemStatus getStatus() { return status; }
+    public void setStatus(ItemStatus status) { this.status = status; }
+    public long getDepositCents() { return depositCents; }
+    public String getCurrency() { return currency; }
+}
+```
+
+```java
+// item/ItemStatus.java
+package com.toollibrary.item;
+
+public enum ItemStatus { AVAILABLE, ON_LOAN, MAINTENANCE }
+```
+
+```java
+// item/ItemRepository.java
+package com.toollibrary.item;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ItemRepository extends JpaRepository<Item, Long> {
+}
+```
+
+```java
+// payments/PaymentGateway.java
+package com.toollibrary.payments;
+
+public interface PaymentGateway {
+
+    /**
+     * Reserves a deposit at the external payment provider.
+     *
+     * @throws PaymentProviderException if the provider is unreachable or errors
+     */
+    DepositReservation reserveDeposit(DepositRequest request);
+}
+```
+
+```java
+// payments/DepositRequest.java
+package com.toollibrary.payments;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Serializes to {"amt": 2500, "cur": "EUR", "cust_ref": "m-17"}. */
+public record DepositRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef) {
+}
+```
+
+```java
+// payments/DepositReservation.java
+package com.toollibrary.payments;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Deserializes from {"st": "OK", "auth_cd": "A81"}. */
+public record DepositReservation(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd) {
+
+    public boolean ok() {
+        return "OK".equals(st);
+    }
+}
+```
+
+```java
+// payments/HttpPaymentGateway.java
+package com.toollibrary.payments;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+
+@Component
+public class HttpPaymentGateway implements PaymentGateway {
+
+    private final RestClient restClient;
+
+    public HttpPaymentGateway(RestClient.Builder builder,
+                              @Value("${payment.provider.base-url}") String baseUrl) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public DepositReservation reserveDeposit(DepositRequest request) {
+        try {
+            return restClient.post()
+                    .uri("/deposits/reservations")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .body(request)
+                    .retrieve()
+                    .body(DepositReservation.class);
+        } catch (RestClientException e) {
+            throw new PaymentProviderException("deposit reservation call failed", e);
+        }
+    }
+}
+```
+
+```java
+// payments/PaymentProviderException.java
+package com.toollibrary.payments;
+
+public class PaymentProviderException extends RuntimeException {
+
+    public PaymentProviderException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+```
+
+A few notes on the design choices:
+
+- **Flow**: `LoanService.lend` is `@Transactional` — it loads member and item (404 if missing, 409 if the item isn't `AVAILABLE`), persists the loan as `PENDING_DEPOSIT`, then calls the provider. If the reservation fails or returns `st != "OK"`, the thrown exception rolls the loan back; on success the auth code is stored and the loan becomes `ACTIVE`.
+- **Wire format**: the records in `payments` pin the exact field names with `@JsonProperty`, so a member with id 17 produces `cust_ref: "m-17"`, and the reply's `auth_cd` lands in `authCd()`.
+- **HTTP client**: `RestClient` (Spring Framework 6.1+, i.e. Spring Boot 3.2+) with the auto-configured `RestClient.Builder`; the base URL comes from a property but no config files are shown, per your request.
+- In a production system you'd typically move the provider call out of the DB transaction (e.g. outbox pattern) so the transaction isn't held open during the HTTP call — kept inline here since this is just a small slice.

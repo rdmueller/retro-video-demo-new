@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "UC‑2 and UC‑3 are recorded immediately in a local `outbox` table"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the reservation wins*; the conflicting loan is flagged `CONFLICT`"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Reservation and check‑out use *pessimistic* locking (`SELECT … FOR UPDATE`"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Retries use exponential backoff; the provider is never called synchronously"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly `pg_dump` plus continuous WAL archiving to a separate storage location"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "**Volunteer:** may perform UC‑2 and UC‑3 for any member"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "`AVAILABLE → RESERVED`. Fails if the item is not available"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet encrypts its local SQLite database at rest and auto‑locks"
+ },
+ "updates": {
+  "yes": true,
+  "quote": "database schema is migrated with versioned scripts (e.g., Flyway)"
+ }
+}

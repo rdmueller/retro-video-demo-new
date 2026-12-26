@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "the tablet always writes locally and synchronizes afterwards."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "It does not reject a handover because its own data says otherwise."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "An exclusion constraint on item and date range (`btree_gist`) prevents overlapping active reservations."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "A background worker sends it through the provider and retries with increasing delays."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "The database is backed up daily to a location outside the server"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": true,
+  "quote": "Returned loans are anonymized after a retention period."
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Availability is not stored on the item. It is derived from open loans"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet is registered once and holds a revocable device token."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

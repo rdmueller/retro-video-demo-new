@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 1 covers what this system actually hinges on (domain invariants, concurrency, authoritative state, offline sync, outbox e-mail) in proportion to a small library, while Result 2 omits the domain model and concurrency control and adds heavy, partly invented machinery such as a STRIDE table, BR traceability and circuit breakers, though Result 1 needs one fix: clearing the tablet's queue on sign-out could lose unsynced check-outs.",
+ "without": "haiku-A1.txt",
+ "with": "haiku-C1.txt"
+}

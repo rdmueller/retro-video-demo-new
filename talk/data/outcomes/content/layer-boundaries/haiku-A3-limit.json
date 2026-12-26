@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "If the provider declines, `DepositDeclinedException` rolls back the saved loan."
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the call succeeds but the commit fails afterward, the reservation stays open"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "`amt` is an integer in minor units (cents), so `depositCents` maps directly"
+ }
+}

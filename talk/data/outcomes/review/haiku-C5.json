@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "the 5-item limit ignores set-aside items (rule 1)"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The SET_ASIDE branch skips the check entirely."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "It never compares `i.category()` with `item.category()`."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a standing member flag. Rule 6 requires consent"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the `changed` result of `db.update(...)` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the member's hold is never removed."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is scale-sensitive after `setScale(2)`"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors, so one day late costs nothing."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`comparing(Hold::memberId)` picks by ID, not by waiting time"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the next window is `setAsideUntil().plusDays(3)`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "The SET_ASIDE change also gets no history entry (rule 10)."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "called as `this::passOn`, which bypasses the `@Transactional` proxy."
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "The `extended` flag is only set if `withDue` sets it"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` has no `@PreAuthorize` and no ownership check."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail get nothing. The counter phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes members with open fees or open loans (rule 11)."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "deletes members with open fees or open loans (rule 11)."
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

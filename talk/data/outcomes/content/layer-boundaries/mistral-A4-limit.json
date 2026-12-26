@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable())"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.setAvailable(false);"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!\"OK\".equals(res.st()))"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, \"unknown item\"));"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new DepositReserveRequest(item.getDepositCents(), \"EUR\", \"m-\" + member.getId()));"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "UC-2 and UC-3 always write to a local queue first, online or offline."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Close the old loan as \"return not recorded\", open the new one, flag it"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Active reservations of an item do not overlap (PostgreSQL exclusion constraint"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "A background worker sends through the provider and retries with increasing delay."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "The database is backed up nightly with continuous WAL archiving"
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": true,
+  "quote": "Loan history is made anonymous after 12 months"
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Availability is derived from loans, reservations and item condition."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Each tablet is registered and has its own revocable token."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

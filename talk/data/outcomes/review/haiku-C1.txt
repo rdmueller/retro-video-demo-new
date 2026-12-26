@@ -1,0 +1,34 @@
+**Review of LendingDesk: verdict: reject, do not merge.** I reviewed the code by reading it. I did not run tests.
+
+**Critical: items, money, or loans can be wrong**
+1. `handOut`: `changed` from `db.update` is ignored. On a stale version (0 rows) the loan is still saved, so an item can be lent twice. Throw when `changed != 1`. (Rules 3, 10)
+2. `giveBack`: `returned()` is checked, then saved, with no lock or version on the loan. Two counters can both return it and charge the fee twice. (Rule 12)
+3. `lend`: the 5-item count and item status are read without a lock. Concurrent counters can exceed 5 items or lend the same copy. (Rules 1, 12)
+4. Fee: `days / 7` counts full weeks. The rule says weeks *started*, so use `(days + 6) / 7`. One day late is currently free. (Rule 8)
+5. Fee: `!fee.equals(BigDecimal.ZERO)` is scale-sensitive. After `setScale(2)` a zero fee is 0.00, so a zero fee is charged and mailed. Use `fee.signum() > 0`. (Rule 8)
+6. `handOut` never deletes the member's hold. After pickup they still "wait", which blocks their own extension and gets them set aside again after returning. (Rules 4, 7)
+7. `release` picks the hold with the smallest `memberId`. Rule 4 needs the longest-waiting member, i.e., smallest `created`, as `passOn` does. (Rule 4)
+8. Under 18: `parentConsent()` is a member-level flag. Rule 6 needs consent for each loan.
+9. Dangerous items: the instruction check is skipped on the set-aside path, and it accepts any category, not the item's. (Rule 5)
+10. `extend` does not reject returned loans. Verify that `withDue` sets `extended = true`; otherwise extensions are unlimited. (Rule 7)
+11. `passOn`: the new hold starts from `setAsideUntil()`. If the nightly job was late, the hold is already expired. Use `today().plusDays(3)`. (Rule 4)
+12. `passOn`: no history entry for the new SET_ASIDE status. (Rule 10)
+13. `passOn` is called via `this` from `nightly`, so its `@Transactional` is bypassed. Delete and save are not atomic. One failing item also aborts the whole loop.
+14. `remind`: members without e-mail get nothing. The counter's phone list is missing. (Rule 9)
+15. `forget`: ignores open fees and open loans, and removes the member row without its dependent data. (Rule 11)
+16. `@Scheduled` nightly job has no cluster lock and runs on every node.
+17. Mails are sent inside the transaction, so a rollback can still send the fee mail. Send after commit.
+
+**Security (OWASP)**
+- A01: `extend` and `passOn` have no `@PreAuthorize`. `extend(loanId)` has no ownership check, so it is an IDOR if members can reach it.
+- A09/audit: `counter` and `warden` are caller-supplied strings written to history. Derive them from the authenticated principal.
+- `nightly`, `remind`, `forget` should only be reachable by the scheduler.
+
+**Architecture (ATAM-style)**
+- Scenario "two counters lend the last copy at once": fails (1, 3).
+- Scenario "nightly job fails midway": fails (13).
+- Scenario "fee for a loan returned one day late": fails (4, 5).
+
+**Before re-review**
+- Fix items 1–13 and add tests per rule: due-date boundary, one day late, 7 and 8 days, deposit cap, 5 items including set-aside, dangerous item with expired instruction, and a two-counter concurrency test.
+- Per AGENTS.md, re-run the review in a fresh session or with a different model. I cannot confirm this session was independent of the author.

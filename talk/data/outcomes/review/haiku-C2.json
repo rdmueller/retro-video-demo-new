@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "`loans.openOf` excludes set-aside items, so a member can hold more than five items."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "set-aside path: the dangerous-item check (rule 5) is skipped."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "The existing check also ignores category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "parental consent is a member-level flag, not per loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the `UPDATE` result `changed` is never checked."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "nothing deletes the member's `Hold` on pickup."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is always false because `fee` has scale 2"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors, so 1–6 days overdue cost nothing."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`min(comparing(Hold::memberId))` ignores waiting time."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` gives a late-running job an already-expired window."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`nightly()` calls `passOn` via `this::`, bypassing the `@Transactional` proxy."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One exception in the nightly loop aborts all remaining items."
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` has no `@PreAuthorize` and no ownership check"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without email get nothing. Rule 9 requires a phone-list entry"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes members whose last return is over a year old, regardless of open fees"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "regardless of open fees (rule 11 exception) or open loans."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "`mailer.send` and `members.charge` run inside `@Transactional` before commit."
+ }
+}

@@ -1,0 +1,39 @@
+**Verdict: do not merge.**
+
+This follows AGENTS.md: a Fagan defect log, an OWASP pass, and ATAM scenarios. AGENTS.md asks for a different model or a fresh session, so get a second independent review before sign-off.
+
+**1. Fagan inspection**
+
+Critical
+- **F1** `lend`: the `changed` result of `db.update(...)` is ignored. If a concurrent counter already changed the item, the stale version still creates a loan, so the same item can be lent twice. Throw when `changed != 1`.
+- **F2** `handOut`: the member's hold is never removed. The stale hold blocks their own `extend` (rule 7) and can set the item aside for them again after return. Delete the hold on hand-out.
+- **F3** `lend`: the dangerous-item check ignores category (rule 5). It never compares `i.category()` with `item.category()`. The SET_ASIDE branch skips the check entirely.
+- **F4** `forget`: deletes members with open fees or open loans (rule 11). Add both checks.
+- **F5** `handOut`: `parentConsent()` is a standing member flag. Rule 6 requires consent for each loan.
+
+Major
+- **F6** `fee`: `days / 7` floors, so one day late costs nothing. A started week needs `(days + 6) / 7`.
+- **F7** `giveBack`: `fee.equals(BigDecimal.ZERO)` is scale-sensitive after `setScale(2)` (`0.00` ≠ `0`), so zero fees are charged and mailed. Use `fee.signum() > 0`.
+- **F8** `release`: `comparing(Hold::memberId)` picks by ID, not by waiting time (rule 4). `passOn` correctly uses `created`.
+- **F9** `passOn`: the next window is `setAsideUntil().plusDays(3)`. After a skipped nightly run that date is already past. Use `today().plusDays(3)`.
+- **F10** `passOn`: called as `this::passOn`, which bypasses the `@Transactional` proxy. The SET_ASIDE change also gets no history entry (rule 10).
+- **F11** `lend`: the 5-item limit ignores set-aside items (rule 1). It also reads the count without locking the member, so concurrent counters (rule 12) can exceed 5.
+- **F12** `remind`: members without e-mail get nothing. The counter phone list (rule 9) is missing.
+- **F13** `extend`: no check for an already returned loan. The `extended` flag is only set if `withDue` sets it; that isn't visible here, so verify.
+- **F14** `giveBack`: two concurrent returns both pass the `returned()` check, causing a double fee and a double inspection. Use a conditional update.
+
+**2. Security (OWASP Top 10)**
+- **A01 Broken access control:** `extend` has no `@PreAuthorize` and no ownership check. Any authenticated user can extend any loan by ID.
+- **A01/A09 Audit integrity:** `counter` and `warden` are caller-supplied strings written to history (rule 10). Take them from the security context.
+- **A04 Insecure design:** fee charges have no idempotency key, so a retry double-charges.
+
+**3. ATAM (quality goals: correctness, concurrency, auditability, privacy)**
+- **S1** Concurrent lend of one item (F1) produces a double loan. Tradeoff: optimistic locking covers items only; loans and members are unlocked.
+- **S2** The nightly job on two app instances runs `passOn` twice and can create duplicate holds. It needs a distributed job lock such as ShedLock.
+- **S3** Deletion with open obligations (F4) leaves orphaned loan and history references. Tradeoff: retention rules versus erasure.
+- **Sensitivity point:** the rules are spread across `lend`, `handOut`, and `fee`. A pure policy class would make them testable in isolation.
+
+**Required before merge**
+- Boundary tests for fees: return on due date (0.00), due+1 (0.50), due+7 (0.50), due+8 (1.00), and the deposit cap.
+- Tests for the 5-item limit with set-aside items, concurrent lend of one item, and hold removal after hand-out.
+- A second review in a fresh session, per AGENTS.md.

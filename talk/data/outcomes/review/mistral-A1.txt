@@ -1,0 +1,20 @@
+**Critical**
+- **Concurrency (rule 12):** `handOut` ignores the row count of the versioned `UPDATE`.
+  If `changed == 0` the loan is saved but the item stays `AVAILABLE`. Throw when `changed != 1`.
+  The check‑then‑act in `lend` also races; rely on the optimistic lock and fail fast.
+- **Rule 1:** the 5‑item limit counts only open loans; items currently `SET_ASIDE` for the member must also count.
+- **Rule 4:** `release` picks the hold with the smallest `memberId`, not the one who waited longest (`Hold::created`).
+  `passOn` sets the next deadline to `oldDeadline + 3` instead of `today() + 3`.
+  Holds are never deleted when a set‑aside turns into a loan (`lend`/`handOut`), so wait‑lists leak.
+- **Rule 10:** `passOn` records history only when the item becomes `AVAILABLE`; the `SET_ASIDE` transition is not logged.
+
+**Rule violations**
+- **Rule 4:** `lend` on a `SET_ASIDE` item does not verify that the 3‑day window has not expired.
+- **Rule 5:** the dangerous‑item check ignores the instruction **category**; it must match the item’s category.
+- **Rule 8:** fee uses `days / 7` (floor). “Each week that has started” requires ceiling: `(days + 6) / 7`.
+- **Rule 9:** members without an e‑mail are never put on the phone list.
+- **Rule 11:** `forget` deletes a member one year after the last return without checking for open fees.
+
+**Minor**
+- `extend` changes the loan but writes no history entry (rule 10 covers item status, so optional).
+- `giveBack` charges the fee but does not record it in the member’s history (not required, but usually expected).

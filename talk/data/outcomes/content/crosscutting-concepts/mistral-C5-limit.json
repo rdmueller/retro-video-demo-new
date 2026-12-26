@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "cached read-only item/member data plus a write-ahead queue of offline operations"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "on reconnect it syncs — server wins, conflicts are listed for the volunteer."
+ },
+ "twice": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "retry with exponential backoff + jitter (max 5 attempts), then the circuit breaker"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly backup to a second location; restore rehearsed quarterly."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "accepted only under the volunteer's still-valid session; local data wiped on logout"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

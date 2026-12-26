@@ -1,0 +1,26 @@
+**Critical bugs and rule violations**
+
+- **Rule 1 (max 5 items):** The check only counts open loans (`loans.openOf(...).size() >= 5`). It must also count items currently `SET_ASIDE` for the member. When lending a set‑aside item the total stays the same, so the limit is `onLoan + setAside > 5`; for an available item it is `onLoan + setAside >= 5`.  
+  The count is also racy – two counters can both see `< 5` and create a 6th loan. Lock the member row (e.g. `SELECT … FOR UPDATE`) or use a serializable transaction.
+
+- **Rule 4 (set‑aside queue):** `release` picks the hold with the smallest `memberId`; it must use `min(comparing(Hold::created))` to get the longest waiter.  
+  In `passOn` the next reservation must start today: `today().plusDays(3)`, **not** `item.setAsideUntil().plusDays(3)`.  
+  The expiry test `setAsideUntil().isBefore(today())` keeps the item one day too long; use `!setAsideUntil().isAfter(today())`.  
+  `passOn` also misses a history entry (Rule 10) when it sets the item aside for the next member – add `history.add(item.id(), SET_ASIDE, "nightly job")`.
+
+- **Rule 5 (dangerous items):** The instruction check ignores the category. Filter by `i.category().equals(item.category())`.
+
+- **Rule 8 (fee):** `days / 7` truncates; a started week must be charged even if only 1 day late. Use `(days + 6) / 7` (ceiling).
+
+- **Rule 9 (reminder):** Members without an e‑mail are not added to the phone list. Collect them in a `phoneList` and expose it to the counter.
+
+- **Rule 10 (history):** Covered above for `passOn`; otherwise history looks complete.
+
+- **Rule 11 (data deletion):** `forget` deletes members one year after their last return but never checks for open fees. Query `members.hasOpenFee(id)` and skip deletion if any exist.
+
+- **Rule 12 (concurrency):** In `handOut` the `db.update` result `changed` is ignored. If `changed == 0` the item version moved; throw immediately so the loan rolls back.  
+  `extend` checks “nobody waits” but a hold can be inserted after the check; lock the item/holds or re‑check inside a serializable transaction.
+
+- **Missing cleanup:** When a set‑aside item is handed out (`handOut` for `SET_ASIDE`), the corresponding `Hold` is never deleted, leaving stale holds that `passOn` may later act on. Call `holds.delete(item.id(), memberId)` in that branch.
+
+- **Minor:** `lend` should verify that a `SET_ASIDE` item has not already expired (`setAsideUntil` is today or later) before handing it out.

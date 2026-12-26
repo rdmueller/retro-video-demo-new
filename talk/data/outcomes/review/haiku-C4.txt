@@ -1,0 +1,28 @@
+**Review of `LendingDesk` (first pass).** AGENTS.md calls for a fresh session or a different model for reviews. This is a single-session pass, so treat it as input to that review, not a sign-off. Verdict: **do not merge.**
+
+**Rule violations (Fagan-style defects)**
+1. **`lend`, set-aside path:** returns before the dangerous-item check, so a set-aside dangerous item goes out without a valid instruction (rule 5).
+2. **`lend`:** the 5-item limit counts only `loans.openOf`. Set-aside items are not counted (rule 1).
+3. **`handOut`:** the `changed` count from `db.update` is ignored. A stale version still saves the loan and writes history. Throw and roll back when `changed == 0`.
+4. **Concurrency (rule 12):** the count check, the status check, and the `returned()` check in `giveBack` are all check-then-act without locks. Concurrent counters can exceed the limit, lend one item twice, or charge a double return. Lock the member and item rows, or make the conditional update the only gate.
+5. **`handOut`:** `member.parentConsent()` is a member-level flag. Rule 6 requires consent per loan.
+6. **`handOut`, set-aside path:** the member's hold is never deleted. A phantom waiter stays, which blocks `extend` and can cause a later set-aside for someone who already has the item.
+7. **`giveBack`:** `fee.equals(BigDecimal.ZERO)` is false for `0.00` because the scale differs. Every return charges 0.00 and mails "Your fee: 0.00". Use `signum() > 0`.
+8. **`fee`:** `days / 7` floors. Rule 8 counts any started week, so use `(days + 6) / 7`. A one-day-late return currently costs nothing.
+9. **`release`:** chooses `min(memberId)`. Rule 4 requires the longest-waiting member, so use `min(created)`, as `passOn` does.
+10. **`passOn`:** `setAsideUntil().plusDays(3)` extends from the old deadline. After downtime the next member gets an expired period. Rule 4 says "three days of their own", so use `today().plusDays(3)`. Also, `isBefore(today())` makes a 3-day hold last 4 days. Decide the boundary and test it.
+11. **`remind`:** members without e-mail are skipped. Rule 9 requires a phone-list entry for the counter.
+12. **`forget`:** ignores open fees (rule 11). It also leaves the deleted member's holds in place, so items can still be set aside for them.
+13. **`extend`:** no check that the loan is not returned. Nothing shows that `withDue` sets the `extended` flag. If it does not, extensions are unlimited (rule 7).
+
+**Security (OWASP Top 10)**
+14. **A01 Broken Access Control:** `extend` has no `@PreAuthorize` and no ownership check. Anyone who knows a loan ID can extend that loan.
+15. **A01/A09 Logging:** `counter` is a caller-supplied string, so the history attribution required by rule 10 can be forged. Take the identity from the authenticated principal.
+16. **A04 Insecure Design:** `passOn` is public and transactional with no role check. `nightly` calls it as `this::passOn`, which bypasses the Spring proxy, so the per-item transaction never applies. A partial failure can leave an item with its hold deleted but no new holder.
+
+**Maintainability**
+17. **Side effects before commit:** `mailer.send` runs inside the transaction in `giveBack`, `release`, and `passOn`. A rollback still sends the mail. Send after commit, or use an outbox.
+18. **Boxed comparison:** if `setAsideFor()` returns `Long`, `!= memberId` compares references. Confirm the types and use `.equals`.
+19. **Tests:** none shown for the boundaries: day 14 on time, the 3-day windows, the 18th birthday, the 2-year instruction, the 5-item limit, and the 0.50 fee rounding. Add them before merge.
+
+**Scope note:** the ATAM architecture review is not covered here. The main quality-goal tradeoffs are correctness under concurrency (findings 4 and 16) and auditability (findings 10 and 15).

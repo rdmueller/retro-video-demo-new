@@ -1,0 +1,38 @@
+**Verdict: not ready to merge.** The code has rule violations and concurrency defects. Items 1, 2, and 4 can cause double lending or wrong charges.
+
+**Critical**
+
+1. **`lend`/`handOut`: double lending (rule 12).** The `changed` count from the versioned `update` is ignored. Two counters can both see the item as free, and the second loan is still saved. Throw when `changed == 0`, in the same transaction as the loan insert.
+2. **`lend`: member limit (rules 1, 12).** The count is checked without a lock on the member, so two counters can exceed 5. Also, set-aside items are not loans, so `openOf` does not count them, though rule 1 says they count.
+3. **`giveBack`: double return (rules 3, 8, 12).** `loan.returned()` is checked without a lock. Two counters can return the same loan and charge the fee twice. Use a conditional update (`where returned is null`) and check the row count.
+4. **`fee`: rounding (rule 8).** `days / 7` truncates, so one day late charges nothing even though a week has started. Use `(days + 6) / 7`.
+5. **`giveBack`: zero fee charged (rule 8).** `setScale(2)` yields `0.00`, which is not `equals(BigDecimal.ZERO)` because the scales differ. Every return charges and mails "Your fee: 0.00". Use `signum() != 0`.
+6. **`lend`, set-aside branch: dangerous-item check skipped (rule 5).** The early `return handOut(...)` bypasses the instruction check.
+7. **`lend`/`release`: hold not removed (rules 4, 7).** Neither the handout nor `release` deletes the borrower's hold. The borrower stays in `holds`, so `extend` refuses their own loan with "somebody waits", and `passOn` may set the item aside for them again.
+8. **`release`: wrong waiter (rule 4).** `min(comparing(Hold::memberId))` picks the lowest member id, not the longest wait. `passOn` orders by `created`. Use the same ordering in both.
+9. **`lend`: instruction category ignored (rule 5).** `noneMatch` accepts any valid instruction, not one for `item`'s category.
+10. **`handOut`: parental consent is not per loan (rule 6).** `parentConsent()` is a stored boolean, so one consent covers all later loans.
+
+**Major**
+
+11. **`forget` (rule 11).** Deletes members with open loans or open fees. Check both before deleting.
+12. **`remind` (rule 9).** Members without e-mail are silently skipped, and the counter phone list is missing. Confirm `dueOn` excludes returned loans.
+13. **`extend` (rules 7, OWASP A01).** No `@PreAuthorize`, no ownership check. It also accepts returned loans. Extending an overdue loan moves the due date and erases the fee accrued since the original due date. Decide the overdue rule explicitly.
+14. **`extend`: once-only rule.** Verify that `loan.withDue` sets the `extended` flag. Otherwise the limit is not enforced.
+15. **`passOn` (rule 4).** The new window is anchored to `setAsideUntil()`. If the nightly job ran late, the window may already be nearly over. Use `today().plusDays(3)`. Also, no history entry is written when the set-aside member changes (rule 10).
+16. **Transactions not applied in `nightly`.** `passOn` is called via `this::passOn`, a self-invocation, so its `@Transactional` is bypassed. A failure midway leaves holds deleted and items unchanged.
+17. **Audit actor (rule 10, OWASP A09).** `counter` and `warden` are client-supplied strings, so the history can record any name. Take the actor from the authenticated principal.
+18. **Mail before commit.** `mailer.send` runs inside the transaction (`giveBack`, `release`, `passOn`). A rollback still sends the mail. Send after commit.
+
+**Tests to add**
+
+- Fee boundaries: due date, 1 day late, 7 days, 8 days, cap at deposit, zero fee.
+- Two counters racing on the same item and on the same return.
+- Dangerous item: set-aside path, category mismatch, expired instruction.
+- Second loan to a minor without new consent.
+- Waiting-list order, and hold removal after handout.
+
+**Fagan and ATAM notes**
+
+- Log items 1–10 as major defects and items 11–18 as minor defects. Re-inspect after fixes.
+- ATAM: consistency of loans and returns is the key sensitivity point. The design gives it up without locking or conditional updates. The nightly job's reliability affects the hold chain, so it needs monitoring.

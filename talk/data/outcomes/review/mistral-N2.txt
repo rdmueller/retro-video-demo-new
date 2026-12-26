@@ -1,0 +1,39 @@
+REVIEW: `LendingDesk.java` — Fagan / OWASP / ATAM
+
+CRITICAL (violates rules / concurrency)
+- **Rule 12**: `handOut()` ignores the row-count from the optimistic-lock `UPDATE`.
+  If `changed == 0` (another counter won the race) the loan is still saved and
+  the item status stays stale. Check `changed` and throw `StaleException` / retry.
+- **Rule 1**: the 5-item cap counts only open loans (`loans.openOf`). Items
+  `SET_ASIDE` for the member must also be counted.
+- **Rule 5**: dangerous-item validation is skipped when the item is `SET_ASIDE`
+  (early `return` before the dangerous check).
+- **Rule 11**: `forget()` deletes a member without checking for open fees.
+- **Missing hold cleanup**: `handOut()` never deletes the member’s hold on the
+  item. Consequently `extend()` sees a waiter and is wrongly refused, and
+  `release()` re-sets-aside the item for the same member after return.
+
+HIGH (business rules)
+- **Rule 4**: `release()` picks the next waiter by `Hold::memberId`; it must use
+  `Hold::created` (longest waiting).
+- **Rule 4**: `passOn()` gives the next waiter `setAsideUntil().plusDays(3)`;
+  it must be `today().plusDays(3)`.
+- **Rule 5**: the instruction check must filter by the item’s **category**, not
+  accept any valid instruction.
+- **Rule 8**: fee uses `days / 7` (floor). “Each week that has started” needs
+  ceiling: `(days + 6) / 7`.
+- **Rule 9**: `remind()` never adds members without e-mail to the counter phone list.
+- **Rule 10**: `passOn()` changes status to `SET_ASIDE` for the next waiter but
+  writes no history entry.
+
+MEDIUM (security / quality attributes)
+- **OWASP A01**: `extend()` lacks `@PreAuthorize` and does not verify
+  `loan.returned() == null`; any principal could call it.
+- **ATAM / Performance**: `remind()` and `forget()` issue N+1 queries
+  (`members.find` / `loans.of` inside loops); batch them.
+- `nightly()` is not `@Transactional`; a single failure in `passOn()` aborts the
+  whole run.
+
+LOW
+- `handOut()`: update the item **before** saving the loan so a silent DB failure
+  cannot leave an orphan loan.

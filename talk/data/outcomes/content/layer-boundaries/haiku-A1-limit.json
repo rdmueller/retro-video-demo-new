@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (reply == null || !\"OK\".equals(reply.st())) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "If the provider call fails, the loan is rolled back."
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the commit fails after a successful reservation, a deposit is left"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "new ResponseStatusException(HttpStatus.NOT_FOUND, \"item not found\"));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "`amt` is in minor units (2500 = 25.00 EUR)"
+ }
+}

@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items don't count toward the limit (rule 1)"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "Dangerous-item check skipped for set-aside items"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "Any instruction counts. It must match `item.category()`."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "Consent is per member, not per loan"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "The `changed` count from the raw `update` is never checked."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "Holds are never removed on hand-out."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is false for `0.00`"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` rounds down, so one day late costs nothing."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`min(comparing(Hold::memberId))` picks the lowest member number."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` counts from the old expiry."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn`, so `@Transactional` does not apply (self-invocation)"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "doesn't check that the caller owns the loan. It has no `@PreAuthorize`."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without an e-mail address are not added to the counter's phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "It ignores open fees, which the rule forbids deleting."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "a member with an item still out can be deleted"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "`mailer.send` runs before commit."
+ }
+}

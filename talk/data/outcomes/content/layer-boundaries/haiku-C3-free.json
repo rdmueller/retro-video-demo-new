@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (onLoan) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "onLoan = true;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "throw new DepositRejectedException(response.status());"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new DepositGatewayException(\"payment provider call failed\", e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the database write fails after a successful reservation, a hold is left"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "@Positive long memberId,"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "request.amount().minorUnits(),                  // assumes provider takes minor units"
+ }
+}

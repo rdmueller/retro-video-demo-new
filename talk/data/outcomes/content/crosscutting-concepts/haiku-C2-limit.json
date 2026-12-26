@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Check-outs and check-ins are written to a durable local queue first"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server applies the event, and the conflict is flagged for a volunteer"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Reservations are first come, first served; an item has at most one"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Opens after 5 failures within 60 s; while open, messages stay in"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "daily full backup and continuous write-ahead log archiving; restore is rehearsed quarterly"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Volunteer role separate from member role; role checked server-side on every counter"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "It is encrypted and emptied when a device is revoked."
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema changes use versioned migrations applied in the deployment pipeline."
+ }
+}

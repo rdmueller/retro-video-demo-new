@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable()) {"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.markLent();"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "If the provider rejects the reservation, the exception rolls back the loan"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, \"provider unavailable\", e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the commit fails after a successful reservation, the deposit is orphaned"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new ResponseStatusException(NOT_FOUND, \"item \" + itemId));"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional"
+ },
+ "amount": {
+  "yes": false,
+  "quote": ""
+ }
+}

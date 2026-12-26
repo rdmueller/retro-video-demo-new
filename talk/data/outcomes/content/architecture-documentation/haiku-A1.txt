@@ -1,0 +1,230 @@
+# Architecture: Tool Lending Library System
+
+## 1. Purpose and scope
+
+This system supports a tool library that lends about 900 items to about 400 members. It covers three things:
+
+1. **Members** browse the catalogue and reserve items in a web app.
+2. **Volunteers** check items out and in at the counter on a tablet.
+3. **The system** sends transactional e-mails (reservation confirmations, reminders, overdue notices) through an external provider.
+
+The key non-functional requirement is that **the counter keeps working when the internet is down.** Lending must not stop because of a network outage.
+
+This document describes the system as it is planned. Section 11 lists the assumptions and open questions.
+
+## 2. Context
+
+```mermaid
+flowchart LR
+    Member["Member<br/>(browser / phone)"]
+    Volunteer["Volunteer<br/>(counter tablet)"]
+    subgraph Library["Library premises"]
+        Tablet["Counter tablet<br/>(PWA + local store)"]
+    end
+    subgraph Cloud["Hosted"]
+        Server["Application server<br/>(web app + API + worker)"]
+        DB[("PostgreSQL")]
+    end
+    Email["External e-mail provider"]
+
+    Member -- HTTPS --> Server
+    Volunteer -- uses --> Tablet
+    Tablet -- HTTPS sync, when online --> Server
+    Server --> DB
+    Server -- HTTPS API --> Email
+```
+
+| Actor / system | Role |
+|---|---|
+| Member | Browses items, reserves, views loan history |
+| Volunteer | Operates the counter: lends, returns, looks up members |
+| Administrator | Manages catalogue, members, and fees (assumed to use the web app) |
+| Application server | Hosts the web app, the API, and a background worker |
+| PostgreSQL | System of record |
+| Counter tablet | Runs the counter application, keeps working offline |
+| E-mail provider | Delivers transactional e-mail |
+
+## 3. Scale and sizing
+
+- 900 items, 400 members, and likely a few thousand loans per year. This is a small workload.
+- A single application server and a single PostgreSQL instance are sufficient. Scaling out is not a goal.
+- The design is kept simple on purpose. The main risks are availability and data loss, not throughput.
+
+## 4. Containers
+
+| Container | Technology (proposed) | Responsibility |
+|---|---|---|
+| Web app | Server-rendered pages plus a small JS layer | Catalogue, reservations, member account |
+| API | Same process as web app (e.g. REST/JSON) | Used by the web app and by the tablet sync |
+| Worker | Same codebase, separate process | Sends e-mails from the outbox, runs scheduled jobs (reminders, overdue checks) |
+| Counter app | PWA with service worker, IndexedDB local store | Offline-capable lending UI |
+| Database | PostgreSQL (single instance, with backups) | System of record |
+
+Running the worker as a separate process keeps e-mail sending and slow jobs out of request handling.
+
+## 5. Core domain model (sketch)
+
+```
+Item(id, name, category, condition, status, location_note, deleted_at)
+Member(id, name, card_code, email, status, fee_paid_until)
+Reservation(id, item_id, member_id, state, created_at, expires_at)
+Loan(id, item_id, member_id, reservation_id?, out_at, due_at, returned_at,
+     checked_out_by, checked_in_by, source: 'online' | 'counter')
+Event(id, device_id, volunteer_id, type, payload, client_time, server_time, applied)
+OutboxEmail(id, template, recipient, payload, status, attempts, next_attempt_at)
+```
+
+Notes:
+
+- **Item status** is derived from loans and reservations, not stored as an independent truth. In practice, a cached `status` field is maintained and must be consistent with the open loan.
+- **Item and member identities** use UUIDs so that offline devices can create records without collisions.
+- **Member card codes** are printed on membership cards. They are indexed and unique.
+- **Events** are the operations the counter performed locally. They are stored and replayed on the server (see §7).
+- **OutboxEmail** is written in the same transaction as the business change that triggers the e-mail (transactional outbox pattern).
+
+## 6. Key flows
+
+### 6.1 Reservation (online)
+
+1. Member selects an item in the web app.
+2. Server checks that the item is available and the member is in good standing.
+3. In one transaction the server creates a `Reservation` and an `OutboxEmail` for the confirmation.
+4. The worker sends the e-mail. If the provider fails, the worker retries with backoff.
+
+Reservations hold an item for a limited time (for example, 48 hours) and then expire. A scheduled job expires them and releases the item.
+
+### 6.2 Checkout at the counter (online or offline)
+
+1. Volunteer scans or types the member's card code.
+2. Tablet looks up the member in its local cache.
+3. Volunteer scans the item. Tablet checks the local snapshot for status and any reservation.
+4. Tablet records a `checkout` event in the local store and updates the local view immediately.
+5. When connected, the sync engine sends the event to the server (see §7).
+
+### 6.3 Return at the counter
+
+Same pattern as checkout, with a `checkin` event. Condition notes can be attached. Late returns produce a fee event if the rules call for one.
+
+### 6.4 Reminders and overdue notices
+
+The worker runs scheduled jobs once a day. It finds loans that are due soon or overdue and writes `OutboxEmail` rows. It does not send e-mail directly, which keeps the scheduler simple and makes retries safe.
+
+## 7. Offline operation of the counter
+
+This is the most important design area. The counter must function with no internet connection.
+
+### 7.1 Principles
+
+- The tablet is a **local-first** client. It reads and writes its own local store first. The network is optional.
+- The server is the **eventual system of record**. The tablet's local log is the record of what happened at the counter until the server accepts it.
+- Every operation is an **event** with a UUID generated on the tablet. Replaying the same event twice is harmless (idempotent).
+- Conflicts are **detected and surfaced to a human**, not silently resolved in ways that could lose a loan record.
+
+### 7.2 Local data on the tablet
+
+- **Snapshot:** a copy of the item catalogue, member roster (names, card codes, standing), and open reservations. Refreshed whenever the tablet is online and the snapshot is older than a set period.
+- **Event log:** an append-only queue of unsent events, stored in IndexedDB.
+- **Local view:** the current state of loans and items, computed from the snapshot plus unsent events.
+
+The member roster should be refreshed at least daily so that new members can be served. Members who joined after the last refresh can be registered offline as a "pending member" with a temporary ID that the server resolves on sync.
+
+### 7.3 Sync protocol
+
+- When online, the sync engine uploads queued events in order, in batches. The server applies each event idempotently by event ID and returns the result per event: `applied`, `duplicate`, or `rejected` with a reason.
+- Then the engine downloads server changes since its last sync cursor and updates the snapshot.
+- The tablet keeps events until the server confirms them. It never discards an unconfirmed event.
+
+### 7.4 Conflicts
+
+Offline lending can conflict with what happened elsewhere. Examples:
+
+| Situation | Server behaviour | Counter behaviour |
+|---|---|---|
+| Item lent offline, but already lent online to someone else | Reject the second checkout | Show a staff alert on next sync: "Item X was lent twice. Resolve." |
+| Member's fee lapsed while offline | Apply the rule when syncing; accept the loan and flag it | Volunteer sees the flag when the tablet next syncs |
+| Return of an item the server thinks is still out | Accept the return (physical reality wins) | Confirmed on sync |
+| Unknown card code offline | Not applicable | Volunteer registers a pending member; server reconciles |
+
+Principle: **a physical handover is never blocked by the server.** The system records it and flags anomalies for a human to review. The counter must not refuse a return.
+
+### 7.5 Offline guarantees and limits
+
+- The counter can check out and check in items for any member in the snapshot, with no network.
+- Real-time availability across other counters or the web app is not guaranteed while offline. Two offline devices could lend the same item. Mitigation: one counter tablet per site, or accept the rare conflict and resolve it at sync.
+- Reservations made online after the snapshot was taken may not be visible at the counter until the next sync. The counter should show the snapshot's age.
+
+### 7.6 Tablet hardware
+
+- A battery-backed tablet with local storage is required, so an unplanned power cut does not lose unsent events.
+- The PWA must be installed and have been loaded at least once while online, so the service worker and snapshot are present.
+
+## 8. Notifications and e-mail
+
+- All e-mail goes through the outbox table and the worker. Business code never calls the provider directly.
+- The worker sends with exponential backoff and a maximum number of attempts. After that, the message is marked `failed` and shows up on an admin page.
+- Provider credentials live in environment configuration, not in the database or code.
+- If the e-mail provider is down, nothing else breaks. E-mails wait in the outbox. Counter operation is unaffected because it does not depend on e-mail.
+- Bounces and unsubscribes from the provider's webhooks update member contact status. Webhook endpoints need a shared-secret check.
+
+## 9. Deployment and operations
+
+- **Single server** runs the web app, API, and worker, in separate processes. Use a process supervisor and a reverse proxy with TLS.
+- **Single PostgreSQL instance.** Daily automated backups plus continuous WAL archiving if available. Backups are stored off the server. Restores are tested at least quarterly.
+- **Secrets** (database credentials, e-mail API key, signing keys) are kept out of source control.
+- **Monitoring:** uptime check on the web app, a health endpoint, alerting on outbox backlog and failed e-mails, and disk and backup-age alerts.
+- **Logs** are kept for a limited period. They must not contain full member data beyond what is needed for debugging.
+- **Updates:** deployed by a simple, scripted process with a database migration step. Downtime during a planned deploy is acceptable if the counter keeps running offline.
+
+## 10. Security and privacy
+
+- Members' personal data (name, e-mail, card code) is personal data under GDPR. Store the minimum needed. Document a retention rule for loan history and for members who leave.
+- Volunteers log in on the tablet with individual accounts. Each event records `checked_out_by` or `checked_in_by`. Shared logins are not used.
+- The tablet's local store contains the member roster. The device should use a screen lock and the local data should be encrypted at rest where the platform allows it. A lost tablet must be remotely wipeable or its sessions revoked.
+- Member and admin web access uses authentication with hashed passwords (or a passwordless e-mail login) and rate limiting.
+- All traffic uses HTTPS. Webhook endpoints verify signatures.
+- Card codes are not secrets, but they must not be exposed publicly, for example in URLs or in the public catalogue.
+
+## 11. Assumptions, risks, and open questions
+
+**Assumptions**
+
+- One physical counter location. Multiple counters would need the conflict handling in §7.4 to be exercised more often.
+- Volunteers are trained to read the on-screen warnings and act on them.
+- The tablet has enough storage for the snapshot and event log (a few megabytes at this scale).
+- The web app is used by members on modern browsers.
+
+**Risks**
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Single server outage | Web reservations unavailable; counter still works offline | Health checks, quick restore procedure, documented manual fallback |
+| Database loss | Data loss beyond the last backup | Daily backups plus WAL archiving; tested restores |
+| Tablet lost or failed with unsynced events | Lost loan records | Sync frequently; keep the device charged and backed up; a paper fallback log at the counter |
+| Offline double-lending | Conflict to resolve by hand | Staff alert on sync; one counter per site |
+| E-mail provider outage | Delayed notices | Outbox and retries |
+
+**Open questions**
+
+1. Is the counter a single location, or will there be several?
+2. What is the reservation hold time, and what happens to the item when it expires?
+3. What are the rules for fees and standing? Do they need to be enforced offline?
+4. Is a paper fallback log acceptable if the tablet fails?
+5. Who administers the server, and what is the expected recovery time objective?
+6. Is there an existing member database to import from?
+7. Is the tablet a dedicated device, and can it be managed (MDM) or must it run on a general-purpose browser?
+
+## 12. Decisions (summary)
+
+| # | Decision | Reason |
+|---|---|---|
+| D1 | Single server and single PostgreSQL | Load is small; simplicity improves reliability to the level needed |
+| D2 | Counter is local-first with an event log | Lending must continue without internet |
+| D3 | Events are idempotent and carry client-generated IDs | Safe retries and replay after outages |
+| D4 | Conflicts are flagged, not blocked, at the counter | A physical handover should never be refused by software |
+| D5 | Transactional outbox for e-mail | E-mail failures must not affect business transactions |
+| D6 | Separate worker process | Keeps slow and retried jobs out of request handling |
+| D7 | UUIDs for offline-created records | Avoids ID collisions between devices and server |
+
+---
+
+*Note: I can't write files in this environment, so this document is provided as text. If you'd like it saved to the repository (for example as `docs/architecture.md`), tell me where to put it, or copy the content into that file.*

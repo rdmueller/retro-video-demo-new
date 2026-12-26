@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "the 5-item limit ignores set-aside items (rule 1)."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the set-aside branch returns before the dangerous-item check"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a member flag. Rule 6 requires consent per loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the `changed` result of `db.update` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "Holds are never removed on hand-out."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is false for `0.00` (scale 2 vs. 0)."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors. Rule 8 counts weeks *started*"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the hold with the lowest `memberId`."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "the new set-aside is `setAsideUntil().plusDays(3)`."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn`, which bypasses the `@Transactional` proxy."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "An exception also aborts the `forEach`, so `remind()` and `forget()` never run."
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend(loanId)` has no ownership check."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "no phone list for members without e-mail is produced."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes members who still have open loans or open fees."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "deletes members who still have open loans or open fees."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent inside the transaction, before commit."
+ }
+}

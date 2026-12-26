@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "items **set aside** for the member are not counted toward the 5-item limit"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the dangerous-item instruction check runs only on the `AVAILABLE` path"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "the rule requires parent consent **for each loan**"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores the `db.update` result"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "a leftover hold makes `extend` refuse because “somebody waits”"
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors, so 1–6 days late gives €0"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks `min(comparing(Hold::memberId))`; it must pick the **longest waiting**"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` gives the next member `item.setAsideUntil().plusDays(3)`"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` changes status to `SET_ASIDE` for the next member but records no history"
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": false,
+  "quote": ""
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are ignored; they must be added to the counter phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget()` deletes members without checking for an open fee"
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

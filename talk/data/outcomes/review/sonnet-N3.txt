@@ -1,0 +1,52 @@
+## Fagan inspection: **rework, then re-inspect. Do not merge.**
+
+By reading only; nothing was compiled or run. R = library rule, M = major, m = minor.
+
+| # | Sev | Where / R | Defect → fix |
+|--|--|--|--|
+| 1 | M | `extend` | No `@PreAuthorize`: no method-level check on who extends which loan (OWASP A01) → require role or ownership. |
+| 2 | M | `handOut` R12 | `changed` is ignored, so two counters can lend one item → throw `StaleException` if 0. |
+| 3 | M | `lend` R5 | The set-aside path returns before the instruction check → check before branching. |
+| 4 | M | `lend` R1 | Set-aside items aren't counted → count loans plus items set aside, without counting this item twice. |
+| 5 | M | `release`, `passOn` R1 | A member with 5 items can get a sixth set aside → skip or block such holds. |
+| 6 | M | `lend` R1, R12 | Two counters can each lend a fifth item to one member → lock or version the member. |
+| 7 | M | `handOut` R6 | `parentConsent()` is a member flag, not per loan → pass in and record consent for each loan. |
+| 8 | M | `handOut` R4, R7 | The hold is never deleted. It blocks the member's own extension and can win the item again → delete on pickup. |
+| 9 | M | `release` R4 | `min(memberId)` picks the lowest number, not the longest wait → `Hold::created`. |
+| 10 | M | `fee` R8 | `days / 7` rounds down: 1 to 6 days late is free → `(days + 6) / 7`. |
+| 11 | M | `giveBack` | `0.00.equals(ZERO)` is false, so on-time returns are charged 0 and mailed → `fee.signum() > 0`. |
+| 12 | M | `remind` R9 | There is no phone list for members without e-mail → add it. |
+| 13 | M | `forget` R11 | Open fees are ignored → exclude members who owe money. |
+| 14 | M | `forget` | A member with an old return and a **current loan** is deleted → exclude open loans. |
+| 15 | M | `nightly` | `this::passOn` bypasses the proxy, so there is no transaction. A failed save loses the deleted hold → move to another bean. |
+| 16 | M | `nightly` | One exception stops all later items, reminders and deletions → isolate each step and item. |
+| 17 | M | `passOn` R4 | After missed job runs, `setAsideUntil + 3` gives the next member less than three days, or none → count from `today()`, inclusive. |
+| 18 | M | mail calls | Mail is sent before commit, so a rollback leaves a false message → send after commit. |
+| 19 | M | mail calls | Only `remind` checks for a missing e-mail. If `send` throws on null, returns with a fee and releases roll back. |
+| 20 | m | `lend` R4 | An expired set-aside can be collected until the job runs → check `setAsideUntil`. |
+| 21 | m | `passOn` R10 | The handover to the next member isn't recorded → add a history entry. |
+| 22 | m | `counter`, `warden` R10 | The actor is a free parameter and can be forged (A09) → take it from the security context. |
+| 23 | m | `extend` | A returned loan can be extended → refuse it. |
+
+**OWASP Top 10 (2025):** see 1 (A01) and 22 (A09). The one hand-written SQL statement is parameterized, so I see no injection there.
+
+## ATAM view (code level only, not a full evaluation)
+
+| Quality attribute | Scenario | Risk | Decision to take |
+|--|--|--|--|
+| Consistency | Two counters act at once | 2, 6 | One locking approach; drop the raw `JdbcTemplate` update |
+| Reliability | Mail server or one record fails at night | 16, 18, 19 | Outbox for mail: more parts, but retries and no false messages |
+| Recoverability | The job misses a night | 17, 20 | Also: `remind` never catches up → record which reminders were sent |
+| Performance | `forget` with many members | One loan query per member | A single query; low priority at small scale |
+
+## To confirm (code not shown)
+- Does `withDue` set `extended`? If not, R7 allows endless extensions.
+- Is `Loan` versioned? If not, two counters could return it and charge twice.
+- Does `withStatus` clear `setAsideFor`, and does `dueOn` exclude returned loans?
+- May an overdue loan be extended? Doing so now erases the fee, and the rules don't say.
+
+## Tests required for re-inspection
+- Fee at 0, 1, 7 and 8 days late, and at the deposit cap.
+- Dangerous set-aside pickup; a minor's second loan.
+- Parallel lending of one item, and of two items to a member with four.
+- Deletion with an open fee or loan; a job run after two missed nights.

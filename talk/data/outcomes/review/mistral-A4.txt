@@ -1,0 +1,18 @@
+Review: **do not merge yet**. Main issues:
+
+1. Rule 1 is wrong: only `loans.openOf(...).size()` is checked; items **set aside** for the member are not counted toward the 5-item limit.
+2. Rule 5 is bypassed for `SET_ASIDE`: the dangerous-item instruction check runs only on the `AVAILABLE` path. Move it before any `handOut`.
+3. Rule 6: `member.parentConsent()` looks like one global flag; the rule requires parent consent **for each loan**. Record/check consent per loan.
+4. Rule 8 fee is wrong: `days / 7` floors, so 1–6 days late gives €0. “Week started” means ceil: use `(days + 6) / 7` for `days > 0`. Deposit cap is OK.
+5. Rule 4: `release` picks `min(comparing(Hold::memberId))`; it must pick the **longest waiting**, i.e. `min(comparing(Hold::created))` with a stable tie-break.
+6. Rule 4: `passOn` gives the next member `item.setAsideUntil().plusDays(3)`; that is in the past if the job is late. Use `today().plusDays(3)`.
+7. Rule 10: `passOn` changes status to `SET_ASIDE` for the next member but records no history entry.
+8. Holds are not cleaned when an item is set aside/handed out; a leftover hold makes `extend` refuse because “somebody waits” even after the member has the item. Remove the hold for the member the item is set aside for/lent to.
+9. Rule 9: members without e-mail are ignored; they must be added to the counter phone list.
+10. Rule 11: `forget()` deletes members without checking for an open fee; skip members with outstanding fees.
+11. Rule 7: `extend` does not refuse an already-returned loan; add a `returned == null` check.
+12. Rule 12: `handOut` ignores the `db.update` result; if `changed == 0` it must throw `StaleException`, otherwise loan/history are written while the item update lost the race.
+13. Rule 12: the 5-item check is not atomic; two counters can race. Use a lock/`SELECT ... FOR UPDATE` or a DB constraint.
+14. Rule 12: `passOn` uses a stream item without re-checking `status == SET_ASIDE` inside the transaction; concurrent nightly/warden work can double-pass an item.
+15. Concurrency: ensure `giveBack` cannot be applied twice to the same loan; guard with loan version/lock or unique constraint on returned state.
+16. Date boundary: with `plusDays(3)`, “three days over” should probably be `!today().isBefore(setAsideUntil())`, not `isBefore`; otherwise the item is set aside for an extra day. Align release/passOn semantics.

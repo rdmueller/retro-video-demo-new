@@ -1,0 +1,17 @@
+**Critical – data integrity & concurrency**
+- **Rule 12:** `handOut` runs the optimistic-lock UPDATE (`version = version + 1 …`) but ignores the returned row count. If another counter changed the item first (`changed == 0`), the `Loan` row is already saved while the item is not marked `ON_LOAN`. Throw `StaleException` (or similar) when `changed != 1`.
+- **Rule 1:** The 5-item limit counts only open loans (`loans.openOf`). Items currently `SET_ASIDE` for the member must also be counted.
+- **Rule 8:** Fee uses integer division `days / 7`; a return 1–6 days late yields €0.00 instead of €0.50. Use ceiling division: `(days + 6) / 7` for `days > 0`.
+- **Rule 11:** `forget()` deletes a member one year after the last return without checking for an open fee. Add a guard such as `!members.hasOpenFee(member.id())`.
+
+**Rule violations**
+- **Rule 4:** `release` selects the waiter with `min(comparing(Hold::memberId))`; it must be `min(comparing(Hold::created))` (longest waiting).
+- **Rule 4:** `passOn` extends the old deadline (`item.setAsideUntil().plusDays(3)`) instead of starting a fresh 3-day window from today (`today().plusDays(3)`).
+- **Rule 4:** `lend` lets a member claim a `SET_ASIDE` item without verifying `setAsideUntil` is still in the future; an expired set-aside must not be claimable.
+- **Rule 5:** The dangerous-item check ignores the instruction’s category; it must match the item’s category (`i.category().equals(item.category())`).
+- **Rule 9:** `remind()` silently skips members without an e-mail. They must be added to the counter’s phone list.
+- **Rule 10:** `passOn` changes the item to `SET_ASIDE` for the next hold but writes no history entry (missing `history.add`).
+
+**Other**
+- **Rule 6:** Verify that `parentConsent()` is evaluated per loan, not a permanent flag on the member.
+- Consider re-checking `item.status()` inside `handOut` right before the UPDATE to close the TOCTOU window, even with versioning.

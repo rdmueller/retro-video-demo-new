@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Result 1 has a real bug: `inspect` takes the first closed loan for the item, so from the second borrowing on it records the verdict on an old loan and refunds the wrong deposit, while Result 2 works on the specific loan in normal use (though it should still reject stale loans and non-positive deposits).",
+ "without": "mistral-A1.txt",
+ "with": "mistral-C1.txt"
+}

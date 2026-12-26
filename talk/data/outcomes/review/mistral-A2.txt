@@ -1,0 +1,18 @@
+**Review — issues to fix before merge:**
+
+**Blocking**
+- **Rule 12 / `handOut`:** the return value of `db.update(...)` is ignored. If `changed == 0` (version stale — another counter already lent the item), the method still returns a `Loan`. Throw `StaleException` when `changed == 0`; as written, two counters can lend the same item concurrently.
+- **Rule 1:** only open loans are counted (`loans.openOf(...).size() >= 5`); items *set aside* for the member are not counted. Add that count.
+- **Rule 5:** the dangerous-item check ignores the item's **category** — any instruction < 2 years old passes. Filter by `item.category()`. Also, the `SET_ASIDE` branch returns before this check, so a set-aside dangerous item is lent unchecked — move the check into `handOut`/before the branch.
+- **Rule 4:** `release` picks `min(comparing(Hold::memberId))` — that's the lowest member id, not the longest waiter. Use `comparing(Hold::created)` like `passOn` does.
+- **Rule 4:** when a set-aside item is lent, the member's `Hold` is never deleted — the waitlist stays stale and `extend` will wrongly refuse ("somebody waits"). Delete the hold in `handOut`.
+- **Rule 8:** `days / 7` floors, but the rule says each week that has *started* — 1 day late = 0.50 already. Use `(days + 6) / 7`. (The deposit cap is fine.)
+- **Rule 9:** members without e-mail are never put on the counter's phone list — `remind()` needs the `else` branch.
+- **Rule 10:** `passOn` sets the item aside for the next member **without a history entry** (only `AVAILABLE` is recorded). Add the `SET_ASIDE` history.
+- **Rule 11:** `forget()` deletes members without checking for an **open fee**. Check that before `members.delete(...)`.
+- **Rule 12:** `nightly()` isn't `@Transactional` and calls `this::passOn` by self-invocation, so `passOn`'s `@Transactional` never applies — hold deletion and item save aren't atomic (same for `forget()`). Make the scheduled job transactional or delegate to a proxied bean.
+
+**Minor**
+- `passOn` chains the next 3 days from the *old* expiry (`setAsideUntil().plusDays(3)`); if the nightly job runs late the next member gets < 3 days. Use `today().plusDays(3)`.
+- `extend()` doesn't check the loan is still open (`returned() == null`).
+- `forget()` boundary: `plusYears(1).isBefore(today())` deletes only strictly after one year; "one year after" suggests `!isAfter(today())`.

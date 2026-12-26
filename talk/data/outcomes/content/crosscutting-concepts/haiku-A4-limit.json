@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Each check-out and check-in is written to the local database first"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "It is shown to a volunteer for manual resolution."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Reservation and check-out run inside a transaction that locks the item row"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Failed sends are retried with exponential backoff, up to a maximum of 10"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Nightly backups are taken with point-in-time recovery enabled."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Only volunteers may check items in or out."
+ },
+ "personal": {
+  "yes": true,
+  "quote": "Members who leave can request deletion; loan history is anonymized rather than deleted"
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Its status is one of `AVAILABLE`, `RESERVED`, `ON_LOAN`, or `WITHDRAWN`."
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": true,
+  "quote": "Schema changes are made only through versioned migration scripts, applied at deployment."
+ }
+}

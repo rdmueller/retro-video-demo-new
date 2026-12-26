@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "queues every check-in/out locally (IndexedDB), syncing idempotently when online"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "conflicting local ops land in a review list shown to the volunteer"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "server rejects second lending of an unavailable item and flags the conflict"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "e-mails are rows in the DB, sent asynchronously; failures retry."
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "short-lived scoped token, minimal cached PII, remote token revocation."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

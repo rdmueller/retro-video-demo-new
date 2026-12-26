@@ -1,0 +1,6 @@
+{
+ "better": "A",
+ "why": "Both are correct, but result 2 also explains how indexes can slow reads (poor plan choice, random I/O on low-selectivity queries) and contention under concurrent writes, and it gives an actionable check with EXPLAIN, while result 1 is friendlier but mostly covers only write and storage costs.",
+ "without": "haiku-A2.txt",
+ "with": "haiku-C2.txt"
+}

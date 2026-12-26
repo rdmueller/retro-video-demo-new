@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (!\"OK\".equals(r.st())) throw new DepositRejectedException(r.st());"
+ },
+ "unreachable": {
+  "yes": false,
+  "quote": ""
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the provider call succeeds and the commit then fails, the deposit"
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "@Transactional // a rejected deposit rolls back the stored loan"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "return new ProviderReserveRequest(r.amount().amountMinor(), r.amount().currency(), \"m-\" + r.memberId());"
+ }
+}

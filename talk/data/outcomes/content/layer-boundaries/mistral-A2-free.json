@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "throw new ItemNotAvailableException(id);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "this.status = ItemStatus.ON_LOAN;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (response == null || !response.isOk()) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "If `reserveDeposit` throws (declined or unreachable), the whole transaction rolls back"
+ },
+ "undo": {
+  "yes": false,
+  "quote": ""
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "exceptions are mapped to HTTP statuses (404 member/item, 409 item unavailable,"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "@NotBlank String memberId,"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "`lend()` runs in one `@Transactional` method"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "/** Amount in minor units (e.g. cents): 2500 EUR == 25.00 EUR. */"
+ }
+}

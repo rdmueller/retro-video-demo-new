@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (onLoan) throw new ItemUnavailableException(id);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "onLoan = true;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "transactions.reject(pending.id());"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "throw new DepositOutcomeUnknownException(e);"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "a loan can remain `PENDING_DEPOSIT` after a timeout, a crash"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": ".orElseThrow(() -> new NotFoundException(\"Item\", itemId));"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "private long version;          // stops two members borrowing the same item"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "The provider is also called **outside any database transaction**"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "amount.minorUnits(), amount.currency(), \"m-\" + memberId);"
+ }
+}

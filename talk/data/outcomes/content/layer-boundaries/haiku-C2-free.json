@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.isAvailable()) throw new IllegalStateException(\"item not available: \""
+ },
+ "marksLent": {
+  "yes": false,
+  "quote": ""
+ },
+ "refused": {
+  "yes": true,
+  "quote": "if (response == null || !\"OK\".equals(response.st())) {"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "} catch (RestClientException e) {"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "If the save fails, the hold is orphaned."
+ },
+ "unknown": {
+  "yes": false,
+  "quote": ""
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": false,
+  "quote": ""
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": "amount.minorUnits(),"
+ }
+}

@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "records check-in/check-out events in a local store and synchronizes them"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "The server applies business rules to reject invalid transitions"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "PostgreSQL ACID transactions with row-level locking on items prevent double check-outs"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "written to an outbox table and dispatched by a background worker with retry/backoff"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "it is available when its most recent loan is `RETURNED`"
+ },
+ "sharedTablet": {
+  "yes": false,
+  "quote": ""
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

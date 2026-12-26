@@ -1,0 +1,956 @@
+Below is one vertical slice (`com.toollibrary.loan`). Dependency direction: `web → application → domain ← infrastructure`; every seam uses DTOs + an explicit mapper; the payment provider sits behind an Anti-Corruption Layer.
+
+```
+com.toollibrary.loan
+├── domain
+│   ├── Member.java  MemberId.java  Item.java  ItemId.java
+│   ├── Loan.java  LoanId.java  LoanStatus.java  Money.java
+│   ├── ItemNotAvailableException.java
+│   └── port/{MemberRepository, ItemRepository, LoanRepository}.java
+├── application
+│   ├── LoanApplicationService.java
+│   ├── CreateLoanCommand.java  LoanResult.java
+│   ├── MemberNotFoundException.java  ItemNotFoundException.java
+│   ├── DepositReservationFailedException.java
+│   └── port/out/{DepositGateway, DepositRequest, DepositReservation}.java
+├── web
+│   ├── LoanController.java  CreateLoanRequest.java  LoanResponse.java  LoanApiMapper.java
+└── infrastructure
+    ├── persistence/{Member,Item,Loan}{JpaEntity, JpaRepository, PersistenceMapper, RepositoryAdapter}.java
+    └── payment
+        ├── PaymentProviderDepositGateway.java  PaymentProviderClient.java
+        ├── RestClientPaymentProviderClient.java  PaymentProviderTranslator.java
+        └── dto/{ReserveDepositRequest, ReserveDepositResponse}.java
+```
+
+### Domain (innermost — no Spring, no JSON)
+
+**domain/MemberId.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Objects;
+
+public record MemberId(String value) {
+    public MemberId {
+        Objects.requireNonNull(value, "memberId");
+    }
+}
+```
+
+**domain/Member.java**
+```java
+package com.toollibrary.loan.domain;
+
+public class Member {
+
+    private final MemberId id;
+    private final String name;
+
+    public Member(MemberId id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    public MemberId id() { return id; }
+    public String name() { return name; }
+}
+```
+
+**domain/ItemId.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Objects;
+
+public record ItemId(String value) {
+    public ItemId {
+        Objects.requireNonNull(value, "itemId");
+    }
+}
+```
+
+**domain/Item.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Objects;
+
+public class Item {
+
+    private final ItemId id;
+    private final String title;
+    private boolean available;
+
+    public Item(ItemId id, String title, boolean available) {
+        this.id = Objects.requireNonNull(id);
+        this.title = Objects.requireNonNull(title);
+        this.available = available;
+    }
+
+    public ItemId id() { return id; }
+    public String title() { return title; }
+    public boolean isAvailable() { return available; }
+
+    public void markLent() {
+        if (!available) {
+            throw new ItemNotAvailableException(id);
+        }
+        this.available = false;
+    }
+}
+```
+
+**domain/ItemNotAvailableException.java**
+```java
+package com.toollibrary.loan.domain;
+
+public class ItemNotAvailableException extends RuntimeException {
+    public ItemNotAvailableException(ItemId itemId) {
+        super("Item %s is not available for lending".formatted(itemId.value()));
+    }
+}
+```
+
+**domain/Money.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Currency;
+import java.util.Objects;
+
+/** Amount in minor units (cents) — matches the provider's "amt" field. */
+public record Money(long amountMinor, Currency currency) {
+    public Money {
+        Objects.requireNonNull(currency, "currency");
+        if (amountMinor <= 0) {
+            throw new IllegalArgumentException("amount must be positive");
+        }
+    }
+}
+```
+
+**domain/LoanStatus.java**
+```java
+package com.toollibrary.loan.domain;
+
+public enum LoanStatus {
+    PENDING_DEPOSIT,
+    ACTIVE
+}
+```
+
+**domain/LoanId.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Objects;
+import java.util.UUID;
+
+public record LoanId(String value) {
+    public LoanId {
+        Objects.requireNonNull(value, "loanId");
+    }
+
+    public static LoanId newId() {
+        return new LoanId(UUID.randomUUID().toString());
+    }
+}
+```
+
+**domain/Loan.java**
+```java
+package com.toollibrary.loan.domain;
+
+import java.util.Objects;
+
+public class Loan {
+
+    private final LoanId id;
+    private final MemberId memberId;
+    private final ItemId itemId;
+    private final Money deposit;
+    private LoanStatus status;
+    private String depositAuthCode;
+
+    private Loan(LoanId id, MemberId memberId, ItemId itemId, Money deposit, LoanStatus status) {
+        this.id = id;
+        this.memberId = memberId;
+        this.itemId = itemId;
+        this.deposit = deposit;
+        this.status = status;
+    }
+
+    public static Loan create(Member member, Item item, Money deposit) {
+        return new Loan(LoanId.newId(), member.id(), item.id(), deposit, LoanStatus.PENDING_DEPOSIT);
+    }
+
+    /** Used by the persistence mapper when rehydrating a stored loan. */
+    public static Loan reconstitute(LoanId id, MemberId memberId, ItemId itemId,
+                                    Money deposit, LoanStatus status, String depositAuthCode) {
+        Loan loan = new Loan(id, memberId, itemId, deposit, status);
+        loan.depositAuthCode = depositAuthCode;
+        return loan;
+    }
+
+    public void confirmDeposit(String authorizationCode) {
+        this.depositAuthCode = Objects.requireNonNull(authorizationCode, "authorizationCode");
+        this.status = LoanStatus.ACTIVE;
+    }
+
+    public LoanId id() { return id; }
+    public MemberId memberId() { return memberId; }
+    public ItemId itemId() { return itemId; }
+    public Money deposit() { return deposit; }
+    public LoanStatus status() { return status; }
+    public String depositAuthCode() { return depositAuthCode; }
+}
+```
+
+**domain/port/MemberRepository.java**
+```java
+package com.toollibrary.loan.domain.port;
+
+import com.toollibrary.loan.domain.Member;
+import com.toollibrary.loan.domain.MemberId;
+
+import java.util.Optional;
+
+/** Outbound port owned by the domain; implemented in infrastructure (DIP). */
+public interface MemberRepository {
+    Optional<Member> findById(MemberId id);
+}
+```
+
+**domain/port/ItemRepository.java**
+```java
+package com.toollibrary.loan.domain.port;
+
+import com.toollibrary.loan.domain.Item;
+import com.toollibrary.loan.domain.ItemId;
+
+import java.util.Optional;
+
+public interface ItemRepository {
+    Optional<Item> findById(ItemId id);
+    Item save(Item item);
+}
+```
+
+**domain/port/LoanRepository.java**
+```java
+package com.toollibrary.loan.domain.port;
+
+import com.toollibrary.loan.domain.Loan;
+
+public interface LoanRepository {
+    Loan save(Loan loan);
+}
+```
+
+### Application
+
+**application/CreateLoanCommand.java**
+```java
+package com.toollibrary.loan.application;
+
+import com.toollibrary.loan.domain.ItemId;
+import com.toollibrary.loan.domain.MemberId;
+import com.toollibrary.loan.domain.Money;
+
+/** Inbound contract of the use case — a DTO, never a domain entity. */
+public record CreateLoanCommand(MemberId memberId, ItemId itemId, Money deposit) {
+}
+```
+
+**application/LoanResult.java**
+```java
+package com.toollibrary.loan.application;
+
+import com.toollibrary.loan.domain.LoanId;
+import com.toollibrary.loan.domain.LoanStatus;
+
+public record LoanResult(LoanId loanId, LoanStatus status, String depositAuthCode) {
+}
+```
+
+**application/port/out/DepositGateway.java**
+```java
+package com.toollibrary.loan.application.port.out;
+
+/**
+ * Outbound port for deposit reservation. Implemented by the payment-provider
+ * Anti-Corruption Layer in infrastructure — this signature is ours, not theirs.
+ */
+public interface DepositGateway {
+    DepositReservation reserve(DepositRequest request);
+}
+```
+
+**application/port/out/DepositRequest.java**
+```java
+package com.toollibrary.loan.application.port.out;
+
+import com.toollibrary.loan.domain.MemberId;
+import com.toollibrary.loan.domain.Money;
+
+public record DepositRequest(MemberId memberId, Money amount) {
+}
+```
+
+**application/port/out/DepositReservation.java**
+```java
+package com.toollibrary.loan.application.port.out;
+
+public record DepositReservation(String authorizationCode) {
+}
+```
+
+**application/MemberNotFoundException.java**
+```java
+package com.toollibrary.loan.application;
+
+import com.toollibrary.loan.domain.MemberId;
+
+public class MemberNotFoundException extends RuntimeException {
+    public MemberNotFoundException(MemberId id) {
+        super("Member %s not found".formatted(id.value()));
+    }
+}
+```
+
+**application/ItemNotFoundException.java**
+```java
+package com.toollibrary.loan.application;
+
+import com.toollibrary.loan.domain.ItemId;
+
+public class ItemNotFoundException extends RuntimeException {
+    public ItemNotFoundException(ItemId id) {
+        super("Item %s not found".formatted(id.value()));
+    }
+}
+```
+
+**application/DepositReservationFailedException.java**
+```java
+package com.toollibrary.loan.application;
+
+/** Raised by the ACL when the external provider declines the deposit. */
+public class DepositReservationFailedException extends RuntimeException {
+    public DepositReservationFailedException(String reason) {
+        super("Deposit reservation failed: " + reason);
+    }
+}
+```
+
+**application/LoanApplicationService.java**
+```java
+package com.toollibrary.loan.application;
+
+import com.toollibrary.loan.application.port.out.DepositGateway;
+import com.toollibrary.loan.application.port.out.DepositRequest;
+import com.toollibrary.loan.application.port.out.DepositReservation;
+import com.toollibrary.loan.domain.Item;
+import com.toollibrary.loan.domain.Loan;
+import com.toollibrary.loan.domain.Member;
+import com.toollibrary.loan.domain.port.ItemRepository;
+import com.toollibrary.loan.domain.port.LoanRepository;
+import com.toollibrary.loan.domain.port.MemberRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class LoanApplicationService {
+
+    private final MemberRepository memberRepository;
+    private final ItemRepository itemRepository;
+    private final LoanRepository loanRepository;
+    private final DepositGateway depositGateway;
+
+    public LoanApplicationService(MemberRepository memberRepository,
+                                  ItemRepository itemRepository,
+                                  LoanRepository loanRepository,
+                                  DepositGateway depositGateway) {
+        this.memberRepository = memberRepository;
+        this.itemRepository = itemRepository;
+        this.loanRepository = loanRepository;
+        this.depositGateway = depositGateway;
+    }
+
+    @Transactional
+    public LoanResult lend(CreateLoanCommand command) {
+        Member member = memberRepository.findById(command.memberId())
+                .orElseThrow(() -> new MemberNotFoundException(command.memberId()));
+        Item item = itemRepository.findById(command.itemId())
+                .orElseThrow(() -> new ItemNotFoundException(command.itemId()));
+
+        item.markLent();
+        itemRepository.save(item);
+
+        Loan loan = Loan.create(member, item, command.deposit());
+        loanRepository.save(loan);
+
+        // External call goes through our own port; if the provider declines,
+        // DepositReservationFailedException rolls the whole transaction back.
+        DepositReservation reservation =
+                depositGateway.reserve(new DepositRequest(member.id(), command.deposit()));
+        loan.confirmDeposit(reservation.authorizationCode());
+        loanRepository.save(loan);
+
+        return new LoanResult(loan.id(), loan.status(), loan.depositAuthCode());
+    }
+}
+```
+
+### Web (boundary: DTOs only)
+
+**web/CreateLoanRequest.java**
+```java
+package com.toollibrary.loan.web;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
+
+public record CreateLoanRequest(
+        @NotBlank String memberId,
+        @NotBlank String itemId,
+        @Positive long depositAmountMinor,
+        @NotBlank String depositCurrency) {
+}
+```
+
+**web/LoanResponse.java**
+```java
+package com.toollibrary.loan.web;
+
+public record LoanResponse(String loanId, String status, String depositAuthCode) {
+}
+```
+
+**web/LoanApiMapper.java**
+```java
+package com.toollibrary.loan.web;
+
+import com.toollibrary.loan.application.CreateLoanCommand;
+import com.toollibrary.loan.application.LoanResult;
+import com.toollibrary.loan.domain.ItemId;
+import com.toollibrary.loan.domain.MemberId;
+import com.toollibrary.loan.domain.Money;
+import org.springframework.stereotype.Component;
+
+import java.util.Currency;
+
+/** Explicit mapping at the web seam — domain entities never cross this boundary. */
+@Component
+public class LoanApiMapper {
+
+    public CreateLoanCommand toCommand(CreateLoanRequest request) {
+        return new CreateLoanCommand(
+                new MemberId(request.memberId()),
+                new ItemId(request.itemId()),
+                new Money(request.depositAmountMinor(), Currency.getInstance(request.depositCurrency())));
+    }
+
+    public LoanResponse toResponse(LoanResult result) {
+        return new LoanResponse(
+                result.loanId().value(),
+                result.status().name(),
+                result.depositAuthCode());
+    }
+}
+```
+
+**web/LoanController.java**
+```java
+package com.toollibrary.loan.web;
+
+import com.toollibrary.loan.application.LoanApplicationService;
+import com.toollibrary.loan.application.LoanResult;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanApplicationService loanService;
+    private final LoanApiMapper mapper;
+
+    public LoanController(LoanApplicationService loanService, LoanApiMapper mapper) {
+        this.loanService = loanService;
+        this.mapper = mapper;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {
+        LoanResult result = loanService.lend(mapper.toCommand(request));
+        return ResponseEntity.status(HttpStatus.CREATED).body(mapper.toResponse(result));
+    }
+}
+```
+
+### Infrastructure — persistence adapters (implement the domain ports)
+
+**infrastructure/persistence/MemberJpaEntity.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "members")
+public class MemberJpaEntity {
+
+    @Id
+    private String id;
+    private String name;
+
+    protected MemberJpaEntity() {
+    }
+
+    public MemberJpaEntity(String id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+}
+```
+
+**infrastructure/persistence/MemberJpaRepository.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface MemberJpaRepository extends JpaRepository<MemberJpaEntity, String> {
+}
+```
+
+**infrastructure/persistence/MemberPersistenceMapper.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.Member;
+import com.toollibrary.loan.domain.MemberId;
+
+/** Explicit mapping between the domain model and the persistence model. */
+public final class MemberPersistenceMapper {
+
+    private MemberPersistenceMapper() {
+    }
+
+    public static Member toDomain(MemberJpaEntity entity) {
+        return new Member(new MemberId(entity.getId()), entity.getName());
+    }
+
+    public static MemberJpaEntity toEntity(Member member) {
+        return new MemberJpaEntity(member.id().value(), member.name());
+    }
+}
+```
+
+**infrastructure/persistence/MemberRepositoryAdapter.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.Member;
+import com.toollibrary.loan.domain.MemberId;
+import com.toollibrary.loan.domain.port.MemberRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public class MemberRepositoryAdapter implements MemberRepository {
+
+    private final MemberJpaRepository jpa;
+
+    public MemberRepositoryAdapter(MemberJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    @Override
+    public Optional<Member> findById(MemberId id) {
+        return jpa.findById(id.value()).map(MemberPersistenceMapper::toDomain);
+    }
+}
+```
+
+**infrastructure/persistence/ItemJpaEntity.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "items")
+public class ItemJpaEntity {
+
+    @Id
+    private String id;
+    private String title;
+    private boolean available;
+
+    protected ItemJpaEntity() {
+    }
+
+    public ItemJpaEntity(String id, String title, boolean available) {
+        this.id = id;
+        this.title = title;
+        this.available = available;
+    }
+
+    public String getId() { return id; }
+    public String getTitle() { return title; }
+    public boolean isAvailable() { return available; }
+}
+```
+
+**infrastructure/persistence/ItemJpaRepository.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ItemJpaRepository extends JpaRepository<ItemJpaEntity, String> {
+}
+```
+
+**infrastructure/persistence/ItemPersistenceMapper.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.Item;
+import com.toollibrary.loan.domain.ItemId;
+
+public final class ItemPersistenceMapper {
+
+    private ItemPersistenceMapper() {
+    }
+
+    public static Item toDomain(ItemJpaEntity entity) {
+        return new Item(new ItemId(entity.getId()), entity.getTitle(), entity.isAvailable());
+    }
+
+    public static ItemJpaEntity toEntity(Item item) {
+        return new ItemJpaEntity(item.id().value(), item.title(), item.isAvailable());
+    }
+}
+```
+
+**infrastructure/persistence/ItemRepositoryAdapter.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.Item;
+import com.toollibrary.loan.domain.ItemId;
+import com.toollibrary.loan.domain.port.ItemRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.Optional;
+
+@Repository
+public class ItemRepositoryAdapter implements ItemRepository {
+
+    private final ItemJpaRepository jpa;
+
+    public ItemRepositoryAdapter(ItemJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    @Override
+    public Optional<Item> findById(ItemId id) {
+        return jpa.findById(id.value()).map(ItemPersistenceMapper::toDomain);
+    }
+
+    @Override
+    public Item save(Item item) {
+        return ItemPersistenceMapper.toDomain(jpa.save(ItemPersistenceMapper.toEntity(item)));
+    }
+}
+```
+
+**infrastructure/persistence/LoanJpaEntity.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "loans")
+public class LoanJpaEntity {
+
+    @Id
+    private String id;
+    private String memberId;
+    private String itemId;
+    private long depositAmountMinor;
+    private String depositCurrency;
+    private String status;
+    private String depositAuthCode;
+
+    protected LoanJpaEntity() {
+    }
+
+    public LoanJpaEntity(String id, String memberId, String itemId, long depositAmountMinor,
+                         String depositCurrency, String status, String depositAuthCode) {
+        this.id = id;
+        this.memberId = memberId;
+        this.itemId = itemId;
+        this.depositAmountMinor = depositAmountMinor;
+        this.depositCurrency = depositCurrency;
+        this.status = status;
+        this.depositAuthCode = depositAuthCode;
+    }
+
+    public String getId() { return id; }
+    public String getMemberId() { return memberId; }
+    public String getItemId() { return itemId; }
+    public long getDepositAmountMinor() { return depositAmountMinor; }
+    public String getDepositCurrency() { return depositCurrency; }
+    public String getStatus() { return status; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+```
+
+**infrastructure/persistence/LoanJpaRepository.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoanJpaRepository extends JpaRepository<LoanJpaEntity, String> {
+}
+```
+
+**infrastructure/persistence/LoanPersistenceMapper.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.ItemId;
+import com.toollibrary.loan.domain.Loan;
+import com.toollibrary.loan.domain.LoanId;
+import com.toollibrary.loan.domain.LoanStatus;
+import com.toollibrary.loan.domain.MemberId;
+import com.toollibrary.loan.domain.Money;
+
+import java.util.Currency;
+
+public final class LoanPersistenceMapper {
+
+    private LoanPersistenceMapper() {
+    }
+
+    public static Loan toDomain(LoanJpaEntity entity) {
+        return Loan.reconstitute(
+                new LoanId(entity.getId()),
+                new MemberId(entity.getMemberId()),
+                new ItemId(entity.getItemId()),
+                new Money(entity.getDepositAmountMinor(), Currency.getInstance(entity.getDepositCurrency())),
+                LoanStatus.valueOf(entity.getStatus()),
+                entity.getDepositAuthCode());
+    }
+
+    public static LoanJpaEntity toEntity(Loan loan) {
+        return new LoanJpaEntity(
+                loan.id().value(),
+                loan.memberId().value(),
+                loan.itemId().value(),
+                loan.deposit().amountMinor(),
+                loan.deposit().currency().getCurrencyCode(),
+                loan.status().name(),
+                loan.depositAuthCode());
+    }
+}
+```
+
+**infrastructure/persistence/LoanRepositoryAdapter.java**
+```java
+package com.toollibrary.loan.infrastructure.persistence;
+
+import com.toollibrary.loan.domain.Loan;
+import com.toollibrary.loan.domain.port.LoanRepository;
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class LoanRepositoryAdapter implements LoanRepository {
+
+    private final LoanJpaRepository jpa;
+
+    public LoanRepositoryAdapter(LoanJpaRepository jpa) {
+        this.jpa = jpa;
+    }
+
+    @Override
+    public Loan save(Loan loan) {
+        return LoanPersistenceMapper.toDomain(jpa.save(LoanPersistenceMapper.toEntity(loan)));
+    }
+}
+```
+
+### Infrastructure — payment provider Anti-Corruption Layer
+
+**infrastructure/payment/dto/ReserveDepositRequest.java**
+```java
+package com.toollibrary.loan.infrastructure.payment.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+/** Provider wire format — must never leak past the ACL. */
+public record ReserveDepositRequest(
+        @JsonProperty("amt") long amount,
+        @JsonProperty("cur") String currency,
+        @JsonProperty("cust_ref") String customerRef) {
+}
+```
+
+**infrastructure/payment/dto/ReserveDepositResponse.java**
+```java
+package com.toollibrary.loan.infrastructure.payment.dto;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public record ReserveDepositResponse(
+        @JsonProperty("st") String status,
+        @JsonProperty("auth_cd") String authorizationCode) {
+}
+```
+
+**infrastructure/payment/PaymentProviderClient.java**
+```java
+package com.toollibrary.loan.infrastructure.payment;
+
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositRequest;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositResponse;
+
+/** Low-level transport to the external provider; speaks only wire DTOs. */
+public interface PaymentProviderClient {
+    ReserveDepositResponse reserveDeposit(ReserveDepositRequest request);
+}
+```
+
+**infrastructure/payment/RestClientPaymentProviderClient.java**
+```java
+package com.toollibrary.loan.infrastructure.payment;
+
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositRequest;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component
+public class RestClientPaymentProviderClient implements PaymentProviderClient {
+
+    private final RestClient restClient;
+
+    public RestClientPaymentProviderClient(RestClient.Builder builder,
+                                           @Value("${payment.provider.base-url}") String baseUrl) {
+        this.restClient = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public ReserveDepositResponse reserveDeposit(ReserveDepositRequest request) {
+        return restClient.post()
+                .uri("/deposits/reservations")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ReserveDepositResponse.class);
+    }
+}
+```
+
+**infrastructure/payment/PaymentProviderTranslator.java**
+```java
+package com.toollibrary.loan.infrastructure.payment;
+
+import com.toollibrary.loan.application.DepositReservationFailedException;
+import com.toollibrary.loan.application.port.out.DepositRequest;
+import com.toollibrary.loan.application.port.out.DepositReservation;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositRequest;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositResponse;
+import org.springframework.stereotype.Component;
+
+/**
+ * Anti-Corruption Layer: translates between our deposit contract and the
+ * provider's wire format. The provider's schema ({"amt","cur","cust_ref"} /
+ * {"st","auth_cd"}) never crosses this class.
+ */
+@Component
+public class PaymentProviderTranslator {
+
+    public ReserveDepositRequest toWireRequest(DepositRequest request) {
+        return new ReserveDepositRequest(
+                request.amount().amountMinor(),
+                request.amount().currency().getCurrencyCode(),
+                "m-" + request.memberId().value()); // provider convention: "m-<memberId>"
+    }
+
+    public DepositReservation toDomain(ReserveDepositResponse response) {
+        if (!"OK".equals(response.status())) {
+            throw new DepositReservationFailedException("provider returned st=" + response.status());
+        }
+        return new DepositReservation(response.authorizationCode());
+    }
+}
+```
+
+**infrastructure/payment/PaymentProviderDepositGateway.java**
+```java
+package com.toollibrary.loan.infrastructure.payment;
+
+import com.toollibrary.loan.application.port.out.DepositGateway;
+import com.toollibrary.loan.application.port.out.DepositRequest;
+import com.toollibrary.loan.application.port.out.DepositReservation;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositRequest;
+import com.toollibrary.loan.infrastructure.payment.dto.ReserveDepositResponse;
+import org.springframework.stereotype.Component;
+
+/**
+ * ACL adapter: implements the application's outbound port on top of the
+ * external payment provider. Dependencies point inward (DIP).
+ */
+@Component
+public class PaymentProviderDepositGateway implements DepositGateway {
+
+    private final PaymentProviderClient client;
+    private final PaymentProviderTranslator translator;
+
+    public PaymentProviderDepositGateway(PaymentProviderClient client, PaymentProviderTranslator translator) {
+        this.client = client;
+        this.translator = translator;
+    }
+
+    @Override
+    public DepositReservation reserve(DepositRequest request) {
+        ReserveDepositRequest wireRequest = translator.toWireRequest(request);
+        ReserveDepositResponse wireResponse = client.reserveDeposit(wireRequest);
+        return translator.toDomain(wireResponse);
+    }
+}
+```
+
+### How it maps to the conventions
+
+- **DTOs only at boundaries**: the web layer sees `CreateLoanRequest`/`LoanResponse`; the use case sees `CreateLoanCommand`/`LoanResult`. Domain entities (`Member`, `Item`, `Loan`) never leave the inner layers.
+- **Explicit mapping at every seam**: `LoanApiMapper` (web), `*PersistenceMapper` (persistence), `PaymentProviderTranslator` (ACL).
+- **ACL**: `ReserveDepositRequest/Response` (`amt`/`cur`/`cust_ref`, `st`/`auth_cd`) are confined to `infrastructure.payment`; the translator converts them to/from `DepositRequest`/`DepositReservation` and turns a non-`OK` status into our own `DepositReservationFailedException`.
+- **DIP**: `MemberRepository`, `ItemRepository`, `LoanRepository`, `DepositGateway` are owned by domain/application; adapters in `infrastructure` implement them.
+
+Trace for `POST /loans` with `{"memberId":"17","itemId":"t-3","depositAmountMinor":2500,"depositCurrency":"EUR"}`: provider receives `{"amt":2500,"cur":"EUR","cust_ref":"m-17"}`, replies `{"st":"OK","auth_cd":"A81"}`, and the endpoint returns `201` with `{"loanId":"…","status":"ACTIVE","depositAuthCode":"A81"}`. (A `@RestControllerAdvice` mapping the exceptions to 404/409/502 would be the natural next class to add.)

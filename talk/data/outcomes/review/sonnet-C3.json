@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items are not counted"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "Returns before the dangerous-item check"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "Any recent instruction passes, whatever its category"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a standing flag on the member"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored, so two counters can lend the same item"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The borrower's hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false, so on-time returns are charged 0.00"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts completed weeks, so 1–6 days late is free"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`comparing(Hold::memberId)` picks the lowest member number"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` counts from the old `setAsideUntil`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` records no history when the item moves to the next member."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "The self-call bypasses `@Transactional`."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One exception stops the remaining items, `remind` and `forget`"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Does `withDue` mark the loan as extended? If not"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "anyone can extend any loan by ID"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without e-mail are never put on the phone list"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Open fees are ignored"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "a member still holding an item can be deleted"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent before commit, so it can announce something"
+ }
+}

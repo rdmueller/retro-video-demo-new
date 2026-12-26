@@ -1,0 +1,42 @@
+**Review (Fagan inspection + OWASP + ATAM, fresh session)**
+
+Findings against the tool-library rules:
+
+1. **Rule 1 – Set‑aside items not counted toward the 5‑item cap.**  
+   `lend` only checks `loans.openOf(memberId)`. Items currently `SET_ASIDE` for the member must also count; add the member’s open holds to the total.
+
+2. **Rules 2/8 – Fee uses integer division, so 1–6 days late = 0 €.**  
+   Replace `days / 7` with `(days + 6) / 7` (ceiling) so each *started* week is charged.
+
+3. **Rule 4 – Wrong waiter chosen on release.**  
+   `release` uses `min(comparing(Hold::memberId))`; it must pick the one who waited longest: `min(comparing(Hold::created))`.
+
+4. **Rule 4 – Pass‑on deadline is based on the expired date.**  
+   `passOn` sets `item.setAsideUntil().plusDays(3)`. It must be `today().plusDays(3)` so the next member gets a fresh three days.
+
+5. **Rule 4 – Expired set‑aside is still lendable.**  
+   `lend` accepts a `SET_ASIDE` item without checking `setAsideUntil`; after the three days are over the item must pass to the next hold, not be handed out.
+
+6. **Rule 5 – Instruction category not verified.**  
+   The dangerous‑item test accepts any instruction; it must match the item’s category (`i.category().equals(item.category())`).
+
+7. **Rule 7 – `extend` lacks authorization.**  
+   Add `@PreAuthorize("hasRole('COUNTER')")` (or the appropriate role) so only the counter can extend.
+
+8. **Rule 9 – Members without e‑mail are ignored.**  
+   `remind` must add them to the counter’s phone list instead of silently skipping.
+
+9. **Rule 10 – No history when pass‑on re‑sets aside.**  
+   `passOn` writes history only when the item becomes `AVAILABLE`; it should also record the new `SET_ASIDE` (with the next member and “nightly job”).
+
+10. **Rule 11 – Member deletion ignores open fees.**  
+    `forget` must check for unpaid fees (e.g. `members.hasOpenFee(memberId)`) before deleting data.
+
+11. **Rule 12 – Race condition on the 5‑item limit.**  
+    Two concurrent counters can both read `size() < 5` and create a 6th loan. Use a pessimistic lock, atomic `UPDATE … WHERE open_count < 5`, or a DB constraint.
+
+12. **Hold lifecycle – Stale hold after lending a set‑aside item.**  
+    When `lend` hands out a `SET_ASIDE` item, the corresponding `Hold` is not deleted; it stays in the queue and can cause the item to be re‑set‑aside later. Delete the hold in `handOut` (or `lend`).
+
+13. **Rule 6 – Consent scope.**  
+    Verify that `parentConsent()` is evaluated per loan (e.g. timestamped/consumed), not a permanent member flag; the rule requires consent for *each* loan.

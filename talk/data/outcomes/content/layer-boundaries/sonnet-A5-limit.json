@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!item.available) throw error(HttpStatus.CONFLICT);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "item.available = false;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loan.status = LoanStatus.REJECTED;"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "If this throws, the outcome is unknown: the loan stays PENDING"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "A loan can stay `PENDING` after a timeout, a provider error,"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "orElseThrow(() -> error(HttpStatus.NOT_FOUND));"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": true,
+  "quote": "@Entity class Item { @Id Long id; @Version long version;"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "No database transaction is open while the payment provider is being called."
+ },
+ "amount": {
+  "yes": true,
+  "quote": "new Request(amountCents, \"EUR\", \"m-\" + memberId)"
+ }
+}

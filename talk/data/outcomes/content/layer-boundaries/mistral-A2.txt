@@ -1,0 +1,482 @@
+Here's a compact slice of the backend, organized by package. The flow in `LoanService.lend()` follows your sequence exactly: load member → load item → store loan → reserve deposit at the provider → attach the auth code (all inside one transaction, so a declined deposit rolls back the loan).
+
+**Endpoint & orchestration (`loan`)**
+
+```java
+// loan/CreateLoanRequest.java
+package com.example.toollibrary.loan;
+
+import jakarta.validation.constraints.NotBlank;
+
+public record CreateLoanRequest(
+        @NotBlank String memberId,
+        @NotBlank String itemId
+) {}
+```
+
+```java
+// loan/LoanResponse.java
+package com.example.toollibrary.loan;
+
+import java.time.Instant;
+
+public record LoanResponse(
+        String loanId,
+        String memberId,
+        String itemId,
+        Instant loanedAt,
+        LoanStatus status,
+        String depositAuthCode
+) {
+    public static LoanResponse from(Loan loan) {
+        return new LoanResponse(
+                loan.getId(),
+                loan.getMember().getId(),
+                loan.getItem().getId(),
+                loan.getLoanedAt(),
+                loan.getStatus(),
+                loan.getDepositAuthCode()
+        );
+    }
+}
+```
+
+```java
+// loan/LoanController.java
+package com.example.toollibrary.loan;
+
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {
+        Loan loan = loanService.lend(request.memberId(), request.itemId());
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanResponse.from(loan));
+    }
+}
+```
+
+```java
+// loan/LoanService.java
+package com.example.toollibrary.loan;
+
+import com.example.toollibrary.item.Item;
+import com.example.toollibrary.item.ItemNotFoundException;
+import com.example.toollibrary.item.ItemRepository;
+import com.example.toollibrary.member.Member;
+import com.example.toollibrary.member.MemberNotFoundException;
+import com.example.toollibrary.member.MemberRepository;
+import com.example.toollibrary.payment.DepositAuthorization;
+import com.example.toollibrary.payment.PaymentProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class LoanService {
+
+    private final MemberRepository memberRepository;
+    private final ItemRepository itemRepository;
+    private final LoanRepository loanRepository;
+    private final PaymentProvider paymentProvider;
+
+    public LoanService(MemberRepository memberRepository,
+                       ItemRepository itemRepository,
+                       LoanRepository loanRepository,
+                       PaymentProvider paymentProvider) {
+        this.memberRepository = memberRepository;
+        this.itemRepository = itemRepository;
+        this.loanRepository = loanRepository;
+        this.paymentProvider = paymentProvider;
+    }
+
+    @Transactional
+    public Loan lend(String memberId, String itemId) {
+        Member member = memberRepository.findById(memberId)
+                .orElseThrow(() -> new MemberNotFoundException(memberId));
+        Item item = itemRepository.findById(itemId)
+                .orElseThrow(() -> new ItemNotFoundException(itemId));
+
+        item.markAsOnLoan();
+
+        Loan loan = loanRepository.save(
+                new Loan(UUID.randomUUID().toString(), member, item, Instant.now()));
+
+        DepositAuthorization authorization =
+                paymentProvider.reserveDeposit(member.getId(), item.getDeposit());
+        loan.confirmDeposit(authorization.code());
+
+        return loan;
+    }
+}
+```
+
+**Domain & repositories**
+
+```java
+// loan/Loan.java
+package com.example.toollibrary.loan;
+
+import com.example.toollibrary.item.Item;
+import com.example.toollibrary.member.Member;
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "loans")
+public class Loan {
+
+    @Id
+    private String id;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    private Member member;
+
+    @ManyToOne(optional = false, fetch = FetchType.LAZY)
+    private Item item;
+
+    private Instant loanedAt;
+    private String depositAuthCode;
+
+    @Enumerated(EnumType.STRING)
+    private LoanStatus status;
+
+    protected Loan() {} // for JPA
+
+    public Loan(String id, Member member, Item item, Instant loanedAt) {
+        this.id = id;
+        this.member = member;
+        this.item = item;
+        this.loanedAt = loanedAt;
+        this.status = LoanStatus.PENDING_DEPOSIT;
+    }
+
+    public void confirmDeposit(String authCode) {
+        this.depositAuthCode = authCode;
+        this.status = LoanStatus.ACTIVE;
+    }
+
+    public String getId() { return id; }
+    public Member getMember() { return member; }
+    public Item getItem() { return item; }
+    public Instant getLoanedAt() { return loanedAt; }
+    public LoanStatus getStatus() { return status; }
+    public String getDepositAuthCode() { return depositAuthCode; }
+}
+```
+
+```java
+// loan/LoanStatus.java
+package com.example.toollibrary.loan;
+
+public enum LoanStatus { PENDING_DEPOSIT, ACTIVE, RETURNED }
+```
+
+```java
+// loan/LoanRepository.java
+package com.example.toollibrary.loan;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface LoanRepository extends JpaRepository<Loan, String> {}
+```
+
+```java
+// member/Member.java
+package com.example.toollibrary.member;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "members")
+public class Member {
+
+    @Id
+    private String id; // e.g. "m-17"
+
+    private String name;
+
+    protected Member() {} // for JPA
+
+    public Member(String id, String name) {
+        this.id = id;
+        this.name = name;
+    }
+
+    public String getId() { return id; }
+    public String getName() { return name; }
+}
+```
+
+```java
+// member/MemberRepository.java
+package com.example.toollibrary.member;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface MemberRepository extends JpaRepository<Member, String> {}
+```
+
+```java
+// member/MemberNotFoundException.java
+package com.example.toollibrary.member;
+
+public class MemberNotFoundException extends RuntimeException {
+    public MemberNotFoundException(String memberId) {
+        super("Member not found: " + memberId);
+    }
+}
+```
+
+```java
+// item/Item.java
+package com.example.toollibrary.item;
+
+import com.example.toollibrary.money.Money;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "items")
+public class Item {
+
+    @Id
+    private String id; // e.g. "t-42"
+
+    private String title;
+
+    @Embedded
+    @AttributeOverrides({
+            @AttributeOverride(name = "amountMinorUnits", column = @Column(name = "deposit_amt")),
+            @AttributeOverride(name = "currency", column = @Column(name = "deposit_cur"))
+    })
+    private Money deposit;
+
+    @Enumerated(EnumType.STRING)
+    private ItemStatus status;
+
+    protected Item() {} // for JPA
+
+    public Item(String id, String title, Money deposit) {
+        this.id = id;
+        this.title = title;
+        this.deposit = deposit;
+        this.status = ItemStatus.AVAILABLE;
+    }
+
+    public boolean isAvailable() {
+        return status == ItemStatus.AVAILABLE;
+    }
+
+    public void markAsOnLoan() {
+        if (!isAvailable()) {
+            throw new ItemNotAvailableException(id);
+        }
+        this.status = ItemStatus.ON_LOAN;
+    }
+
+    public String getId() { return id; }
+    public String getTitle() { return title; }
+    public Money getDeposit() { return deposit; }
+    public ItemStatus getStatus() { return status; }
+}
+```
+
+```java
+// item/ItemStatus.java
+package com.example.toollibrary.item;
+
+public enum ItemStatus { AVAILABLE, ON_LOAN }
+```
+
+```java
+// item/ItemRepository.java
+package com.example.toollibrary.item;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ItemRepository extends JpaRepository<Item, String> {}
+```
+
+```java
+// item/ItemNotFoundException.java
+package com.example.toollibrary.item;
+
+public class ItemNotFoundException extends RuntimeException {
+    public ItemNotFoundException(String itemId) {
+        super("Item not found: " + itemId);
+    }
+}
+```
+
+```java
+// item/ItemNotAvailableException.java
+package com.example.toollibrary.item;
+
+public class ItemNotAvailableException extends RuntimeException {
+    public ItemNotAvailableException(String itemId) {
+        super("Item is not available: " + itemId);
+    }
+}
+```
+
+```java
+// money/Money.java
+package com.example.toollibrary.money;
+
+import java.util.Objects;
+
+/** Amount in minor units (e.g. cents): 2500 EUR == 25.00 EUR. */
+public record Money(long amountMinorUnits, String currency) {
+
+    public Money {
+        if (amountMinorUnits <= 0) {
+            throw new IllegalArgumentException("amountMinorUnits must be positive");
+        }
+        Objects.requireNonNull(currency, "currency");
+    }
+}
+```
+
+**Payment provider — port + REST adapter**
+
+```java
+// payment/PaymentProvider.java
+package com.example.toollibrary.payment;
+
+import com.example.toollibrary.money.Money;
+
+/** Port to the external payment provider. */
+public interface PaymentProvider {
+
+    /**
+     * Reserves a deposit.
+     *
+     * @param customerRef provider-side customer reference, e.g. "m-17"
+     * @param amount      the deposit to reserve
+     * @return the authorization issued by the provider
+     * @throws DepositReservationFailedException if the provider declines
+     */
+    DepositAuthorization reserveDeposit(String customerRef, Money amount);
+}
+```
+
+```java
+// payment/DepositAuthorization.java
+package com.example.toollibrary.payment;
+
+import java.util.Objects;
+
+public record DepositAuthorization(String code) {
+    public DepositAuthorization {
+        Objects.requireNonNull(code, "code");
+    }
+}
+```
+
+```java
+// payment/DepositReservationFailedException.java
+package com.example.toollibrary.payment;
+
+public class DepositReservationFailedException extends RuntimeException {
+    public DepositReservationFailedException(String customerRef) {
+        super("Deposit reservation declined for customer " + customerRef);
+    }
+}
+```
+
+```java
+// payment/rest/ReserveDepositRequest.java  — wire format: {"amt": 2500, "cur": "EUR", "cust_ref": "m-17"}
+package com.example.toollibrary.payment.rest;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public record ReserveDepositRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef
+) {}
+```
+
+```java
+// payment/rest/ReserveDepositResponse.java  — wire format: {"st": "OK", "auth_cd": "A81"}
+package com.example.toollibrary.payment.rest;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public record ReserveDepositResponse(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd
+) {
+    public boolean isOk() {
+        return "OK".equals(st);
+    }
+}
+```
+
+```java
+// payment/rest/HttpPaymentProvider.java
+package com.example.toollibrary.payment.rest;
+
+import com.example.toollibrary.money.Money;
+import com.example.toollibrary.payment.DepositAuthorization;
+import com.example.toollibrary.payment.DepositReservationFailedException;
+import com.example.toollibrary.payment.PaymentProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.reactive.function.client.WebClient;
+
+@Component
+public class HttpPaymentProvider implements PaymentProvider {
+
+    private final WebClient webClient;
+
+    public HttpPaymentProvider(@Qualifier("paymentProviderWebClient") WebClient webClient) {
+        this.webClient = webClient;
+    }
+
+    @Override
+    public DepositAuthorization reserveDeposit(String customerRef, Money amount) {
+        ReserveDepositRequest request = new ReserveDepositRequest(
+                amount.amountMinorUnits(),
+                amount.currency(),
+                customerRef
+        );
+
+        ReserveDepositResponse response = webClient.post()
+                .uri("/deposits/reserve")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(request)
+                .retrieve()
+                .bodyToMono(ReserveDepositResponse.class)
+                .block();
+
+        if (response == null || !response.isOk()) {
+            throw new DepositReservationFailedException(customerRef);
+        }
+        return new DepositAuthorization(response.authCd());
+    }
+}
+```
+
+A few notes on the design:
+
+- **Sequence & atomicity:** `lend()` runs in one `@Transactional` method — member and item are loaded, the item is marked `ON_LOAN`, the loan is saved as `PENDING_DEPOSIT`, then the provider is called. If `reserveDeposit` throws (declined or unreachable), the whole transaction rolls back, so no loan is persisted without a deposit. On success, `confirmDeposit("A81")` flips the loan to `ACTIVE` (dirty-checking flushes it).
+- **Wire format isolation:** the provider's snake_case JSON (`amt`/`cur`/`cust_ref`, `st`/`auth_cd`) lives only in the `payment.rest` records via `@JsonProperty`; the domain speaks `Money` and `DepositAuthorization`, so swapping providers doesn't touch the loan logic.
+- **Assumed but not shown (per your constraints):** the `paymentProviderWebClient` bean (base URL, timeouts) is defined in configuration, and the exceptions are mapped to HTTP statuses (404 member/item, 409 item unavailable, 502 deposit declined) in a `@RestControllerAdvice`.

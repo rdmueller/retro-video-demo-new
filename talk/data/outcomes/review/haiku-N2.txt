@@ -1,0 +1,40 @@
+**Review: LendingDesk** (Fagan-style defect log, from reading only; nothing was compiled or run)
+
+**Rule violations**
+
+1. **[Major] `lend`, R1:** The 5-item check counts only `openOf` loans. Set-aside items are ignored, so a member with 4 loans and 1 set-aside can take a 6th item. Count both.
+2. **[Major] `lend`, R5:** The dangerous-item check is skipped on the set-aside path and never compares categories. Move it above the branch and match `i.category()` to `item.category()`.
+3. **[Major] `handOut`, R6:** Parental consent is a flag on the member, but the rule requires consent per loan. Store consent on the loan request and check it there.
+4. **[Major] `lend`/`release`/`handOut`, R4:** The hold is never deleted when an item is handed out or set aside. The member stays in `holds`, which wrongly blocks `extend` and lets a later release set the item aside for them again. Only `passOn` deletes holds.
+5. **[Major] `release` vs `passOn`, R4:** `release` picks the longest-waiting member by `memberId`, while `passOn` uses `created`. Use `created` in both.
+6. **[Major] `passOn`, R4:** The next member gets `setAsideUntil().plusDays(3)`. The rule says three days of their own, so use `today().plusDays(3)`. The current version can produce a deadline already in the past.
+7. **[Major] `passOn`, R10:** A SET_ASIDE change to the next member is not written to history.
+8. **[Major] `fee`, R8:** `days / 7` counts full weeks, but the rule counts started weeks. Use `(days + 6) / 7`.
+9. **[Major] `giveBack`, R8:** `fee.equals(BigDecimal.ZERO)` is false for `0.00` because of scale, so every on-time return charges and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+10. **[Major] `remind`, R9:** Members without an e-mail get nothing. They must go on the counter's phone list.
+11. **[Major] `forget`, R11:** Deletes members with open fees or open loans. Check both first.
+12. **[Minor] `extend`, R7:** Allows extending a returned loan. Also verify that `withDue` persists the `extended` flag.
+13. **[Minor] `lend`, R4:** The set-aside path does not check `setAsideUntil` against today, so a member can take the item after the window until the 01:00 job runs.
+
+**Concurrency (R12)**
+
+14. **[Critical] `handOut`:** The `changed` count from the raw `update` is ignored and the loan is saved anyway, so two counters can lend the same item. Use `items.save`, which throws `StaleException`, and drop the raw SQL.
+15. **[Critical] `giveBack`:** The `returned() != null` check and the save are check-then-act. Two counters can return the same loan and charge the fee twice. Lock the loan row or add `@Version` to `Loan`.
+16. **[Major] `lend`, `extend`, `release`:** The count limit, the hold check, and the status change are all check-then-act. Lock the member or item row.
+
+**Transactions**
+
+17. **[Major] `nightly`:** `this::passOn` is a self-call, so the `@Transactional` proxy is bypassed. `nightly`, `remind`, and `forget` have no transaction, so a partial run leaves inconsistent state. Move `passOn` to another bean or use `TransactionTemplate`.
+18. **[Minor] `giveBack`:** The fee mail is sent before commit and is sent even if the transaction rolls back. Send after commit.
+19. **[Minor] `remind`:** Not idempotent. A rerun sends duplicate reminders.
+
+**Security (OWASP Top 10)**
+
+20. **A01 Broken access control:** `extend`, `passOn`, `nightly`, and `forget` have no `@PreAuthorize`, and `passOn` and `extend` are public. Add role checks or make them internal.
+21. **A01 / IDOR:** `extend(loanId)` does not verify that the caller is the loan's member or a counter.
+22. **A08 Integrity:** `counter` and `warden` are client-supplied strings, so the history attribution (R10) can be forged. Take the actor from the security context.
+23. **A09 Logging:** `Refused` events and reminder/fee mails are not audited.
+
+**ATAM note:** The locking choice in items 14–16 trades desk throughput against correctness under concurrent counters. Record it as an architectural decision with its quality-attribute tradeoff.
+
+**Outcome:** Rework. Re-inspect after items 1–9, 14, and 15 are fixed.

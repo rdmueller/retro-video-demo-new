@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items are not counted (rule 1)."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "a set-aside dangerous item goes out without a valid instruction"
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`member.parentConsent()` is a member-level flag. Rule 6 requires consent per loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the `changed` count from `db.update` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the member's hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`fee.equals(BigDecimal.ZERO)` is false for `0.00` because the scale differs."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` floors. Rule 8 counts any started week"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "chooses `min(memberId)`. Rule 4 requires the longest-waiting member"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` extends from the old deadline."
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn`, which bypasses the Spring proxy"
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Nothing shows that `withDue` sets the `extended` flag."
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend` has no `@PreAuthorize` and no ownership check."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are skipped. Rule 9 requires a phone-list entry"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget`:** ignores open fees (rule 11)."
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "`mailer.send` runs inside the transaction"
+ }
+}

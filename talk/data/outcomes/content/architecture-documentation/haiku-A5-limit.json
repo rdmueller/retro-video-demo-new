@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "each action is saved to the local event outbox"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server stores the event as `needs_review` and does not reject it"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "the partial unique index rejects the second insert. The server returns 409."
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "rows stay pending and retry with exponential backoff"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "daily full backups and continuous WAL archiving if available."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": false,
+  "quote": ""
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "one spare tablet kept charged at the counter."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

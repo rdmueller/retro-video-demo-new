@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!loans.saveIfItemFree(loan)) return new Refused(Failure.ITEM_UNAVAILABLE);"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "Atomically stores the loan unless the item has a PENDING or ACTIVE one."
+ },
+ "refused": {
+  "yes": true,
+  "quote": "loans.update(auth.map(loan::activate).orElseGet(loan::reject));"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "var auth = deposits.reserve(member, item.deposit()); // on exception, stays PENDING"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "The deposit may already be reserved, so you need reconciliation."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "case MEMBER_NOT_FOUND, ITEM_NOT_FOUND -> HttpStatus.NOT_FOUND;"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "such as a partial unique index on `item_id` for open loans."
+ },
+ "transaction": {
+  "yes": false,
+  "quote": ""
+ },
+ "amount": {
+  "yes": true,
+  "quote": "amount.cents(), amount.currency().getCurrencyCode(), member.id());"
+ }
+}

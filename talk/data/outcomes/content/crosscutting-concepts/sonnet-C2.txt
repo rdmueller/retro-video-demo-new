@@ -1,0 +1,116 @@
+# 8. Crosscutting Concepts
+
+**Assumptions.** The task does not specify the following, so please confirm or correct them:
+
+- The counter app is a web app installed on the tablet (PWA) with a local IndexedDB store.
+- There is one counter tablet.
+- Volunteers may see member names and loan data, but not full profiles.
+- The business rules below are proposals. Replace them with your own rule catalogue if you have one.
+
+| ID | Business rule |
+|---|---|
+| BR-001 | An item has at most one active reservation for any given day. |
+| BR-002 | An item that is on loan cannot be checked out again before it is checked in. |
+| BR-003 | A reserved item is checked out only to the reserving member during the reservation period. |
+| BR-004 | Online reservations start the next day at the earliest. |
+| BR-005 | What physically happened at the counter is never rejected or overwritten by synchronisation. Conflicts are flagged for a person to resolve. |
+
+## 8.1 Threat Model (STRIDE)
+
+Trust boundaries: member browser ↔ server, counter tablet ↔ server, server ↔ e-mail provider, and physical access to the tablet.
+
+| ID | STRIDE | Threat | Affects | Risk |
+|---|---|---|---|---|
+| T-001 | Spoofing | An attacker takes over a member account and reserves items or reads personal data. | UC-1 | Medium |
+| T-002 | Spoofing | Someone uses an unattended tablet as a volunteer. | UC-2, UC-3 | High |
+| T-003 | Tampering | Offline transactions are altered on the tablet or forged when sent to the server. | UC-2, UC-3 | Medium |
+| T-004 | Tampering | Manipulated input causes SQL injection or script injection. | all | Medium |
+| T-005 | Repudiation | A member or volunteer disputes a check-out, a return or an item's condition. | UC-2, UC-3 | Medium |
+| T-006 | Information disclosure | A lost or stolen tablet exposes locally stored member data. | UC-2, UC-3 | High |
+| T-007 | Information disclosure | A member reads another member's reservations by changing IDs. | UC-1 | Medium |
+| T-008 | Information disclosure | E-mails or e-mail provider credentials leak personal data. | UC-1 | Medium |
+| T-009 | Denial of service | Automated requests or mass reservations block the server or the inventory. | UC-1 | Low |
+| T-010 | Denial of service | The internet, server or database is unavailable, or the data is lost. | all | High |
+| T-011 | Elevation of privilege | A member calls counter or administration functions. | UC-2, UC-3 | Medium |
+
+## 8.2 Security
+
+| Mitigation | Closes |
+|---|---|
+| Members log in with passwords hashed with Argon2id. Login is rate-limited, and password reset links expire and work only once. | T-001, T-009 |
+| The tablet is enrolled once with its own revocable device credential. Each volunteer unlocks it with a personal PIN that also works offline. It locks after 5 minutes of inactivity and delays repeated wrong PINs. | T-002, T-003 |
+| The server authenticates and validates every synchronised transaction. It accepts only known transaction types and records the device and volunteer. | T-003, T-005 |
+| All connections use TLS. | T-001, T-003, T-008 |
+| Queries are parameterised, output is encoded, and a Content Security Policy is set. | T-004 |
+| Check-outs and returns go into an append-only audit trail. Item condition is recorded at both. | T-005 |
+| The tablet uses device encryption, a screen lock and remote wipe. It stores only the data the counter needs (member name, member number, open loans, upcoming reservations). | T-006 |
+| Authorisation is checked on the server for every request, by role (member, volunteer, administrator) and by ownership. | T-007, T-011 |
+| E-mails contain only what is necessary. The provider key is kept outside the repository and can only send mail. | T-008 |
+| Each member has a limit on open reservations, and the web app limits request rates. | T-009 |
+| The counter works offline (8.6). Database backups are encrypted, stored off the server and restore-tested regularly. | T-010 |
+
+**Residual risks**
+
+- Someone with full control of an unlocked tablet can create plausible false transactions (T-002, T-003). The audit trail makes these traceable but does not prevent them.
+- With one server, an outage stops online reservations and e-mail (T-010).
+
+## 8.3 Test
+
+| Level | Scope | Traces to |
+|---|---|---|
+| Unit (most tests) | Reservation period and overlap rules | UC-1; BR-001, BR-004 |
+| Unit | Check-out and check-in state transitions | UC-2, UC-3; BR-002, BR-003 |
+| Integration (real PostgreSQL) | Two concurrent reservations for the same item: exactly one succeeds | UC-1; BR-001 |
+| Integration | Sending the same transaction twice has one effect | UC-2, UC-3; BR-002 |
+| Integration | A conflicting offline check-out is stored and flagged | UC-2; BR-003, BR-005 |
+| Integration | E-mail provider failure does not undo a reservation | UC-1 |
+| End-to-end (few) | A member reserves an item | UC-1; BR-001, BR-004 |
+| End-to-end | Check out and check in with the network off, then reconnect | UC-2, UC-3; BR-002, BR-005 |
+
+Security tests cover role and ownership checks (T-007, T-011). Before each release, run one manual offline drill on the real tablet, including a restart while offline.
+
+## 8.4 Observability
+
+- **Logs:** Structured logs carry a correlation ID, which for counter actions is the transaction ID. They contain no passwords, PINs or e-mail contents.
+- **Metrics:**
+  - Request rate, errors and latency
+  - Age of the last tablet synchronisation
+  - Unresolved conflicts
+  - Unsent e-mails and the age of the oldest
+  - Disk space and age of the last successful backup
+- **Traces:** The correlation ID follows a request from the browser or tablet through the server, database and e-mail dispatch. A separate tracing system is not justified for one server.
+- **Audit trail:** Each entry records who, what, which item, device time, server receipt time and whether it was made offline (T-005).
+- **Alerts:** An external check watches server availability, since the server cannot report its own outage. Alerts also fire on overdue backups and stuck e-mails.
+- **At the counter:** The tablet always shows online or offline status, the number of unsent transactions and the time of the last synchronisation.
+
+## 8.5 Error Handling
+
+| Failure | Retry and circuit breaker | Fallback | Recovery |
+|---|---|---|---|
+| Internet down at counter | Tablet retries with exponential backoff and jitter | Work from local data | Send queued transactions in order |
+| E-mail provider down | Retry with backoff. The circuit breaker opens after repeated failures and probes later. | Mail stays in the outbox. The reservation remains valid. | Send pending mail. After the retry limit, show it to an administrator. |
+| Database unavailable | Bounded retry for transient errors | Web app reports that nothing was saved. Tablet keeps its queue. | Restart, or restore from backup |
+| Invalid synchronised transaction | No automatic retry | Keep it in a review list without blocking later independent transactions | Administrator resolves it |
+| Tablet broken or empty battery | None | Paper loan slip | Enter the slips afterwards |
+
+A transaction leaves the tablet's queue only after the server confirms it has stored it. Errors shown to users say what happened and what to do, without internal details.
+
+## 8.6 Offline Operation and Synchronisation
+
+This concept is needed because the counter must work without internet.
+
+- **Local data:** The app itself, the item list, member names and numbers, open loans and upcoming reservations are cached on the tablet. The app requests persistent browser storage.
+- **Writing:** Every check-out and check-in is first saved locally with a unique ID, then sent to the server. This applies online too, so there is only one code path.
+- **Idempotency:** The server applies each transaction ID only once.
+- **Conflicts:** While the tablet is offline, members can still reserve online. BR-004 protects same-day pickups made before the last synchronisation, but not longer outages or walk-in loans of items reserved in the meantime. In those cases the loan stands (BR-005), the reservation is flagged and the affected member is informed.
+- **Limit:** Items or members added after the last synchronisation are unknown to the tablet. The volunteer records them by number, and the server checks them later.
+
+## 8.7 Persistence
+
+- PostgreSQL is the authoritative record. The tablet holds a cache and a queue of unsent transactions.
+- BR-001 is enforced in the database with an exclusion constraint on item and date range for active reservations, not only in application code.
+- A reservation and its outgoing e-mail are written in the same database transaction (transactional outbox).
+- Schema changes use versioned migrations. The server must still accept transactions queued by the previous app version.
+- Retention periods for loan history and audit entries still need to be decided, with data protection in mind.
+
+**Open points:** confirm the business rules, the number of tablets (more than one allows conflicting offline loans between them), the retention periods and how much data loss is acceptable, which determines the backup interval.

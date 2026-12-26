@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!available) throw new ResponseStatusException(HttpStatus.CONFLICT, \"item not available\");"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "available = false;"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "void reject() { status = Status.REJECTED; item.available = true; }"
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "return new DepositResult.Unknown();            // the money may have been reserved"
+ },
+ "undo": {
+  "yes": true,
+  "quote": "the second transaction fails after the provider call. Log these cases"
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "items.findById(itemId).orElseThrow(() -> notFound(\"item\"));"
+ },
+ "validates": {
+  "yes": false,
+  "quote": ""
+ },
+ "race": {
+  "yes": true,
+  "quote": "item.lend();                                   // @Version blocks double lending"
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "Loan pending = tx.execute(s -> {"
+ },
+ "amount": {
+  "yes": true,
+  "quote": "Money deposit() { return new Money(item.depositCents, \"EUR\"); }"
+ }
+}

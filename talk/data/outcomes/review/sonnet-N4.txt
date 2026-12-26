@@ -1,0 +1,53 @@
+**Verdict: do not merge. Rework, then re-inspect.** This is a single-reviewer inspection of the code shown; nothing was run.
+
+**Major: wrong behaviour, data loss or security** (R = library rule)
+
+1. `handOut` (R12): `changed` is ignored, so two counters can both lend one item. Throw `StaleException` on 0 to roll back the loan.
+2. `lend` (R1): set-aside items don't count. Count loans plus items set aside for the member, without counting the one being collected twice.
+3. `lend` (R1, R12): two counters can both see 4 items and lend two different ones. Lock or version the member.
+4. `lend` (R5): collecting a set-aside item returns early and **skips the safety instruction check**.
+5. `lend` (R5): any recent instruction passes. It must match the item's category.
+6. `handOut` (R6): `parentConsent()` is a flag on the member. Consent is needed for each loan.
+7. `handOut` (R4, R7): the borrower's hold is never deleted. It blocks `extend`, and on release the item can be set aside for them again.
+8. `fee` (R8): `days / 7` rounds down, so 1–6 days late is free. Use `(days + 6) / 7`.
+9. `giveBack`: `0.00.equals(ZERO)` is false, so every return is charged and mailed. Use `fee.signum() > 0`.
+10. `release` (R4): `min(memberId)` picks the lowest number, not the longest wait. Use `Hold::created`.
+11. `nightly`: `this::passOn` bypasses the Spring proxy, so there is no transaction. A failed save leaves the hold already deleted.
+12. `extend` (OWASP A01): no `@PreAuthorize`. Unless protected elsewhere, any caller can extend any loan by its ID.
+13. `extend` (R7): returned loans can be extended.
+14. `remind` (R9): members without e-mail are skipped. The phone list is missing.
+15. `forget` (R11): open fees are not checked, so those members are deleted.
+16. `forget`: a member with an old return and a **current loan** is deleted too. Skip members with open loans.
+17. `forget`: the member's holds and set-asides are not cleaned up, so items can be reserved for a deleted member.
+
+**Minor**
+
+18. `lend`, `giveBack`, `release` (OWASP A09): the actor for the history is a free parameter. Take it from the authenticated principal.
+19. `passOn` (R4): the new deadline builds on the old one. After missed job runs it may be short or already past. Use `today().plusDays(3)`.
+20. `passOn` (R10): passing to the next member leaves no history entry. The status stays `SET_ASIDE`, but the audit trail loses who it is for.
+21. `handOut`: `set_aside_until` is not cleared.
+
+**Architecture risks (ATAM view)**
+
+| Scenario | Risk | Change |
+|---|---|---|
+| Mail server is down | Returns and releases fail; one error stops the nightly run | Send after commit, with retry (outbox) |
+| Transaction rolls back after sending | Member gets a false message | Same |
+| One bad record at night | Later pass-ons, reminders and deletions are skipped | One transaction and error handler per record |
+| Job misses a night | Those reminders are never sent | Record what was sent and catch up |
+
+The tradeoff of an outbox is more moving parts and delayed mail, in exchange for counters that keep working.
+
+**Check in code not shown**
+- Does `withDue` set `extended`? If not, loans can be extended forever (R7).
+- Does `dueOn` exclude returned loans?
+- Does `loans.save` check versions? If not, concurrent returns or extensions may both succeed.
+- Does `mailer.send` accept members without e-mail? If it throws, their returns and releases roll back.
+- May an overdue loan be extended? It currently can, which can erase the fee. The rules don't say.
+
+**Tests needed before re-inspection**
+- Fee at 0, 1, 7 and 8 days late, and at the deposit cap.
+- Two concurrent loans, both for one item and for one member.
+- A set-aside pickup of a dangerous item without instruction.
+- Return, release and collection with several holds.
+- Deletion with an open fee and with an open loan.

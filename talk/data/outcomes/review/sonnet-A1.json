@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "`lend` doesn't count set-aside items."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the set-aside branch returns before the instruction check."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "any recent instruction is accepted. Also match `i.category()`"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`member.parentConsent()` is a stored flag, not consent for this loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut` ignores `changed`. The second counter updates 0 rows"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "collecting a set-aside item leaves the member's hold in place."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(BigDecimal.ZERO)` is false, so every on-time return charges zero"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` charges nothing for 1–6 days late."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`release` picks the lowest member ID."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`setAsideUntil().plusDays(3)` shortens or uses up the next member's three days"
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` doesn't record `SET_ASIDE` for the next member."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy, so `@Transactional` does nothing."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "a `StaleException` in `passOn` also skips the remaining items"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Does `withDue` set `extended`? If not, loans can be extended forever"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "It has no `@PreAuthorize`, unlike the other counter actions."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are silently skipped in `remind`."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` ignores open fees, which the rule forbids."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "It also deletes members who still have an item out."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "a rollback can't unsend it, and a mail failure may undo"
+ }
+}

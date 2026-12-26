@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set‑aside items for the member are not counted toward the 5‑item limit."
+ },
+ "instructionSkipped": {
+  "yes": false,
+  "quote": ""
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "verifies *any* recent instruction, not one matching the item’s category."
+ },
+ "consentPerLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`db.update` returns `changed` but it is never checked."
+ },
+ "holdStays": {
+  "yes": false,
+  "quote": ""
+ },
+ "zeroFee": {
+  "yes": false,
+  "quote": ""
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` truncates."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest ID, not the longest wait."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "bases the new 3‑day window on the *old* expiry date."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "no `SET_ASIDE` entry is written to history."
+ },
+ "selfInvocation": {
+  "yes": false,
+  "quote": ""
+ },
+ "nightStops": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "No `@PreAuthorize` annotation. Any authenticated user can call it."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without e‑mail are silently skipped; they must be put on"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "Member data is deleted without checking for open fees."
+ },
+ "openLoan": {
+  "yes": false,
+  "quote": ""
+ },
+ "mailInTransaction": {
+  "yes": false,
+  "quote": ""
+ }
+}

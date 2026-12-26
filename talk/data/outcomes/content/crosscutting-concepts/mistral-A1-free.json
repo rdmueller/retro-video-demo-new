@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "appends the operation to a persistent **outbox** queue on the device."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the server rejects that single operation with a conflict code."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "guaranteeing that only one transaction can move an item from `AVAILABLE`"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "worker implements exponential backoff and a dead-letter queue"
+ },
+ "serverLost": {
+  "yes": false,
+  "quote": ""
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "`VOLUNTEER` role – may execute UC‑2 and UC‑3, view all items"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "AVAILABLE ──UC-1──► RESERVED ──UC-2──► CHECKED_OUT ──UC-3──► AVAILABLE"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "For quick shift changes the app supports fast user switching with a PIN"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

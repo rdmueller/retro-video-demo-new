@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "set-aside items are not counted"
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the set-aside path returns before the instruction check"
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "an instruction for *any* category counts"
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent()` is a member-wide flag → require consent for this loan"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`changed` is ignored, so two counters can lend the same item"
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the borrower's hold is never deleted"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false, so on-time returns are charged 0.00"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` counts completed weeks, so 1–6 days late is free"
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member ID"
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "counts from the old date, so the next member gets less time"
+ },
+ "passOnHistory": {
+  "yes": false,
+  "quote": ""
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy, so there is no transaction"
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "one exception stops the remaining items, reminders and deletions"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Does `withDue` set `extended`? If not, loans can be extended"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "no `@PreAuthorize`; unless protected elsewhere, any caller can extend any loan"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "there is no phone list → add members without e-mail to it"
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "deletes members with open fees, loans, or set-aside items"
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "deletes members with open fees, loans, or set-aside items"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "mail is sent before commit"
+ }
+}

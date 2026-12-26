@@ -1,0 +1,130 @@
+# 8. Cross-cutting Concepts
+
+This chapter describes the concepts that apply to the whole system rather than to a single component. Use cases referenced here are UC-1 (reserve an item), UC-2 (check out), and UC-3 (check in).
+
+## 8.1 Domain Model
+
+| Term | Meaning |
+|---|---|
+| **Item** | A physical object the library lends. The library holds 900 items. Each has a unique barcode, which is the identifier used at the counter. |
+| **Member** | A registered borrower. About 400 members. Members use the web app. |
+| **Reservation** | A member's request to borrow a specific item, placed in advance (UC-1). It has a status (`pending`, `ready`, `cancelled`, `fulfilled`) and an expiry. |
+| **Loan** | A record that a specific item is currently with a specific member, from checkout (UC-2) until check-in (UC-3). |
+| **Volunteer** | A person staffing the counter. Volunteers act on the tablet and have no membership of their own. |
+
+Invariant: **an item is in at most one active loan at any time.** Every rule about availability and conflicts follows from this.
+
+## 8.2 Actors and Clients
+
+- **Members** use the web app to reserve items (UC-1). They have no offline needs.
+- **Volunteers** use the counter tablet for UC-2 and UC-3. The tablet is the only place where physical handovers are recorded.
+- **The server** exposes one API used by both clients and owns the authoritative data.
+
+## 8.3 Persistence and Data Ownership
+
+- **PostgreSQL** is the single source of truth for items, members, reservations, loans, and outgoing e-mails.
+- The **tablet** holds a local copy of the data it needs (see 8.5). This copy is a cache and a work queue, never the authority. After a successful sync the server state wins.
+- All state changes are made inside database transactions. A check-out, for example, creates the loan and marks the reservation as fulfilled in one transaction, or does neither.
+- Items and members are identified by stable UUIDs. Barcodes are unique attributes but are not used as primary keys, so a re-labelled item does not break history.
+
+## 8.4 Availability and Consistency
+
+- The reservation web app should be available whenever the server is. A short outage is acceptable.
+- The **counter must keep working without internet access.** Counter operations take priority over strict real-time consistency. The rule is: *a handover that physically happened must be recorded, even if the record is written later.*
+- Consistency between the counter and the server is **eventual**. The counter may be temporarily out of date, and the design must handle that explicitly (see 8.5.3).
+- Within the server, reads and writes use PostgreSQL's default transaction isolation. Conflicting reservations are prevented with a unique constraint or row lock, not with application-level checks alone.
+
+## 8.5 Offline Operation at the Counter
+
+The tablet is designed to work **fully offline** for UC-2 and UC-3. The server is assumed to be reachable only over the internet, so an internet outage also cuts the tablet off from the server.
+
+### 8.5.1 Local data on the tablet
+
+- **Catalog snapshot:** all 900 items (id, barcode, title, current status).
+- **Member snapshot:** all 400 members with their eligibility flags (for example, overdue loans or suspension).
+- **Reservation snapshot:** all reservations with status `ready` or `pending`, so the counter can see who is waiting for which item.
+- The snapshot is refreshed whenever the tablet is online. The tablet shows the time of the last successful refresh so volunteers can judge how fresh the data is.
+- Data volume is small (roughly a few hundred KB), so the full snapshot is kept on the device.
+
+### 8.5.2 Operation queue
+
+Each counter action (checkout or check-in) is stored locally as an **event** before anything else happens:
+
+```
+{ event_id (UUID, generated on tablet), type, item_id, member_id?,
+  reservation_id?, volunteer_id, occurred_at (tablet clock, UTC) }
+```
+
+- The local database applies the event immediately so the screen updates at once.
+- Events are stored in a local queue and sent to the server when the connection returns, in order of `occurred_at`.
+- The server is **idempotent**: `event_id` is unique, so a retried upload of an event already processed is accepted and ignored.
+
+### 8.5.3 Reconciliation
+
+When the queued events reach the server, some may conflict with state changed in the meantime (for example, the web app reserved the same item for someone else, or another counter checked it out). The rule is:
+
+- **The physical event is recorded regardless.** The server never rejects a check-out or check-in that actually happened at the counter.
+- The server then flags the conflict as an **exception**, stored in a table of open exceptions and shown to staff in an admin view. Examples: item double-booked, check-out to a member who was not eligible at the time, a check-in for an item with no open loan.
+- Exceptions are resolved by a staff member. The system does not guess.
+
+### 8.5.4 Offline limits
+
+- Eligibility checks use the cached snapshot and may be stale. The tablet shows a warning when the snapshot is older than a set threshold (proposed: 24 hours).
+- New members cannot be registered offline.
+- Reservations cannot be created or cancelled offline. Those are web-only (UC-1).
+
+## 8.6 Notifications (E-mail)
+
+- E-mails are sent through an external provider. Sending is **asynchronous** and never blocks a use case. UC-1 must succeed even if the provider is down.
+- Pattern: **transactional outbox.** When an action should produce an e-mail (for example, "your reserved item is ready"), the server writes an `outbox` row in the same transaction as the business change.
+- A background worker on the single server reads pending outbox rows, sends them through the provider, and records the result. Failed sends are retried with backoff. After a fixed number of attempts, the row is marked `failed` and shown to staff.
+- The provider's API key is stored as a server secret and never sent to the tablet.
+- Members' e-mail addresses are personal data and are used only for these notifications.
+
+## 8.7 Authentication and Authorization
+
+- **Members** log in to the web app with their own credentials. They can see and manage only their own reservations.
+- **Volunteers** log in on the tablet with personal credentials. Their `volunteer_id` is stored on every event for accountability.
+- The tablet stores a session token only as long as needed. Offline, it allows operations for the most recently authenticated volunteer until the next online login. Access tokens and member data on the device are encrypted at rest.
+- The server checks every API call against the caller's role. Volunteers can perform UC-2 and UC-3 and resolve exceptions. Members can perform UC-1 for themselves only.
+
+## 8.8 Time
+
+- All timestamps are stored in **UTC** in PostgreSQL.
+- The tablet records `occurred_at` with its own clock. Because the tablet may be offline for hours, the server does not use its own receipt time as the event time. Tablet clocks are synced when online, and large clock skews are logged.
+- Due dates and reservation expiry are calculated on the server and shown in the local time zone of the library.
+
+## 8.9 Error Handling and Logging
+
+- User-facing errors are short and in plain language. The counter never shows a raw error to a volunteer; it shows what to do next (for example, "saved on this device, will sync when online").
+- The server logs all state changes with the acting user and `event_id`, so every loan can be traced back to a volunteer and a moment.
+- The tablet keeps its local event log until the server confirms receipt. Events are never deleted before confirmation.
+- No personal data (names, e-mail addresses) appears in logs. Member references use IDs.
+
+## 8.10 Security and Privacy
+
+- All traffic between tablet, web app, and server uses HTTPS.
+- The database is reachable only from the server. It is not exposed to the internet.
+- Member data on the tablet is limited to the minimum required for counter work: name, eligibility flag, and reservation status. Contact details are not sent to the tablet.
+- Personal data is kept only as long as the library needs it. Closed loans and reservations are anonymised after a retention period (to be defined by the library).
+
+## 8.11 Deployment and Operations
+
+- One application server runs the API, the outbox worker, and the web app. One PostgreSQL instance runs on the same host or a dedicated host.
+- Daily encrypted database backups are stored off-site. A restore is tested at least once per quarter.
+- Scale is small (900 items, 400 members, a few counter visits per day). The design deliberately avoids clustering, message brokers, and microservices.
+- The tablet app is versioned together with the server API. The server accepts events from tablet versions at most one major version behind.
+
+## 8.12 Testing Concepts
+
+- **Offline scenarios** are tested in automated tests: airplane mode, queued events, server returns, conflicts are flagged, no event is lost.
+- **Idempotency** is tested by sending the same event twice.
+- **Concurrency** is tested by reserving the same item from two sessions at once; exactly one reservation succeeds.
+- **Outbox** is tested with a failing e-mail provider; UC-1 still succeeds and the e-mail is retried.
+
+## 8.13 Open Decisions
+
+1. **Server location:** if the server is hosted on the library's local network, a counter-side gateway could reduce offline needs. The current design assumes an internet-hosted server.
+2. **Tablet storage technology** (browser storage vs. native local database) to be chosen with the tablet platform.
+3. **Retention period** for closed loans and reservations.
+4. **Staleness threshold** for the member snapshot (proposed 24 hours) to be confirmed by library staff.

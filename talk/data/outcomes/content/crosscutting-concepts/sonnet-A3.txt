@@ -1,0 +1,107 @@
+# 8. Crosscutting Concepts
+
+These rules apply to the whole system: web app, counter app on the tablet, and server. The design choices are proposals, and the assumptions behind them are listed in 8.10.
+
+## 8.1 Domain model
+
+| Term | Meaning |
+|---|---|
+| **Item** | One physical, labelled object. Two identical drills are two items. |
+| **Member** | A person who may reserve and borrow. |
+| **Reservation** | A member's claim on an item for a date range. |
+| **Loan** | The period from check-out to check-in. It may exist without a reservation. |
+| **Counter event** | A recorded fact: "item checked out" or "item checked in". |
+
+A reservation is an **intention**, which the system may refuse. A counter event is a **fact**: the drill has already left the building. This distinction drives the offline and consistency concepts.
+
+## 8.2 Offline operation
+
+| Function | Needs a connection to the server? |
+|---|---|
+| UC-1 Reserve an item | Yes |
+| UC-2 Check out | No |
+| UC-3 Check in | No |
+
+The counter app is **offline-first**. It always works against its local store, whether or not the internet is up, so there is no separate offline mode that is rarely exercised.
+
+- The app is an installable web app. Its code and data are stored on the tablet, so it also starts without a connection.
+- The tablet holds a copy of all items, the necessary member data, open loans, and upcoming reservations. With 900 items and 400 members, it can hold all of them.
+- Every check-out and check-in is first written to a local **outbox**, then sent to the server when a connection exists.
+- An event leaves the outbox only after the server has confirmed it.
+- The screen always shows the time of the last synchronisation and the number of unsent events.
+
+## 8.3 Synchronisation and conflicts
+
+- The tablet creates a UUID for each event. The server stores each UUID once, so resending is harmless.
+- Events are processed in the order in which the tablet recorded them.
+- The tablet sends its events before it fetches fresh data.
+- **The server never rejects a counter event because of a business rule.** It records the event and, where it contradicts other data, adds an entry to a conflict list for a volunteer to resolve.
+
+| Conflict | Handling |
+|---|---|
+| Item checked out although someone else reserved it during the outage | Keep the loan, mark the reservation as at risk, notify the reserving member. |
+| Item checked out although a loan is still open | Close the old loan as "return not recorded" and open the new one. |
+| Item checked in without an open loan | Record the check-in and flag it. |
+| Event refers to an unknown or retired item or member | Store the event and flag it. |
+
+Offline operation cannot prevent the first conflict. It can only make it visible.
+
+## 8.4 Persistence and consistency
+
+PostgreSQL on the server is the system of record. The tablet's data is a copy, except for events not yet sent.
+
+- Each use case step that changes data runs in one database transaction.
+- Overlapping reservations for one item are prevented by the database, using an exclusion constraint on item and date range. A check in application code alone would allow two members to reserve at the same moment.
+- At most one loan per item can be open, enforced by a partial unique index.
+- An item's availability is derived from loans and reservations. It is not maintained as a separate field.
+
+## 8.5 Time
+
+- Timestamps are stored in UTC and shown in the library's local time.
+- Reservation periods and due dates are calendar dates, not timestamps.
+- For counter events, both the tablet time and the server's receipt time are stored. Business rules use the tablet time, because an event may arrive days later. A large clock difference at synchronisation raises a warning.
+
+## 8.6 E-mail
+
+E-mails are never sent inside a user request. The transaction that causes an e-mail also writes it to a mail outbox table. A background job on the server sends it through the provider and retries on failure.
+
+- A provider outage therefore does not block any use case.
+- Delivery is "at least once", so a member may occasionally receive a duplicate.
+- Permanently failed messages appear in the volunteers' task list.
+- Overdue reminders are held back while the tablet has not synchronised since the due date. Otherwise, a member who returned an item during an outage would be told it is overdue.
+
+## 8.7 Security and data protection
+
+- **Roles:** *member* (own reservations and loans), *volunteer* (counter functions, conflict list), *administrator* (items, members, devices). The server checks permissions on every request.
+- **Counter device:** The tablet is registered once and can be revoked. Volunteers identify themselves with a personal PIN that also works offline, and each event records who entered it.
+- **Data on the tablet:** Only what the counter needs, such as name, member number, and block status. No passwords and no full member profiles.
+- **Transport:** All communication uses TLS.
+- **Lost tablet:** It needs a screen lock and device encryption. A short PIN alone does not protect stored data.
+- **Retention:** A period must be defined after which old loans are anonymised.
+
+## 8.8 Errors and user interface
+
+- At the counter, a network failure is a normal state, not an error message.
+- A business rule violation produces a warning that says what is wrong and what to do. At the counter, a volunteer may override it, and the override is recorded.
+- In the web app, a reservation is confirmed only after the server has committed it.
+- Volunteers may use the system only occasionally, so check-out and check-in need few steps and large touch targets.
+
+## 8.9 Operation and testing
+
+- **Logging:** The server logs synchronisations, conflicts, and mail failures. Logs contain IDs, not names or e-mail addresses.
+- **Monitoring:** An administrator is alerted if the server is down, mail is piling up, or the tablet has not synchronised for longer than the usual gap between opening days.
+- **Backup:** The database is backed up daily to a location off the server, and restoring is tested regularly. Up to one day of data can be lost in the worst case.
+- **Testing:** UC-2 and UC-3 are tested both online and offline. Synchronisation tests cover repeated transmission, interrupted transmission, and every conflict in 8.3.
+
+## 8.10 Assumptions and open points
+
+**Assumptions**
+- There is one counter tablet. With several, offline tablets could record contradicting events, and 8.3 would need ordering rules across devices.
+- The server is hosted outside the library, so members can still reserve while the library's internet is down.
+- Due dates and overdue reminders exist.
+
+**Open points**
+1. Should reservations require some lead time, for example none for the same day? This would reduce conflicts during short outages.
+2. How long an outage must the counter survive? Browser storage can be cleared, and a broken tablet loses its unsent events. A paper fallback may be needed.
+3. Are there fees or deposits? They are not covered here.
+4. How long may loan history be kept?

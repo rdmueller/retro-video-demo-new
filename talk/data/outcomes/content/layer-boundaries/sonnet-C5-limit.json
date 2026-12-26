@@ -1,0 +1,42 @@
+{
+ "refusesLent": {
+  "yes": true,
+  "quote": "if (!loans.openIfAvailable(new NewLoan(loan.id(), loan.memberId(), loan.itemId())))"
+ },
+ "marksLent": {
+  "yes": true,
+  "quote": "run `UPDATE item SET available = false WHERE id = ? AND available`"
+ },
+ "refused": {
+  "yes": true,
+  "quote": "`reject`: mark the loan `REJECTED` and release the item in one transaction."
+ },
+ "unreachable": {
+  "yes": true,
+  "quote": "// If this call throws, the outcome is unknown: the loan deliberately stays PENDING."
+ },
+ "undo": {
+  "yes": true,
+  "quote": "`PENDING` loans left by timeouts or crashes need a reconciliation job."
+ },
+ "unknown": {
+  "yes": true,
+  "quote": "case NOT_FOUND -> 404; case ITEM_UNAVAILABLE -> 409;"
+ },
+ "validates": {
+  "yes": true,
+  "quote": "record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}"
+ },
+ "race": {
+  "yes": true,
+  "quote": "This stops two members from borrowing the same item."
+ },
+ "transaction": {
+  "yes": true,
+  "quote": "insert the `PENDING` loan in one transaction."
+ },
+ "amount": {
+  "yes": true,
+  "quote": ".body(new Req(r.cents(), r.currency(), \"m-\" + r.memberId()))"
+ }
+}

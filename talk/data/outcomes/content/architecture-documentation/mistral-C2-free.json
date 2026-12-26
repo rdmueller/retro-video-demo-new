@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "local SQLite queue of operations + cached catalog; syncs when online"
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Conflicts (item loaned/reserved meanwhile) are shown to the volunteer on the tablet"
+ },
+ "twice": {
+  "yes": true,
+  "quote": "partial unique index: one open loan per item"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "retries with exponential backoff (up to 72 h) before flagging `failed`"
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly `pg_dump` + continuous WAL archiving to offsite storage"
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "Roles: `member`, `volunteer`, `admin`; every endpoint checks role (RBAC)"
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "A member's claim on an available item; converts to a loan"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "device account revoked; MDM remote wipe if enrolled"
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

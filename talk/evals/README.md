@@ -12,6 +12,7 @@ Every number in the talk that we measured ourselves comes from here. The prompts
 | What does the tool bring along? | `harness.mjs` | On a small job, no difference in the result. At the start: about 22,800 tokens with Claude Code, 3,000 with a shell, 100 in a loop of 40 lines |
 | How many tokens is a contract? | `tokens.mjs` | All 24 in English: 7,170 for Claude, about 4,700 elsewhere. German costs 15 to 55 per cent more |
 | What does a single contract do? | `contracts.mjs run`, `judge`, `score` | 14 contracts: 35 % of the criteria met without, 86 % with. Met in all five runs: 21 % and 78 %. The wording varies as much as before |
+| Are the results better with a contract? | `outcomes.mjs review`, `discovery`, `spec`, `content`, `pairs`, `score` | Not in our small tasks. Planted defects found: 14.8 of 19 without, 15.6 with. Facts of the client: 11.1 and 11.7 of 20. The architecture settles less with a contract (4.5 points of 10 instead of 5.9). Blind judges prefer the answer without in 110 of 168 cases, the one with in 37 |
 
 ## Run them
 
@@ -37,8 +38,15 @@ node talk/evals/score.mjs lending
 - **`order` is counted by rules.** An answer is split into its files. The test comes first when no more than 25 lines of interfaces or small types stand before it.
 - **`lending` is judged by a model.** Sonnet 5.6 reads each answer and has to quote the line that decides. For the Claude models we checked all verdicts by hand, for the others those that say a rule is broken.
 - **`contracts.mjs`** checks 91 yes/no criteria, written from the contract texts before the first answer. Rules decide 80 of them, Sonnet 5.6 the other 11 without knowing whether a contract was used. After reading answers we widened many rules for spellings they had missed, for all conditions alike, but we looked harder where a contract was in play. Five answers hit the token limit and do not count.
-- **`harness.mjs`** runs commands typed by a model. It takes away their network (`unshare -rn`), but use a container all the same.
+- **`outcomes.mjs`** never asks for the form a contract demands.
+  - `review`: a Java class with 19 planted defects, 15 reviews per condition. Our first set of 19 was too easy, the smallest model found them all, so we threw it away.
+  - `discovery`: four rounds with a client played by Sonnet 5.6, who knows 20 facts and should only answer what is asked. We count the facts that reach the requirements and the points nobody said.
+  - `spec`: three models of three vendors build each stored specification. We run 20 probes against the three programs and count where they behave alike.
+  - `content`: ten points somebody who runs the club would look for, in three kinds of answers, with and without the limit of lines. We wrote the list after the comparison in pairs, to check what the judges had said there.
+  - `pairs`: two answers side by side, both orders, two judges who hear nothing of a contract. A win counts only when both orders agree. The longer answer won 77 of 147 times, and the two judges agree in 59 of 84 cases.
+  - A judge has to quote the words that decide. A yes whose quote is not in the text does not count. "Chance" comes from shuffling the conditions within each model.
+- **`harness.mjs`** and `outcomes.mjs spec` run code written by a model. They take away its network (`unshare -rn`), but use a container all the same.
 
 ## What it does not show
 
-Three runs show a direction, not a percentage. `contracts.mjs` measures whether an answer follows the contract, not whether it is better. The jobs are small. A model behind OpenRouter can change without notice, and so can the alias `sonnet`.
+Three runs show a direction, not a percentage. `contracts.mjs` measures whether an answer follows the contract, not whether it is better. `outcomes.mjs` asks that, but only for jobs that fit into one answer, each contract alone, and Sonnet 5.6 finds nearly all defects in any case. Its blind judges do not know what your team has agreed on. The jobs are small. A model behind OpenRouter can change without notice, and so can the alias `sonnet`.

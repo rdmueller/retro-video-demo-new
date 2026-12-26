@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Operation appended to IndexedDB `outbox` with `status='pending'`."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "Operation marked `conflict`. Volunteer returns item to shelf. Reservation remains `PENDING`."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "Unique constraint on `loans(item_id)` where `checked_in_at IS NULL`"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "`email_outbox` table retries; emails queued until provider recovers."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "Restore DB dump to new host, redeploy containers, DNS cutover."
+ },
+ "signIn": {
+  "yes": true,
+  "quote": "`volunteer`: read all items/members, create loans (check-in/out), access sync endpoints."
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "status: `AVAILABLE`|`CHECKED_OUT`|`RESERVED`|`MAINTENANCE`"
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "Lost tablet = admin revokes device token."
+ },
+ "updates": {
+  "yes": false,
+  "quote": ""
+ }
+}

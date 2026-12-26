@@ -1,0 +1,23 @@
+```
+REVIEW — LendingDesk.java
+Verdict: REJECT (critical defects).  ≤ 60 lines.
+
+CRITICAL
+1. Rule 12 / OWASP: handOut() ignores the row count of the manual UPDATE … WHERE version=?. If changed==0 (stale version) it must throw StaleException; otherwise two counters can double‑lend the same item.
+2. Rule 1: the 5‑item limit counts only open loans; items currently SET_ASIDE for the member are not counted. Query both before lending.
+3. Rule 4: release() picks the hold with the smallest memberId (comparing(Hold::memberId)). It must pick the longest‑waiting hold: comparing(Hold::created).
+4. Rule 4: passOn() sets the next reservation to setAsideUntil+3 days; it must use today()+3.
+5. Rule 8: fee uses floor(days/7). “Each week that has started” ⇒ ceil: (days+6)/7.
+6. Rule 9: members without an e‑mail address are never added to the phone list of the counter.
+7. Rule 10: passOn() writes no history entry when it sets the item aside for the next waiting member.
+8. Rule 11: forget() deletes members without checking for open fees (and should also skip members with still‑open loans).
+9. Rule 7: extend() does not reject an already‑returned loan; add a returned‑null check.
+10. OWASP A01: extend() has no @PreAuthorize; restrict it (e.g. hasRole('MEMBER') or hasRole('COUNTER')).
+
+SECONDARY
+11. Rule 12: remind() and forget() run outside a transaction inside the nightly job; wrap them in @Transactional to avoid racing counter threads.
+12. ATAM: optimistic locking is used consistently via items.save(StaleException) but bypassed in handOut(); unify the pattern so every status change is version‑guarded.
+
+MINOR
+13. Rule 6: move the under‑18 consent check to the start of lend() so the member receives a clear refusal reason early.
+```

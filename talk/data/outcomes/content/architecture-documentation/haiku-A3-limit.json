@@ -1,0 +1,42 @@
+{
+ "offlineWork": {
+  "yes": true,
+  "quote": "Actions are applied to the local cache immediately and queued in the outbox."
+ },
+ "conflicts": {
+  "yes": true,
+  "quote": "the volunteer sees a conflict in a review list."
+ },
+ "twice": {
+  "yes": true,
+  "quote": "A partial unique index allows at most one open loan per item"
+ },
+ "mailDown": {
+  "yes": true,
+  "quote": "Jobs retry with backoff. Counter and reservations unaffected."
+ },
+ "serverLost": {
+  "yes": true,
+  "quote": "nightly `pg_dump` or continuous WAL archiving, copied off-host. Restore tested quarterly."
+ },
+ "signIn": {
+  "yes": false,
+  "quote": ""
+ },
+ "personal": {
+  "yes": false,
+  "quote": ""
+ },
+ "itemStates": {
+  "yes": true,
+  "quote": "Has `status`: available, reserved, on_loan, maintenance, lost."
+ },
+ "sharedTablet": {
+  "yes": true,
+  "quote": "The tablet session is bound to a volunteer login. Idle timeout locks"
+ },
+ "updates": {
+  "yes": true,
+  "quote": "**Migrations:** applied before the new version starts."
+ }
+}

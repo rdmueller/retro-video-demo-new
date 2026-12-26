@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "Set-aside items are not counted."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "the `SET_ASIDE` branch returns before the check."
+ },
+ "instructionCategory": {
+  "yes": true,
+  "quote": "Also require `i.category()` to match the item's category."
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "one flag per member, but consent is required for each loan."
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "the loser updates 0 rows but keeps its loan."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "the hold is never deleted."
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`0.00.equals(ZERO)` is false because the scales differ"
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`days / 7` charges nothing for days 1–6."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "`comparing(Hold::memberId)` picks the lowest member number."
+ },
+ "ownThreeDays": {
+  "yes": true,
+  "quote": "`passOn` counts from the old `setAsideUntil`."
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "passing to the next member writes no entry."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "`this::passOn` bypasses the Spring proxy."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "a stale item or mail error skips the remaining items"
+ },
+ "extendedFlag": {
+  "yes": true,
+  "quote": "Does `withDue` set `extended`? If not, loans can be extended"
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "any caller can extend any loan."
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "members without e-mail are silently skipped."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "open fees are not checked."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "A member with an old return and a **current loan** is also deleted"
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "a mail can go out and the change then roll back"
+ }
+}

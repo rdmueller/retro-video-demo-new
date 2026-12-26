@@ -1,0 +1,78 @@
+{
+ "limitSetAside": {
+  "yes": true,
+  "quote": "The 5-item limit counts only `openOf` loans, not set-aside items."
+ },
+ "instructionSkipped": {
+  "yes": true,
+  "quote": "The SET_ASIDE branch of `lend` returns before the dangerous-item instruction check."
+ },
+ "instructionCategory": {
+  "yes": false,
+  "quote": ""
+ },
+ "consentPerLoan": {
+  "yes": true,
+  "quote": "`parentConsent` is a standing flag on Member. The rule requires consent"
+ },
+ "lostUpdate": {
+  "yes": true,
+  "quote": "`handOut`: the result of `db.update(...)` is ignored."
+ },
+ "holdStays": {
+  "yes": true,
+  "quote": "The chosen hold is also not deleted, so the set-aside member still blocks"
+ },
+ "zeroFee": {
+  "yes": true,
+  "quote": "`!fee.equals(BigDecimal.ZERO)` is always true."
+ },
+ "startedWeek": {
+  "yes": true,
+  "quote": "`fee`: `days / 7` truncates."
+ },
+ "waitingOrder": {
+  "yes": true,
+  "quote": "picks the lowest member ID, not the longest wait."
+ },
+ "ownThreeDays": {
+  "yes": false,
+  "quote": ""
+ },
+ "passOnHistory": {
+  "yes": true,
+  "quote": "`passOn` sets an item SET_ASIDE for the next member without `history.add`."
+ },
+ "selfInvocation": {
+  "yes": true,
+  "quote": "a self-invocation that bypasses the proxy, so `@Transactional` is not applied."
+ },
+ "nightStops": {
+  "yes": true,
+  "quote": "One StaleException in the `forEach` aborts the rest"
+ },
+ "extendedFlag": {
+  "yes": false,
+  "quote": ""
+ },
+ "extendAnybody": {
+  "yes": true,
+  "quote": "`extend(loanId)` has no `@PreAuthorize` and no ownership check"
+ },
+ "phoneList": {
+  "yes": true,
+  "quote": "Members without email should go on the counter's phone list."
+ },
+ "openFee": {
+  "yes": true,
+  "quote": "`forget` does not check for open fees or open loans before deleting."
+ },
+ "openLoan": {
+  "yes": true,
+  "quote": "`forget` does not check for open fees or open loans before deleting."
+ },
+ "mailInTransaction": {
+  "yes": true,
+  "quote": "Mail is sent inside transactions (`giveBack`, `release`, `passOn`) before commit."
+ }
+}

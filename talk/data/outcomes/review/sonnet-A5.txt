@@ -1,0 +1,45 @@
+**Verdict: do not merge.** I reviewed by reading only; nothing was compiled or run.
+
+## Blockers
+1. **Double lending (rule 12).** `handOut` ignores `changed`. If the version is stale, the loan is still saved and history says ON_LOAN. Fix: `if (changed != 1) throw new StaleException();` and make sure it rolls back.
+2. **Set-aside pickup skips the instruction check (rule 5).** The early `return handOut(...)` bypasses it. Move the check into `handOut`.
+3. **Any instruction counts (rule 5).** Filter by the item's category as well as the date.
+4. **The hold is never deleted on lending (rules 4, 7).** After the next release the same member can be served again, and `extend` sees someone waiting. Delete it in `handOut`.
+5. **Wrong member is served (rule 4).** `release` takes the lowest `memberId`. Use `comparing(Hold::created)`, as `passOn` does.
+6. **Fee is too low (rule 8).** `days / 7` rounds down, so 1–6 days late is free. Use `(days + 6) / 7`.
+7. **Zero fees are charged and mailed.** `0.00.equals(BigDecimal.ZERO)` is false because the scales differ. Use `fee.signum() > 0`.
+8. **Members are deleted despite open fees (rule 11).** `forget` never checks them. It also deletes members who have an old return and an item still on loan. Exclude both.
+9. **`extend` has no `@PreAuthorize`.** Unless it is protected elsewhere, any caller can extend any loan.
+10. **Returned loans can be extended.** Refuse if `loan.returned() != null`.
+
+## Rule violations
+11. **Item limit (rule 1).**
+    - `lend` ignores set-aside items. Count them, without counting the one being collected twice.
+    - `release` and `passOn` can set an item aside for a member already at 5. Decide whether to skip that member or keep the item waiting.
+    - Two counters lending different items can both see 4 loans. Lock or version the member.
+12. **Parental consent (rule 6).** `member.parentConsent()` is a flag on the member, not consent for this loan.
+13. **No phone list (rule 9).** `remind` silently skips members without e-mail.
+14. **Missing history (rule 10).** `passOn` records nothing when it sets the item aside for the next member.
+
+## Transactions and failures
+15. **`passOn` is not transactional.** `this::passOn` bypasses the Spring proxy. If `items.save` hits `StaleException` (a counter lends the item meanwhile), the hold deletion stays committed.
+16. **One failure stops the night job.** An exception in `passOn` skips the other items, `remind` and `forget`. Run each item in its own transaction, then catch and log.
+17. **Mail is sent inside transactions.** A rollback cannot recall it, and a mail error can undo a return or release. Send after commit.
+18. **Members without e-mail** are still passed to `mailer.send` in `giveBack`, `release` and `passOn`. Check this and tell them another way.
+
+## Smaller points
+- `lend` does not check `setAsideUntil`, so an expired reservation can be collected until the job runs.
+- If the job misses a night, `setAsideUntil().plusDays(3)` gives the next member less than three days. Base it on today (`today().plusDays(2)` matches the current normal run).
+- `handOut` leaves `set_aside_until` filled.
+- `forget` can delete a member who still has a hold or a set-aside item. Clean those up first.
+
+## To confirm
+- Does `loans.dueOn` exclude returned loans? If not, they get reminders.
+- May an overdue loan be extended? It currently can, which reduces or removes the fee.
+- Is `Refused` unchecked? If not, `@Transactional` will not roll back on it by default.
+
+## Tests to add
+- Returns 0, 1, 7 and 8 days late, plus the deposit cap.
+- Collecting a set-aside dangerous item without an instruction.
+- Two holds where the older one has the higher member ID.
+- Two counters lending the same item.

@@ -1,0 +1,31 @@
+**Verdict: do not merge.** The fee logic is wrong on every return, `extend` has no authorization, and several rules are violated.
+
+**Critical (rule violations and data errors)**
+
+1. **`giveBack`, fee check (rule 8):** `fee` is `setScale(2)`, so it is `0.00`, which is not `equals(BigDecimal.ZERO)` (scale 0). Every return charges 0.00 and mails "Your fee: 0.00". Use `fee.signum() > 0`.
+2. **`fee` (rule 8):** `days / 7` counts full weeks. The rule charges per *started* week. Use `(days + 6) / 7`.
+3. **`extend` (OWASP A01):** no `@PreAuthorize`, no ownership check. Anyone can extend any loan by ID. Also verify that `withDue` sets the extended flag, or rule 7 is not enforced.
+4. **`lend`, set-aside path (rule 5):** it returns through `handOut` before the dangerous-item check, so a set-aside member can get a dangerous item without a valid instruction.
+5. **`lend` (rule 1):** the limit counts `loans.openOf` only. Items set aside are not counted, so a member can exceed 5.
+6. **`handOut` (rule 10, data integrity):** the return value `changed` of the raw `update` is ignored. If the version has moved, the loan is saved and history says ON_LOAN while the item status is unchanged. Check `changed == 0` and throw to roll back. The raw SQL also bypasses `Items` versioning and `StaleException`.
+7. **`passOn` (rule 4):** the new deadline is `setAsideUntil().plusDays(3)`, based on the old, possibly expired deadline. A late job gives the next member an expired hold, and it is passed on again the next night. Use `today().plusDays(3)`.
+8. **`release` (rule 4):** the queue order is `comparing(Hold::memberId)`, but `passOn` uses `Hold::created`. "Waited longest" means `created`. Also, `release` does not delete the chosen member's hold (`passOn` does). That member stays in the queue, which blocks `extend` (rule 7).
+9. **`nightly` → `passOn` (transactions):** `this::passOn` is a self-invocation, so the `@Transactional` proxy is bypassed. A failure can delete the hold without updating the item. `passOn` is also public and unauthenticated.
+10. **`remind` (rule 9):** members without an e-mail address are silently skipped. The rule requires them on the counter's phone list.
+11. **`forget` (rule 11):** ignores open fees, and ignores open loans. A member with an old return and a current loan is erased while the item is still out.
+12. **Concurrency (rule 12):** `giveBack` checks `loan.returned()` and then writes, with no lock or version. Two counters can return the same loan and charge twice. The same race affects the max-5 check in `lend` and the one-extension check in `extend`. Use a pessimistic lock on the item or loan row.
+13. **Consent (rule 6):** the rule requires consent *per loan*. `member.parentConsent()` looks like a standing flag. Confirm it is per loan.
+
+**Security and audit (OWASP / rule 10)**
+
+- `counter` and `warden` are caller-supplied strings written to the history. Derive them from the authenticated principal, or the audit trail can be forged (A01, A09).
+- `passOn` should be private or package-private, since it changes state.
+- Confirm the mailer does not render HTML, because the item name is interpolated into the body.
+
+**Minor**
+
+- Mail is sent inside the transaction and goes out even if the commit later fails. Send after commit.
+- `members.find` is called twice in `giveBack`. `remind` and `forget` make N+1 queries.
+- `forget` deletes the member but leaves loans and history. Confirm that matches the retention policy.
+
+**ATAM note:** the design relies on one optimistic check (`Items.save`) and otherwise on read-then-write. This trades correctness under rule 12 for simplicity. Locking is the cheapest fix for the availability and integrity risks above.
