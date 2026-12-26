@@ -1,0 +1,42 @@
+# Let an AI Agent Read Your Error Logs
+
+## Logs pile up faster than you can read them
+
+Your error log probably holds answers that nobody has looked for yet. When you're on call, you search for the failure in front of you and skim past the rest, much as you stop hearing a clock that ticks all day. A warning that fires 300 times a night becomes background noise. An agent can read those lines, group them by cause, and tell you which group to check first.
+
+## The agent connects lines you'd read separately
+
+An agent is useful because it can follow a log entry into your code. It's an LLM that can use tools: it searches files, reads the source, and checks the Git history. Take this made-up example:
+
+```text
+02:14:07 WARN  PaymentClient  retry 3/3 for order 8812
+02:14:09 ERROR OrderService   NullPointerException at OrderService.java:142
+```
+
+You might fix line 142 with a null check and move on. An agent with access to the repository can open that line, see that it expects a response from `PaymentClient`, and find that the client returns `null` once its retries run out. The exception is only the symptom. The fix belongs in the client's error handling.
+
+## A good prompt asks for evidence
+
+Your prompt should force the agent to show how it reached each conclusion. Try this one:
+
+```text
+Read logs/app.log from the last 24 hours.
+Group the errors and warnings by likely root cause.
+For each group, give me:
+- the number of occurrences and one sample line
+- the file and line in this repo that you suspect
+- your evidence, and what would prove you wrong
+Don't change any code.
+```
+
+The last two instructions matter most. An LLM can tell a convincing story about a bug that isn't there, just as a colleague can after a quick glance. Asking what would disprove the theory gives you something to test.
+
+## Your logs need a filter first
+
+Don't hand raw production logs to an agent before you know what's in them. They may contain email addresses, session tokens, or customer data. Mask these fields and check where your model provider processes and stores the input.
+
+Treat log content as untrusted, too. Anyone who can send a request to your service can often write text into your logs, including text that reads like an instruction to the agent. This attack is called prompt injection. To limit the damage, give the agent read-only access, no production credentials, and no way to send data to addresses of its choosing.
+
+## Start with one day of logs
+
+Run the prompt above on yesterday's log this week. Pick the largest group and verify the agent's evidence yourself. If it holds up, you've found a bug worth fixing; if it doesn't, you've learned what context the agent lacks, such as a second service's log or your deployment times. Either way, make the agent your first reader and keep the decision about what to fix.

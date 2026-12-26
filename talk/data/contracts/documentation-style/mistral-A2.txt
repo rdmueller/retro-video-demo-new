@@ -1,0 +1,38 @@
+# How a Loan Works
+
+Items cycle through four states. The counter is the only place where a member changes an item's state.
+
+## States
+
+| State | Meaning |
+|-------|---------|
+| `AVAILABLE` | On the shelf, ready to check out. |
+| `ON_LOAN` | Borrowed by a member; due date is set. |
+| `INSPECTION` | Returned at the counter, awaiting quality check. |
+| `WORKSHOP` | Failed inspection, under repair. |
+
+## Transitions
+
+- **`AVAILABLE` → `ON_LOAN`**: Member borrows at the counter. Record `member_id`, `checked_out_at`, `due_at`.
+  - *Side effect*: A scheduler fires 2 days before `due_at` and sends a reminder to the member.
+- **`ON_LOAN` → `INSPECTION`**: Member returns the item at the counter.
+- **`INSPECTION` → `AVAILABLE`**: Inspection passes → item goes back on the shelf.
+- **`INSPECTION` → `WORKSHOP`**: Inspection fails → item goes to the workshop.
+- **`WORKSHOP` → `AVAILABLE`**: Repair completed (optionally routed back through `INSPECTION`).
+
+## State Diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> AVAILABLE
+    AVAILABLE --> ON_LOAN : borrow at counter
+    ON_LOAN --> INSPECTION : return at counter
+    INSPECTION --> AVAILABLE : pass
+    INSPECTION --> WORKSHOP : fail
+    WORKSHOP --> AVAILABLE : repair complete
+
+    note right of ON_LOAN
+        Reminder sent
+        2 days before due date
+    end note
+```

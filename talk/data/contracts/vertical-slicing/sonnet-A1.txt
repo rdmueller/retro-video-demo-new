@@ -1,0 +1,48 @@
+# First five increments
+
+The biggest open risk is offline operation at the counter, so it gets tested first. Each increment ends with something you can run and check.
+
+**Where the server stands may decide the design**
+
+| Server location | Counter during an internet outage | Member web app during an outage |
+|---|---|---|
+| In the library | Works over the local network, no sync needed | Unreachable from outside |
+| Hosted elsewhere | Tablet must work offline and synchronise | Keeps working |
+
+A server in the library avoids sync, but you then run and secure an internet-facing machine there, and power or Wi-Fi failures still stop the counter. The plan assumes a hosted server until you decide otherwise.
+
+## 1. One loan, with the internet unplugged
+- **Build:** Check one item out and in on the real tablet, stored in PostgreSQL on the server.
+- **Test:** Go offline, record loans, restart the tablet, reconnect. Repeat after leaving it offline for several days.
+- **Done when:** Every loan arrives exactly once, and you have chosen offline sync or a local server.
+- **If sync fails:** Move the server into the library, or accept a paper form with later entry (this changes your requirement).
+- **Keep:** Each check-out and check-in is an event with an ID created on the tablet, so resending is harmless.
+
+## 2. The counter replaces the current process
+- **Build:** Import items and members, volunteer login, item lookup or label scanning, check-out, check-in, damage notes.
+- **Include:** Visible "offline" and "not yet synced" status, nightly off-server backup, one tested restore.
+- **Done when:** Volunteers run a real opening session, including a forced outage, without help.
+
+## 3. Members browse and reserve
+- **Build:** Member login, catalogue, availability, reserve and cancel. The counter shows upcoming reservations.
+- **Rule to settle:** What happens if a member reserves online an item that was just lent at an offline counter?
+- **Suggested answer:** The physical loan wins, and the reservation is flagged for a volunteer to resolve.
+- **Done when:** Two members cannot hold the same item for overlapping dates, and the conflict above is shown to staff.
+
+## 4. E-mails
+- **Build:** Reservation confirmation, pickup reminder, overdue notice, notice of a cancelled reservation.
+- **How:** Queue messages in PostgreSQL and send them from a worker, with retries and no duplicate sends.
+- **Offline effect:** Before sending an overdue notice, check that the counter has synced recently, so returned items are not chased.
+- **Done when:** A provider outage delays mail but loses none.
+
+## 5. Running it without the builder
+- **Build:** Manage items and members, block an item for repair, correct wrong loans, resolve conflicts.
+- **Include:** Alerts for failed backups, failed mail and a tablet that has not synced; a procedure for a lost or broken tablet.
+- **Done when:** A volunteer coordinator handles these cases from a short written guide.
+
+## Questions to answer before increment 1
+1. Can the server be in the library, and who would look after it there?
+2. Which tablet is it, or can you still choose?
+3. Is one tablet enough? Two offline tablets can contradict each other.
+4. How long can an outage last, and must reservations be visible during it? (The plan assumes the tablet keeps a local copy.)
+5. How are tools identified today: labels, numbers, nothing?

@@ -1,0 +1,53 @@
+Let me start with a question: when you run `INSERT INTO orders (customer_id, amount) VALUES (42, 99.00)`, where do you think that data physically lands? Just the `orders` table, or somewhere else?
+
+Here’s the core idea: **it lands in the table, and in every index on that table.**
+
+---
+
+### Why this matters (the "Why")
+If you’re tuning a system and writes are unexpectedly slow, indexes are usually the culprit. An index is fundamentally a *read* optimization that imposes a *write* tax. Understanding this trade-off is essential before you add "just one more index" to fix a slow query.
+
+### What an index actually is (simple terms)
+Think of your table as a book where new pages are stapled to the back (the **heap**). An **index** is like the index at the back of that book—a separate, alphabetized list that maps keywords to page numbers.
+
+When you add a new page to the book (write a row), you don’t just staple the page in. You also have to add a new entry to that back-index. And if the back-index page is already full? You have to tear it in half, renumber pages, and shuffle things around.
+
+### How the slowdown happens (building the theory)
+From Naur’s *Programming as Theory Building* perspective, you don’t just memorize "indexes slow writes"—you build a **theory of the database’s internal state**:
+
+> *The database maintains N+1 separate structures (1 heap/table + N indexes). A single logical write is actually a synchronous, atomic write across all N+1 structures.*
+
+Mechanically, each index is usually a B-tree. When you insert a row:
+1. The row is written to the table (heap or clustered index).
+2. For **each** secondary index, the database finds the correct leaf page in that B-tree.
+3. It inserts the indexed value + pointer to the row.
+4. **If the leaf page is full, it splits** (writes 2 pages instead of 1), which may cascade up the tree.
+5. Every one of these operations generates WAL (Write-Ahead Log) entries, disk I/O, and acquires locks/latches.
+
+**What do you think costs more: appending to the end of the heap, or finding a specific spot in the middle of a sorted B-tree and potentially splitting a page?** (The latter.)
+
+So one `INSERT` becomes: **1 table write + N index writes**, each with potential page splits and I/O. That’s **write amplification**.
+
+### What if... (analysis & implications)
+- **What if you have 10 indexes on a table?** Every insert does 11 B-tree modifications instead of 1. That’s why bulk loads often drop indexes first, then rebuild them.
+- **What if the index is on a high-cardinality column (like a UUID)?** The B-tree is huge and random, causing scattered I/O (random writes are expensive on HDDs, and even on SSDs they cost IOPS).
+- **In InnoDB (MySQL), secondary indexes store the primary key.** So updating an indexed column means updating every index that contains that column—sometimes even if the row itself didn’t move.
+
+---
+
+### Checking your understanding (Bloom’s Taxonomy)
+- **Understand**: Explain to a teammate why adding an index sped up `SELECT` but slowed down `INSERT`.
+- **Apply**: If a table has 4 secondary indexes, roughly how many B-tree write operations happen for one `INSERT`?
+- **Analyze**: Why does a B-tree page split cost more than a simple append to the table heap?
+- **Evaluate**: You have a write-heavy `events` table with 8 indexes. How would you decide which indexes to drop to improve ingestion speed?
+
+### Definition of Done
+You’ve internalized this when you can honestly check:
+- [ ] Explain that an index is a separate, sorted data structure (B-tree) maintained in addition to the table
+- [ ] State that every `INSERT`/`UPDATE`/`DELETE` must modify the table **and** every relevant index atomically
+- [ ] Name the specific costs: extra disk I/O, WAL writes, page splits/rebalancing, and lock contention
+- [ ] Use the “book index” or “library card catalog” analogy to teach this to someone else
+- [ ] Calculate write amplification: 1 row write = 1 + N index writes
+- [ ] Evaluate whether an index is “worth it” (read benefit > write cost) for a given workload
+
+Where are you seeing slow writes right now—is it during batch imports, or on a high-throughput OLTP table? That context will tell us which indexes are actually earning their keep.

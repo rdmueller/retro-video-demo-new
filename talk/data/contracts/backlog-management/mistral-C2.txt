@@ -1,0 +1,75 @@
+# Backlog: Library Lending System
+
+## EPIC-1: Item Discovery & Holds (UC-1)
+- **[MUST] US-1.1** Search catalog
+  *As a member, I want to search items by keyword/title, so that I can find what I need.*
+  AC: Results <2s, partial matches, shows availability. Depends: None
+
+- **[MUST] US-1.2** View item details
+  *As a member, I want to see item status/location, so that I know if I can hold it.*
+  AC: Shows Available/On Loan/Held. Depends: US-1.1
+
+- **[MUST] US-1.3** Place a hold
+  *As a member, I want to reserve an item, so that it is set aside/queued for me.*
+  AC: Hold created, status updates, confirmation sent. Depends: US-1.2
+
+- **[SHOULD] US-1.4** Manage holds
+  *As a member, I want to view and cancel my holds, so that I can manage reservations.*
+  AC: List active holds, cancel updates item status. Depends: US-1.3
+
+## EPIC-2: Counter Operations (UC-2, UC-3)
+- **[MUST] US-2.1** Process checkout
+  *As counter staff, I want to scan member ID and item barcode, so that the loan is recorded with a due date.*
+  AC: Auto-fills data, sets due date (e.g., 14 days), prints receipt. Depends: US-1.2
+
+- **[MUST] US-2.2** Enforce overdue block
+  *As counter staff, I want the system to refuse loans if the member has overdue items, so that policy is enforced.*
+  AC: Clear error message, lists overdue items, no loan created. Depends: US-2.1, US-4.1
+
+- **[MUST] US-3.1** Process return
+  *As counter staff, I want to scan a returned item, so that check-in is recorded instantly.*
+  AC: Loan closed, timestamp stored. Depends: US-2.1
+
+- **[MUST] US-3.2** Route to inspection
+  *As counter staff, I want returned items flagged for inspection, so that condition is verified before re-lending.*
+  AC: Status = "Under Inspection", item not lendable. Depends: US-3.1
+
+- **[MUST] US-3.3** Complete inspection
+  *As an inspector, I want to mark item Available/Damaged/Maintenance, so that inventory status is accurate.*
+  AC: Updates availability only after pass. Depends: US-3.2
+
+- **[COULD] US-2.3** Manager override
+  *As a manager, I want to override the overdue block with an auth code, so that exceptions can be handled.*
+  AC: Requires PIN, audit log entry. Depends: US-2.2
+
+## EPIC-3: Due Date Reminders (UC-4)
+- **[MUST] US-4.1** Daily reminder scan
+  *As the system, I want a daily job to find loans due in 2 days, so that reminders can be sent.*
+  AC: Runs at 08:00, selects due_date = today+2. Depends: US-2.1
+
+- **[MUST] US-4.2** Send reminder email
+  *As a member, I want an email 2 days before the due date, so that I can return on time.*
+  AC: Contains item title, due date, return location; sent once per loan. Depends: US-4.1
+
+- **[SHOULD] US-4.3** Notification preferences
+  *As a member, I want to opt out of reminder emails, so that I control my notifications.*
+  AC: Profile setting respected by US-4.1. Depends: US-4.2
+
+## EPIC-4: Annual Reporting (UC-5)
+- **[MUST] US-5.1** Never-lent report
+  *As a board member, I want a yearly report of items never lent, so that I can review collection utilization.*
+  AC: Lists items with zero loan history plus acquisition date/category. Depends: US-2.1
+
+- **[SHOULD] US-5.2** Export report
+  *As a board member, I want to export the report as PDF/Excel, so that I can share it.*
+  AC: One-click export buttons. Depends: US-5.1
+
+- **[COULD] US-5.3** Auto-schedule report
+  *As an admin, I want the report generated automatically on Jan 1, so that it is ready annually.*
+  AC: Cron job creates and emails report. Depends: US-5.1
+
+---
+
+**Dependency Chain:** US-1.1→1.2→1.3→1.4 | US-2.1→2.2 / US-2.1→3.1→3.2→3.3 / US-2.1→4.1→4.2→4.3 / US-2.1→5.1→5.2
+**MoSCoW Count:** Must=9, Should=3, Could=2, Won't=0 (this release)
+**Grooming Note:** Revisit US-3.3 when damage/repair workflows are defined; split US-2.1 if self-service kiosk is added later.

@@ -1,0 +1,70 @@
+# System-Wide Concepts
+
+This chapter describes the fundamental concepts, domain model, and architectural principles that apply uniformly across the entire tool library system.
+
+## Domain Model
+
+The system is built around four core business entities:
+
+- **Item**: A physical tool in the library inventory (900 items). Each item carries a unique identifier (barcode), descriptive metadata, and a lifecycle state: *available*, *reserved*, or *checked out*.
+- **Member**: A registered library user (400 members) entitled to reserve items. Members authenticate via the web app and provide contact details for notifications.
+- **Reservation**: A hold placed by a member on an available item (UC-1). It records the member, item, creation timestamp, and status (*active*, *fulfilled*, *expired*, or *cancelled*).
+- **Loan**: The record of physical custody transfer, comprising a check-out event (UC-2) and a check-in event (UC-3). Each event records the item, member, volunteer, and precise timestamp.
+
+**Item lifecycle**: An Item transitions from *available* to *reserved* when a Reservation is created (UC-1), to *checked out* upon UC-2, and back to *available* upon UC-3. These are the only valid state changes and are enforced by the server.
+
+**Entity relationships**: A Member creates zero or more Reservations for Items. When a reserved item is handed over, the Reservation is fulfilled and a Loan opens (check-out). When the item returns, the Loan closes (check-in) and the Item becomes available again.
+
+## Deployment Architecture
+
+The system follows a **centralized architecture** with a single point of truth:
+
+- **Application Server**: One server hosts the web application, REST API, and all business logic. It serves both the member web interface and the counter tablet.
+- **Database**: A single PostgreSQL instance on the server stores all persistent data (items, members, reservations, loans, and audit logs). It is the authoritative source for the entire system; no client holds authoritative state.
+- **Clients**:
+  - **Member Web App**: Browser-based interface for UC-1 (reserve). Requires internet connectivity.
+  - **Counter Tablet**: Used by volunteers for UC-2 (check out) and UC-3 (check in). Must remain fully functional during internet outages.
+- **External Services**: Email notifications (reservation confirmations, reminders, overdue notices) are dispatched through an external email provider via API. No local mail server is operated.
+
+## Offline-First Operation at the Counter
+
+The requirement that the counter works without internet drives an **offline-first pattern** for the tablet:
+
+- The tablet maintains a local cache (embedded database) containing the item catalog, member directory, active reservations, and open loans. This cache synchronizes from the server whenever the tablet is online.
+- UC-2 and UC-3 are fully executable offline. The tablet records these operations in a local transaction queue with high-precision client-side timestamps.
+- When connectivity returns, the tablet uploads queued operations. The server applies them in chronological order, re-validating business rules (e.g., an item cannot be checked out twice) to maintain integrity.
+- UC-1 (reservations) is intentionally **online-only**, as it requires real-time inventory checks against the central database to prevent overbooking.
+
+## Data Consistency and Synchronization
+
+The PostgreSQL database defines the global truth; all clients eventually converge to it:
+
+- **Online operations**: Web and tablet (when connected) call the server API directly. The server wraps each use case in a database transaction to ensure atomicity (e.g., check-out atomically updates item status and creates the loan record).
+- **Offline operations**: The tablet operates on its local cache. Upon reconnection, synchronization uses a store-and-forward mechanism where client timestamps preserve causal order.
+- **Conflict handling**: If two offline check-outs target the same item, the server accepts the earliest timestamp and rejects the later one, notifying the volunteer to reconcile manually.
+
+## Integration and Communication
+
+- **Internal**: All client-server communication uses HTTPS/REST. The server connects to PostgreSQL via standard drivers. API endpoints are versioned and idempotent for UC-2/UC-3 to survive sync retries.
+- **External email**: Notification dispatch is asynchronous. The server persists notification intent in the database and a background worker sends it to the external provider. Email failure never blocks or rolls back UC-1 through UC-3.
+
+## Security and Access Control
+
+- **Authentication**: Members and volunteers authenticate through separate flows. The tablet securely stores tokens locally to allow volunteer login during outages.
+- **Authorization**: Role-based access ensures members can only reserve, while volunteers can only check in/out. The server enforces roles on every API call.
+- **Data protection**: All traffic is encrypted in transit (TLS). The email API uses authenticated HTTPS. Member personal data is visible only to authenticated volunteers at the counter.
+
+## Auditing and Traceability
+
+Every state-changing operation (UC-1, UC-2, UC-3) writes an immutable audit record to PostgreSQL, capturing actor, timestamp, affected item, and operation type. This supports accountability and reconstruction of any item’s history.
+
+## Error Handling and Resilience
+
+- **Server errors**: The API returns structured error codes; clients allow user-friendly retries.
+- **Offline resilience**: The tablet queues operations indefinitely until sync succeeds; local data persists across restarts.
+- **External dependency failures**: If the email provider is unreachable, notifications stay queued and are retried later; core lending continues unaffected.
+- **Data protection**: The single database requires regular automated backups and point-in-time recovery, as it is the sole source of truth.
+
+## Scale and Operational Qualities
+
+With 900 items and 400 members, the system is small-scale; one server and one database suffice. The architecture prioritizes **reliability** (especially offline resilience at the counter) and **simplicity** over horizontal scalability. Indexes on item IDs, member IDs, and loan status keep queries responsive under concurrent counter load.

@@ -1,0 +1,39 @@
+# First five increments
+
+**The decision that shapes everything:** where does the server stand? If it is in the library, the tablet reaches it over local Wi-Fi when the internet is down, and no offline sync is needed. Members then need a way in from outside, and reservations stop during an outage. If the server is hosted elsewhere, the tablet must work offline and sync later, and we don't know yet whether it can. So settle this first.
+
+## 1. Check out one item with the internet unplugged
+- **Build:** one item, one member, a bare check-out and check-in screen on the real tablet, stored in PostgreSQL.
+- **Try both:** (a) server on the library LAN; (b) hosted server, with the tablet storing actions locally and replaying them.
+- **Include in (b):** restart the browser or tablet while offline, then reconnect and check that nothing is lost or applied twice.
+- **Done when:** a volunteer has done it with the router's uplink pulled, and we have written down the choice and why.
+- **If (b) fails:** use (a), provided the library has a suitable place, power, backups and someone to look after the machine.
+
+## 2. The counter runs a real opening day
+- **Build:** import of the 900 items and 400 members, search or label scan, check-out, check-in, due dates, damage note, volunteer login.
+- **Include:** backup with one tested restore. Offline behaviour as chosen in increment 1.
+- **Done when:** volunteers use it for one session, including a planned outage, with paper as a safety net.
+
+## 3. Members reserve online
+- **Build:** member login, catalogue, availability, reserve and cancel. The counter shows reservations due for pickup.
+- **Include:** the database prevents two reservations of one item for overlapping times.
+- **Decide:** who wins when an offline check-out collides with an online reservation. Proposal: what physically happened at the counter wins, and the affected reservation is flagged for a volunteer. With a LAN server, decide how members reach it safely.
+- **Done when:** a small group of members reserves and picks up real items.
+
+## 4. E-mails that survive outages
+- **Build:** reservation confirmation, pickup reminder, due and overdue notices.
+- **Include:** e-mails are written to an outbox table in the same transaction as the change, then sent with retries. Failures are visible to an admin.
+- **Done when:** with the provider unreachable, nothing is lost and everything goes out after reconnection, without duplicates in normal retries.
+- **Note:** login or password-reset mail may be needed in increment 3. If so, pull basic sending forward.
+
+## 5. Running it without the developers
+- **Build:** manage items and members, block an item for repair, handle lost items and overdue lists, fix a wrong booking.
+- **Include:** monitoring, automated off-site backups, a one-page outage and restore guide.
+- **Done when:** a volunteer handles a week of exceptions without touching the database, and someone other than the author restores a backup.
+
+## Questions to answer before or during increment 1
+1. Does "internet is down" also include power cuts or broken Wi-Fi at the counter?
+2. One tablet or several? Several offline tablets can lend the same item and make sync much harder.
+3. Are there deposits, fees or membership expiry? I have left payments out.
+4. Which tablet and operating system, and do items already carry labels?
+5. Who looks after the server once it is live?

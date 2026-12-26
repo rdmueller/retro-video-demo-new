@@ -1,0 +1,201 @@
+```markdown
+# Architecture Documentation: Tool Library Lending System
+
+**Status:** Draft v0.1
+**Template:** arc42 (with-help). Diagrams: C4 via C4-PlantUML stdlib. Decisions: Nygard ADRs with 3-point Pugh matrix. Quality: six-part QAS.
+
+> **Note:** The arc42-documentation skill was not loaded, so the cross-section traceability rules and the Chapter 11 / ADR-ID wiring below follow the AGENTS.md conventions only. Items marked **[ASSUMPTION]** need confirmation from the team.
+
+---
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+A tool library lends 900 items to 400 members. Members reserve items in a web app. Volunteers check items in and out at the counter on a tablet. E-mail notifications go out through an external provider.
+
+### 1.2 Quality Goals
+| Priority | Goal | Scenario |
+|---|---|---|
+| 1 | Counter keeps working without internet | QAS-01 |
+| 2 | An item is never lent to two people at once | QAS-02 |
+| 3 | Reservations respond quickly | QAS-03 |
+
+### 1.3 Stakeholders
+| Role | Concern |
+|---|---|
+| Members | Reliable reservations, timely e-mails |
+| Volunteers | Fast, simple check-in/out, works during outages |
+| Library admins | Accurate inventory, audit trail |
+| Development team | Maintainable, small operating footprint |
+
+---
+
+## 2. Constraints
+- One application server and one PostgreSQL database.
+- E-mail is sent only through an external provider.
+- The counter must operate with no internet connection.
+- Team conventions: arc42, C4-PlantUML stdlib, Nygard ADRs, six-part QAS.
+
+---
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Checks items in and out")
+System(lib, "Lending System", "Catalogue, reservations, loans")
+System_Ext(mail, "E-mail Provider", "Delivers notifications")
+Rel(member, lib, "Reserves items", "HTTPS")
+Rel(volunteer, lib, "Checks in/out", "HTTPS, tablet")
+Rel(lib, mail, "Sends e-mails", "API")
+@enduml
+```
+
+---
+
+## 4. Solution Strategy
+- **Offline-first counter:** the tablet app stores transactions locally and syncs when connectivity returns (ADR-001).
+- **Single server, single database:** a modular monolith on one server with one PostgreSQL instance. This keeps operations simple for a small team.
+- **Physical truth wins:** a check-out recorded at the counter overrides a pending reservation.
+- **Reliable e-mail:** notifications are written to an outbox table in the same transaction as the business change, then dispatched asynchronously.
+
+---
+
+## 5. Building Block View
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(mail, "E-mail Provider")
+System_Boundary(lib, "Lending System") {
+  Container(web, "Member Web App", "Browser SPA", "Catalogue and reservations")
+  Container(tablet, "Counter Tablet App", "PWA, IndexedDB", "Offline check-in/out, sync queue")
+  Container(api, "Application Server", "Modular monolith", "REST API, rules, outbox dispatcher")
+  ContainerDb(db, "Lending DB", "PostgreSQL", "Items, members, loans, reservations, outbox")
+}
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, tablet, "Uses")
+Rel(web, api, "Calls", "JSON/HTTPS")
+Rel(tablet, api, "Syncs when online", "JSON/HTTPS")
+Rel(api, db, "Reads/writes", "SQL")
+Rel(api, mail, "Dispatches via outbox", "API")
+@enduml
+```
+
+---
+
+## 6. Runtime View: Offline Check-Out
+1. Volunteer scans the item and member card on the tablet.
+2. Tablet validates against its local copy of the catalogue and loan state.
+3. Tablet writes the loan to IndexedDB with a client-generated UUID and status `PENDING_SYNC`.
+4. When connectivity returns, the tablet posts the queue in order. The server applies each UUID idempotently.
+5. Conflicts (for example, the item was already loaned elsewhere) are flagged for admin review. The counter record is kept.
+
+---
+
+## 7. Deployment View
+- **Application server:** one VM, reverse proxy with TLS.
+- **Database:** one PostgreSQL instance on the same network. Daily encrypted backups **[ASSUMPTION]**.
+- **Counter tablet:** Wi-Fi at the counter, with a local cache for offline use.
+- **External:** e-mail provider reached over HTTPS.
+
+---
+
+## 8. Crosscutting Concepts
+- **Authentication:** volunteers log in on the tablet, and sessions persist offline for one shift **[ASSUMPTION]**.
+- **Audit:** every loan and return is append-only with actor, timestamp, and device ID.
+- **Idempotency:** all write endpoints accept client UUIDs.
+- **Data protection:** member personal data is encrypted at rest and never placed in logs.
+
+---
+
+## 9. Architecture Decisions
+
+### ADR-001: Offline-First Counter Tablet
+**Status:** Accepted
+**Context:** The counter must work when the internet is down. The server is reachable only over the internet.
+**Decision:** Build the counter as an offline-first PWA with a local transaction queue and idempotent server sync.
+**Consequences:** Sync and conflict handling add complexity. Admins need a review queue for conflicts. Loan data can be stale on the tablet until sync.
+
+**Pugh matrix** (scores vs. baseline B0; `+` better, `0` same, `-` worse):
+
+| Criterion | B0 Online-only (baseline) | O1 Offline PWA | O2 Native app with local DB |
+|---|---|---|---|
+| Counter works offline (gate) | fails | + | + |
+| Maintenance effort | 0 | 0 (shared stack) | - |
+| Sync complexity | 0 | - | - |
+| **Net** | 0 (excluded by gate) | **0** | **-1** |
+
+Decision: O1. B0 fails the must-have gate. O2 scores lower on maintenance.
+
+### ADR-002: Outbox for E-mail
+**Status:** Accepted
+**Context:** E-mail must not be lost or sent for rolled-back changes. The provider is external and can fail.
+**Decision:** Write notifications to an outbox table in the business transaction. A dispatcher sends them with retries.
+**Consequences:** One extra table and a background job. Delivery is at-least-once, so the provider call uses an idempotency key.
+
+**Pugh matrix:**
+
+| Criterion | B0 Direct send (baseline) | O1 Outbox | O2 Message broker |
+|---|---|---|---|
+| Survives provider outage | 0 | + | + |
+| No send on rollback | 0 | + | 0 |
+| Operating footprint | 0 | 0 | - |
+| **Net** | 0 | **+2** | **0** |
+
+---
+
+## 10. Quality Requirements
+
+**QAS-01: Counter availability offline**
+- **Source:** Volunteer at the counter
+- **Stimulus:** Internet connection lost during check-in or check-out
+- **Artifact:** Counter tablet app
+- **Environment:** Normal opening hours, 900 items, 400 members
+- **Response:** Transaction is recorded locally and the counter continues; queued transactions sync automatically on reconnect
+- **Response Measure:** 100% of offline transactions accepted; 0 transactions lost after sync; counter operable offline for 8 hours; queue drained within 5 minutes of reconnect
+
+**QAS-02: Lending correctness**
+- **Source:** Two volunteers (or tablet and web app)
+- **Stimulus:** Concurrent actions on the same item
+- **Artifact:** Lending service and database
+- **Environment:** Normal operation
+- **Response:** At most one active loan per item; the conflicting action is rejected or flagged
+- **Response Measure:** 0 items with more than one active loan in a 30-day audit; 100% of conflicts appear in the admin queue within 1 minute
+
+**QAS-03: Reservation responsiveness**
+- **Source:** Member
+- **Stimulus:** Submits a reservation
+- **Artifact:** Member web app and application server
+- **Environment:** Evening peak, 50 concurrent users **[ASSUMPTION]**
+- **Response:** Reservation is confirmed
+- **Response Measure:** 95th percentile response time ≤ 1 second
+
+---
+
+## 11. Risks and Technical Debt
+
+### Risks
+| ID | Risk | Mitigation | Related |
+|---|---|---|---|
+| R-01 | Sync conflicts leave the tablet and server disagreeing | Idempotent sync, admin conflict queue, nightly reconciliation report | ADR-001 |
+| R-02 | Single server and database is a single point of failure | Tested restore procedure, documented manual fallback at counter | Section 7 |
+| R-03 | E-mail provider outage delays notifications | Outbox retries, provider status monitoring | ADR-002 |
+
+### Technical Debt
+| ID | Debt | Plan |
+|---|---|---|
+| TD-01 | E-mail templates are hard-coded | Move to database-managed templates after v1 |
+| TD-02 | No automated restore test | Add quarterly restore drill |
+
+---
+
+## 12. Glossary
+- **Outbox:** table of pending outgoing messages, written in the same transaction as the business change.
+- **Idempotency key:** client-generated ID that lets the server ignore duplicate requests.
+- **QAS:** Quality Attribute Scenario, six parts: Source, Stimulus, Artifact, Environment, Response, Response Measure.
+```

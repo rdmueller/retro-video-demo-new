@@ -1,0 +1,9 @@
+**Store the files on the file system. Keep their metadata and paths in PostgreSQL.**
+
+- At 900 photos, size is not a concern either way. The choice comes down to operations.
+- Files on disk are easy to serve through a web server, CDN, or `<img>` tag. Blobs in the database need an app round-trip for every image.
+- Storing blobs in PostgreSQL bloats the database and slows its backups, dumps, and restores.
+- Your nightly backup must cover both the database and the photo directory. Run them in the same job so they stay consistent.
+- Name files by unique ID or content hash, such as `photos/<tool_id>/<uuid>.jpg`. Store that path in a table with the tool ID, filename, MIME type, and dimensions.
+
+Store in the database only if you need atomic writes with the data or must avoid any separate file state.

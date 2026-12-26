@@ -1,0 +1,126 @@
+# Tool Library: Architecture (arc42)
+
+*Status: proposal. Targets and items marked (A) are assumptions to confirm.*
+
+## 1. Introduction and Goals
+A tool library lends 900 items to 400 members. Members reserve online, and volunteers check items out and in on a tablet.
+
+Quality goals, by priority: (1) the counter works without internet, (2) no loan is lost, (3) volunteers need little training, (4) one person can operate the system (A).
+
+Stakeholders: members, volunteers, and a maintainer/administrator (A).
+
+## 2. Constraints
+- One server with one PostgreSQL database.
+- E-mail is sent through an external provider.
+- The counter has one tablet (A).
+
+## 3. Context and Scope
+```mermaid
+C4Context
+  Person(member, "Member", "Reserves items")
+  Person(vol, "Volunteer", "Checks items out and in")
+  System(tl, "Tool Library", "Reservations and loans")
+  System_Ext(mail, "E-mail Provider", "Delivers mail")
+  Rel(member, tl, "Uses", "HTTPS")
+  Rel(vol, tl, "Uses on tablet")
+  Rel(tl, mail, "Sends mail", "API")
+  Rel(mail, member, "Delivers to")
+```
+Out of scope (A): payments, and registering new members while offline.
+
+## 4. Solution Strategy
+- The counter is an offline-first Progressive Web App (PWA). It always writes locally first, then syncs.
+- Check-outs and check-ins are recorded as events. They describe what physically happened, so sync never discards them.
+- The server is a single modular application that owns all rules for reservations.
+
+## 5. Building Block View
+```mermaid
+C4Container
+  Person(member, "Member")
+  Person(vol, "Volunteer")
+  System_Boundary(tl, "Tool Library") {
+    Container(web, "Member Web App", "Browser", "Search and reserve")
+    Container(counter, "Counter PWA", "Service worker, IndexedDB", "Snapshot and event queue")
+    Container(app, "Application", "Server", "API, rules, sync, mail worker")
+    ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, outbox")
+  }
+  System_Ext(mail, "E-mail Provider")
+  Rel(member, web, "Uses")
+  Rel(vol, counter, "Uses")
+  Rel(web, app, "Calls", "HTTPS")
+  Rel(counter, app, "Syncs", "HTTPS")
+  Rel(app, db, "Reads, writes", "SQL")
+  Rel(app, mail, "Sends", "API")
+```
+
+## 6. Runtime View
+**Offline check-out and later sync**
+1. The volunteer scans the item label (A: QR code) and selects the member.
+2. The PWA checks its snapshot and stores an event with a UUID and timestamp.
+3. The screen shows "saved on tablet" and the number of unsynced events.
+4. When online, the PWA sends the events in order. The server ignores UUIDs it already has.
+5. The server applies each event, flags conflicts for review, and returns a new snapshot.
+
+**Conflict rule:** the physical loan wins. If it collides with a reservation made online meanwhile, the server marks that reservation "at risk", e-mails the member, and lists it for a volunteer.
+
+**E-mail:** the application writes each message to an outbox table in the same transaction as the change. A worker sends it and retries on failure, so a message may occasionally arrive twice.
+
+## 7. Deployment View
+- **Server:** reverse proxy with TLS, application, and PostgreSQL on one machine.
+- **Tablet:** installed PWA with persistent browser storage requested.
+- **Backup:** nightly encrypted dump stored off the server (A).
+
+## 8. Crosscutting Concepts
+- **Consistency:** a PostgreSQL exclusion constraint prevents overlapping reservations of one item.
+- **Offline snapshot:** all items, open loans, upcoming reservations, and member names and numbers. No addresses or e-mails.
+- **Security:** members and volunteers log in. The tablet has a screen lock, and its sync token can be revoked.
+- **Offline authentication:** a volunteer PIN unlocks the already registered tablet.
+- **Time:** events carry both tablet time and server receipt time.
+
+## 9. Architecture Decisions
+### ADR-1: Offline-first PWA for the counter
+- **Status:** Proposed
+- **Context:** The counter must work without internet, and the team has one server to run.
+- **Decision:** We will build the counter as a PWA with a local snapshot and event queue.
+- **Consequences:** There is one web technology stack and no app store. We must build sync and conflict handling. Unsynced events are lost if the tablet breaks or its storage is cleared.
+
+| Criterion (weight) | Online app + paper (datum) | Offline PWA | Native app | Local server at counter |
+|---|:-:|:-:|:-:|:-:|
+| Works offline (3) | 0 | + | + | + |
+| No lost loans (3) | 0 | + | + | + |
+| Ease for volunteers (2) | 0 | + | + | + |
+| Ease of operation (2) | 0 | 0 | - | - |
+| Development effort (1) | 0 | - | - | - |
+| **Weighted total** | **0** | **7** | **5** | **5** |
+
+The local server also conflicts with the one-server constraint.
+
+### ADR-2: Accept offline events and flag conflicts
+- **Status:** Proposed
+- **Context:** Online reservations continue while the tablet is offline, so its snapshot can be stale.
+- **Decision:** We will accept all physical check-outs and check-ins and resolve reservation conflicts afterwards.
+- **Consequences:** No real loan is rejected. Some members may lose a reservation, and a volunteer must follow up.
+
+## 10. Quality Requirements
+| ID | Source and stimulus | Environment | Response | Measure |
+|---|---|---|---|---|
+| QS-1 | Volunteer checks out an item | No internet, up to 8 h | PWA records the loan | Under 2 s, no function blocked |
+| QS-2 | Connection returns | 200 queued events | Tablet syncs on its own | Within 60 s, no loss or duplicates |
+| QS-3 | Two members reserve the same item and period | Normal operation | One succeeds, one is told why | Zero double bookings |
+| QS-4 | E-mail provider fails | Outage up to 24 h | Lending continues, mail is queued | All sent within 1 h of recovery |
+| QS-5 | Server disk fails | Any time | Maintainer restores backup | Within 1 day, at most 24 h of server data lost |
+| QS-6 | New volunteer does a check-in | First shift | Completes it unaided | Under 1 min |
+
+## 11. Risks and Technical Debt
+- **Single server:** an outage stops online reservations. The counter continues.
+- **Tablet loss or eviction:** unsynced events disappear. Show a warning and keep a paper fallback.
+- **Stale snapshot:** the longer the outage, the more conflicts.
+- **Cold start:** test that the PWA opens offline after a tablet restart, on the actual device.
+- **Personal data on the tablet:** check the GDPR implications and keep the snapshot minimal.
+
+## 12. Glossary
+- **Item:** one lendable physical tool.
+- **Reservation:** a claim on an item for a period.
+- **Loan:** the time from check-out to check-in.
+- **Snapshot:** the tablet's local copy of server data.
+- **Outbox:** a table of messages waiting to be sent.

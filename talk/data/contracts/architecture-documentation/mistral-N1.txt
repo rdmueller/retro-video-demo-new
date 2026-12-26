@@ -1,0 +1,111 @@
+# Tool Library — Architecture Documentation
+
+## 1. Introduction and Goals
+- Web app for 400 members to reserve from 900 items.
+- Tablet at counter for volunteers to check items in/out.
+- E-mail notifications via external provider.
+- **Hard requirement:** counter must work when internet is down.
+
+## 2. Constraints
+- One server, one PostgreSQL database.
+- Counter tablet must operate offline (local storage).
+- Low volume: ≤900 items, ≤400 members.
+- E-mail sent only via external SMTP/API provider.
+
+## 3. Context and Scope (C4 L1)
+```mermaid
+C4Context
+  title Tool Library Context
+  Person(member, "Member", "Reserves items")
+  Person(volunteer, "Volunteer", "Checks in/out")
+  System(sys, "Tool Library System", "Reservations + loans")
+  System_Ext(mail, "E-mail Provider", "External SMTP")
+  Rel(member, sys, "HTTPS")
+  Rel(volunteer, sys, "HTTPS / offline")
+  Rel(sys, mail, "Send", "SMTP")
+```
+
+## 4. Solution Strategy
+- **Offline-first counter**: PWA on tablet with local SQLite + op queue; idempotent sync to server when online.
+- **Monolith**: single process + DB (no microservices) due to small scale.
+- **Eventual consistency** for offline writes; strong consistency for online reservations.
+
+## 5. Building Block View (C4 L2)
+```mermaid
+C4Container
+  title Containers
+  Person(member, "Member")
+  Person(volunteer, "Volunteer")
+  Container_Boundary(b, "Tool Library") {
+    Container(web, "Web App / API", "HTMX/React", "UI + REST")
+    Container(counter, "Counter PWA", "PWA + SQLite", "Offline check-in/out")
+    ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans")
+  }
+  System_Ext(mail, "E-mail Provider")
+  Rel(member, web, "HTTPS")
+  Rel(volunteer, counter, "HTTPS / local")
+  Rel(web, db, "SQL")
+  Rel(counter, web, "Sync HTTPS", "When online")
+  Rel(web, mail, "SMTP")
+```
+
+## 6. Runtime View
+1. **Online check-out**: Tablet → API → DB → E-mail.
+2. **Offline check-out**: Tablet → local SQLite + queue → sync later → DB → E-mail.
+3. **Reservation**: Web → API → DB → E-mail; status = reserved.
+
+## 7. Deployment View (C4 L3)
+```mermaid
+C4Deployment
+  title Deployment
+  Deployment_Node(srv, "Server", "Linux") {
+    Container(app, "App", "Single process")
+    ContainerDb(db, "PostgreSQL", "RDBMS")
+  }
+  Deployment_Node(tab, "Tablet", "Android/iPad") {
+    Container(pwa, "Counter PWA", "Browser + SQLite")
+  }
+  Rel(pwa, app, "HTTPS sync", "Intermittent")
+```
+
+## 8. Cross-cutting Concepts
+- **Offline sync**: local queue with UUID idempotency keys; server ignores duplicates.
+- **Security**: HTTPS everywhere; tablet uses device-bound short-lived token.
+- **Housekeeping**: synced queue entries purged from tablet after 7 days.
+
+## 9. Architecture Decisions
+### ADR-001: Offline-Capable Counter (Nygard)
+**Status**: Accepted
+**Context**: Counter must work without internet. Pugh Matrix comparison:
+
+| Criterion | A: Local PWA+Sync | B: VPN/Mesh | C: Paper |
+|---|---|---|---|
+| Offline availability | 3 | 1 | 2 |
+| Cost | 3 | 1 | 3 |
+| Simplicity | 2 | 1 | 3 |
+| **Total** | **8** | **3** | **8** |
+
+**Decision**: Option A — tablet PWA with local SQLite + sync queue; idempotent writes.
+**Consequences**:
+- + Full offline operation, no extra hardware.
+- − Conflict handling needed (mitigated by idempotency + server checks).
+- − Tablet storage management required.
+
+## 10. Quality Requirements
+### QAS-001: Offline Check-in/Out
+- **Source**: Volunteer at counter
+- **Stimulus**: Internet drops during check-out
+- **Artifact**: Counter PWA
+- **Environment**: Normal operation, WAN down
+- **Response**: Operation completes locally in < 2s, queued for sync
+- **Measure**: 100% offline success; sync < 5 min after reconnect
+
+## 11. Risks & Technical Debt
+- Two offline tablets checking out same item → server rejects duplicate, alerts staff.
+- Tablet disk growth → auto-purge synced records > 7 days old.
+
+## 12. Glossary
+- **Item**: One of 900 lendable tools.
+- **Member**: One of 400 registered users.
+- **Loan**: Check-out/check-in transaction.
+- **Sync**: Transfer of queued local ops to server.

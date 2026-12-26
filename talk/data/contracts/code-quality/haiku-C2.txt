@@ -1,0 +1,85 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class LendingDesk {
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+    public record Item(String id) {}
+
+    public enum ItemStatus { ON_LOAN, IN_INSPECTION, ON_SHELF, IN_WORKSHOP }
+    public enum InspectionResult { PASSED, FAILED }
+
+    public record Inspection(Warden warden, Item item, InspectionResult result, BigDecimal refund) {}
+
+    public static final class Loan {
+        private final Member borrower;
+        private final Item item;
+        private final BigDecimal deposit;
+        private boolean closed;
+        private boolean depositRefunded;
+
+        private Loan(Member borrower, Item item, BigDecimal deposit) {
+            this.borrower = borrower;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        private void close() {
+            if (closed) throw new IllegalStateException("Loan of " + item.id() + " is already closed");
+            closed = true;
+        }
+
+        private BigDecimal refundDeposit() {
+            if (!closed) throw new IllegalStateException("Loan of " + item.id() + " is still open");
+            if (depositRefunded) throw new IllegalStateException("Deposit of " + borrower.id() + " already refunded");
+            depositRefunded = true;
+            return deposit;
+        }
+    }
+
+    private final Map<Item, ItemStatus> statuses = new HashMap<>();
+    private final Map<Item, Loan> loans = new HashMap<>();
+
+    public Loan borrow(Member member, Item item, BigDecimal deposit) {
+        requireStatus(item, ItemStatus.ON_SHELF);
+        Loan loan = new Loan(member, item, deposit);
+        loans.put(item, loan);
+        statuses.put(item, ItemStatus.ON_LOAN);
+        return loan;
+    }
+
+    public void returnItem(Item item) {
+        requireStatus(item, ItemStatus.ON_LOAN);
+        loans.get(item).close();
+        statuses.put(item, ItemStatus.IN_INSPECTION);
+    }
+
+    public Inspection inspect(Warden warden, Item item, InspectionResult result) {
+        requireStatus(item, ItemStatus.IN_INSPECTION);
+        BigDecimal refund = BigDecimal.ZERO;
+        if (result == InspectionResult.PASSED) {
+            refund = loans.remove(item).refundDeposit();
+            statuses.put(item, ItemStatus.ON_SHELF);
+        } else {
+            statuses.put(item, ItemStatus.IN_WORKSHOP);
+        }
+        return new Inspection(warden, item, result, refund);
+    }
+
+    private void requireStatus(Item item, ItemStatus expected) {
+        ItemStatus actual = statuses.getOrDefault(item, ItemStatus.ON_SHELF);
+        if (actual != expected) {
+            throw new IllegalStateException(item.id() + " is " + actual + ", expected " + expected);
+        }
+    }
+}
+```
+
+The file is about 75 lines and uses the specification's terms directly: Member, Item, Loan, Deposit, Warden, Inspection, Shelf, and Workshop. A few design choices:
+
+- **Item lifecycle as a status:** `ItemStatus` tracks where an item is (on loan, in inspection, on the shelf, in the workshop), and each operation checks the status it expects before acting.
+- **Loan closing and deposit refund:** `returnItem` closes the loan. `inspect` refunds the deposit only when the item passes. A failed item goes to the workshop and the deposit stays held, since the spec doesn't say otherwise.
+- **Warden accountability:** `inspect` returns an `Inspection` record that names the warden, the item, the result, and the refund amount.

@@ -1,0 +1,82 @@
+## 8 Crosscutting Concepts
+
+Values and rules marked *(A)* are assumptions or proposals that the team still has to confirm.
+
+**Assumptions:** The server is reached over the internet. The counter has one tablet. Volunteers and members sign in with personal accounts.
+
+**Business rules *(A)*:**
+- **BR-1:** An item has at most one open loan.
+- **BR-2:** An item reserved for one member is not lent to another during the reserved period.
+- **BR-3:** A handover or return that physically happened is always recorded, even if it breaks BR-2.
+
+### 8.1 Threat Model (STRIDE)
+
+| ID | STRIDE | Threat |
+|---|---|---|
+| T-001 | Spoofing | An attacker takes over a member or volunteer account. |
+| T-002 | Tampering | Queued bookings on the tablet are altered or replayed. |
+| T-003 | Repudiation | A member or volunteer denies a check-out or check-in. |
+| T-004 | Information disclosure | A lost or stolen tablet exposes member data. |
+| T-005 | Information disclosure | A member reads another member's data in the web app. |
+| T-006 | Denial of service | Login or reservation requests are flooded, or items are hoarded. |
+| T-007 | Elevation of privilege | A member calls counter functions. |
+
+### 8.2 Security
+
+| Mitigation | Closes |
+|---|---|
+| TLS on all connections; passwords stored with Argon2id; login attempts limited. | T-001 |
+| The server checks role and record ownership on every request. | T-005, T-007 |
+| The tablet is registered as a device and can be revoked. Volunteers unlock it with a personal PIN, also offline. | T-001, T-004 |
+| The tablet stores only what the counter needs (names, member numbers, reservations, loans), encrypted, with device lock. | T-004 |
+| Each booking has a unique ID and sequence number. The server validates it and applies it only once. | T-002 |
+| Every booking is logged with volunteer, device and time (see 8.4). | T-003 |
+| Rate limits per account and address; a limit on open reservations per member *(A)*. | T-006 |
+
+**Residual risk:** Someone who controls an unlocked tablet can create false bookings. The audit trail shows them but does not prevent them.
+
+### 8.3 Test
+
+| Level | Scope | Traces to |
+|---|---|---|
+| Unit (most) | Reservation periods, loan states, conflict handling | BR-1, BR-2, BR-3 |
+| Integration | API with a real PostgreSQL, permissions, repeated and reordered bookings, e-mail outbox | UC-1, UC-2, UC-3, BR-1 |
+| End-to-end (few) | Reserve in the web app; check out and check in on the tablet, online and offline | UC-1, UC-2, UC-3 |
+
+- Each test names the UC or BR it covers.
+- The offline tests include restarting the tablet without a network and losing the connection during synchronization.
+- Security tests cover the mitigations for T-001, T-002, T-005, T-006 and T-007.
+
+### 8.4 Observability
+
+- **Logs:** Structured, with a correlation ID that follows a booking from tablet to database. No passwords or PINs, and no names or e-mail addresses.
+- **Metrics:** Request errors and latency, age of the last tablet synchronization, unsent e-mails, open booking conflicts, disk space, age of the last backup.
+- **Traces:** The correlation ID is enough for one server. There is no separate tracing system.
+- **Audit trail:** Append-only table of reservations, check-outs, check-ins and conflict decisions, with actor, device, time of action and time of receipt.
+- **Alerts *(A)*:** An external check notices if the server is down. A named maintainer is alerted about failed backups and e-mails unsent for more than one hour.
+
+### 8.5 Error Handling
+
+| Failure | Retry and circuit breaker | Fallback | Recovery |
+|---|---|---|---|
+| Internet down at the counter | Tablet retries with increasing delay. | Offline mode (8.6) | Queued bookings are sent in order. |
+| E-mail provider fails | Retry with backoff; circuit breaker pauses sending after repeated failures. | E-mails wait in an outbox table. The booking still succeeds. | Sending resumes; after the last attempt, a maintainer decides. |
+| Server or database fails | As for internet down. | Counter works offline; new web reservations are unavailable. | Restore from backup, then replay tablet bookings. |
+
+- An e-mail can arrive twice if the provider accepts it but the confirmation is lost. We accept this.
+- Backups are stored off the server, with continuous WAL archiving. Target *(A)*: lose at most 15 minutes of data, restore within 4 hours.
+- The tablet keeps confirmed bookings for 14 days *(A)*, so that those lost in a restore can be sent again.
+- Users see what failed and whether their booking is saved.
+
+### 8.6 Offline Operation and Synchronization
+
+This concept is needed because UC-2 and UC-3 must work without internet.
+
+- The counter app is installed on the tablet and starts without a network.
+- It holds a local copy of items, members, reservations and loans, refreshed whenever it is online.
+- Every check-out and check-in is first saved locally, then sent to the server, also when online.
+- The screen shows the connection state, the age of the local data and the number of unsent bookings.
+- PostgreSQL holds the authoritative state. A tablet booking counts as synchronized only after the server has committed it.
+- A web reservation made during an outage may clash with an offline check-out. BR-3 applies: the loan is recorded, the clash is flagged for a volunteer, and the affected member is informed.
+- A booking that contradicts BR-1 is not discarded. It is held for a volunteer to resolve.
+- A newly revoked account or device is only blocked on the tablet after it reconnects. Its bookings are then held for review.

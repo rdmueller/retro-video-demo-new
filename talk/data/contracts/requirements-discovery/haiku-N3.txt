@@ -1,0 +1,50 @@
+# Tool Library Member App: Draft Requirements v0.1
+
+## 1. Impact Map
+**Goal:** Members borrow and return items with less friction and less staff time.
+
+- **Actor: Members (400)**
+  - Impact: find and reserve items without asking staff
+  - Deliverables: catalog search, reservations, due-date reminders
+- **Actor: Librarians/volunteers**
+  - Impact: spend less time on routine lookups and manual reminders
+  - Deliverables: loan status view, overdue list
+- **Actor: Board/Admins**
+  - Impact: understand usage and item demand
+  - Deliverables: basic usage reports (later phase)
+
+## 2. Scope (MECE)
+- **In MVP:** catalog browse/search, account view, loan status, reservations, reminders
+- **Out of MVP:** payments/fines, item donations, multi-branch support, third-party integrations
+- **Excluded by definition:** cataloging new items (stays in existing admin tool)
+
+## 3. User Story Map
+
+| Backbone | Browse | Borrow | Return | Account |
+|---|---|---|---|---|
+| **Must** | Search by title/category | See availability | See due dates | Log in |
+| **Must** | View item details | Reserve an item | Get due-date reminders | See my loans and history |
+| **Should** | Filter by location/condition | Join a waitlist | Renew a loan online | Update contact info |
+| **Could** | Browse recommendations | Request an item not in stock | Rate an item | Notification preferences |
+
+## 4. Draft PRD Requirements (MVP)
+- **R1** Members can search 900 items by title, author, category, and keyword.
+- **R2** Each item shows real-time availability (on loan / available / reserved).
+- **R3** Members can reserve an available or on-loan item; the first reserver gets it on return.
+- **R4** Members can see their current loans, due dates, and history.
+- **R5** Members receive email reminders 3 days before due and on overdue.
+- **R6** Staff can view and update loan status from the existing system.
+- **R7** Authentication uses existing member IDs (no new password store, if feasible).
+
+**Non-functional (to confirm):** mobile-first web or native app; works for 400 members with low load; data privacy for member records.
+
+## 5. Socratic Questions for You
+1. **Who is the primary user?** Mostly older members on phones, or tech-savvy younger members?
+2. **What is the biggest pain today?** Finding items, knowing availability, or returns and overdues?
+3. **Where is the source of truth for loans?** A spreadsheet, a current system, or paper?
+4. **Can you describe a typical borrow from start to finish?** Where does it currently break?
+5. **What counts as success in six months?** For example, fewer staff questions or more loans per month?
+6. **Do you charge fines or deposits?** This decides whether payments belong in scope.
+7. **Who will maintain the app after launch?** This affects build-vs-buy.
+
+Please answer the questions you can, and I'll revise the map and PRD.

@@ -1,0 +1,29 @@
+A **database index** is a separate data structure that helps the database find rows without reading the whole table. It works like the index at the back of a book: you look up a term, get the page number, and jump there.
+
+Most indexes are **B-trees**. They keep the values of one or more columns in sorted order, with pointers to the matching rows. Finding one value among millions then takes a few steps instead of millions of comparisons.
+
+```sql
+CREATE INDEX idx_users_email ON users(email);
+SELECT * FROM users WHERE email = 'ann@example.com';  -- can use the index
+```
+
+**Why an index can make things slower**
+
+1. **Writes cost more.** An `INSERT` or `DELETE` usually has to update every index on the table, and so does an `UPDATE` that touches indexed columns. Ten indexes mean a lot of extra work per row.
+
+2. **Unselective queries.** Suppose 80% of users have `status = 'active'`. Using an index on `status` means reading the index and then fetching rows scattered across the disk. Reading the table straight through is often cheaper.
+
+3. **The planner can guess wrong.** The database estimates from statistics which plan is cheapest. If those are stale or the data is skewed, it may pick the index when a table scan would be faster.
+
+4. **Space and memory.** Indexes take up disk space and compete with table data for cache. More cache misses can slow down unrelated queries.
+
+5. **Maintenance and locking.** Indexes can become bloated or fragmented. Building one on a large table takes time and may block writes, unless you use an option such as PostgreSQL's `CREATE INDEX CONCURRENTLY`.
+
+**Rules of thumb**
+
+- Index columns that you often filter, join or sort on, especially when a query returns only a small share of the rows.
+- In a multi-column index, order matters. An index on `(last_name, first_name)` helps searches by `last_name`, but usually not by `first_name` alone.
+- Remove indexes that no query uses. You pay for them on writes and get nothing back.
+- Measure instead of guessing: `EXPLAIN ANALYZE` (in PostgreSQL and MySQL) shows the plan actually used and how long it took. Note that it really executes the query.
+
+In short, an index trades **slower writes and more storage** for **faster reads**, and it only pays off if your queries benefit from it.

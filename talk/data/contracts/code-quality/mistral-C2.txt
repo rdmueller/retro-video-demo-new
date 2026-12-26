@@ -1,0 +1,107 @@
+```java
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Predicate;
+
+/**
+ * Lending library. A member borrows an item: a loan opens and a deposit is taken.
+ * When the item comes back the loan closes and the item goes into inspection.
+ * The warden passes or fails it: passed items go back on the shelf and the deposit
+ * is refunded; failed items go to the workshop.
+ */
+public final class LendingLibrary {
+
+    public record MemberId(UUID value) {}
+    public record ItemId(UUID value) {}
+    public record LoanId(UUID value) {}
+
+    public record Deposit(BigDecimal amount) {}
+
+    public record Loan(LoanId id, MemberId member, ItemId item, Deposit deposit, Instant openedAt, Instant closedAt) {
+        Loan close(Instant at) { return new Loan(id, member, item, deposit, openedAt, at); }
+    }
+
+    public sealed interface ItemState permits OnShelf, OnLoan, InInspection, InWorkshop {}
+    public record OnShelf() implements ItemState {}
+    public record OnLoan(LoanId loan) implements ItemState {}
+    public record InInspection() implements ItemState {}
+    public record InWorkshop() implements ItemState {}
+
+    public static final class Item {
+        private final ItemId id;
+        private ItemState state = new OnShelf();
+        public Item(ItemId id) { this.id = id; }
+        public ItemId id() { return id; }
+        public ItemState state() { return state; }
+        private void state(ItemState state) { this.state = state; }
+    }
+
+    public static final class Member {
+        private final MemberId id;
+        public Member(MemberId id) { this.id = id; }
+        public MemberId id() { return id; }
+    }
+
+    /** The warden passes or fails an item under inspection. */
+    public record Warden(Predicate<Item> judgement) {
+        public boolean passes(Item item) { return judgement.test(item); }
+    }
+
+    private final Map<ItemId, Item> items = new HashMap<>();
+    private final Map<LoanId, Loan> loans = new HashMap<>();
+    private final Map<ItemId, LoanId> loanOfItem = new HashMap<>();
+
+    public void shelve(Item item) { items.put(item.id(), item); }
+
+    private Item require(ItemId id) {
+        Item item = items.get(id);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + id);
+        return item;
+    }
+
+    /** A member borrows an item: opens a loan and takes a deposit. */
+    public Loan borrow(Member member, ItemId itemId, Deposit deposit, Instant at) {
+        Item item = require(itemId);
+        if (!(item.state() instanceof OnShelf)) throw new IllegalStateException("Item is not on the shelf");
+        Loan loan = new Loan(new LoanId(UUID.randomUUID()), member.id(), itemId, deposit, at, null);
+        loans.put(loan.id(), loan);
+        loanOfItem.put(itemId, loan.id());
+        item.state(new OnLoan(loan.id()));
+        return loan;
+    }
+
+    /** The item comes back: the loan is closed and the item goes into inspection. */
+    public Loan returnItem(ItemId itemId, Instant at) {
+        Item item = require(itemId);
+        if (!(item.state() instanceof OnLoan(var loanId))) throw new IllegalStateException("Item is not on loan");
+        Loan closed = loans.get(loanId).close(at);
+        loans.put(loanId, closed);
+        item.state(new InInspection());
+        return closed;
+    }
+
+    /** The warden inspects: passed -> on the shelf and deposit refunded; failed -> workshop. */
+    public Optional<Deposit> inspect(ItemId itemId, Warden warden) {
+        Item item = require(itemId);
+        if (!(item.state() instanceof InInspection)) throw new IllegalStateException("Item is not in inspection");
+        Loan loan = loans.get(loanOfItem.get(itemId));
+        if (warden.passes(item)) {
+            item.state(new OnShelf());
+            return Optional.of(loan.deposit());
+        }
+        item.state(new InWorkshop());
+        return Optional.empty();
+    }
+}
+```
+
+A few notes on the design:
+
+- **Ubiquitous language**: the code uses the specification's exact terms — `Member`, `Item`, `Loan`, `Deposit`, `Inspection` (`InInspection`), `Warden`, shelf (`OnShelf`), workshop (`InWorkshop`).
+- **State machine**: `ItemState` is a sealed interface, so the item's lifecycle (shelf → loan → inspection → shelf/workshop) is explicit and the compiler guarantees exhaustive handling.
+- **SOLID**: `LendingLibrary` orchestrates the workflow (single responsibility per method), and the warden's judgement is injected as a `Predicate<Item>`, so the library is open for extension (different wardens) without modification.
+- The deposit is held on the `Loan`; `inspect` returns it as the refund when the item passes, and `Optional.empty()` when it fails — no refund on failure, matching the spec.

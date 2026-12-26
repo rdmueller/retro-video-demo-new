@@ -1,0 +1,42 @@
+# How a loan works
+
+This page follows one item from the shelf, out to a member, and back again.
+
+## States of an item
+
+```mermaid
+stateDiagram-v2
+    state "On the shelf" as Shelf
+    state "On loan" as Loan
+    state "In inspection" as Inspection
+    state "In the workshop" as Workshop
+
+    [*] --> Shelf
+    Shelf --> Loan : member borrows it at the counter
+    Loan --> Inspection : item comes back
+    Inspection --> Shelf : passes
+    Inspection --> Workshop : fails
+```
+
+| State           | Meaning                     | Next state                      |
+|-----------------|-----------------------------|---------------------------------|
+| On the shelf    | The item is in the library. | On loan                         |
+| On loan         | A member has borrowed it.   | In inspection                   |
+| In inspection   | It is back and being checked. | On the shelf, or In the workshop |
+| In the workshop | It failed inspection.       | Not yet defined                 |
+
+## The loan, step by step
+
+1. **Borrow.** A member borrows an item at the counter. The item goes from *On the shelf* to *On loan*.
+2. **Reminder.** Two days before the due date, a reminder goes out. This does not change the item's state.
+3. **Return.** The item comes back and goes to *In inspection*. It is not yet back on the shelf.
+4. **Inspection.** If the item passes, it goes to *On the shelf*. If it fails, it goes to *In the workshop*.
+
+## What to watch for in code
+
+- A returned item must not be offered for loan until it has passed inspection.
+- The reminder is tied to the due date of the loan, not to a change of state.
+
+## Open questions
+
+- What happens to an item after the workshop? It could return to inspection, go straight to the shelf, or be retired.

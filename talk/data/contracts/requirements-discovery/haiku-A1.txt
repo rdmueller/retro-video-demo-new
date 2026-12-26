@@ -1,0 +1,43 @@
+# Tool Library App: Draft Requirements
+
+**Context:** ~400 members, ~900 items, member-facing app.
+
+## Users and roles
+- **Members:** browse, reserve, check loan status, manage their account.
+- **Librarians/staff:** check items in and out, manage catalog and members, handle overdue items.
+
+## Core features (must have)
+1. **Catalog search:** search by name, category, tags, and availability; filter and sort.
+2. **Item detail:** description, photos, condition, location in the library, current status, and loan history summary.
+3. **Account:** sign up, log in, and manage profile. Membership status is verified by staff.
+4. **Reservations:** members reserve an available item for pickup. Holds expire after a set window.
+5. **Loans and returns:** view current loans, due dates, and renewals. Staff record checkouts and returns.
+6. **Notifications:** reminders before due dates, overdue alerts, and reservation-ready messages (email and/or push).
+7. **Staff admin:** add, edit, and retire items; manage members; view overdue and utilization reports.
+
+## Possible features (should consider)
+- Waitlists for popular items.
+- Member-submitted item requests or suggestions.
+- Loan history and "favorites" for members.
+- Damage or missing-part reporting.
+- Fees or deposits, if applicable.
+- Multi-location support, if you have more than one site.
+
+## Non-functional requirements
+- **Scale:** small load (400 users, 900 items), so simple hosting is enough.
+- **Privacy:** member data is personal. Limit access to staff and secure logins.
+- **Accessibility:** mobile-friendly and usable by members of all ages.
+- **Availability:** staff need it during opening hours; downtime should be rare, not zero.
+
+## Open questions for you
+1. **Platform:** web app, native mobile, or both? Do you have a preference for tech stack?
+2. **Member verification:** how do members join today? Do you need payment or membership fees?
+3. **Checkout:** does a staff member always handle checkout in person, or should members self-serve (for example, by scanning a QR code)?
+4. **Item identification:** do items already have barcodes or IDs? Should the app generate labels?
+5. **Reservations:** how long should holds last, and can a member have a limit on active loans?
+6. **Locations:** one site or several?
+7. **Current system:** do you use a spreadsheet, a library system, or nothing? Is there data to migrate?
+8. **Budget and team:** who will build and maintain it, and is there a launch deadline?
+9. **Language:** which languages does the app need to support?
+
+Once you answer these, I can turn this into a prioritized spec with user stories and a first-release (MVP) scope.

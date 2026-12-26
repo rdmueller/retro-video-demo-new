@@ -1,0 +1,124 @@
+The loan is saved as `PENDING` before the provider is called, so no database transaction stays open during the HTTP call and the item is already blocked for others. Imports and package declarations are omitted.
+
+```java
+// ── domain ──
+record Money(long cents, String currency) {}
+record Member(String id) {}
+record Item(String id, Money deposit) {}
+record Loan(UUID id, String memberId, String itemId, Money deposit, Status status, String authCode) {
+    enum Status { PENDING, ACTIVE, REJECTED }
+    static Loan pending(Member m, Item i) {
+        return new Loan(UUID.randomUUID(), m.id(), i.id(), i.deposit(), Status.PENDING, null);
+    }
+    Loan activate(String code) { return new Loan(id, memberId, itemId, deposit, Status.ACTIVE, code); }
+    Loan reject() { return new Loan(id, memberId, itemId, deposit, Status.REJECTED, null); }
+}
+
+// ── application: ports and use case ──
+interface LendItem { LoanReceipt lend(LendCommand command); }
+record LendCommand(String memberId, String itemId) {}
+record LoanReceipt(UUID loanId, String memberId, String itemId, long depositCents, String currency) {}
+
+interface Members { Optional<Member> find(String id); }
+interface Items { Optional<Item> find(String id); }
+interface Loans {
+    /** Atomically saves the loan unless the item has a PENDING or ACTIVE one. */
+    boolean openIfAvailable(Loan loan);
+    void update(Loan loan);
+}
+interface DepositGateway {
+    /** Returns the authorization code, or empty if the provider refuses. */
+    Optional<String> reserve(Money amount, String memberId);
+}
+
+class NotFound extends RuntimeException { NotFound(String what) { super(what + " not found"); } }
+class ItemUnavailable extends RuntimeException {}
+class DepositDeclined extends RuntimeException {}
+class PaymentFailure extends RuntimeException {
+    PaymentFailure(Throwable cause) { super(cause); }
+}
+
+@Service
+class LendItemService implements LendItem {
+    private final Members members;
+    private final Items items;
+    private final Loans loans;
+    private final DepositGateway deposits;
+    LendItemService(Members members, Items items, Loans loans, DepositGateway deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+    public LoanReceipt lend(LendCommand cmd) {
+        var member = members.find(cmd.memberId()).orElseThrow(() -> new NotFound("Member"));
+        var item = items.find(cmd.itemId()).orElseThrow(() -> new NotFound("Item"));
+        var loan = Loan.pending(member, item);
+        if (!loans.openIfAvailable(loan)) throw new ItemUnavailable();
+        // If this throws, the outcome is unknown, so the loan stays PENDING.
+        var authCode = deposits.reserve(loan.deposit(), member.id());
+        if (authCode.isEmpty()) {
+            loans.update(loan.reject());
+            throw new DepositDeclined();
+        }
+        loans.update(loan.activate(authCode.get()));
+        return new LoanReceipt(loan.id(), member.id(), item.id(),
+                loan.deposit().cents(), loan.deposit().currency());
+    }
+}
+
+// ── web adapter ──
+record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}
+record LoanResponse(UUID loanId, String memberId, String itemId, long depositCents, String currency) {}
+
+@RestController
+class LoanController {
+    private final LendItem lendItem;
+    LoanController(LendItem lendItem) { this.lendItem = lendItem; }
+
+    @PostMapping("/loans")
+    @ResponseStatus(HttpStatus.CREATED)
+    LoanResponse create(@Valid @RequestBody LoanRequest request) {
+        var r = lendItem.lend(new LendCommand(request.memberId(), request.itemId()));
+        return new LoanResponse(r.loanId(), r.memberId(), r.itemId(), r.depositCents(), r.currency());
+    }
+    @ExceptionHandler ProblemDetail on(NotFound e) { return problem(404, e.getMessage()); }
+    @ExceptionHandler ProblemDetail on(ItemUnavailable e) { return problem(409, "Item unavailable"); }
+    @ExceptionHandler ProblemDetail on(DepositDeclined e) { return problem(402, "Deposit declined"); }
+    @ExceptionHandler ProblemDetail on(PaymentFailure e) { return problem(502, "Payment provider failed"); }
+    private static ProblemDetail problem(int status, String detail) {
+        return ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(status), detail);
+    }
+}
+
+// ── payment adapter (anti-corruption layer) ──
+@Component
+class ProviderDepositGateway implements DepositGateway {
+    private record Request(long amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+    private record Reply(String st, @JsonProperty("auth_cd") String authCd) {}
+    private final RestClient client;
+    ProviderDepositGateway(RestClient.Builder builder, @Value("${payment.url}") String url) {
+        client = builder.baseUrl(url).build();
+    }
+    public Optional<String> reserve(Money amount, String memberId) {
+        try {
+            var reply = client.post().uri("/reservations")
+                    .body(new Request(amount.cents(), amount.currency(), memberId))
+                    .retrieve().body(Reply.class);
+            if (reply == null || reply.st() == null || "OK".equals(reply.st()) && reply.authCd() == null)
+                throw new PaymentFailure(new IllegalStateException("Incomplete reply"));
+            return "OK".equals(reply.st()) ? Optional.of(reply.authCd()) : Optional.empty();
+        } catch (RestClientException e) {
+            throw new PaymentFailure(e);
+        }
+    }
+}
+```
+
+**Not included:** the persistence adapters for `Members`, `Items` and `Loans`, which map between the domain records and JPA entities. `openIfAvailable` needs a database guarantee, such as a partial unique index on the item for open loans.
+
+**Assumptions to check with the provider:**
+- The path `/reservations` is made up.
+- Any `st` other than `OK` counts as a refusal. If some values mean "error" or "pending", map them separately, or a reserved deposit could end up on a rejected loan.
+
+**Before production:**
+- Set HTTP timeouts.
+- Add reconciliation for loans stuck in `PENDING`, for example after a timeout or a failed update following a successful reservation. Until then, those items stay blocked.
+- Ask whether the provider supports an idempotency key or a status lookup. The request format you gave has no loan reference, which makes reconciliation difficult.

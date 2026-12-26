@@ -1,0 +1,23 @@
+**Store the photos in the file system and keep references in PostgreSQL.** For 900 tools on one server with nightly backups, this is the simpler and more practical choice.
+
+**Why the file system:**
+- **Simpler serving.** A web server or CDN can serve files directly with caching, and you avoid pulling image bytes through your database connections.
+- **Smaller database.** Dumps, restores, and replication stay fast without large binary blobs.
+- **Easy to inspect and move.** You can browse, back up, or migrate the files with ordinary tools.
+- **Your scale doesn't need the database.** At 900 photos, the transactional guarantees of storing blobs in PostgreSQL buy you little.
+
+**What to store in PostgreSQL:** a row per photo with the tool ID, a relative path (or UUID-based filename), MIME type, dimensions, byte size, a checksum (e.g. SHA-256), and a timestamp. Keep the path relative to a configured base directory so the storage location can change later.
+
+**Practical tips:**
+- Name files by UUID or tool ID, not the original filename, to avoid collisions and special-character problems.
+- Generate a thumbnail on upload if your UI shows lists or grids.
+- Validate uploads (type, size, re-encode if needed) and strip EXIF GPS data if the photos could reveal locations.
+- Use a checksum to detect corruption or missing files during backup checks.
+
+**The important caveat is backup consistency.** Your nightly backup must cover both the database and the photo directory, and they should be captured together:
+- Back up the photo directory as well as the database dump. A `pg_dump` alone will not include the images.
+- Ideally, take the database dump and the file copy in the same backup run so they match. A photo added between the two steps could leave a row without its file, or a file without a row. This is minor at your size, but worth knowing.
+- Test a restore periodically, including checking that the file count matches the database rows.
+- Keep the backup off the server itself. A single server with a nightly backup is still a single point of failure if the disk or the host is lost.
+
+**When to reconsider:** if you move to multiple servers, need to scale storage beyond one disk, or require strict atomicity between a photo and its record, object storage (such as S3-compatible storage) becomes the better option. You can still keep the same database-reference design, so the migration is straightforward.

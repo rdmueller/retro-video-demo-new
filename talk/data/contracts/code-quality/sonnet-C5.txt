@@ -1,0 +1,116 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public final class ToolLibrary {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String name) {}
+
+    public record Warden(String name) {}
+
+    public record Deposit(BigDecimal amount) {
+        public Deposit {
+            if (amount.signum() <= 0) {
+                throw new IllegalArgumentException("Deposit must be positive");
+            }
+        }
+    }
+
+    /** Moves the money of a deposit. */
+    public interface Deposits {
+        void take(Member member, Deposit deposit);
+        void refund(Member member, Deposit deposit);
+    }
+
+    public static final class Item {
+        private final String name;
+        private final Deposit deposit;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+
+        public Item(String name, Deposit deposit) {
+            this.name = Objects.requireNonNull(name);
+            this.deposit = Objects.requireNonNull(deposit);
+        }
+
+        public String name() { return name; }
+        public Deposit deposit() { return deposit; }
+        public ItemStatus status() { return status; }
+
+        private void require(ItemStatus expected) {
+            if (status != expected) {
+                throw new IllegalStateException(name + " is " + status + ", expected " + expected);
+            }
+        }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final Deposit deposit;
+        private boolean open = true;
+
+        private Loan(Member member, Item item) {
+            this.member = member;
+            this.item = item;
+            this.deposit = item.deposit();
+        }
+
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public Deposit deposit() { return deposit; }
+        public boolean isOpen() { return open; }
+    }
+
+    private final Deposits deposits;
+    private final Map<Item, Loan> loans = new HashMap<>(); // until the inspection is done
+
+    public ToolLibrary(Deposits deposits) {
+        this.deposits = Objects.requireNonNull(deposits);
+    }
+
+    public Loan borrow(Member member, Item item) {
+        Objects.requireNonNull(member);
+        item.require(ItemStatus.ON_SHELF);
+        var loan = new Loan(member, item);
+        deposits.take(member, loan.deposit());
+        item.status = ItemStatus.ON_LOAN;
+        loans.put(item, loan);
+        return loan;
+    }
+
+    public void returnItem(Item item) {
+        item.require(ItemStatus.ON_LOAN);
+        loans.get(item).open = false;
+        item.status = ItemStatus.IN_INSPECTION;
+    }
+
+    public void passInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        item.require(ItemStatus.IN_INSPECTION);
+        var loan = loans.get(item);
+        deposits.refund(loan.member(), loan.deposit());
+        item.status = ItemStatus.ON_SHELF;
+        loans.remove(item);
+    }
+
+    public void failInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        item.require(ItemStatus.IN_INSPECTION);
+        item.status = ItemStatus.IN_WORKSHOP;
+    }
+}
+```
+
+**Open point in the specification:** it doesn't say what happens to the deposit when an item fails inspection. The code neither refunds nor forfeits it, and the library keeps the loan record internally. Should the member get it back, lose all or part of it, or should the warden decide?
+
+I also made these assumptions:
+- Each item has its own deposit amount.
+- Payment happens outside this class, behind the `Deposits` interface.
+- One library instance is used by one thread at a time.
+- Getting an item back out of the workshop is out of scope.
+
+I haven't compiled or run the code.

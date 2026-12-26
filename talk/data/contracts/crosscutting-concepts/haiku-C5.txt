@@ -1,0 +1,83 @@
+# 8. Crosscutting Concepts
+
+This chapter describes concepts that apply across the whole system: the tool library's lending service, which consists of a web app for members, a counter tablet app for volunteers, one server, and one PostgreSQL database. Use cases are UC-1 (reserve an item), UC-2 (check out), and UC-3 (check in). Business rules are referenced as BR-nn.
+
+## 8.1 Threat Model
+
+Threats are analysed with STRIDE. Each threat has an ID (T-nnn) that Section 8.2 references.
+
+| ID | STRIDE | Threat | Affected |
+|----|--------|--------|----------|
+| T-001 | Spoofing | Attacker logs in as a member and reserves or cancels items | UC-1 |
+| T-002 | Spoofing | Unauthorised person operates the counter tablet | UC-2, UC-3 |
+| T-003 | Tampering | Check-out or check-in events are altered or forged, including in the offline queue | UC-2, UC-3 |
+| T-004 | Repudiation | Volunteer denies having checked an item out or in | UC-2, UC-3 |
+| T-005 | Information disclosure | Member personal data (name, e-mail, loan history) leaks via API, logs, or the e-mail provider | All |
+| T-006 | Information disclosure | Lost or stolen tablet exposes cached member data | UC-2, UC-3 |
+| T-007 | Tampering | Concurrent requests reserve or lend the same item twice | UC-1, UC-2 |
+| T-008 | Elevation of privilege | Member account gains volunteer (counter) rights | All |
+| T-009 | Denial of service | Flooding of the web API or exhaustion of the e-mail provider quota | UC-1 |
+| T-010 | Information disclosure | Credentials for the e-mail provider or database leak through code, config, or logs | All |
+
+## 8.2 Security
+
+Every mitigation names the threats it closes.
+
+- **Authentication, members:** password or passwordless login with hashed credentials (bcrypt or argon2), rate-limited login attempts, and session expiry. Closes T-001.
+- **Authentication, volunteers:** each tablet is bound to a named volunteer account with individual login and automatic session timeout after inactivity. Closes T-002, T-004.
+- **Authorisation:** role checks on every endpoint (member, volunteer, admin). Counter endpoints reject member tokens and vice versa. Closes T-008.
+- **Integrity of lending events:** every check-out and check-in writes an append-only event row with volunteer ID, item ID, timestamp, and a client-generated event ID. Events are signed with a per-tablet key so the server can detect forged or altered offline events. Closes T-003, T-004.
+- **Concurrency control:** item availability is enforced by a database constraint (at most one open loan per item) plus row-level locking on the item during UC-1 and UC-2. Closes T-007.
+- **Data minimisation on tablets:** the tablet caches only item data and the member name and loan status needed at the counter. It does not cache e-mail addresses or histories. Caches are encrypted at rest and wiped after a volunteer logs out. Closes T-006, T-005.
+- **Secrets management:** credentials are injected from the environment or a secret store, never committed. Logs are scrubbed of e-mail addresses and tokens. Closes T-010, T-005.
+- **Rate limiting:** per-IP and per-member limits on the reservation endpoint and on login. Closes T-009.
+- **Transport:** TLS for all web and tablet traffic and for the e-mail provider API. Closes T-005, T-006.
+
+## 8.3 Test
+
+The test strategy follows the testing pyramid.
+
+- **Unit tests (base, most numerous):** domain rules such as availability, reservation queue order, and event signature validation. Each test names the BR-nn it verifies.
+- **Integration tests (middle):** repository and API tests against a real PostgreSQL instance (containerised), including the concurrency test for T-007 (two parallel checkouts of the same item; exactly one succeeds).
+- **Contract tests (middle):** the tablet client and the server agree on the event format, including signed offline events.
+- **End-to-end tests (top, fewest):** one scripted scenario per use case, plus the offline scenario (UC-2 and UC-3 with network disabled and later reconnected).
+
+Traceability:
+
+| Use case | Business rules | Test levels |
+|----------|----------------|-------------|
+| UC-1 Reserve | BR-01 one open reservation per member per item; BR-02 reservations are served first-come, first-served | Unit, integration, E2E |
+| UC-2 Check out | BR-03 an item can be on loan to one member at a time; BR-04 check-out requires a valid reservation or a free item | Unit, integration, concurrency, E2E, offline |
+| UC-3 Check in | BR-05 check-in closes the open loan and notifies the next reserver | Unit, integration, E2E, offline |
+
+Business rules are to be aligned with the requirements chapter before release.
+
+Security tests cover login rate limiting, role checks on each endpoint, and rejection of tampered offline events (T-003).
+
+## 8.4 Observability
+
+- **Logs:** structured JSON with request ID, user or volunteer ID, and use case name. No personal data beyond IDs. Levels: INFO for business events, WARN for retries, ERROR for failed operations.
+- **Metrics:** reservations per day, checkouts and check-ins per hour, active loans, e-mail send success rate, outbox queue length, offline queue length on tablets, login failures, and API latency (p50, p95).
+- **Traces:** distributed tracing across web API, database, and e-mail calls, sampled at a low rate. Tablet sync sessions carry a trace ID so offline replays can be followed.
+- **Audit trail:** the append-only lending event table (Section 8.2) is the audit record for loans. It is retained for the library's record-keeping period and is not editable through the application.
+- **Alerts:** tablet offline longer than the counter's opening hours, outbox backlog above threshold, error rate spikes, and database disk usage.
+
+## 8.5 Error Handling
+
+- **Retry:** e-mail sends retry with exponential backoff (for example 1, 5, 30 minutes, then give up). Database calls retry only on transient errors and only for idempotent operations.
+- **Circuit breaker:** the e-mail client opens the circuit after repeated provider failures and stops calling the provider for a cool-down period.
+- **Fallback:** when the e-mail provider is unavailable, notifications stay in a transactional outbox table in PostgreSQL. The reservation itself is never rolled back because of an e-mail failure. Members see the reservation in the web app regardless.
+- **Counter offline mode:** the tablet keeps working without the server. Check-outs and check-ins are written to a local, encrypted queue with client-generated event IDs. The tablet uses its cached item and loan data for decisions. Cached data older than a configured limit is flagged to the volunteer.
+- **Recovery and sync:** on reconnection, the tablet replays the queue in order. The server applies each event idempotently (duplicate event IDs are ignored). If an event conflicts with server state (for example, the item was already checked out elsewhere), the server accepts the first valid event in time order and records the conflicting one as an exception for staff review. Nothing is silently dropped.
+- **Server failure:** the server restarts from the last committed transaction. The outbox resumes on startup. The database uses point-in-time backups.
+- **User-facing errors:** messages say what happened and what to do. The counter screen shows "saved offline, will sync" rather than a generic failure.
+
+## 8.6 Persistence
+
+The system has a single PostgreSQL database, so persistence is a relevant concern.
+
+- **Schema:** tables for items, members, reservations, loans, lending events (append-only), outbox messages, and volunteers. Foreign keys and check constraints enforce the rules in Section 8.3.
+- **Transactions:** each use case runs in one database transaction. The reservation or loan change and its event row are committed together.
+- **Migrations:** versioned schema migrations run before the server starts. Migrations are backward-compatible for one release so that tablets with queued events can still sync.
+- **Backup:** nightly full backups and continuous write-ahead log archiving, with a restore test each quarter.
+- **Capacity:** 900 items and 400 members with lending events at counter volume is well within a single PostgreSQL instance. No sharding or read replicas are planned.

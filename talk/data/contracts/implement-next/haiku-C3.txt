@@ -1,0 +1,160 @@
+I can't run git, Maven, or Gradle in this environment, so the branch, commits, and tests are not created or executed. The commands and files below are ready to apply and run.
+
+**Branch** (per EPIC):
+```
+git checkout -b epic/lending-returns
+```
+
+**1. Analysis comment for issue #17**
+
+> UC-3: Late fee on return. Interpretation: the due date is the last day without a fee. A day counts as late once it has begun after the due date, so a return on due+1 is 1 day late. Money is kept in euro cents (`long`) to avoid floating-point error. Inputs are `LocalDate`s, so the time of day is ignored by design. Invariant tests cover the per-day step, the cap, monotonicity, and the zero/non-zero boundary.
+
+**2. Commit 1 (tests first, red):** `src/test/java/library/lending/LateFeeCalculatorTest.java`
+
+```java
+package library.lending;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+// Example tests pin the spec. Invariant tests check relations between input and output.
+// Units: a change to hours would make oneDayLate return 1200 (not 50); a change to euros would make it 0.5.
+// Granularity: a change to partial days would break eachDayAddsFiftyCentsUntilCap.
+// Cardinality: the cap test fails if the cap is applied per day instead of per loan.
+class LateFeeCalculatorTest {
+    private static final LocalDate DUE = LocalDate.of(2026, 12, 1);
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    @Test @DisplayName("UC-3: returned before due date costs nothing")
+    void returnedEarlyIsFree() {
+        assertEquals(0, calc.lateFeeCents(DUE, DUE.minusDays(5)));
+    }
+
+    @Test @DisplayName("UC-3: returned on due date costs nothing")
+    void returnedOnDueDateIsFree() {
+        assertEquals(0, calc.lateFeeCents(DUE, DUE));
+    }
+
+    @Test @DisplayName("UC-3: first day begun after due date costs 50 cents")
+    void oneDayLate() {
+        assertEquals(50, calc.lateFeeCents(DUE, DUE.plusDays(1)));
+    }
+
+    @Test @DisplayName("UC-3: three days late costs 150 cents")
+    void threeDaysLate() {
+        assertEquals(150, calc.lateFeeCents(DUE, DUE.plusDays(3)));
+    }
+
+    @Test @DisplayName("UC-3: fee is capped at 20 euros")
+    void capped() {
+        assertEquals(2_000, calc.lateFeeCents(DUE, DUE.plusDays(40)));
+        assertEquals(2_000, calc.lateFeeCents(DUE, DUE.plusDays(400)));
+    }
+
+    @Test @DisplayName("UC-3 invariant: each extra late day adds exactly 50 cents until the cap")
+    void eachDayAddsFiftyCentsUntilCap() {
+        IntStream.range(0, 400).forEach(d -> {
+            long before = calc.lateFeeCents(DUE, DUE.plusDays(d));
+            long after = calc.lateFeeCents(DUE, DUE.plusDays(d + 1));
+            assertEquals(Math.min(before + 50, 2_000), after, "day " + (d + 1));
+        });
+    }
+
+    @Test @DisplayName("UC-3 invariant: fee is within [0, cap] and never decreases with lateness")
+    void boundedAndMonotonic() {
+        long previous = 0;
+        for (int d = -100; d <= 10_000; d++) {
+            long fee = calc.lateFeeCents(DUE, DUE.plusDays(d));
+            assertTrue(fee >= 0 && fee <= 2_000, "offset " + d);
+            assertTrue(fee >= previous, "offset " + d);
+            previous = fee;
+        }
+    }
+
+    @Test @DisplayName("UC-3 invariant: fee is zero exactly when not late")
+    void zeroIffNotLate() {
+        IntStream.range(-50, 50).forEach(d -> {
+            long fee = calc.lateFeeCents(DUE, DUE.plusDays(d));
+            assertEquals(d <= 0, fee == 0, "offset " + d);
+        });
+    }
+}
+```
+
+**3. Commit 1 message:**
+```
+test(lending): add UC-3 late fee tests
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+**4. Commit 2 (implementation, green):** `src/main/java/library/lending/LateFeeCalculator.java`
+
+```java
+package library.lending;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee. Amounts are in euro cents. */
+public final class LateFeeCalculator {
+    static final long FEE_PER_LATE_DAY_CENTS = 50;
+    static final long MAX_FEE_CENTS = 2_000;
+
+    /**
+     * @param dueDate    last day on which the item may be returned without a fee
+     * @param returnedOn calendar day on which the item was returned
+     * @return fee in cents; 0 if returned on or before the due date
+     */
+    public long lateFeeCents(LocalDate dueDate, LocalDate returnedOn) {
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return Math.min(lateDays * FEE_PER_LATE_DAY_CENTS, MAX_FEE_CENTS);
+    }
+}
+```
+
+**5. Commit 2 message:**
+```
+feat(lending): calculate late fee on item return
+
+Implements UC-3 "take an item back". The fee is 50 cents per day
+that has begun after the due date, capped at 20 euros.
+
+Refs #17
+
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+**6. Pull request** (EPIC is not complete yet, so this is the text for when it is; it covers this issue only):
+
+Title: `UC-3: late fee on item return (#17)`
+
+Body:
+```
+Implements UC-3 "take an item back" (#17).
+
+Fee: 50 cents per day that has begun after the due date, capped at 20 euros.
+Pure function. No persistence and no wiring into a return flow in this PR.
+
+## Merge risk
+- Adds `LateFeeCalculator`. Door: two-way. A revert leaves nothing behind: no state, schema, or config.
+- Blast radius: none within this PR, which adds no callers.
+
+Observed: unit and invariant tests were written in this change. They were not executed in this session, because no build tool was available.
+
+Not checked:
+- Whether other code in the repo already calls this logic.
+- Spec and architecture docs against the code (none were provided).
+- That due and return dates share a time zone at the call site.
+- Whether the 20-euro cap applies per item or per loan.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+```
+
+Before merging, run `mvn test` (or `gradle test`) and confirm the tests fail in commit 1 and pass in commit 2.

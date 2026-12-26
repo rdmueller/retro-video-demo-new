@@ -1,0 +1,78 @@
+Here is the explanation structured according to our team conventions.
+
+---
+
+## Why Indexes Slow Down Writes: A Theory-Building Walkthrough
+
+**Socratic Opening:** Before we look at the mechanics, let me ask you: *When you insert a single row into a table, what do you believe the database must physically do?* Not just "store the data"—what else? (Pause here, then read on.)
+
+---
+
+### 4MAT Structure
+
+#### 1. WHY (Motivation)
+**Question:** Why do we care about write speed at all?
+**Answer:** Because in most systems, writes happen constantly (user actions, events, ETL), while the cost of slow reads is often hidden. If we optimize only for reads, we can accidentally create a system where inserting data becomes the bottleneck.
+
+#### 2. WHAT (The Concept)
+**Bloom’s Level: Remember → Understand**
+
+An index is a **separate, ordered data structure** (usually a B-tree) stored on disk, distinct from the table itself. It maps indexed column values to the physical locations of rows.
+
+**Naur’s Theory Building:** The "theory of the program" you must build here is the **invariant of consistency**:
+> *"The database maintains the invariant that every index accurately reflects the current state of the table. Therefore, any mutation (INSERT/UPDATE/DELETE) to the table is not complete until every affected index has been mutated to preserve this invariant."*
+
+**Feynman Analogy:** Imagine a library. The books on shelves are your **table**. The card catalog at the front is your **index**. When you add a new book to the shelf, you don't just shelve it—you must also create a new catalog card and file it in the correct alphabetical slot, which may require shifting other cards.
+
+#### 3. HOW (The Mechanics)
+**Bloom’s Level: Apply → Analyze**
+
+When you execute `INSERT`, the database performs:
+1. **One write** to the table’s data pages.
+2. **One or more writes to each index** on that table (finding the right leaf page, inserting the key, potentially splitting pages and updating parent pointers).
+
+**Write Amplification:** If a table has *N* indexes, a single-row insert requires approximately **N + 1 write operations** (plus lock acquisitions). In a B-tree, a single key insert can touch the root, internal nodes, and leaf—and if the leaf is full, it causes a **page split**, writing multiple pages.
+
+**Socratic Check:** *What happens if the index page is full when you try to insert?* (Answer: The database splits the page, writes two new pages, and updates the parent—turning one logical write into multiple physical I/O operations.)
+
+**Feynman Simplification:** It’s like keeping a diary. Every time you write a new entry, you must also update the table of contents at the front. If you keep **five** different logs (indexes), you must update **five** tables of contents for every single sentence you write.
+
+#### 4. WHAT IF (Experimentation & Trade-offs)
+**Bloom’s Level: Evaluate → Create**
+
+- **What if** we add no indexes? Writes are fast (just append to the table), but reads require full table scans (O(n)).
+- **What if** we index every column? Reads are instant, but writes become prohibitively expensive (every insert is O(N) where N is the number of indexes, times the cost of B-tree maintenance).
+- **Design Question:** For a write-heavy event log, how many indexes would you choose, and why?
+
+---
+
+### Bloom’s Taxonomy Ladder (How to Master This)
+
+| Level | Task |
+|-------|------|
+| **Remember** | Define "write amplification" in the context of indexing. |
+| **Understand** | Explain why index maintenance requires disk I/O even when the data fits in memory. |
+| **Apply** | Given a table with 4 secondary indexes, calculate the minimum number of B-tree modifications for one INSERT. |
+| **Analyze** | Compare the write cost of a clustered index (the table itself) vs. a non-clustered index (a separate structure). Why is updating a clustered index key more expensive? |
+| **Evaluate** | Decide: for a table receiving 10,000 inserts/second and 10 reads/second, what is the optimal indexing strategy? Justify your answer. |
+| **Create** | Design an indexing schema for a "orders" table that supports fast lookup by `customer_id` and `order_date` but minimizes write overhead. |
+
+---
+
+### Naur’s Theory Check
+**Can you state the theory?** The theory is not "indexes are slow"—it is: *"A database maintains redundant representations of data (the table and its indexes) to optimize different access patterns. Every write must update all representations to preserve the consistency invariant, and the cost of a write scales with the number of redundant structures."*
+
+If you can derive that **3 indexes = 4x the write work** without looking it up, you have built the theory.
+
+---
+
+### Definition of Done
+You have mastered this concept when you can check off all of the following:
+
+- [ ] **State the invariant:** Explain in one sentence why the database must update indexes on every write (theory).
+- [ ] **Apply the math:** Correctly predict that an INSERT into a table with 2 indexes requires at least 3 B-tree write operations (apply).
+- [ ] **Use the analogy:** Explain write amplification to a non-engineer using the library card catalog or diary table-of-contents example (Feynman).
+- [ ] **Analyze the trade-off:** Given a workload (e.g., 90% reads / 10% writes vs. 10% reads / 90% writes), recommend an indexing strategy and justify it (evaluate).
+- [ ] **Create a solution:** Propose a concrete index design for a specific schema you work with, balancing read latency against insert throughput (create).
+
+**Final Socratic Question:** If you add an index to speed up `SELECT`, what specifically happens to the speed of `INSERT`, and why? (If you can answer: *"It slows down because the database must perform additional B-tree writes to maintain the new structure's consistency with the table,"* you have the theory.)

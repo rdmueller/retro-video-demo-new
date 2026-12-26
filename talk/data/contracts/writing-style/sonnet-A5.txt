@@ -1,0 +1,40 @@
+# Let an AI Agent Read Your Error Logs
+
+It's 2 a.m., production is throwing 500s, and you're scrolling through thousands of lines looking for the one that matters. This is work an AI agent can take off your plate.
+
+## Logs Are a Reading Problem
+
+Most debugging starts with reading: stack traces, timestamps, request IDs, and the same warning repeated 4,000 times. An agent can filter the noise, group similar errors, and surface the odd one out. It won't get bored on line 12,000 or skip a message because "that one always shows up."
+
+## Connecting the Dots
+
+A log line rarely explains itself. The useful answer usually lives somewhere else: in the code that raised the exception, in last Tuesday's commit, or in a config file nobody has opened for a year.
+
+An agent with read access to your repository can follow that trail. Given a `NullPointerException`, it can open the failing method, check recent changes, and propose a cause: "This field became optional in the last refactoring, but this caller still assumes it's set." You still verify it, but you start from a hypothesis instead of a blank page.
+
+## A Second Opinion Without Tunnel Vision
+
+We all jump to favorite suspects. It's the cache. It's DNS. It's that flaky third-party API. Ask an agent to list the possible causes, with the log evidence for and against each. That makes weak assumptions visible before you spend an hour chasing one.
+
+## Catch the Quiet Errors
+
+Some problems never page anyone: a retry that always succeeds on the second attempt, a deprecation warning with a deadline, a slowly growing number of timeouts. Have an agent summarize yesterday's logs every morning and flag what's new or increasing. You get a short report you can actually read.
+
+## Set Boundaries First
+
+Handing over logs takes some care:
+
+- **Scrub sensitive data.** Logs often contain tokens, email addresses, and customer data. Redact them, and check where the model processes your input.
+- **Start read-only.** The agent should investigate, not restart services or change production.
+- **Treat logs as untrusted input.** Users can put text into your logs, including text that looks like instructions. This is another reason to limit what the agent may do.
+- **Demand evidence.** Ask for the exact log lines and code locations behind every claim. Agents can sound confident and still be wrong.
+
+## Try It Today
+
+You don't need a platform or a big rollout. Take the last error that cost you an afternoon, give a redacted log excerpt and the relevant code to an agent, and ask:
+
+> What happened, what is the most likely cause, which lines support that, and how can I confirm it?
+
+Then compare the answer with what you found yourself. If it gets you to the right place faster, make it part of your routine.
+
+You'll still make the call, design the fix, and own the system. You just won't have to read all 12,000 lines to get there.

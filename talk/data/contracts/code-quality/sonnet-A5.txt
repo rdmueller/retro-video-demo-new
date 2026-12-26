@@ -1,0 +1,108 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public class ToolLibrary {
+
+    public enum ItemState { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum DepositState { HELD, REFUNDED }
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+    public record Loan(String itemId, Member member, BigDecimal deposit,
+                       boolean open, DepositState depositState) {}
+
+    /** Moves the money. A method that throws must not have moved anything. */
+    public interface Payments {
+        void take(Member member, BigDecimal amount);
+        void refund(Member member, BigDecimal amount);
+    }
+
+    private static final class Item {
+        final BigDecimal deposit;
+        ItemState state = ItemState.ON_SHELF;
+        Loan loan; // the latest loan, null if never borrowed
+
+        Item(BigDecimal deposit) { this.deposit = deposit; }
+    }
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Payments payments;
+
+    public ToolLibrary(Payments payments) {
+        this.payments = Objects.requireNonNull(payments);
+    }
+
+    public synchronized void addItem(String itemId, BigDecimal deposit) {
+        Objects.requireNonNull(itemId);
+        if (deposit.signum() <= 0) throw new IllegalArgumentException("Deposit must be positive");
+        if (items.putIfAbsent(itemId, new Item(deposit)) != null) {
+            throw new IllegalArgumentException("Item already exists: " + itemId);
+        }
+    }
+
+    public synchronized Loan borrow(Member member, String itemId) {
+        Objects.requireNonNull(member);
+        Item item = require(itemId, ItemState.ON_SHELF);
+        payments.take(member, item.deposit);
+        item.loan = new Loan(itemId, member, item.deposit, true, DepositState.HELD);
+        item.state = ItemState.ON_LOAN;
+        return item.loan;
+    }
+
+    public synchronized Loan returnItem(String itemId) {
+        Item item = require(itemId, ItemState.ON_LOAN);
+        Loan loan = item.loan;
+        item.loan = new Loan(itemId, loan.member(), loan.deposit(), false, loan.depositState());
+        item.state = ItemState.IN_INSPECTION;
+        return item.loan;
+    }
+
+    public synchronized Loan passInspection(Warden warden, String itemId) {
+        Objects.requireNonNull(warden);
+        Item item = require(itemId, ItemState.IN_INSPECTION);
+        Loan loan = item.loan;
+        payments.refund(loan.member(), loan.deposit());
+        item.loan = new Loan(itemId, loan.member(), loan.deposit(), false, DepositState.REFUNDED);
+        item.state = ItemState.ON_SHELF;
+        return item.loan;
+    }
+
+    /** The deposit stays HELD. */
+    public synchronized Loan failInspection(Warden warden, String itemId) {
+        Objects.requireNonNull(warden);
+        Item item = require(itemId, ItemState.IN_INSPECTION);
+        item.state = ItemState.IN_WORKSHOP;
+        return item.loan;
+    }
+
+    public synchronized ItemState stateOf(String itemId) {
+        return find(itemId).state;
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + itemId);
+        return item;
+    }
+
+    private Item require(String itemId, ItemState expected) {
+        Item item = find(itemId);
+        if (item.state != expected) {
+            throw new IllegalStateException(itemId + " is " + item.state + ", not " + expected);
+        }
+        return item;
+    }
+}
+```
+
+I haven't compiled or run this.
+
+**Decision for you:** the specification doesn't say what happens to the deposit when an item fails inspection. I left it `HELD`, with no method to refund or keep it later. You might want to forfeit it, refund part of it to cover repairs, or refund it in full if the damage is normal wear.
+
+Other choices to check:
+- **Workshop:** there is no way back to the shelf, since none was specified.
+- **Warden:** passing or failing requires a `Warden` argument, but the code doesn't verify that the caller really is one. I assumed your application handles that.
+- **Storage:** data is kept in memory, and only the latest loan for each item is retained.

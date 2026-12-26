@@ -1,0 +1,75 @@
+# Backlog: Library Circulation System
+
+## Legend
+Priority: **[Must]** = MVP, **[Should]** = v1.1. AC = Acceptance Criteria.
+
+## Epic E1 – Item Discovery & Holds (UC-1)
+- **US-1.1** [Must] Search catalog: As a member I want to search by title/author/ISBN so I can locate items.
+  - AC: Keyword search across title, author, ISBN.
+  - AC: Results display availability (Available / On Loan / On Hold).
+  - AC: Results paginated, max 20 per page.
+- **US-1.2** [Must] Place hold: As a member I want to reserve an available item so it is set aside for me.
+  - AC: Hold record created with timestamp and queue position.
+  - AC: Item status changes to "On Hold".
+  - AC: Confirmation email sent to member.
+  - AC: Maximum 5 active holds per member.
+- **US-1.3** [Should] Manage holds: As a member I want to view and cancel my holds.
+  - AC: List shows item title, hold date, queue position.
+  - AC: Cancel removes hold; item released if no other holds.
+
+## Epic E2 – Check-Out (UC-2)
+- **US-2.1** [Must] Lend item: As counter staff I want to check out an item to a member so a loan is recorded.
+  - AC: Loan record created (item, member, checkout date, due date = checkout + 14 days).
+  - AC: Item status → "On Loan".
+  - AC: Receipt printed/emailed with due date.
+- **US-2.2** [Must] Overdue block: System refuses checkout if the member has any overdue item.
+  - AC: On checkout attempt, check all active loans for member.
+  - AC: If any loan has due_date < today → block transaction.
+  - AC: Display message: "Cannot lend: member has overdue items".
+  - AC: Optional manager override with reason logged in audit trail.
+- **US-2.3** [Must] Fulfill hold on checkout: When lending an item that is on hold, lend to the first member in the hold queue.
+  - AC: If item status is "On Hold", validate member is first in queue.
+  - AC: Hold status → "Fulfilled".
+  - AC: If next hold exists, notify that member.
+
+## Epic E3 – Return & Inspection (UC-3)
+- **US-3.1** [Must] Check-in return: As counter staff I want to return an item so the loan closes.
+  - AC: Loan marked as returned with return date.
+  - AC: If return date > due date, calculate and record late fine.
+  - AC: Item status → "Under Inspection".
+- **US-3.2** [Must] Inspect returned item: As staff I want to record inspection outcome so availability is decided.
+  - AC: Select outcome: Good / Damaged / Lost.
+  - AC: Good → item status "Available" (or trigger next hold).
+  - AC: Damaged → status "Repair" + free-text damage note.
+  - AC: Lost → status "Lost" + generate replacement bill to member.
+- **US-3.3** [Must] Availability gating: Item becomes available again only after inspection marks it Good.
+  - AC: State machine enforces: On Loan → Under Inspection → (Available | Repair | Lost).
+  - AC: No manual transition from Under Inspection to Available without inspection record.
+
+## Epic E4 – Due-Date Reminder (UC-4)
+- **US-4.1** [Must] Send reminder email: As a member I want an email 2 days before the due date so I can return on time.
+  - AC: Daily scheduled job queries loans where due_date = today + 2 days.
+  - AC: Email body includes: member name, item title, due date, return location/contact.
+  - AC: Sent emails logged with timestamp and recipient.
+- **US-4.2** [Should] Configure email template: As an admin I want to edit the reminder email content.
+  - AC: Template supports placeholders: {member_name}, {item_title}, {due_date}, {library_name}.
+  - AC: Preview function before saving.
+
+## Epic E5 – Annual Board Report (UC-5)
+- **US-5.1** [Must] Never-lent report: As the board I want a yearly report listing items that were never lent.
+  - AC: Query returns items with zero loan records in the last 365 days (or since acquisition if newer).
+  - AC: Report columns: Item ID, title, author, acquisition date, category, status.
+  - AC: Exportable to PDF and CSV.
+  - AC: Accessible only to users with "Board" role.
+- **US-5.2** [Must] Immutable loan history: System must track every loan event per item to support the report.
+  - AC: Every checkout and return writes an append-only audit record (item_id, member_id, timestamp, action).
+  - AC: Audit records cannot be modified or deleted via UI/API by staff.
+
+## Epic E6 – Foundation & Enablers
+- **US-6.1** [Must] Item master data: Each item has unique ID/barcode, title, author, ISBN, acquisition date, and status.
+  - AC: Status values: Available, On Hold, On Loan, Under Inspection, Repair, Lost.
+- **US-6.2** [Must] Member profile: Member has ID, name, email (required for notifications), phone, join date, active flag.
+- **US-6.3** [Must] Role-based access control: Defines permissions for Member, Counter Staff, and Board roles.
+  - AC: Member: search, place/cancel holds only.
+  - AC: Staff: checkout, return, inspect, view member details.
+  - AC: Board: view reports only, no circulation actions.

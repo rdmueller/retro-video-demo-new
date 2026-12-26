@@ -1,0 +1,16 @@
+**Store the photos on the file system. Put only their paths in PostgreSQL.**
+
+Back up the photo directory separately from the database. Here is why:
+
+**Backups stay fast.** Nine hundred photos can total several gigabytes. If they live inside PostgreSQL, every nightly `pg_dump` must read and write them all. That slows the backup and makes restores harder. Keep the database lean; copy the photos with `rsync` or your file-level backup tool.
+
+**Serving is faster.** Your web server can send a file straight from disk. PostgreSQL must load the bytes into memory and stream them to the client. For images, the disk wins.
+
+**You can grow later.** If you move to S3 or add a CDN, you change one text column in the database. You do not migrate a binary blob.
+
+**Keep the two in sync:**
+1. Write the photo to disk under a temporary name, then rename it. Rename is atomic.
+2. Insert the final path into PostgreSQL.
+3. If the insert fails, delete the file. If the server crashes between steps, you may leave an orphan file. With a nightly backup, you can find and remove orphans during the next maintenance window.
+
+With one server and a nightly backup, the small risk of an orphan file costs less than the nightly cost of a bloated database.

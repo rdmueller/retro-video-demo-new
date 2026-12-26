@@ -1,0 +1,8 @@
+**Store the photos on the file system. Keep the paths and metadata in PostgreSQL.**
+
+- **Size:** 900 photos is a few gigabytes at most. The database can handle that, but binary blobs bloat tables, slow `pg_dump`, and complicate restores.
+- **Serving:** A web server or reverse proxy serves files directly and caches them well. Serving blobs through the database uses more connections and memory.
+- **Database columns:** Store the file path, MIME type, dimensions, byte size, and a checksum. Link each row to its tool.
+- **Backups:** Back up the database and the photo directory together in the same nightly job. A row that points to a missing file, or a file with no row, causes problems after a restore.
+- **Consistency:** Write the file first, then commit the row. Delete the file only after the row delete commits. This avoids orphans if a write fails.
+- **Data loss window:** A nightly backup means up to 24 hours of lost uploads on failure. If that matters, back up more often or sync the directory to another host.

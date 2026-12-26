@@ -1,0 +1,74 @@
+# Backlog
+
+Order is top to bottom. Criteria marked **(A)** are my assumptions, not part of your specification. **Q** numbers refer to the open questions at the end.
+
+## Slice 1: Lend and take back
+
+**B-01 Item and member records** (enables UC-1 to UC-5)
+- An item has an identifier, a name and a status: available, on hold, lent or unavailable **(A)**
+- A member has an identifier, a name and an e-mail address
+- Existing items and members can be loaded **(A)**
+
+**B-02 Hand out an item** (UC-2), needs B-01
+- The counter selects a member and an available item, and a loan with a due date is recorded (Q1)
+- The item's status becomes lent
+- An item that is lent or unavailable cannot be handed out **(A)**
+
+**B-03 Refuse members with overdue items** (UC-2), needs B-02
+- A member with at least one unreturned item past its due date gets no new item
+- The counter sees which items are overdue **(A)**
+- An item due today is not yet overdue **(A)**
+
+**B-04 Take back and inspect an item** (UC-3), needs B-02
+- The counter records the return, which closes the loan
+- The inspection result is recorded as "available" or "not available"
+- Only an item that passes inspection becomes available
+- The return ends the member's overdue state for this item, whatever the inspection result **(A)**
+
+## Slice 2: Holds
+
+**B-05 Find an item** (UC-1), needs B-01
+- A member can search items by name **(A)**
+- Each result shows whether the item is available
+
+**B-06 Place a hold** (UC-1), needs B-05
+- A member can place a hold on a found item
+- The member sees a confirmation **(A)**
+- Holds are allowed on available and lent items, not on unavailable ones **(A)** (Q2)
+- A member cannot hold the same item twice **(A)**
+
+**B-07 Honour holds at the counter** (UC-1, UC-2, UC-3), needs B-02, B-04, B-06
+- A held item can be handed out only to the member whose hold is first **(A)**
+- Handing it out closes that hold
+- A returned item that passes inspection and has a hold becomes on hold, not available **(A)**
+- A refusal for overdue items leaves the hold in place (Q3)
+
+## Slice 3: Reminders and reporting
+
+**B-08 Due date reminder** (UC-4), needs B-02
+- An e-mail goes out two calendar days before the due date **(A)**
+- It names the item and the due date
+- No reminder is sent for returned items
+- Each loan and due date gets one reminder, even if the job runs twice **(A)**
+
+**B-09 See failed reminders** (UC-4), needs B-08
+- A failed delivery is logged and visible to staff **(A)**
+
+**B-10 Never-lent report** (UC-5), needs B-02
+- The board gets a list of all items with no loan on record (Q4)
+- Each entry shows the item and the date it was added **(A)**
+- It can be run on demand, which covers the yearly review **(A)**
+- Loan history is kept long enough to answer this
+
+## Open questions
+
+| No. | Question | Affects |
+|-----|----------|---------|
+| Q1 | How long is a loan? Does it differ by item? Can it be extended? | B-02, B-08 |
+| Q2 | When does a hold expire, can it be cancelled, and can several members queue? | B-06, B-07 |
+| Q3 | Should a member with overdue items be able to place a hold? Is a waiting member told when the item is ready? | B-06, B-07 |
+| Q4 | "Never lent" since when: ever, or during the past year? What about loans from before this system? | B-10 |
+| Q5 | What happens to an item that fails inspection (repair, disposal), and to its holds? | B-04, B-07 |
+| Q6 | How do members and counter staff sign in? | B-02, B-06 |
+
+Please settle **Q1 before starting slice 1** and Q2 before slice 2. A notification that a held item is ready is not in the backlog, because no use case asks for it.

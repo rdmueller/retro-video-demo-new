@@ -1,0 +1,82 @@
+```java
+import java.time.Instant;
+import java.util.*;
+
+public class ToolLibrary {
+
+    public enum ItemState { ON_SHELF, LOANED, IN_INSPECTION, IN_WORKSHOP }
+    public enum InspectionResult { PASSED, FAILED }
+
+    public record Member(String id, String name) {}
+    public record Warden(String id, String name) {}
+
+    public record Item(String id, ItemState state) {
+        public Item transitionTo(ItemState newState) { return new Item(id, newState); }
+    }
+
+    public record Deposit(double amount, boolean refunded) {
+        public Deposit refund() { return new Deposit(amount, true); }
+    }
+
+    public record Loan(String id, Member member, Item item, Deposit deposit,
+                       boolean open, Instant openedAt, Instant closedAt) {
+        public Loan close() { return new Loan(id, member, item, deposit, false, openedAt, Instant.now()); }
+        public Loan withItem(Item newItem) { return new Loan(id, member, newItem, deposit, open, openedAt, closedAt); }
+        public Loan refundDeposit() { return new Loan(id, member, item, deposit.refund(), open, openedAt, closedAt); }
+    }
+
+    public record Inspection(String id, Item item, Warden warden, InspectionResult result) {}
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>();
+    private final List<Inspection> inspections = new ArrayList<>();
+
+    public void shelve(Item item) { items.put(item.id(), item); }
+
+    public Loan borrow(Member member, String itemId, double depositAmount) {
+        Item item = Objects.requireNonNull(items.get(itemId), "Unknown item");
+        if (item.state() != ItemState.ON_SHELF) throw new IllegalStateException("Item not on shelf");
+        Item loaned = item.transitionTo(ItemState.LOANED);
+        items.put(itemId, loaned);
+        Loan loan = new Loan(UUID.randomUUID().toString(), member, loaned,
+                new Deposit(depositAmount, false), true, Instant.now(), null);
+        loans.put(loan.id(), loan);
+        return loan;
+    }
+
+    public void returnItem(String loanId) {
+        Loan loan = Objects.requireNonNull(loans.get(loanId), "Unknown loan");
+        if (!loan.open()) throw new IllegalStateException("Loan already closed");
+        Loan closed = loan.close();
+        Item inspecting = closed.item().transitionTo(ItemState.IN_INSPECTION);
+        items.put(inspecting.id(), inspecting);
+        loans.put(loanId, closed.withItem(inspecting));
+    }
+
+    public Inspection inspect(String loanId, Warden warden, InspectionResult result) {
+        Loan loan = Objects.requireNonNull(loans.get(loanId), "Unknown loan");
+        if (loan.item().state() != ItemState.IN_INSPECTION)
+            throw new IllegalStateException("Item not in inspection");
+
+        Inspection inspection = new Inspection(UUID.randomUUID().toString(), loan.item(), warden, result);
+        inspections.add(inspection);
+
+        Item resolved = switch (result) {
+            case PASSED -> loan.item().transitionTo(ItemState.ON_SHELF);
+            case FAILED -> loan.item().transitionTo(ItemState.IN_WORKSHOP);
+        };
+
+        Loan updated = result == InspectionResult.PASSED
+                ? loan.refundDeposit().withItem(resolved)
+                : loan.withItem(resolved);
+
+        items.put(resolved.id(), resolved);
+        loans.put(loanId, updated);
+        return inspection;
+    }
+
+    public Item item(String id) { return items.get(id); }
+    public Loan loan(String id) { return loans.get(id); }
+    public List<Inspection> inspections() { return List.copyOf(inspections); }
+}
+```

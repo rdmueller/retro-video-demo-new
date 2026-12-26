@@ -1,0 +1,117 @@
+# Specification — Holds queue for lent-out items (tool library)
+
+## 1. Persona use cases (Cockburn, user-goal level)
+**UC-01 Place a hold on a lent-out item**
+- Primary actor: Member. Trigger: member clicks "Place hold" on the item page.
+- Main success scenario: (1) page shows item Lent Out + queue length; (2) member requests hold, system validates BR-01..BR-03; (3) system appends member to FIFO queue, returns position, confirms on page/e-mail.
+- Extensions: 2a item not Lent Out → 409 reject; 2b member already queued → return existing position, no duplicate.
+- Postconditions: hold recorded (success) or no state change (failure); member sees position.
+
+**UC-02 Return an item and set it aside for the queue**
+- Primary actor: Librarian. Trigger: item scanned as returned (ItemReturned event).
+- Main success scenario: (1) item marked Returned; (2) if queue non-empty, item Set Aside for first member with 3-day expiry and member notified (BR-04..BR-06); (3) else item Available (BR-07).
+- Extensions: 2a queue empty → item Available (BR-07).
+- Postconditions: item Set Aside with scheduled expiry, or Available.
+
+**UC-03 Collect a set-aside item / let the hold lapse**
+- Primary actor: Member (collect) / system timer (lapse). Trigger: member collects at desk, or 3-day expiry fires.
+- Main success scenario: member collects within window → item lent to holder, remaining queue kept (BR-09).
+- Extensions: 3a window expired → advance to next member with new 3-day window, or Available if queue empty (BR-08); 3b holder cancels while set aside → advance as in 3a (BR-10).
+- Postconditions: item Lent Out to collector, or Set Aside for next, or Available.
+
+## 2. Rules (BR-IDs, EARS, with source)
+- BR-01 The system shall accept a hold only while the item status is Lent Out. (Source: product owner)
+- BR-02 The system shall keep at most one active hold per member per item. (Source: product owner)
+- BR-03 When a valid hold is placed, the system shall append the member to the tail of the item's FIFO queue and return its position. (Source: lending policy)
+- BR-04 When an item is returned and its hold queue is non-empty, the system shall set the item aside for the first member in the queue. (Source: lending policy)
+- BR-05 The system shall set the set-aside window to 3 days from the return timestamp. (Source: lending policy)
+- BR-06 When an item is set aside, the system shall notify the member it is set aside for. (Source: product owner)
+- BR-07 If an item is returned and its hold queue is empty, then the system shall mark the item Available. (Source: existing behaviour)
+- BR-08 If the 3-day set-aside window expires without collection, then the system shall set the item aside for the next member in the queue with a new 3-day window (notifying them), or mark it Available if the queue is empty. (Source: lending policy)
+- BR-09 When the set-aside item is collected within the window, the system shall lend it to that member and keep the remaining queue unchanged. (Source: lending policy)
+- BR-10 When a member cancels a hold, the system shall remove it from the queue; if the item is Set Aside for that member, the system shall apply BR-08 immediately. (Source: product owner)
+
+## 3. System use cases (technical interfaces)
+**API-01 `POST /items/{itemId}/holds`** (called by the web page)
+- Input/validation: authenticated member; `itemId` exists; body `{memberId}` matches caller; item status Lent Out (BR-01); no active hold by this member (BR-02).
+- Processing: append to FIFO tail (BR-03), compute position, emit HoldPlaced.
+- Output: `201 Created` `{holdId,itemId,memberId,position,queuedAt}` + Location; duplicate → `200 OK` with existing position.
+- Errors: 400 bad body, 401 unauthenticated, 404 unknown item, 409 not Lent Out / duplicate (BR-01, BR-02).
+
+**API-02 `DELETE /items/{itemId}/holds/{holdId}`**
+- Input: hold must exist and belong to caller (403 not owner, 404 unknown). Processing: remove from queue (BR-10); if item Set Aside for caller, advance per BR-08. Output: 204.
+
+**EVT-01 `ItemReturned{itemId,returnedAt}`** (event consumed from lending service)
+- Processing: per BR-04..BR-08 — if queue non-empty Set Aside first member with expiry = returnedAt+3d and notify (BR-06), else Available. Ack on success, nack on unknown item.
+
+## 4. Activity diagrams (all flows)
+```mermaid
+flowchart TD
+  A[POST hold] --> B{status == Lent Out?}
+  B -- no --> R409[409 reject]
+  B -- yes --> C{already in queue?}
+  C -- yes --> R200[200 existing position]
+  C -- no --> D[append to FIFO tail] --> E[201 + position + notify]
+```
+```mermaid
+flowchart TD
+  R[ItemReturned] --> Q{queue non-empty?}
+  Q -- no --> AV[Available BR-07]
+  Q -- yes --> SA[Set Aside first, expiry=+3d, notify BR-04..06]
+  SA --> C{collected within 3 days?}
+  C -- yes --> L[Lend to holder, keep queue BR-09]
+  C -- no --> N{next in queue?}
+  N -- yes --> SA2[Set Aside next +3d, notify] --> C
+  N -- no --> AV2[Available BR-08]
+```
+```mermaid
+flowchart TD
+  X[DELETE hold] --> Y{item Set Aside for this member?}
+  Y -- no --> W[remove from queue, 204]
+  Y -- yes --> Z[remove + advance per BR-08]
+```
+
+## 5. Acceptance criteria (Gherkin; rule cited per scenario)
+Feature: Holds on lent-out items
+
+Scenario Outline: Place hold validation (BR-01, BR-02, BR-03)
+  Given item "T1" has status <status> and member "M1" is <prior> on T1
+  When "M1" calls POST /items/T1/holds
+  Then the response is <code> and <detail>
+  Examples:
+    | status | prior | code | detail |
+    | Lent Out | not queued | 201 | position 1 |
+    | Lent Out | already position 1 | 200 | existing position |
+    | Available | not queued | 409 | item not lent out |
+
+Scenario Outline: Return handling (BR-04, BR-05, BR-06, BR-07)
+  Given item "T1" is returned with hold queue <queue>
+  When ItemReturned for "T1" is processed
+  Then "T1" is <result> and <notify>
+  Examples:
+    | queue | result | notify |
+    | ["M1","M2"] | Set Aside for "M1", expiry +3 days | "M1" notified |
+    | [] | Available | nobody notified |
+
+Scenario Outline: Set-aside expiry (BR-08)
+  Given "T1" is Set Aside for "M1", remaining queue <queue>, and 3 days have elapsed
+  When the expiry job runs
+  Then "T1" is <result>
+  Examples:
+    | queue | result |
+    | ["M2"] | Set Aside for "M2" for 3 more days, "M2" notified |
+    | [] | Available |
+
+Scenario: Collect within window (BR-09)
+  Given "T1" is Set Aside for "M1" with queue ["M2"] and 1 day left
+  When "M1" collects "T1" at the desk
+  Then "T1" is Lent Out to "M1" and "M2" stays queued
+
+Scenario: Cancel while set aside advances queue (BR-10)
+  Given "T1" is Set Aside for "M1" with queue ["M2"]
+  When "M1" calls DELETE /items/T1/holds/{holdId}
+  Then "T1" is Set Aside for "M2" for 3 days and the response is 204
+
+## 6. Supplementary specifications
+**Entity model:** Item(status: Available | Lent Out | Set Aside, setAsideFor, setAsideExpiresAt); Hold(id, itemId, memberId, position, createdAt, status: Queued | SetAside | Fulfilled | Cancelled).
+**State machine (Item):** Available →(loan) Lent Out →(ItemReturned, queue empty) Available; Lent Out →(ItemReturned, queue non-empty) Set Aside →(collect) Lent Out; Set Aside →(expiry/cancel) Set Aside(next) or Available.

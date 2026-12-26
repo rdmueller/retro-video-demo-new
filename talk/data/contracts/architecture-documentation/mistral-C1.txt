@@ -1,0 +1,148 @@
+# Tool Library — Architecture Documentation (arc42)
+
+Diagrams are C4 via PlantUML stdlib (`!include <C4/...>`), shown as raw `@startuml` blocks.
+
+## 1. Introduction and Goals
+### 1.1 Requirements Overview
+- 400 members reserve from 900 lendable items via a web app (browser).
+- Counter volunteers check items in/out on a tablet; the counter must work with no internet.
+- E-mails (confirmations, reminders) go through an external provider.
+- Deployment: one server with one PostgreSQL database.
+### 1.2 Quality Goals
+| ID | Goal | Scenario |
+|----|------|----------|
+| Q-01 | Counter fully usable offline | §10 QS-01 |
+| Q-02 | Fast check-in/out at counter | §10 QS-02 |
+| Q-03 | No lost/duplicate loans after reconnect | §10 QS-03 |
+| Q-04 | Operable by volunteers on one server | §10 QS-04 |
+### 1.3 Stakeholders
+Members, counter volunteers, operators (run the server), external e-mail provider.
+
+## 2. Constraints
+- One server, one PostgreSQL DB; no cluster or second site.
+- Tablet must function fully offline at the counter.
+- E-mail only via external provider API; no own SMTP server.
+- Small volunteer team: simple, well-known technology only.
+
+## 3. Context and Scope
+@startuml
+!include <C4/C4_Context>
+title Tool Library — System Context
+Person(member, "Member", "Reserves via web app; gets e-mail")
+Person(volunteer, "Counter Volunteer", "Checks items in/out on tablet")
+System(lib, "Tool Library System", "Reservations, lending, mail outbox")
+System_Ext(mail, "E-mail Provider")
+Rel(member, lib, "HTTPS")
+Rel(volunteer, lib, "HTTPS (tablet; offline-capable)")
+Rel(lib, mail, "Provider API")
+@enduml
+
+## 4. Solution Strategy
+- One REST API on one server; PostgreSQL is the single source of truth.
+- Counter tablet is offline-first: local store + outbox, synced later with idempotency keys (ADR-01).
+- E-mail sent asynchronously from a DB outbox via the external provider (ADR-02).
+- Single-server deployment accepted; resilience via backup, not HA (ADR-03).
+
+## 5. Building Block View
+@startuml
+!include <C4/C4_Container>
+title Tool Library — Containers
+Person(member, "Member")
+Person(volunteer, "Counter Volunteer")
+Container(web, "Web App", "Browser/JS", "Reserve items, view loans")
+Container(tablet, "Counter App", "Tablet + local SQLite", "Check in/out; offline outbox")
+System_Ext(mail, "E-mail Provider")
+Container_Boundary(srv, "Library Server (single host)") {
+  Container(api, "Library API", "REST/JSON", "Reservations, check-in/out, sync")
+  ContainerDb(db, "PostgreSQL", "DB", "Members, items, loans, mail outbox")
+}
+Rel(member, web, "HTTPS")
+Rel(volunteer, tablet, "local UI")
+Rel(web, api, "HTTPS/JSON")
+Rel(tablet, api, "HTTPS/JSON when online")
+Rel(api, db, "SQL")
+Rel(api, mail, "API, async via outbox")
+@enduml
+- Counter app internals: `LocalStore` (SQLite cache of items/members/loans, refreshed on sync), `Outbox` (pending ops with client UUIDs), `Sync` (push outbox, pull changes; conflicts logged, last-writer-wins → TD-01).
+
+## 6. Runtime View
+1. Reserve: Web → API → DB; confirmation queued in mail outbox → provider.
+2. Check-out online: Tablet → API → DB (item = lent) → mail outbox.
+3. Check-out offline: Tablet writes LocalStore + Outbox and confirms immediately; on reconnect, Sync pushes with idempotency keys → API → DB.
+4. Mail: worker drains outbox, calls provider, retries on failure (R-03).
+
+## 7. Deployment View
+@startuml
+!include <C4/C4_Deployment>
+title Tool Library — Deployment
+Node(pc, "Member browser")
+Node(tab, "Counter tablet", "offline-capable, local SQLite")
+Node(srv, "Library server", "single host/VM") {
+  Node(api, "API process")
+  Node(db, "PostgreSQL", "one database")
+}
+System_Ext(mail, "E-mail Provider", "external SaaS")
+Rel(pc, api, "HTTPS")
+Rel(tab, api, "HTTPS when online")
+Rel(api, db, "SQL")
+Rel(api, mail, "API")
+@enduml
+
+## 8. Cross-cutting Concepts
+- Idempotency: every tablet op carries a client UUID; API dedupes → no double loans (QS-03).
+- Consistency: PostgreSQL = source of truth; tablet eventually consistent; conflicts logged.
+- Outbox pattern for e-mail: mail row written in the same transaction as the loan change.
+- Roles `member` / `volunteer`; API authorizes volunteer-only endpoints; timestamps in UTC.
+
+## 9. Architecture Decisions
+### ADR-01 Offline-first counter with sync queue — Status: accepted
+Context: counter must work with no internet (§2); server holds the truth. Decision: all counter writes are local-first (SQLite + outbox), synced later via API with idempotency keys.
+Pugh matrix (−1/0/+1, weighted):
+| Criterion (w) | Local outbox+sync | Server-only | Read-only cache |
+|---|---|---|---|
+| Works offline (3) | +1 | −1 | 0 |
+| No duplicate loans (3) | +1 | +1 | +1 |
+| Simplicity (2) | 0 | +1 | +1 |
+| **Total** | **+6** | **0** | **+2** |
+Consequences: + fully offline counter; − conflicts possible (R-01, TD-01); − more tablet code.
+
+### ADR-02 E-mail via external provider with DB outbox — Status: accepted
+Context: provider-only e-mail (§2); provider outages must not block lending. Decision: mail rows in PostgreSQL outbox; async sender with retry/backoff.
+Pugh matrix (−1/0/+1, weighted):
+| Criterion (w) | DB outbox | Direct call | No e-mail |
+|---|---|---|---|
+| Lending works if provider down (3) | +1 | −1 | +1 |
+| Mail eventually sent (2) | +1 | 0 | −1 |
+| **Total** | **+5** | **−3** | **+1** |
+Consequences: + outage only delays mail (R-03); − extra table + worker.
+
+### ADR-03 Single server + PostgreSQL, no HA — Status: accepted
+Context: 900 items / 400 members; one server budgeted; volunteers operate it. Decision: one server, one DB; resilience via nightly backup + tested restore runbook.
+Pugh matrix (−1/0/+1, weighted):
+| Criterion (w) | Single+backup | Replica/2 servers |
+|---|---|---|
+| Operational simplicity (3) | +1 | −1 |
+| Cost (2) | +1 | −1 |
+| Availability on server failure (2) | −1 | +1 |
+| **Total** | **+4** | **−3** |
+Consequences: + simple to run; − outage until restore (R-02).
+
+## 10. Quality Requirements
+### 10.1 Quality Scenarios (Source / Stimulus / Artifact / Environment / Response / Response Measure)
+- QS-01 (Q-01): Source: volunteer; Stimulus: internet down, scans item; Artifact: counter app; Environment: offline at counter; Response: check-out recorded locally, confirmation shown; Response Measure: "100% of check-outs succeed offline, confirmation ≤ 2 s".
+- QS-02 (Q-02): Source: volunteer; Stimulus: check-in or check-out; Artifact: API + DB; Environment: online, 900 items; Response: loan state updated; Response Measure: "≥ 95% of operations within 3 s".
+- QS-03 (Q-03): Source: tablet sync; Stimulus: reconnect with queued ops; Artifact: outbox + API; Environment: 1–50 queued ops; Response: each op applied exactly once; Response Measure: "0 duplicate or lost loans in 100 sync cycles; all applied ≤ 60 s".
+- QS-04 (Q-04): Source: operator; Stimulus: routine ops + restore test; Artifact: single server; Environment: production; Response: system runs, backup restorable; Response Measure: "restore ≤ 30 min; operational effort ≤ 2 h/month".
+
+## 11. Risks and Technical Debt
+### 11.1 Risks
+- R-01 (ADR-01): offline/online edits conflict → wrong loan state; likelihood M, impact M. Mitigation: idempotency keys, conflict log, volunteer review.
+- R-02 (ADR-03): server failure → outage; L/H. Mitigation: nightly backup, restore runbook, spare host image.
+- R-03 (ADR-02): provider outage → delayed e-mail; M/L. Mitigation: outbox retry with backoff, provider monitoring.
+- R-04 (ADR-01): lost/stolen tablet exposes cached member data; L/M. Mitigation: device encryption, PIN, remote wipe, minimal PII cached.
+### 11.2 Technical Debt
+- TD-01 (ADR-01): last-writer-wins conflict resolution; revisit if conflict log grows.
+- TD-02 (ADR-03): no HA/DR beyond backup; accepted at this scale.
+
+## 12. Glossary
+Item = one of 900 lendable tools; Member = one of 400 borrowers; Reservation = request to borrow; Check-out/in = lend/return at counter; Outbox = queue of pending ops/mail; Volunteer = counter staff using the tablet.

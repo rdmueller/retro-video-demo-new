@@ -1,0 +1,139 @@
+# Specification: Holds on Lent Items with Return Set-Aside
+
+## 1. Scope and Assumptions
+
+- **System:** Tool library lending back end (REST API) and member web page.
+- **Set-aside:** The returned item is reserved for the head of the queue and cannot be checked out by anyone else until the window ends.
+- **Assumed:** The 3-day window starts at check-in and is measured in UTC.
+- **Assumed:** The window ends when the member collects the item or when 72 hours pass, whichever comes first.
+- **Assumed:** Each new head of queue gets a fresh 72-hour window.
+- **Assumed:** If the queue is empty at check-in or at expiry, the item becomes available.
+
+## 2. Glossary
+
+- **Hold:** A member's place in the queue for one specific item.
+- **Queue:** The holds for one item, ordered by placement time (first in, first out).
+- **Head:** The first active hold in the queue.
+- **Set-aside:** The state in which an item is reserved for the head until a deadline.
+
+## 3. Use Cases (Cockburn, Fully Dressed)
+
+**UC-HOLD-01 Place a hold on a lent item**
+
+- **Primary actor:** Member
+- **Level:** User goal
+- **Preconditions:** Member is authenticated and in good standing.
+- **Success guarantee:** Hold is recorded at the end of the item's queue, and the member sees their position.
+- **Main success scenario:**
+  1. Member opens an item page and selects "Place hold."
+  2. System checks the item state and the member's eligibility.
+  3. System appends the hold to the queue.
+  4. System returns the position and shows it on the page.
+- **Extensions:**
+  - 2a. Item is available: system rejects the request and suggests checkout.
+  - 2b. Member already holds this item: system rejects the request and shows the existing position.
+  - 2c. Member is not eligible: system rejects the request and gives the reason.
+
+**UC-HOLD-02 Check in and set aside**
+
+- **Primary actor:** Staff (check-in); system timer (expiry)
+- **Level:** Sub-function
+- **Main success scenario:**
+  1. Staff checks in a returned item.
+  2. System finds the head of the queue.
+  3. System sets the item aside for the head and starts a 72-hour window.
+  4. System notifies the head member.
+- **Extensions:**
+  - 2a. Queue is empty: item becomes available.
+  - 3a. Head collects the item within the window: hold is fulfilled and removed from the queue.
+  - 3b. Window expires: head hold is removed; the next member becomes head, and a new 72-hour window starts (repeat from step 3).
+  - 3c. Expiry leaves the queue empty: item becomes available.
+
+## 4. Requirements (EARS)
+
+- **REQ-1** When a member places a hold on an item on loan, the system shall append the hold to that item's queue.
+- **REQ-2** While an item is available, the system shall reject hold requests for it.
+- **REQ-3** If a member already has an active hold on an item, the system shall reject a duplicate hold.
+- **REQ-4** When a loaned item is checked in and its queue is not empty, the system shall set the item aside for the head of the queue.
+- **REQ-5** When an item is set aside, the system shall record a deadline 72 hours after check-in.
+- **REQ-6** While an item is set aside, the system shall reject checkout requests from members other than the head.
+- **REQ-7** When the head collects the item before the deadline, the system shall mark the hold fulfilled and remove it from the queue.
+- **REQ-8** When a set-aside deadline passes without collection, the system shall remove the head's hold and set the item aside for the next member with a new 72-hour deadline.
+- **REQ-9** If the queue is empty at check-in or when a deadline passes, the system shall mark the item available.
+- **REQ-10** When the head cancels a hold during a set-aside, the system shall apply the same handling as REQ-8.
+- **REQ-11** When an item is set aside for a member, the system shall notify that member.
+- **REQ-12** The system shall store and compare all timestamps in UTC.
+- **REQ-13** The system shall process set-aside expiries within 5 minutes of the deadline.
+- **REQ-14** Where configured, the system shall use a set-aside duration other than 72 hours; the default is 72 hours.
+
+## 5. Behavior Scenarios (Gherkin)
+
+```gherkin
+Feature: Holds on lent items
+
+  Scenario: Member places a hold on a lent item
+    Given item "DRILL-07" is on loan to member "A"
+    And member "B" has no active hold on "DRILL-07"
+    When member "B" places a hold on "DRILL-07"
+    Then member "B" is at position 1 in the queue for "DRILL-07"
+
+  Scenario: Hold is rejected for an available item
+    Given item "DRILL-07" is available
+    When member "B" places a hold on "DRILL-07"
+    Then the request is rejected with "item-available"
+
+  Scenario: Duplicate hold is rejected
+    Given member "B" already holds "DRILL-07" at position 1
+    When member "B" places a hold on "DRILL-07"
+    Then the request is rejected with "already-held"
+
+  Scenario: Returned item is set aside for the head of the queue
+    Given item "DRILL-07" is on loan
+    And the queue for "DRILL-07" is [B, C]
+    When staff checks in "DRILL-07" at 2026-12-26T10:00:00Z
+    Then "DRILL-07" is set aside for "B" until 2026-12-29T10:00:00Z
+    And member "C" cannot check out "DRILL-07"
+    And member "B" is notified
+
+  Scenario: Head collects the item within the window
+    Given "DRILL-07" is set aside for "B" until 2026-12-29T10:00:00Z
+    When member "B" checks out "DRILL-07" at 2026-12-28T09:00:00Z
+    Then "B"'s hold is fulfilled and removed from the queue
+    And the queue for "DRILL-07" is [C]
+
+  Scenario: Window expires and the next member gets the item
+    Given "DRILL-07" is set aside for "B" until 2026-12-29T10:00:00Z
+    And the queue for "DRILL-07" is [B, C]
+    When the clock reaches 2026-12-29T10:00:00Z without collection
+    Then "B"'s hold is removed
+    And "DRILL-07" is set aside for "C" until 2027-01-01T10:00:00Z
+    And member "C" is notified
+
+  Scenario: Expiry with an empty queue makes the item available
+    Given "DRILL-07" is set aside for "B" until 2026-12-29T10:00:00Z
+    And the queue for "DRILL-07" is [B]
+    When the clock reaches 2026-12-29T10:00:00Z without collection
+    Then "DRILL-07" is available
+
+  Scenario: Head cancels during a set-aside
+    Given "DRILL-07" is set aside for "B"
+    And the queue for "DRILL-07" is [B, C]
+    When member "B" cancels the hold
+    Then "DRILL-07" is set aside for "C" with a new 72-hour deadline
+```
+
+## 6. REST Interface (Sketch)
+
+| Method and path | Purpose | Responses |
+|---|---|---|
+| `POST /items/{itemId}/holds` | Place a hold | 201 `{holdId, position}`; 409 `already-held` or `item-available`; 403 `not-eligible` |
+| `GET /items/{itemId}/holds` | Read the queue | 200 list of `{holdId, memberId, position, status, setAsideUntil}`; status is `QUEUED`, `SET_ASIDE`, `FULFILLED`, `EXPIRED`, or `CANCELLED` |
+| `DELETE /holds/{holdId}` | Cancel a hold | 204; 404 if unknown; 409 if already fulfilled |
+
+The member page shows the caller's position for each held item and, for a set-aside item, the collection deadline in the member's local time zone.
+
+## 7. Open Questions
+
+1. Should members be notified before a set-aside deadline (for example, 24 hours before)?
+2. Should a member who misses a window go to the back of the queue instead of being removed?
+3. Should check-in be allowed without staff, for example by a return kiosk?

@@ -1,0 +1,161 @@
+I can't run commands in this environment, so nothing below has been compiled, tested, committed, or pushed. The branch, commits, and issue comment still need to be created from these texts.
+
+## Analysis (for the issue comment)
+
+- Late days = calendar days between due date and return date, counting only days after the due date. A return on the due date, or earlier, gives 0.
+- Amounts are `long` euro cents to avoid floating-point error.
+- Fee = min(late days × 50, 2000).
+- Assumption to confirm: "day" means a calendar date, so returning at 00:30 the day after the due date counts as one late day.
+
+## Code: `src/main/java/lending/LateFeeCalculator.java`
+
+```java
+package lending;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee. All amounts are euro cents. */
+public final class LateFeeCalculator {
+    static final long FEE_PER_LATE_DAY_CENTS = 50;
+    static final long MAX_FEE_CENTS = 2_000; // 20 euros
+
+    private LateFeeCalculator() {}
+
+    /** Days begun after the due date, times 50 cents, capped at 20 euros. */
+    public static long lateFeeCents(LocalDate dueDate, LocalDate returnedOn) {
+        long lateDays = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return Math.min(lateDays * FEE_PER_LATE_DAY_CENTS, MAX_FEE_CENTS);
+    }
+}
+```
+
+## Tests: `src/test/java/lending/LateFeeCalculatorTest.java`
+
+```java
+package lending;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class LateFeeCalculatorTest {
+
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+
+    private static long feeAfterDays(int days) {
+        return LateFeeCalculator.lateFeeCents(DUE, DUE.plusDays(days));
+    }
+
+    @Test
+    @DisplayName("UC-3: item returned on the due date costs nothing")
+    void onDueDateIsFree() {
+        assertEquals(0L, feeAfterDays(0));
+    }
+
+    @Test
+    @DisplayName("UC-3: item returned before the due date costs nothing")
+    void earlyReturnIsFree() {
+        assertEquals(0L, LateFeeCalculator.lateFeeCents(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    @DisplayName("UC-3: one late day costs 50 cents (unit check: cents, not euros)")
+    void oneLateDayIsFiftyCents() {
+        assertEquals(50L, feeAfterDays(1));
+    }
+
+    @Test
+    @DisplayName("UC-3: fee is capped at 20 euros at 40 late days and beyond")
+    void capAtTwentyEuros() {
+        assertEquals(1_950L, feeAfterDays(39));
+        assertEquals(2_000L, feeAfterDays(40));
+        assertEquals(2_000L, feeAfterDays(100));
+    }
+
+    @Test
+    @DisplayName("UC-3 invariant: fee is non-decreasing in days late")
+    void feeIsNonDecreasing() {
+        long previous = feeAfterDays(0);
+        for (int d = 1; d <= 365; d++) {
+            long current = feeAfterDays(d);
+            assertTrue(current >= previous, "fee fell at day " + d);
+            previous = current;
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3 invariant: each late day adds exactly 50 cents until the cap")
+    void eachLateDayAddsFiftyCents() {
+        for (int d = 1; d <= 40; d++) {
+            assertEquals(50L, feeAfterDays(d) - feeAfterDays(d - 1), "day " + d);
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3 invariant: fee is a whole multiple of 50 cents within [0, 2000]")
+    void feeIsFiftyCentStepsWithinCap() {
+        for (int d = 0; d <= 1_000; d++) {
+            long fee = feeAfterDays(d);
+            assertEquals(0L, fee % 50, "day " + d);
+            assertTrue(fee >= 0 && fee <= 2_000, "day " + d);
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3 invariant: fee depends only on the days between due and return, not on the calendar date")
+    void feeIsShiftInvariant() {
+        for (int shift = -400; shift <= 400; shift += 37) {
+            LocalDate due = DUE.plusDays(shift);
+            for (int d = 0; d <= 60; d++) {
+                assertEquals(feeAfterDays(d),
+                        LateFeeCalculator.lateFeeCents(due, due.plusDays(d)));
+            }
+        }
+    }
+}
+```
+
+**Which invariants catch which changes:**
+- Euros instead of cents: `oneLateDayIsFiftyCents` and the step invariant fail.
+- Counting hours or weeks instead of days: `eachLateDayAddsFiftyCents` fails.
+- A cap in the wrong unit (e.g. 20 instead of 2000): `capAtTwentyEuros` and the cap invariant fail.
+- An off-by-one on the due date: `onDueDateIsFree` and `oneLateDayIsFiftyCents` fail.
+
+## Commit message
+
+```
+feat(lending): add late fee calculation on item return
+
+Fee is 50 cents per day begun after the due date, capped at 20 euros.
+Returns on or before the due date cost nothing. Amounts are euro cents.
+
+Refs #17
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+## Pull request
+
+**Title:** `feat(lending): late fee calculation on item return (UC-3, #17)`
+
+**Summary**
+- Adds `LateFeeCalculator.lateFeeCents(dueDate, returnedOn)`: a pure function, no state, no I/O.
+- Implements UC-3 "take an item back" fee rules: 50 cents per late day, 20-euro cap, no fee when on time.
+- Adds example tests and invariant tests (monotonic, per-day step, cap and granularity, shift invariance), each tagged with UC-3.
+
+**Merge risk**
+1. *New public class `LateFeeCalculator`.* Two-way door. A revert removes the class and leaves nothing behind (no data, no schema, no config). Blast radius in this PR: none, since nothing calls it yet.
+
+**Observed:** tests were written; I have not executed them.
+
+**Not checked:**
+- The project builds and the JUnit 5 dependency is declared (pom/gradle not inspected).
+- The tests pass.
+- Spec and architecture docs were verified against the code (not done).
+- The take-back flow that will call this method exists.
+- The business owner confirms that "day" means a calendar date and that the cap is 20 euros.
+- Currency rounding or refund rules outside this fee.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

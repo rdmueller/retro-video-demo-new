@@ -1,0 +1,116 @@
+## Code — `src/main/java/com/example/library/rental/LateFeePolicy.java`
+```java
+package com.example.library.rental;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee on return. Pure policy, two-way door, no I/O. */
+public final class LateFeePolicy {
+    static final int CENTS_PER_LATE_DAY = 50;      // 0.50 EUR per begun late day
+    static final int MAX_FEE_CENTS = 2_000;         // cap: 20.00 EUR
+
+    /** 50 cents for every day begun after the due date, max 20 EUR; on time => 0. */
+    public BigDecimal feeFor(LocalDate dueDate, LocalDate returnDate) {
+        long lateDays = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (lateDays <= 0) {
+            return BigDecimal.ZERO;
+        }
+        long cents = Math.min(lateDays * CENTS_PER_LATE_DAY, MAX_FEE_CENTS);
+        return BigDecimal.valueOf(cents, 2); // scale 2 => exact euros/cents, no FP error
+    }
+}
+```
+
+## Tests — `src/test/java/com/example/library/rental/LateFeePolicyTest.java`
+```java
+package com.example.library.rental;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import net.jqwik.api.ForAll;
+import net.jqwik.api.Property;
+import org.junit.jupiter.api.Test;
+
+class LateFeePolicyTest {
+    private final LateFeePolicy policy = new LateFeePolicy();
+    private static final LocalDate DUE = LocalDate.of(2024, 1, 10);
+
+    @Test
+    void onTimeCostsNothing() {
+        assertEquals(0, policy.feeFor(DUE, DUE).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    void earlyReturnCostsNothing() {
+        assertEquals(0, policy.feeFor(DUE, DUE.minusDays(5)).compareTo(BigDecimal.ZERO));
+    }
+
+    @Test
+    void eachBegunDayAfterDueDateCosts50Cents() {
+        assertEquals(new BigDecimal("0.50"), policy.feeFor(DUE, DUE.plusDays(1)));
+        assertEquals(new BigDecimal("1.00"), policy.feeFor(DUE, DUE.plusDays(2)));
+        assertEquals(new BigDecimal("19.50"), policy.feeFor(DUE, DUE.plusDays(39)));
+    }
+
+    @Test
+    void feeIsCappedAt20Euros() {
+        assertEquals(new BigDecimal("20.00"), policy.feeFor(DUE, DUE.plusDays(40)));
+        assertEquals(new BigDecimal("20.00"), policy.feeFor(DUE, DUE.plusDays(365)));
+    }
+
+    // Property-based (jqwik): fee always equals min(50 * lateDays, 2000) cents and stays in [0, 20].
+    @Property
+    void feeMatchesFormulaAndStaysWithinBounds(@ForAll LocalDate due, @ForAll LocalDate ret) {
+        BigDecimal fee = policy.feeFor(due, ret);
+        long days = Math.max(0, ChronoUnit.DAYS.between(due, ret));
+        BigDecimal expected = BigDecimal.valueOf(Math.min(days * 50, 2_000), 2);
+        assertEquals(0, fee.compareTo(expected));
+        assertTrue(fee.signum() >= 0 && fee.compareTo(new BigDecimal("20.00")) <= 0);
+    }
+}
+```
+
+## Commit messages (Conventional Commits)
+```
+test(rental): add failing tests for UC-3 late fee (#17)
+
+Red step of TDD (London school, pure policy so no mocks): on-time/early
+cost nothing, 50 cents per begun late day, cap at 20 EUR, plus a jqwik
+property for formula + bounds.
+
+feat(rental): implement LateFeePolicy for UC-3 (#17)
+
+feeFor(due, return) = min(50 cents * days after due date, 2000 cents),
+zero when on time. BigDecimal from cents avoids float errors. Two-way
+door: pure domain function; blast radius limited to new class + tests.
+```
+
+## Pull request text
+```
+Title: feat(rental): late fee for UC-3 "take an item back" (#17)
+
+## Summary
+`LateFeePolicy.feeFor(dueDate, returnDate)` returns 50 cents for every day
+begun after the due date, capped at 20.00 EUR; items returned on/before the
+due date cost 0. Money handled as integer cents -> BigDecimal(scale 2).
+
+## Definition of Done
+- [x] TDD red -> green (JUnit 5); property-based test with jqwik:
+      fee == min(50 * lateDays, 2000) cents, always within [0, 20.00]
+- [x] Java 21, `./mvnw test` green (jqwik added as test-scoped dep)
+- [x] Conventional Commits
+
+## Decisions
+- Two-way door: fee rules live in a pure domain class; cap/day-rate are
+  constants, easy to change. No one-way door taken.
+- Blast radius: only new `LateFeePolicy` + its test; no existing callers.
+
+## How to verify
+./mvnw test -Dtest=LateFeePolicyTest
+```

@@ -1,0 +1,82 @@
+Here's a ready-to-paste chapter (≈ 70 lines, well under the 120-line limit):
+
+```
+# Cross-Cutting Concepts
+
+These concepts apply to the whole tool-library system and are the basis
+for the building blocks described in later chapters.
+
+## Domain Concepts
+
+- Item: one of the 900 lendable objects, identified by a barcode. Exactly
+  one lifecycle state: available -> reserved -> on loan -> available.
+- Member: one of the 400 registered users.
+- Reservation (UC-1): a member holds an item for a limited pickup window.
+  At most one active reservation per item.
+- Loan (UC-2, UC-3): a checked-out item has exactly one open loan.
+  Check-in closes the loan and makes the item available again.
+
+## System Landscape
+
+Everything runs on one server; e-mail is the only external system.
+
+- Member web app (browser): reserve items (UC-1). Requires internet.
+- Counter tablet app: check out (UC-2) and check in (UC-3); works offline too.
+- Application server: single instance, REST API, all business logic.
+- PostgreSQL: single database on the same server; the only persistent store.
+- E-mail provider: external service for confirmations, due reminders,
+  overdue notices.
+
+## Scale
+
+900 items, 400 members, a few volunteers: low load and low concurrency.
+One server and one database are sufficient — no caching layer, no sharding,
+no distributed components.
+
+## Offline-First Counter
+
+The counter must keep working when the internet is down.
+
+- The tablet keeps a local replica of items and members, refreshed when online.
+- UC-2 / UC-3 executed offline are written to a local outbox on the tablet.
+- When connectivity returns, the outbox is synced to the server in order.
+- The server is the single source of truth. UC-1 (reserve) is web-only, so
+  offline counter writes can never conflict with member reservations.
+
+## Consistency and Concurrency
+
+- Item state changes (reserve, check out, check in) run in database
+  transactions with row-level locking on the item row, preventing double
+  reservations and double check-outs.
+- All other data uses optimistic concurrency; a lost update is acceptable
+  for low-stakes data such as member contact details.
+
+## E-Mail Integration
+
+- Mail is sent asynchronously via the external provider after the database
+  commit — never inside the transaction.
+- Outgoing mails are queued in a mail-outbox table and retried on failure.
+- Delivery is best-effort: a failed mail never rolls back a reservation
+  or a loan.
+
+## Error Handling and Logging
+
+- The server logs every item state change with timestamp and acting
+  member/volunteer (audit trail).
+- The tablet keeps a local log that is synced together with the outbox.
+- Network errors on the tablet trigger automatic retry with backoff.
+
+## Security
+
+- Separate logins for members (web) and volunteers (tablet).
+- HTTPS for the web app; authenticated API tokens for the tablet.
+- Personal data (member e-mail addresses) is stored only in PostgreSQL.
+
+## Use Case Overview
+
+UC-1 reserve:    web app -> server -> DB -> e-mail confirmation
+UC-2 check out:   tablet (online/offline) -> outbox/sync -> DB -> receipt mail
+UC-3 check in:   tablet (online/offline) -> outbox/sync -> DB -> confirmation
+```
+
+If you use arc42 terminology, this maps to **Section 8 (Cross-Cutting Concepts)**; the domain model section doubles as input for Section 3 (Context and Scope).

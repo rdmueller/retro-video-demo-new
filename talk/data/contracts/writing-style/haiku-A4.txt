@@ -1,0 +1,34 @@
+# Let Your AI Agent Read Your Error Logs
+
+Most developers treat error logs as a last resort. A test fails, a service crashes in staging, and we scroll through hundreds of lines looking for the one that matters. An AI agent can do that scanning for you, and often do it better, faster, and with more patience than we do at 11 p.m.
+
+## The Logs Are Already Telling You the Answer
+
+Stack traces, compiler output, and failed CI jobs are dense, but they are structured. They name files, line numbers, function calls, and expected-versus-actual values. An agent can parse all of that at once, connect a `TypeError` in one service to a malformed payload logged by another, and point to the exact line where things diverged. The information is usually there. The bottleneck is attention.
+
+## Agents Don't Get Tired of Noise
+
+Real logs are full of irrelevant warnings, deprecation notices, and retry messages. Humans skim, miss things, and fixate on the first plausible explanation. An agent can read the whole log, filter the noise, and check several hypotheses in turn. It can also reread a 40,000-line file without losing its place.
+
+## Faster Feedback Loops
+
+The most valuable part is the loop. Give the agent the failing log and the relevant code, and it can:
+
+- Identify the likely root cause.
+- Propose a fix.
+- Run the test or reproduce the error.
+- Read the new output and iterate.
+
+Each step that used to require a context switch now happens in one session. That shortens the time between "it's broken" and "it's fixed," which is where most of the cost of bugs actually sits.
+
+## Better Logs Make Better Agents
+
+Letting an agent read logs also gives you a reason to improve them. Logs that are structured, include correlation IDs, and state what was expected versus what happened are easier for both humans and agents to use. If the agent struggles to understand a log, that is often a sign that a future engineer will too.
+
+## Keep Judgment in the Loop
+
+An agent can be wrong. It may latch onto a symptom instead of the cause, or suggest a fix that hides the error instead of resolving it. Treat its diagnosis as a hypothesis, check it against the code and the behavior, and review the change before merging. Be careful about what you expose, too: logs often contain tokens, personal data, or internal hostnames, so redact sensitive values before sharing them with any external tool.
+
+## Start Small
+
+You don't need a grand setup. Next time a build fails, paste the relevant log section into your agent along with the failing file and ask, "What's the root cause, and how would you verify it?" You will likely find that the answer comes faster than the scrolling would have taken.

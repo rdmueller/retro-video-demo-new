@@ -1,0 +1,112 @@
+Here is the specification, written in your team's conventions (EARS requirements, a Cockburn goal-level use case, and Gherkin BDD scenarios) — 108 lines, within the 120-line limit.
+
+```markdown
+# Spec: Hold Queue for Lent-Out Items (tool library)
+
+Members can place a hold on an item that is currently lent out. When the item is
+returned it is set aside for the first member in the hold queue for 3 days; if not
+collected in time, the set-aside passes to the next member (else the item becomes
+available). Members act through a web page that calls a REST endpoint.
+
+## EARS requirements
+
+Ubiquitous:
+- THE SYSTEM SHALL keep one FIFO hold queue per item, each hold timestamped.
+- THE SYSTEM SHALL define a set-aside pickup window of 3 days.
+
+Event-driven:
+- WHEN a member requests a hold on a lent-out item, THE SYSTEM SHALL append the
+  member to that item's queue and return the queue position.
+- WHEN a member cancels a hold, THE SYSTEM SHALL remove it from the queue.
+- WHEN a lent-out item with a non-empty hold queue is returned, THE SYSTEM SHALL
+  set the item aside for the first queued member, start a 3-day window, and notify them.
+- WHEN a set-aside item is collected by the waiting member, THE SYSTEM SHALL lend
+  the item to that member and mark the hold fulfilled.
+- WHEN a 3-day window expires uncollected, THE SYSTEM SHALL expire that hold and,
+  if the queue is non-empty, set the item aside for the next member with a new 3-day
+  window; otherwise the item becomes available.
+
+State-driven:
+- WHILE an item is lent out or set aside, THE SYSTEM SHALL block borrowing it by others.
+- WHILE a member has an active hold on an item, THE SYSTEM SHALL reject a duplicate hold.
+
+Unwanted behavior:
+- IF a hold is requested on an available item, THEN THE SYSTEM SHALL reject it
+  (the item can be borrowed directly).
+
+## Cockburn use case: Place Hold on Lent Item
+
+- Primary actor: Member (via web page). Preconditions: member authenticated; item lent out.
+- Main success scenario:
+  1. Member selects "Place hold" on the item page.
+  2. Web page calls POST /items/{itemId}/holds.
+  3. System validates item is lent out and no duplicate hold exists.
+  4. System appends the hold to the item's queue.
+  5. System returns 201 with hold ID and queue position; page shows confirmation.
+- Extensions:
+  - 3a. Item available → 409 "borrow directly".
+  - 3b. Duplicate hold → 409.
+  - 2a. Unauthenticated → 401. 3c. Item unknown → 404.
+
+System use case (trigger: return recorded): if the returned item's hold queue is
+empty, mark it AVAILABLE; otherwise set it aside for the first queued member with a
+3-day window (expiry handled per EARS above).
+
+## Gherkin scenarios
+
+```gherkin
+Feature: Hold queue for lent-out items
+
+  Scenario: Hold placed on lent-out item
+    Given member M1 is authenticated
+    And item D1 is lent out
+    When M1 calls POST /items/D1/holds
+    Then the response is 201
+    And D1's hold queue is [M1]
+
+  Scenario: Hold on available item rejected
+    Given item D1 is available
+    When M1 calls POST /items/D1/holds
+    Then the response is 409
+
+  Scenario: Duplicate hold rejected
+    Given M1 already holds D1
+    When M1 calls POST /items/D1/holds
+    Then the response is 409
+
+  Scenario: Return sets item aside for first in queue
+    Given D1 is lent out
+    And D1's hold queue is [M1, M2]
+    When the return of D1 is recorded
+    Then D1 is set aside for M1
+    And a 3-day window starts for M1
+    And D1 cannot be borrowed by others
+
+  Scenario: Expired window passes item to next member
+    Given D1 is set aside for M1
+    And D1's hold queue is [M2]
+    When 3 days pass without collection
+    Then M1's hold is expired
+    And D1 is set aside for M2 with a new 3-day window
+
+  Scenario: Last hold expires, item becomes available
+    Given D1 is set aside for M1
+    And D1's hold queue is empty
+    When 3 days pass without collection
+    Then D1 becomes available
+
+  Scenario: Collecting set-aside item lends it; queue continues
+    Given D1 is set aside for M1
+    And D1's hold queue is [M2]
+    When M1 collects D1
+    Then D1 is lent to M1
+    And M2 remains queued for D1
+```
+
+## REST endpoint
+
+- POST /items/{itemId}/holds — auth required; member from token.
+  201 → { "holdId", "queuePosition" } · 401 · 404 · 409 (available / duplicate)
+- DELETE /items/{itemId}/holds/{holdId} — cancel own hold → 204
+- GET /items/{itemId}/holds — queue positions → 200 (member views own position)
+```

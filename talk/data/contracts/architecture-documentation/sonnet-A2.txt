@@ -1,0 +1,118 @@
+# Tool Library: Architecture
+
+The facts from the brief are the size, the users, one server with one PostgreSQL database, an external e-mail provider and offline operation of the counter. **Everything else is a proposed design or an assumption (marked *A*).**
+
+## 1. Goals and constraints
+
+The system lends 900 items to 400 members. Members reserve online, and volunteers check items out and in at the counter.
+
+| Priority | Quality goal | Scenario |
+|---|---|---|
+| 1 | Offline counter | The internet fails during opening hours; check-out and check-in continue. |
+| 2 | No lost loans | Every action confirmed on the tablet reaches the server, barring loss of the tablet. |
+| 3 | Easy to operate | One part-time administrator can deploy and restore the system. |
+
+*A:* The server is hosted off-site, there is one counter tablet, and volunteers have little training.
+
+## 2. Context and building blocks
+
+```mermaid
+flowchart LR
+  M[Member browser] -->|HTTPS| W
+  V[Volunteer] --> T
+  subgraph Tablet
+    T[Counter app, PWA] --> L[(IndexedDB: snapshot and queue)]
+  end
+  T <-->|sync over HTTPS| W
+  subgraph Server
+    W[Application] --> D[(PostgreSQL)]
+    J[Mail worker] --> D
+  end
+  J --> E[E-mail provider]
+  E --> M
+```
+
+| Building block | Responsibility |
+|---|---|
+| Member web app | Browse the catalogue, reserve, cancel, view own loans |
+| Counter app | Check out and check in, show today's reservations, work offline |
+| Application | One deployable unit with modules for catalogue, members, reservations, loans, sync and notifications |
+| Mail worker | Send queued e-mails and retry failures |
+| PostgreSQL | Authoritative record of all data |
+
+## 3. Data
+
+| Entity | Key content | Rule |
+|---|---|---|
+| Member | name, contact, status | Blocked members cannot reserve. |
+| Item | inventory number, description, condition | Each physical tool is one item. |
+| Reservation | member, item, period, status | Active periods for one item must not overlap (exclusion constraint). |
+| Loan | member, item, out, due, in | At most one open loan per item, except for flagged conflicts. |
+| Counter event | UUID, type, payload, device time, volunteer | Append-only; each UUID is processed once. |
+| Mail outbox | recipient, template, status, attempts | Written in the same transaction as its cause. |
+
+## 4. Offline operation
+
+**Snapshot.** When online, the tablet refreshes items, active members, open loans and reservations for the next 14 days. At this size it can simply download everything each time. It shows the age of the snapshot.
+
+**Writing.** Every counter action is first stored in the local queue, online or not, and then sent. There is no separate offline mode.
+
+```mermaid
+sequenceDiagram
+  Volunteer->>Tablet: check out item
+  Tablet->>Tablet: store event, update local view
+  Tablet-->>Volunteer: confirmed (sync pending)
+  Note over Tablet,Server: when the connection is available
+  Tablet->>Server: send events in order
+  Server->>Server: skip known UUIDs, apply, record conflicts
+  Server-->>Tablet: acknowledgement per event
+  Tablet->>Server: fetch new snapshot
+```
+
+The tablet removes an event only after the server has acknowledged it.
+
+**Conflicts.** A counter event describes something that has already happened, so the server never discards it.
+
+| Case | Handling |
+|---|---|
+| Item lent offline, reserved online meanwhile | Keep the loan, flag the reservation, notify the coordinator. |
+| Member blocked after the last snapshot | Keep the loan and flag it. |
+| Return of an item with no open loan | Record the return and flag it for review. |
+
+Online reservations need 24 hours' notice (*A*, to be agreed). This keeps same-day reservations from being missed during shorter outages, but it does not remove all conflicts.
+
+**Tablet requirements.** A service worker caches the app so that it starts without a network. The app requests persistent storage and shows the number of unsent events. Volunteers sign in with a PIN that can be checked offline.
+
+## 5. E-mail
+
+The system sends reservation confirmations, pickup and due-date reminders, and overdue notices. The worker retries with increasing delays and marks a message as failed after 24 hours. A rare duplicate is acceptable. During a counter outage, overdue notices may be wrong because returns have not yet arrived. The worker therefore holds them if the tablet has not synced since the last opening session.
+
+## 6. Deployment and operation
+
+- One Linux server runs a reverse proxy with TLS, the application, the mail worker and PostgreSQL.
+- A nightly encrypted database backup goes to a different location. Restores are tested every quarter.
+- With nightly backups, a server loss can cost up to one day of data. If that is too much, add WAL archiving.
+- Monitoring alerts on downtime, failed backups, failed e-mails and a tablet that has not synced after opening hours.
+
+## 7. Security and privacy
+
+- Roles: member, volunteer, administrator.
+- The tablet holds only the member data needed at the counter. It uses a screen lock and device encryption.
+- A lost tablet's access token is revoked on the server.
+- Retention periods for loan history and an agreement with the e-mail provider must be settled.
+
+## 8. Decisions
+
+| Decision | Reason | Consequence |
+|---|---|---|
+| Modular monolith | Small load, one server | Simple to run; all parts are deployed together. |
+| PWA, not a native app | One codebase, no app store | Depends on browser storage behaviour. |
+| Event queue, not database replication | Small, understandable, keeps what happened | Conflict rules must be written and tested. |
+| Outbox table, no message broker | PostgreSQL is sufficient | The worker polls. |
+
+## 9. Risks and open questions
+
+- **Tablet lost or reset while offline:** unsent events are gone. A paper list is the fallback.
+- **Server failure:** members cannot reserve; the counter continues with its last snapshot.
+- **Second tablet:** two offline tablets could lend the same item. This design does not prevent that.
+- **To decide:** How long an outage must the counter survive? Are there fees or deposits? Who resolves flagged conflicts?

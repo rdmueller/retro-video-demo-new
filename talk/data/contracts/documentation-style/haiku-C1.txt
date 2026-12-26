@@ -1,0 +1,52 @@
+```asciidoc
+= How a loan works
+:toc:
+
+This page explains what happens when a member borrows an item from the tool library.
+
+== Overview
+
+A member borrows an item at the counter. When the item comes back, it goes through inspection. An item that passes returns to the shelf. An item that fails goes to the workshop.
+
+== Steps
+
+. A member borrows an item at the counter. The item leaves the shelf, and the system sets a due date.
+. Two days before the due date, the system sends the member a reminder.
+. The member returns the item. The item goes into inspection.
+. If the item passes inspection, it goes back on the shelf.
+. If the item fails inspection, it goes to the workshop.
+
+== States of an item
+
+An item is always in exactly one of four states. The diagram below shows which events move it from one state to another.
+
+[plantuml, item-states, svg]
+----
+@startuml
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+}
+
+[*] --> Available
+Available --> Borrowed : checked out at counter
+Borrowed --> InInspection : returned
+InInspection --> Available : passes inspection
+InInspection --> Workshop : fails inspection
+
+note right of Borrowed
+  Reminder sent
+  2 days before due date
+end note
+@enduml
+----
+
+The reminder is an event, not a state. The item stays in the Borrowed state when the reminder goes out.
+
+== Notes for developers
+
+* An item moves to exactly one next state for each event.
+* This page does not describe how an item leaves the workshop. Add that as a separate page when the process is defined.
+```
+
+I can't write files in this environment, so save the content above to your docs source directory yourself. The page uses AsciiDoc and an inline PlantUML diagram, so it renders when docToolchain builds it through `dtcw`. The page is 52 lines.

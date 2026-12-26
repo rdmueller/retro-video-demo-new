@@ -1,0 +1,137 @@
+# Tool Library: Architecture (arc42)
+*Status: draft. Items marked (A) are assumptions or proposed values to confirm.*
+
+## 1. Introduction and Goals
+A tool library lends 900 items to 400 members. Members reserve in a web app, and volunteers check items in and out on a tablet.
+
+**Top quality goals:** (1) the counter works without internet, (2) no lending record is lost, (3) volunteers need little training, (4) operation is cheap and simple.
+
+**Stakeholders:** members (reserve), volunteers (lend, take back), an operator (A: a volunteer who maintains the server).
+
+## 2. Constraints
+- One server with one PostgreSQL database
+- E-mail is sent through an external provider
+- The counter must keep working when the internet is down
+
+## 3. Context and Scope
+```mermaid
+C4Context
+  Person(member, "Member")
+  Person(volunteer, "Volunteer")
+  System(lib, "Tool Library System", "Reservations and lending")
+  System_Ext(mail, "E-mail Provider")
+  Rel(member, lib, "Reserves items")
+  Rel(volunteer, lib, "Checks items out and in")
+  Rel(lib, mail, "Sends e-mails")
+  Rel(mail, member, "Delivers e-mails")
+```
+
+## 4. Solution Strategy
+- The counter is an offline-first Progressive Web App (ADR-1).
+- The counter records events locally and syncs them later. What physically happened wins (ADR-2).
+- A single server application holds all server logic. E-mails are queued in the database (ADR-3).
+
+## 5. Building Block View
+```mermaid
+C4Container
+  Person(member, "Member")
+  Person(volunteer, "Volunteer")
+  System_Boundary(s, "Tool Library System") {
+    Container(web, "Member Web App", "Browser", "Search, reserve")
+    Container(counter, "Counter App", "PWA, IndexedDB", "Lending, works offline")
+    Container(app, "Server Application", "HTTPS API", "Reservations, lending, sync, mail worker")
+    ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, outbox")
+  }
+  System_Ext(mail, "E-mail Provider")
+  Rel(member, web, "Uses")
+  Rel(volunteer, counter, "Uses")
+  Rel(web, app, "Calls", "HTTPS")
+  Rel(counter, app, "Syncs", "HTTPS")
+  Rel(app, db, "Reads, writes", "SQL")
+  Rel(app, mail, "Sends", "API or SMTP")
+```
+Server modules: **Catalogue**, **Reservation**, **Lending**, **Sync**, **Notification**.
+
+## 6. Runtime View: lending while offline
+```mermaid
+sequenceDiagram
+  participant V as Volunteer
+  participant C as Counter App
+  participant S as Server
+  V->>C: Check out item
+  C->>C: Store event (UUID, item, member, time)
+  C-->>V: Confirmed, "not yet synced"
+  Note over C,S: Internet returns (app must be open)
+  C->>S: Send pending events in order
+  S->>S: Apply each UUID once, detect conflicts
+  S-->>C: Acknowledgements, conflicts, fresh data
+```
+
+## 7. Deployment View
+| Node | Runs |
+|---|---|
+| Server, hosted off-site (A) | Server Application, PostgreSQL |
+| Counter tablet, one (A) | Counter App |
+| Member devices | Member Web App |
+
+A nightly database backup is stored away from the server (A).
+
+## 8. Crosscutting Concepts
+- **Offline data:** the tablet caches items, open loans, reservations and minimal member data (name, member number).
+- **Idempotency:** every counter event has a UUID, so resending is safe.
+- **Security:** HTTPS, member login, registered tablet with screen lock and volunteer PIN that works offline. A lost tablet can be revoked, which stops syncing but does not erase its cache.
+- **Visibility:** the counter always shows offline state, last sync time and number of pending events.
+
+## 9. Architecture Decisions
+### Pugh matrix: offline counter
+Datum: online-only web app with paper fallback. Scores are -1, 0 or +1, multiplied by the weight.
+
+| Criterion | Weight | PWA | Native app | Local server at counter |
+|---|---|---|---|---|
+| Works offline | 5 | +1 | +1 | +1 |
+| Data consistency | 3 | +1 | +1 | 0 |
+| Ease for volunteers | 4 | +1 | +1 | +1 |
+| Operating effort | 4 | 0 | -1 | -1 |
+| Build effort | 2 | -1 | -1 | -1 |
+| **Weighted total** | | **10** | **6** | **3** |
+
+### ADR-1: Counter as offline-first PWA
+- **Status:** Proposed
+- **Context:** The counter must work without internet. There is only one server.
+- **Decision:** We build the counter as a PWA with a service worker and IndexedDB.
+- **Consequences:** One web technology stack and no app store. We must write sync logic. Browser storage can be cleared, so persistent storage is requested and events are synced early.
+
+### ADR-2: Counter events take precedence
+- **Status:** Proposed
+- **Context:** Members can reserve online while the counter is offline and working with old data.
+- **Decision:** Check-outs and check-ins are recorded as facts and never rejected. Conflicting reservations are flagged, and the affected member is e-mailed.
+- **Consequences:** Records match reality. Some reservations will fail after being confirmed, and a volunteer must follow up.
+
+### ADR-3: E-mail through a database outbox
+- **Status:** Proposed
+- **Context:** The e-mail provider can be unreachable.
+- **Decision:** We write e-mails to an outbox table in the same transaction as the business change. A worker sends them with retries.
+- **Consequences:** No message is forgotten and no extra broker is needed. Delivery can be delayed or occasionally duplicated.
+
+## 10. Quality Requirements (scenarios, values A)
+| ID | Source and stimulus | Environment | Response | Measure |
+|---|---|---|---|---|
+| Q1 | Volunteer checks out an item | Internet down for a full opening day | Recorded locally | 100 % of actions possible, under 1 s |
+| Q2 | Internet returns | Pending events, app open | Automatic sync | Done within 2 min, no loss or duplicates |
+| Q3 | New volunteer lends an item | First shift | Completes without help | Under 1 min after 10 min introduction |
+| Q4 | Server disk fails | Normal operation | Restore from backup | Restored within 1 day, at most 24 h of synced data lost |
+| Q5 | E-mail provider is down | Normal operation | Lending continues, mail queued | Sent within 1 h after recovery |
+
+## 11. Risks and Technical Debt
+- The single server is a single point of failure. Members cannot reserve while it is down.
+- A broken or wiped tablet loses unsynced events.
+- Starting a shift offline requires the app and data to be cached beforehand.
+- New members and reservations are not visible at the counter while it is offline.
+
+## 12. Glossary
+| Term | Meaning |
+|---|---|
+| Item | One physical, lendable tool |
+| Reservation | A member's claim on an item for a period |
+| Loan | Time between check-out and check-in |
+| Conflict | A counter event that contradicts server data |

@@ -1,0 +1,45 @@
+Thanks — 400 members / 900 items is a sweet spot for a lightweight web app (no need for enterprise scale yet).
+
+**Draft Requirements**
+
+**Member App**
+- Browse & search catalog (filter by category, availability, location)
+- Item detail page: photos, condition notes, manual links, current status
+- Borrow/Return via QR/barcode scan (self-service) or staff approval
+- Reserve items that are checked out (waitlist)
+- "My Loans": active items, due dates, renewal button
+- Notifications: due soon, overdue, reservation ready (email/SMS/push)
+- Profile: contact info, membership status, fine balance
+
+**Librarian/Admin Console**
+- Inventory CRUD, bulk import (CSV), condition tracking
+- Manual check-in/out, extend loans, waive fines
+- Member management (approve signups, suspend, view history)
+- Dashboard: overdue list, popular items, inventory gaps
+- Broadcast messages (e.g., "library closed Saturday")
+
+**Questions to nail down**
+1. Single site or multiple locations?
+2. Is borrowing free, or deposit/fines involved? Payment method?
+3. Self-service kiosk/scanner, or staff-only checkout?
+4. Do new members need approval, or instant signup?
+5. Item categories? (Power tools, garden, kitchen, AV, etc.)
+6. Photos required at checkout/return for damage disputes?
+7. Preferred platform: mobile app, responsive web, or both?
+8. Existing member database to integrate, or start fresh?
+9. Max loan period & renewal limits?
+10. Offline mode needed (e.g., for warehouses with poor WiFi)?
+
+**Suggested Stack (MVP)**
+- Backend: Node.js/Python + PostgreSQL (handles 400 users easily)
+- Frontend: Responsive web (React/Vue) + PWA for mobile feel
+- Auth: Email/password (OAuth later)
+- Scanning: Camera-based QR/barcode via device
+- Hosting: Any cloud VPS (~$20-50/mo)
+
+**Non-functional**
+- Search < 200ms, 99% uptime
+- GDPR-compliant member data, encrypted backups
+- Role-based access (member / librarian / admin)
+
+Which of the questions above should we tackle first? Or shall I expand any section into user stories?

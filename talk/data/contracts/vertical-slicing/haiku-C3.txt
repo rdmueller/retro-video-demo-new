@@ -1,0 +1,41 @@
+# Plan: first five increments
+
+Each increment is a thin vertical slice through tablet/web UI, server, PostgreSQL, and deployment. Spikes are timeboxed and their code is discarded.
+
+## 1. Walking skeleton (deployable, no business rules)
+- Deploy one server, one PostgreSQL instance, the web app, and the counter tablet page, with a deploy pipeline and health check.
+- One real round trip: web and tablet both read the item list from the API (table seeded with 900 items).
+- Email adapter wired to the provider; one test e-mail can be triggered.
+- Out of scope: auth, reservations, offline mode.
+
+## 2. Member reserves an item
+- Member signs in (choose one: magic link or staff-created account; record the choice).
+- Member reserves an available item in the web app and sees "my reservations."
+- Database constraint: an item has at most one active reservation, so concurrent requests cannot double-book.
+- Out of scope: e-mail, counter.
+
+## Spike A: offline counter (timebox 3 days, runs alongside increment 2)
+- Question: can the tablet keep working without a network and sync later?
+- Compare a PWA (service worker + IndexedDB outbox) with a native app, tested on the actual tablet model.
+- Prove: queue 20 check-outs offline, reconnect, and replay them to PostgreSQL with no duplicates.
+- Decide the platform and the conflict policy (e.g., item already out elsewhere → flag for a volunteer).
+- Output: a one-page decision note. Code is thrown away.
+
+## 3. Counter check-out and check-in (online only)
+- Volunteer selects a member, identifies the item by ID or scan, and checks it out. Check-in works the same way.
+- Check-out honours the member's reservation; item status and reservation change in one transaction.
+- Every operation carries a client-generated action ID (idempotency key) so the offline queue can reuse it.
+- Uses the platform chosen in Spike A.
+- Out of scope: offline, e-mail.
+
+## 4. Reservation confirmation e-mail
+- On reservation, write an outbox row in the same transaction; a worker sends it through the provider.
+- Retries with backoff; store the provider message ID; prevent duplicate sends.
+- Provider outage never blocks reservations or the counter.
+- Verified against the provider's sandbox. Bounce handling and webhooks come later.
+
+## 5. Offline counter mode
+- Built from Spike A's decision: the tablet queues check-outs and check-ins locally when offline and shows a "pending sync" indicator.
+- On reconnect, queued actions replay with their action IDs; conflicts go to a volunteer review list.
+- Acceptance test: run a full counter session with the network disconnected, reconnect, and confirm server state matches the physical loan list.
+- If Spike A finds offline infeasible on this tablet, this increment changes to a fallback (e.g., a printed daily list with manual reconciliation). That decision goes back to you before building.

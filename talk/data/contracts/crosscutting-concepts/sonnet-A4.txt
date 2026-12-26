@@ -1,0 +1,97 @@
+# 8. Crosscutting Concepts
+
+These concepts apply to UC-1 (reserve), UC-2 (check out) and UC-3 (check in). They are a proposed design. Points that need a decision by the library are listed in 8.10.
+
+## 8.1 Domain Model
+
+| Term | Meaning |
+|---|---|
+| Member | Person who may reserve and borrow |
+| Volunteer | Person who serves at the counter |
+| Item | One physical object with a unique number on its label |
+| Reservation | Claim of a member on an item for a date range: *active*, *fulfilled*, *cancelled* or *expired* |
+| Loan | An item handed to a member, open until it is returned |
+| Counter event | A check-out or check-in as recorded on the tablet |
+
+Availability is not stored on the item. It is derived from open loans and active reservations.
+
+## 8.2 Offline Operation
+
+The counter is **offline-first**: the tablet always writes locally and synchronizes afterwards. Online and offline therefore use the same code path. Reserving (UC-1) requires a connection.
+
+- The tablet app is an installable web app. A service worker caches the application, and IndexedDB holds the data.
+- The local copy contains all items, open loans, active reservations and members (number and name). At 900 items and 400 members, it is loaded in full rather than as a delta.
+- UC-2 and UC-3 append a counter event to a local queue. The screen shows the local copy with the queued events applied.
+- Each event has a UUID created on the tablet, the volunteer, the item, the time of the action and, for check-outs, the member and due date.
+- When connected, the tablet sends events one at a time in recorded order, then reloads the local copy.
+- The server ignores a UUID it has already processed and returns the earlier result. Resending is always safe.
+- An event leaves the queue only after the server confirms it.
+- The tablet always shows the number of unsent events and the time of the last synchronization.
+
+## 8.3 Conflicts
+
+**A counter event describes something that has already happened, so the server records it.** It does not reject a handover because its own data says otherwise. It flags the case for a volunteer to resolve.
+
+| Situation during synchronization | Server behaviour |
+|---|---|
+| Item lent although someone else reserved it for that period | Record loan, flag the reservation, notify a volunteer |
+| Check-out of an item that still has an open loan | Close the old loan as "return not recorded", record the new one, flag |
+| Check-in of an item without an open loan | Record the return, flag |
+| Member blocked or item withdrawn in the meantime | Record the event, flag |
+
+A malformed event is kept on the server as *failed* and shown to a volunteer. It is never discarded silently, and it does not block later events.
+
+Reservations are different: they are requests, so the server rejects one that is not possible.
+
+## 8.4 Persistence and Consistency
+
+- PostgreSQL holds the authoritative data. The tablet's copy is a cache plus the queue of unsent events.
+- Each reservation and each counter event is processed in one transaction, which first locks the item row.
+- An exclusion constraint on item and date range (`btree_gist`) prevents overlapping active reservations.
+- A partial unique index allows at most one open loan per item.
+- A new reservation is also checked against the open loan. An overdue item counts as occupied until it is returned.
+- Counter events are kept as a log, so that every loan can be traced to a volunteer and a time.
+
+## 8.5 Time
+
+- Timestamps are stored in UTC. Loan and reservation periods are calendar dates in the library's time zone.
+- Events carry both the tablet time (*occurred*) and the server time (*received*). Business rules use *occurred*.
+- The tablet uses automatic network time. The server flags events whose time lies in the future.
+
+## 8.6 E-mail
+
+- The business transaction writes each message to an outbox table. A background worker sends it through the provider and retries with increasing delays.
+- A provider outage therefore never makes a reservation or check-in fail.
+- Delivery is at least once, so a duplicate is possible. Messages that keep failing are shown to an administrator.
+- E-mails caused by offline events are sent after synchronization. Before sending a reminder, the worker checks that it still applies.
+
+## 8.7 Security and Privacy
+
+- All connections use TLS. Permissions are checked on the server for the roles *member*, *volunteer* and *administrator*.
+- Members see only their own reservations and loans.
+- The tablet is registered once and holds a revocable device token. Volunteers select their name, which serves attribution and is not strong authentication.
+- The tablet is protected by its screen lock and device encryption. Its copy contains no e-mail or postal addresses.
+- Personal data is limited to what lending requires. Returned loans are anonymized after a retention period.
+
+## 8.8 Error Handling and Operation
+
+- Messages to users say what happened and what to do next. Technical details go to the log.
+- A lost connection is a normal state on the tablet, shown as a status and not as an error.
+- Logs contain IDs, not names or e-mail addresses. Event UUIDs link tablet and server entries.
+- An administrator is alerted about a stuck outbox, failed events, a failed backup and low disk space.
+- The database is backed up daily to a location outside the server, and restoring is tested regularly. With daily backups, up to one day of data can be lost.
+- Unsent events exist only on the tablet. The app requests persistent browser storage, and a paper list covers a broken tablet.
+
+## 8.9 Testing
+
+- Domain rules (availability, conflicts) are tested without user interface or network.
+- Database constraints are tested against a real PostgreSQL instance.
+- UC-2 and UC-3 are tested end to end with the network switched off, including resending and each conflict in 8.3.
+
+## 8.10 Assumptions and Open Questions
+
+- **Assumed:** there is one counter tablet. With several, offline tablets would not see each other's events.
+- **Open:** how early must a reservation be made? Requiring at least one day's notice reduces conflicts during short outages.
+- **Open:** how long are returned loans kept before anonymization?
+- **Open:** is name selection enough for volunteers, or is a personal PIN required?
+- **Open:** is the possible loss of one day of data acceptable?

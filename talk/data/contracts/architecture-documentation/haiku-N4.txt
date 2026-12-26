@@ -1,0 +1,180 @@
+# Architecture Documentation: Tool Lending System
+
+Structure: arc42 · Diagrams: C4 · Decisions: ADR (Nygard) · Option evaluation: Pugh Matrix · Quality: Quality Attribute Scenarios
+
+## 1. Introduction and Goals
+
+A tool library lends 900 items to 400 members. Members reserve items in a web app. Volunteers check items out and in at the counter on a tablet. The system sends e-mails through an external provider.
+
+**Quality goals (top 3):**
+1. Counter keeps working during an internet outage.
+2. An item is never lent to two people at once.
+3. Simple to operate by a volunteer team without dedicated IT staff.
+
+**Stakeholders:** members, counter volunteers, library coordinators, system maintainers.
+
+## 2. Constraints and Assumptions
+
+**Constraints**
+- One server, one PostgreSQL database.
+- E-mail is sent only through one external provider.
+- Counter hardware is a single tablet, operated by non-technical volunteers.
+
+**Assumptions**
+- A1: The server runs on premises in the library's local network. The counter therefore reaches it over the LAN even when the internet is down.
+- A2: Load is low (about 400 members, 900 items). No horizontal scaling is needed.
+
+## 3. Context and Scope (C4 Level 1)
+
+```
+ [Member] ----HTTPS----> [Tool Lending System] ----SMTP/API----> [E-mail Provider]
+ [Volunteer] --HTTPS (tablet, LAN)--> [Tool Lending System]
+```
+
+**Out of scope:** payments, membership fees, item procurement.
+
+## 4. Solution Strategy
+
+- One web application and one PostgreSQL database on one server (ADR-001).
+- The counter tablet runs a browser-based client (PWA). It caches inventory and queues transactions locally (ADR-002).
+- E-mails go through a transactional outbox, sent by a background worker (ADR-003).
+- Lending integrity is enforced by the database, not only by application code (ADR-004).
+
+## 5. Building Blocks (C4 Levels 2 and 3)
+
+### 5.1 Containers
+
+```
++------------------ Library Server (on premises, A1) ------------------+
+|  Web App + API    Member pages, reservations, counter API, admin     |
+|  Mail Worker      Reads outbox, sends via e-mail provider           |
+|  PostgreSQL       items, members, reservations, loans, outbox       |
++---------------------------------------------------------------------+
+Counter Tablet (PWA: UI + local store + sync queue) ---LAN---> Web App + API
+Member Browser ---------------------------------------Internet--> Web App + API
+Mail Worker ------------------------------------------Internet--> E-mail Provider
+```
+
+### 5.2 Components of the Web App
+
+| Component | Responsibility |
+|---|---|
+| Catalog & Reservation | Browse items, create and cancel reservations |
+| Counter API | Accept check-out and check-in; idempotent by transaction ID |
+| Sync Endpoint | Accept batches of queued counter transactions |
+| Notification | Write outbox rows in the same transaction as the business change |
+| Member & Auth | Member login; volunteer device login with PIN |
+
+### 5.3 Components of the Counter Tablet
+
+| Component | Responsibility |
+|---|---|
+| UI | Scan member card and item, confirm action |
+| Local Store (IndexedDB) | Cached inventory and member/loan status |
+| Sync Queue | Pending transactions with client-generated UUIDs; retried until acknowledged |
+
+## 6. Runtime View
+
+**RV-1: Check-out during internet outage (LAN and server up)**
+1. Volunteer scans member card and item.
+2. Counter API checks the open-loan invariant and records the loan.
+3. Server writes an outbox row for any e-mail. The worker sends it later, once the provider is reachable.
+
+**RV-2: Check-out while the server is unreachable**
+1. Tablet records the transaction in the local queue with a UUID and shows a confirmation marked "pending sync".
+2. When the server is reachable, the queue is sent in order.
+3. The server applies each transaction once (idempotency key). If the item is already on loan, the server rejects the transaction and flags a conflict for a coordinator.
+
+**RV-3: Reservation with confirmation e-mail**
+1. Member reserves an item.
+2. Server updates the reservation and inserts an outbox row in one database transaction.
+3. Mail worker sends the e-mail. On provider failure it retries with exponential backoff.
+
+**Design rule:** the counter records physical facts. If a volunteer hands over an item, the server accepts the loan and flags any reservation mismatch for review.
+
+## 7. Deployment View
+
+- One Linux host on library premises, connected to a UPS. PostgreSQL runs on the same host.
+- Nightly encrypted backups to off-site storage. A restore drill is performed every six months.
+- Counter tablet connects over library Wi-Fi/LAN.
+- Outbound HTTPS only, to the e-mail provider.
+
+## 8. Crosscutting Concepts
+
+- **Domain model:** Item (status: available, reserved, on loan, retired), Member, Reservation, Loan, OutboxMessage.
+- **Lending invariant:** at most one open loan per item, enforced by a partial unique index on `loan(item_id) WHERE returned_at IS NULL`.
+- **Idempotency:** every counter transaction carries a client-generated UUID.
+- **Time:** the tablet stores its own timestamps. The server records receipt time and orders by the device timestamp, corrected by a clock offset measured at sync.
+- **Security:** TLS everywhere. Member passwords are hashed. Tablets use a PIN plus device session that can be revoked.
+- **Privacy:** only the e-mail provider receives member contact data. Personal data is kept to the minimum needed.
+- **Observability:** structured logs, a health endpoint, and an alert when the outbox backlog exceeds a threshold.
+
+## 9. Architecture Decisions (ADR, Nygard format)
+
+**ADR-001: Single server with single PostgreSQL database**
+- Status: Accepted
+- Context: Low load, small team, no dedicated operations staff.
+- Decision: Run one web application and one PostgreSQL database on one on-premises server.
+- Consequences: Simple to operate and back up. The server is a single point of failure, mitigated by UPS, backups, and a restore drill.
+
+**ADR-002: Offline-capable counter tablet with local queue**
+- Status: Accepted (see section 10)
+- Context: The counter must work when the internet is down. Volunteers are not technical.
+- Decision: The counter client is a PWA with a local inventory cache and a persistent transaction queue, synced with idempotency keys.
+- Consequences: Offline transactions can conflict with live data, so the server must accept physical facts and flag conflicts. The client needs offline storage and sync logic.
+
+**ADR-003: Transactional outbox for e-mail**
+- Status: Accepted
+- Context: The e-mail provider may be unreachable. Mails must not be lost, and no mail should go out for a rolled-back change.
+- Decision: Write outbox rows in the same database transaction as the business change. A worker sends them and retries.
+- Consequences: Delivery is eventual. Retries can cause duplicates, mitigated by a message ID sent to the provider. One more process to run.
+
+**ADR-004: Database-enforced lending invariant**
+- Status: Accepted
+- Context: No item may be lent twice, including across offline and online paths.
+- Decision: Enforce one open loan per item with a partial unique index. Reservation assignment uses row-level locks.
+- Consequences: The guarantee holds regardless of which client sends the request. Conflicting offline transactions are rejected and must be resolved manually.
+
+## 10. Option Evaluation: Counter Behavior Without Internet (Pugh Matrix)
+
+Baseline: Option A (online-only web app). Scores: `+` better, `0` same, `-` worse, `--` much worse. Equal weights.
+
+| Criterion | A: Online-only (baseline) | B: PWA + local queue | C: Native app + SQLite | D: Paper fallback |
+|---|---|---|---|---|
+| Works offline (must-have) | Fails: excluded | Meets | Meets | Meets |
+| Build effort | 0 | - | -- | + |
+| Data consistency | 0 | 0 | - | -- |
+| Volunteer usability | 0 | + | - | -- |
+| Maintenance | 0 | 0 | -- | + |
+| **Net score** | n/a (excluded) | **0** | -6 | -2 |
+
+**Result:** Option B is selected. It is the only option that meets the must-have with acceptable effort and consistency. Option D is cheap but risks double lending and requires manual re-entry. See ADR-002.
+
+## 11. Quality Requirements (Quality Attribute Scenarios)
+
+| ID | Attribute | Source | Stimulus | Environment | Response | Response measure |
+|---|---|---|---|---|---|---|
+| QAS-1 | Availability | Volunteer at counter | Internet connection lost for 4 h during opening hours | Server and LAN up | Check-out and check-in continue; e-mails queue in outbox | 100% of counter transactions succeed |
+| QAS-2 | Availability | Volunteer at counter | Server unreachable for 30 min | Tablet on LAN | Tablet queues transactions and shows "pending sync" | No transaction lost; all synced within 2 min after reconnect |
+| QAS-3 | Consistency | Two volunteers | Same item checked out offline on two tablets | Sync after outage | Server accepts the first, rejects the second, flags conflict | 0 items with two open loans; conflict visible to coordinator at once |
+| QAS-4 | Performance | Member | Reserves an item | 50 concurrent members | Reservation confirmed | p95 response under 500 ms |
+| QAS-5 | Reliability | System | E-mail provider unavailable for 2 h | Normal operation | Outbox retries; mails sent after recovery | 0 mails lost; delay under 15 min after recovery |
+| QAS-6 | Recovery | Operator | Server hardware failure | Backups exist | Restore on replacement hardware | Recovery within 4 h; data loss at most 24 h (RPO) |
+| QAS-7 | Security | Member | Personal data stored and transmitted | Normal operation | Encrypted transport and storage; minimal data sharing | All external traffic over TLS; personal data sent only to e-mail provider |
+
+## 12. Risks and Technical Debt
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| Single server is a single point of failure (ADR-001) | Counter and web app down during failure | UPS, nightly backups, restore drill (QAS-6) |
+| Offline conflicts need human resolution | Coordinator workload | Clear conflict view; rule that physical facts win |
+| Tablet clock drift | Wrong ordering of queued transactions | Clock offset captured at sync |
+| E-mail provider outage or price change | Notifications delayed or stopped | Outbox (ADR-003); provider behind an adapter interface |
+
+## 13. Glossary
+
+- **Loan:** an item handed to a member, open until returned.
+- **Reservation:** a member's request for an item, not yet fulfilled.
+- **Outbox:** a database table of messages to send, written in the same transaction as the change that triggers them.
+- **Idempotency key:** a unique ID that lets the server recognize and ignore a repeated request.
+- **PWA:** a web app that runs in the browser and works offline through local storage.

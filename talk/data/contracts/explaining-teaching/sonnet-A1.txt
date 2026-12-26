@@ -1,0 +1,17 @@
+An index is a separate data structure that the database has to keep in sync with the table. It speeds up reads by storing a second, sorted copy of certain columns, and every write has to maintain that copy.
+
+Say you have a `users` table with indexes on `email`, `last_name` and `created_at`. Inserting one row means writing the row itself and then adding an entry to each of those three indexes (plus the primary key index). One logical write becomes several physical ones.
+
+Each of those index updates costs something:
+
+- **Finding the spot:** Most indexes are B-trees, kept in sorted order. The database must walk down the tree to find where the new entry belongs, which may mean reading pages from disk before it can write anything.
+- **Page splits:** If the target page is full, the database splits it in two and updates the parent page, which can occasionally cascade upward.
+- **Scattered I/O:** New rows can often be appended near each other in the table, but their index entries may land all over the tree. Random values such as UUIDv4 keys are especially bad for this, because nearly every insert touches a different page.
+- **Logging:** Index changes are usually recorded in the write-ahead log too, so they can be recovered after a crash. That adds more to write and replicate.
+- **Locking and contention:** Concurrent writers can end up waiting on the same index pages, for example when everyone is inserting at the "latest timestamp" end of the tree.
+
+**Updates and deletes** pay as well. Changing an indexed value means the entry has to move to a new position, typically by removing or marking the old one and inserting a new one. Deletes leave dead entries that must be cleaned up later. The details vary by database. In PostgreSQL, for instance, updating a row can require new entries in *every* index, unless a HOT (heap-only tuple) update applies.
+
+It's like a book with several indexes at the back. Adding a paragraph is easy, but you then have to update the subject index, the name index and the place index, each in alphabetical order.
+
+**The trade-off** is usually worth it for columns you often search, join or sort on. An index can even make an `UPDATE` or `DELETE` faster overall, by locating the target rows without scanning the whole table. The waste comes from indexes that are unused or redundant, such as an index on `(a)` when you already have one on `(a, b)`, which often makes the first unnecessary. Those add write cost and storage for little or no benefit. For large bulk loads, it's often faster to drop secondary indexes, load the data, and rebuild them afterward.

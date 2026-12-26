@@ -1,0 +1,16 @@
+# First five increments
+
+**1. Walking skeleton — one loan, end to end.**
+Seed Postgres with 1 item + 1 member. Web app: member reserves the item. Tablet: volunteer checks it out. One server, one API, one DB. Email confirmation goes through the external provider via an **outbox table** (async, retried — never blocks the counter). Deployable today; proves every layer is wired.
+
+**2. Catalog slice.**
+Import all 900 items. Web: browse/search catalog, live availability, per-member reservation list. Real item/loan schema with migrations.
+
+**3. Membership slice.**
+Import 400 members. Web: member login, "my reservations". Business rules: max concurrent loans, loan duration. Counter: member lookup by name/card.
+
+**4. Counter workflow + offline resilience.**
+Tablet: full check-in/check-out, loan history, condition notes, overdue flagging. Offline design: tablet talks to the server over **LAN**, so an internet outage never stops the counter; email is queued in the outbox and retried. *Before this slice: timeboxed spike — can the tablet work fully offline and sync later?* If yes, add a local queue + sync to the tablet; if no, LAN-only is the accepted design and the spike's lesson is recorded.
+
+**5. Notifications & housekeeping.**
+Due-soon reminders and overdue notices via the external provider (all through the outbox). Reservation expiry/cancellation, audit log, small ops view: what's out, what's overdue. If the spike proved offline tablet sync, conflict resolution and sync status land here too.

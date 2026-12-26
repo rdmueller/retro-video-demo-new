@@ -1,0 +1,56 @@
+# Plan: first five increments
+
+**Assumptions:** one server, one PostgreSQL database, 900 items, 400 members. The counter must keep working during outages, and offline tablet operation is unproven.
+
+## Increment 1: Data model and loan rules on the server
+- **Scope:** PostgreSQL schema for items, members, and loans. A minimal API to create items and members and to check out and check in. A bare web page that lists items.
+- **Key rule:** a database constraint allows at most one open loan per item.
+- **Done when:** a loan can be opened and closed through the API, and a second checkout of the same item is rejected by the database.
+- **Why first:** every later step depends on this data model and its invariants.
+
+## Increment 2: Counter check-out and check-in, online only
+- **Scope:** tablet-friendly page for the volunteer. Look up a member, scan or type an item code, check out or check in. Basic staff login.
+- **Build in now:** every write carries a client-generated UUID so retries cannot create duplicate loans. This is needed for any later sync.
+- **Done when:** a volunteer completes a loan on the real tablet over the real counter Wi-Fi in under 30 seconds, and a retried request creates no duplicate.
+
+## Increment 3: Offline spike (time-boxed, 2–3 days)
+- **Goal:** answer the open question with evidence before building it.
+- **Test on the actual tablet:**
+  - Does the app load and stay usable in airplane mode after one online load?
+  - Can a service worker cache the app and IndexedDB hold about 1,300 records and a queue of events?
+  - Does the staff login still work offline (cached credential or PIN)?
+  - Does the tablet's browser or OS kill background tabs or storage after hours?
+- **Options to decide between:**
+  - **A.** Tablet keeps a snapshot of items and members, queues actions, and syncs later.
+  - **B.** Offline lookup only, with paper fallback for writes.
+  - **C.** A local server at the counter (for example a small box on the LAN) running the same app and a replica of the database.
+- **Deliverable:** a decision record with measured results and a recommendation. Include the cost of option C in hardware and operations.
+
+## Increment 4: Offline counter mode (if option A or C is chosen)
+- **Scope:**
+  - Service worker and cached app shell.
+  - Local snapshot refreshed whenever the tablet is online.
+  - Local outbox of events with UUIDs and timestamps.
+  - A server batch endpoint that deduplicates by event ID and applies events in order.
+  - A conflict list for staff review, for example "checked out while already out elsewhere."
+- **Done when:** with the network cable pulled, 50 check-outs and check-ins are made, the network is restored, and every event appears exactly once. Conflicts show up in the review list and nothing is silently lost.
+- **Also:** a visible "offline / N events pending" indicator on the tablet, and a written paper fallback procedure for the counter.
+
+## Increment 5: Reservations and e-mail notifications
+- **Scope:**
+  - Member web app: see availability and reserve an item for a date range.
+  - Reservations live on the server. The counter sees them once it is online, or in the snapshot.
+  - E-mail goes through an outbox table in PostgreSQL. A background worker sends via the external provider with retries and an idempotency key.
+- **Rules:** the tablet never calls the e-mail provider directly. A provider outage must not block the counter.
+- **Done when:** a reservation creates exactly one queued e-mail, and that e-mail is sent once even if the provider times out and the worker retries.
+- **Known gap:** reservations made while the counter is offline are invisible there until sync. Note this in the staff guide.
+
+## Cross-cutting, start in Increment 1 and revisit as needed
+- Automated nightly PostgreSQL backups, with one tested restore before go-live.
+- Logging and a health page on the single server.
+- Deployment script so the server can be rebuilt after failure.
+
+## Open decisions to settle early
+- Who can override a conflict, and how is that recorded?
+- How long must the counter run offline? This determines whether option A is enough.
+- Who owns the email provider account and its sender domain?

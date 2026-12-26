@@ -1,0 +1,20 @@
+An index is a separate, sorted data structure (usually a B-tree) that the database keeps alongside the table. It speeds up reads because the database can jump to matching rows instead of scanning everything. The price is that **every copy has to be kept in sync**, so one logical write becomes several physical ones.
+
+Think of a book with an index at the back. Adding a paragraph is easy, but you also have to update each affected index entry. With five indexes (by topic, author, date and so on), you update all five.
+
+**What costs extra**
+
+- **More writes:** Inserting a row into a table with four indexes means writing the row plus four index entries. Deletes must also remove or mark those entries. Updates have to change the indexes on the modified columns, and in some databases more than that. PostgreSQL, for example, may add new entries to *all* indexes unless it can use its HOT (heap-only tuple) optimization.
+- **Finding the right spot:** A table can often put a new row wherever there is free space. An index is sorted, so the database must walk down the tree to the correct position, which may mean reading pages from disk before it can write.
+- **Page splits:** If the target page is full, it is split in two and the parent is updated, sometimes cascading upward. Random keys such as UUIDv4 cause this more often and scatter writes across the index. Ever-increasing keys mostly append at the end.
+- **Logging:** Index changes are also recorded in the write-ahead log for crash recovery, which adds I/O and replication traffic.
+- **Cache pressure:** Indexes take up memory. With many or large ones, needed pages are less likely to be cached, so more disk access is required.
+- **Locking and contention:** Concurrent writers may compete for the same index pages, especially the last page when keys are sequential. Unique indexes also require a duplicate check on insert.
+
+**When it matters**
+
+One or two well-chosen indexes usually cost little compared with what they save. An index can even speed up an `UPDATE` or `DELETE`, because the database finds the affected rows faster.
+
+The trouble comes with write-heavy tables that carry many unused or redundant indexes. For example, an index on `(a)` is often unnecessary if you already have one on `(a, b)`. For large bulk loads, it is often faster to drop the secondary indexes, load the data and rebuild them afterwards.
+
+The rule of thumb is to index for the queries you actually run, and to remove indexes that nothing uses.

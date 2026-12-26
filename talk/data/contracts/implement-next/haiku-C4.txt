@@ -1,0 +1,174 @@
+I can't run git or the build from here, so the tests are unexecuted. Write the tests first and confirm they fail before adding `LateFeePolicy`.
+
+**Issue #17 analysis comment (UC-3):** The fee is a pure function of due date and return date at day granularity. Days late = max(0, days between due and return). Fee = min(0.50 EUR x days late, 20.00 EUR). No persistence or I/O is involved.
+
+### `src/test/java/library/loans/LateFeePolicyTest.java`
+
+```java
+package library.loans;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class LateFeePolicyTest {
+    private static final LocalDate DUE = LocalDate.of(2026, 1, 10);
+    private final LateFeePolicy policy = new LateFeePolicy();
+
+    @Test
+    @DisplayName("UC-3: item returned before due date costs nothing")
+    void returnedEarlyIsFree() {
+        assertEquals(new BigDecimal("0.00"), policy.lateFee(DUE, DUE.minusDays(3)));
+    }
+
+    @Test
+    @DisplayName("UC-3: item returned on due date costs nothing")
+    void returnedOnDueDateIsFree() {
+        assertEquals(new BigDecimal("0.00"), policy.lateFee(DUE, DUE));
+    }
+
+    @Test
+    @DisplayName("UC-3: one day begun after due date costs 0.50")
+    void oneDayLate() {
+        assertEquals(new BigDecimal("0.50"), policy.lateFee(DUE, DUE.plusDays(1)));
+    }
+
+    @Test
+    @DisplayName("UC-3: days are counted across a year boundary")
+    void crossesYearBoundary() {
+        assertEquals(new BigDecimal("1.00"),
+                policy.lateFee(LocalDate.of(2025, 12, 31), LocalDate.of(2026, 1, 2)));
+    }
+
+    @Test
+    @DisplayName("UC-3: fee is capped at 20.00")
+    void capped() {
+        assertEquals(new BigDecimal("20.00"), policy.lateFee(DUE, DUE.plusDays(40)));
+        assertEquals(new BigDecimal("20.00"), policy.lateFee(DUE, DUE.plusDays(41)));
+    }
+
+    @Test
+    @DisplayName("UC-3: null dates are rejected")
+    void nullDatesRejected() {
+        assertThrows(NullPointerException.class, () -> policy.lateFee(null, DUE));
+        assertThrows(NullPointerException.class, () -> policy.lateFee(DUE, null));
+    }
+
+    // Invariant tests. Which would fail if the units, granularity or cardinality changed?
+    // - Units (e.g. cents returned as euros, or the rate read as 50): centsFollowFormula, eachDayAddsFiftyCents.
+    // - Granularity (e.g. counting hours or weeks): eachDayAddsFiftyCents, centsFollowFormula.
+    // - Cardinality (e.g. a fee per item instead of per day, or the cap applied per day): centsFollowFormula, monotonicAndBounded.
+
+    @Test
+    @DisplayName("UC-3: fee in cents equals min(50 x days late, 2000) over a range of offsets")
+    void centsFollowFormula() {
+        IntStream.rangeClosed(-30, 100).forEach(n -> {
+            long expectedCents = Math.min(50L * Math.max(0, n), 2000L);
+            assertEquals(expectedCents, cents(policy.lateFee(DUE, DUE.plusDays(n))), "offset " + n);
+        });
+    }
+
+    @Test
+    @DisplayName("UC-3: each further day begun after due date adds exactly 50 cents until the cap")
+    void eachDayAddsFiftyCents() {
+        for (int n = 1; n <= 40; n++) {
+            BigDecimal step = policy.lateFee(DUE, DUE.plusDays(n))
+                    .subtract(policy.lateFee(DUE, DUE.plusDays(n - 1)));
+            assertEquals(new BigDecimal("0.50"), step, "day " + n);
+        }
+    }
+
+    @Test
+    @DisplayName("UC-3: fee is non-decreasing in return date and within [0.00, 20.00]")
+    void monotonicAndBounded() {
+        BigDecimal previous = BigDecimal.ZERO;
+        for (int n = -30; n <= 100; n++) {
+            BigDecimal fee = policy.lateFee(DUE, DUE.plusDays(n));
+            assertTrue(fee.compareTo(previous) >= 0, "non-decreasing at " + n);
+            assertTrue(fee.signum() >= 0 && fee.compareTo(new BigDecimal("20.00")) <= 0,
+                    "bounds at " + n);
+            previous = fee;
+        }
+    }
+
+    private static long cents(BigDecimal euros) {
+        return euros.movePointRight(2).longValueExact();
+    }
+}
+```
+
+### `src/main/java/library/loans/LateFeePolicy.java`
+
+```java
+package library.loans;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Objects;
+
+/** UC-3 "take an item back": late fee calculation. */
+public final class LateFeePolicy {
+    static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    static final BigDecimal MAXIMUM_FEE = new BigDecimal("20.00");
+
+    /** Returns the fee in EUR with scale 2. A day counts once it has begun after the due date. */
+    public BigDecimal lateFee(LocalDate dueDate, LocalDate returnedOn) {
+        Objects.requireNonNull(dueDate, "dueDate");
+        Objects.requireNonNull(returnedOn, "returnedOn");
+        long daysLate = Math.max(0L, ChronoUnit.DAYS.between(dueDate, returnedOn));
+        return DAILY_FEE.multiply(BigDecimal.valueOf(daysLate)).min(MAXIMUM_FEE).setScale(2);
+    }
+}
+```
+
+### Commit messages
+
+Commit 1 (red, tests first):
+```
+test(loans): add UC-3 late fee tests for item return
+
+Refs #17
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+Commit 2 (green):
+```
+feat(loans): calculate late fee on item return
+
+Implements UC-3: 0.50 EUR per day begun after the due date, capped at 20.00 EUR.
+
+Refs #17
+Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
+```
+
+### Pull request
+
+**Title:** `feat(loans): calculate late fee on item return (UC-3)`
+
+**Body:**
+
+Closes #17.
+
+**Use case:** UC-3 "take an item back". The late fee is 0.50 EUR for each day that has begun after the due date, capped at 20.00 EUR. Items returned on or before the due date cost nothing.
+
+**Changes:**
+- New `library.loans.LateFeePolicy.lateFee(LocalDate, LocalDate)` returning `BigDecimal` EUR with scale 2.
+- `LateFeePolicyTest`: example tests plus invariant tests (cents formula over a range, per-day step of 0.50, monotonic and bounded).
+
+**Merge risk (per effect):**
+1. *Adds a public class with no callers in this diff.* Door: two-way. Revert removes the class and leaves nothing behind (no schema, data or config touched by this diff). Blast radius: none beyond the new class, as far as this diff shows.
+2. *Fee values (0.50 EUR/day, 20.00 EUR cap) are hard-coded constants.* Door: two-way (a constant change is a one-line edit). Revert leaves no data. Blast radius: any future caller of `lateFee`.
+
+**Not checked:**
+- I did not run the test suite or the build; the tests are unexecuted.
+- Whether the item-return flow already computes or charges fees elsewhere in the repo, and whether a fee is persisted or invoiced.
+- Whether 0.50 EUR and 20.00 EUR are the current policy values.
+- Spec and architecture docs were not verified against the code (AGENTS.md step), since I could not read the repo.
+- Behaviour when return and due dates are in different time zones; the API uses `LocalDate`, so time of day is not modelled.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)

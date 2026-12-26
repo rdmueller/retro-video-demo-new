@@ -1,0 +1,126 @@
+```java
+package com.toollib.loan;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.Optional;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) {
+        this.loanService = loanService;
+    }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@RequestBody LoanRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(loanService.lend(request));
+    }
+}
+
+public record LoanRequest(
+        @JsonProperty("member_ref") String memberRef,
+        @JsonProperty("item_id") Long itemId,
+        @JsonProperty("deposit_cents") long depositCents,
+        @JsonProperty("currency") String currency) {}
+
+public record LoanResponse(
+        @JsonProperty("loan_id") Long loanId,
+        @JsonProperty("status") String status,
+        @JsonProperty("auth_cd") String authCd) {}
+
+public record Member(String ref, String name) {}
+
+public record Item(Long id, String title, boolean available) {}
+
+public record Loan(Long id, String memberRef, Long itemId, String status, String authCode, Instant createdAt) {}
+
+public interface MemberRepository {
+    Optional<Member> findByRef(String ref);
+}
+
+public interface ItemRepository {
+    Optional<Item> findById(Long id);
+}
+
+public interface LoanRepository {
+    Loan save(Loan loan);
+}
+
+public record ReserveDepositRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef) {}
+
+public record ReserveDepositResponse(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd) {}
+
+public interface PaymentProvider {
+    ReserveDepositResponse reserve(ReserveDepositRequest request);
+}
+
+public class RestPaymentProvider implements PaymentProvider {
+    private final RestClient client;
+
+    public RestPaymentProvider(String baseUrl) {
+        this.client = RestClient.create(baseUrl);
+    }
+
+    @Override
+    public ReserveDepositResponse reserve(ReserveDepositRequest request) {
+        return client.post()
+                .uri("/deposits/reserve")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(request)
+                .retrieve()
+                .body(ReserveDepositResponse.class);
+    }
+}
+
+@Service
+public class LoanService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentProvider payments;
+
+    public LoanService(MemberRepository members, ItemRepository items, LoanRepository loans, PaymentProvider payments) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.payments = payments;
+    }
+
+    @Transactional
+    public LoanResponse lend(LoanRequest request) {
+        Member member = members.findByRef(request.memberRef())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member not found"));
+        Item item = items.findById(request.itemId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "item not found"));
+        if (!item.available()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "item not available");
+        }
+
+        ReserveDepositResponse reserved = payments.reserve(new ReserveDepositRequest(
+                request.depositCents(), request.currency(), member.ref()));
+        if (!"OK".equals(reserved.st())) {
+            throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "deposit not reserved");
+        }
+
+        Loan loan = loans.save(new Loan(null, member.ref(), item.id(), "ACTIVE", reserved.authCd(), Instant.now()));
+        return new LoanResponse(loan.id(), loan.status(), loan.authCd());
+    }
+}
+```

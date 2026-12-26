@@ -1,0 +1,86 @@
+# 8. Crosscutting Concepts
+
+*Assumed: the server is hosted outside the library, and the tablet runs the counter UI as an installable web app. Business rules and numeric limits are proposals to be confirmed.*
+
+**Business rules referenced in this chapter**
+
+| ID | Rule |
+|----|------|
+| BR-1 | Reservations for the same item must not overlap. |
+| BR-2 | An item has at most one open loan. |
+| BR-3 | A reserved item is checked out only to the reserving member during the reserved period. |
+| BR-4 | A physical handover recorded at the counter takes precedence over a conflicting reservation. |
+
+## 8.1 Threat Model
+
+| ID | STRIDE | Threat |
+|----|--------|--------|
+| T-001 | Spoofing | An attacker takes over a member account and reserves items. |
+| T-002 | Spoofing | A stolen or unauthorised tablet acts as the counter. |
+| T-003 | Tampering | Queued offline events are altered or replayed. |
+| T-004 | Repudiation | A member disputes a check-out, return or reported damage. |
+| T-005 | Information disclosure | Member data leaks from the web app, tablet, backups or logs. |
+| T-006 | Denial of service | Automated requests block the web app or reserve large numbers of items. |
+| T-007 | Elevation of privilege | A member calls volunteer or administrator functions. |
+
+## 8.2 Security
+
+| Mitigation | Closes |
+|------------|--------|
+| Passwords hashed with Argon2id; rate-limited login; single-use, expiring reset links | T-001 |
+| Each tablet is enrolled with its own revocable credential; volunteers unlock it with a personal PIN | T-002, T-004 |
+| The server validates every synced event against roles and business rules; event IDs are accepted only once | T-003 |
+| Append-only audit trail (see 8.4); item condition is recorded at check-in | T-004 |
+| TLS everywhere, encrypted tablet storage and backups; the tablet caches only the member data needed at the counter; no personal data in logs | T-005 |
+| Request rate limits and a maximum number of open reservations per member | T-006 |
+| Server-side role checks on every endpoint (member, volunteer, administrator), denying by default | T-007 |
+
+**Residual risk:** a person with an unlocked tablet can act as that volunteer. The PIN lock after 5 idle minutes limits this.
+
+## 8.3 Test
+
+| Level | Scope | Traces to |
+|-------|-------|-----------|
+| Unit (most tests) | Reservation periods, loan state changes, conflict resolution | BR-1 to BR-4 |
+| Integration | Database constraints under concurrent requests; idempotent sync; e-mail outbox against a fake provider | UC-1 to UC-3, BR-1, BR-2 |
+| End-to-end (few) | Reserve online; check out and check in, both online and offline with later sync | UC-1, UC-2, UC-3, BR-3, BR-4 |
+
+Every test names its use case or business rule. Security tests additionally name the T-ID. A restore from backup is rehearsed twice a year.
+
+## 8.4 Observability
+
+- **Logs:** structured, with a correlation ID; member IDs instead of names or e-mail addresses.
+- **Metrics:** error rate, response time, age of the oldest unsent e-mail, sync conflicts, time since each tablet's last sync, backup age.
+- **Traces:** the correlation ID follows a request from browser or tablet through the server to the e-mail outbox. A separate tracing system is not needed for one server.
+- **Audit trail:** who did what, on which device, when (device time and server time), for reservations, check-outs, check-ins, conflicts and administrative changes.
+- **Alerts:** server unreachable (checked from outside), e-mail older than 1 hour, no successful backup for 26 hours.
+
+## 8.5 Error Handling
+
+| Failure | Retry | Circuit breaker | Fallback | Recovery |
+|---------|-------|-----------------|----------|----------|
+| Internet or server down | Sync with exponential backoff | Not needed; the tablet switches to offline mode | Local event queue (8.6) | Automatic sync in original order |
+| E-mail provider down | Backoff for up to 24 hours | Pauses sending after 5 consecutive failures, then probes | E-mails stay in the outbox; the reservation still succeeds | Sending resumes; permanent failures go to an administrator |
+| Database unavailable | Only safe or idempotent operations | Not needed | Web app shows an error; counter goes offline | Restart, or restore from backup |
+
+Users see what happened and what to do next, never stack traces. A rejected sync event is kept and shown for manual resolution, never silently dropped.
+
+## 8.6 Offline Operation and Synchronisation
+
+- The tablet stores the application, the item catalogue, open loans, upcoming reservations and the necessary member data.
+- UC-2 and UC-3 always write to a durable local queue first, then sync. Online and offline therefore use the same path.
+- Each event has a unique ID, so sending it twice has no further effect.
+- The tablet shows its offline status, the time of the last sync and the number of unsent events.
+- UC-1 is not available offline at the counter.
+
+**Conflicts:** members may still reserve online while the counter is offline, so the tablet can miss a new reservation. BR-4 then applies: the loan stands, the server flags the reservation, notifies the affected member by e-mail and lists the case for a volunteer.
+
+**Limit:** this design assumes one counter tablet. A second tablet could lend the same item while both are offline, which would need an additional conflict rule.
+
+## 8.7 Persistence
+
+- PostgreSQL is the authoritative record; the tablet holds a cache and unsent events.
+- BR-1 is enforced by an exclusion constraint on item and time range, BR-2 by a unique index on open loans. Application checks alone would allow race conditions.
+- A reservation and its outgoing e-mail are written in the same transaction (outbox).
+- A synced handover that conflicts with a reservation marks that reservation as displaced in the same transaction. A second open loan for an item is rejected and goes to manual resolution.
+- Backups run nightly and are stored off the server, so up to one day of server data can be lost.

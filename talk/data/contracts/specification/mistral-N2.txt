@@ -1,0 +1,81 @@
+# Feature Spec: Hold Queue for Lent-Out Tool-Library Items
+
+## 1. Overview
+Members place a hold on an item that is currently lent out. When the item is returned it is set aside (“reserved”) for the first member in the FIFO queue for 3 days; if not collected, the reservation passes to the next member. Members use a web page that calls REST endpoints.
+
+## 2. EARS Requirements
+- **U1 (ubiquitous):** The system shall maintain one FIFO hold queue per item.
+- **R1 (event):** WHEN a member requests a hold on an item whose status is `lent_out`, THE system SHALL append the member to that item’s queue and return the queue position.
+- **R2 (unwanted):** IF the item is `available`/`reserved`, OR the member already has an active hold on it, THEN THE system SHALL reject the request with a reason (409).
+- **R3 (event):** WHEN a lent-out item is returned, THE system SHALL reserve it for the first queued member and start a 3-day collection window; if the queue is empty, THE system SHALL set status `available`.
+- **R4 (state):** WHILE an item is `reserved`, THE system SHALL not lend it to any other member.
+- **R5 (event):** WHEN the reserved member collects the item within 3 days, THE system SHALL lend it to that member, clear the reservation, and remove them from the queue.
+- **R6 (event):** WHEN 3 days elapse after reservation without collection, THE system SHALL release the reservation, notify the member, and apply R3 to the next queued member (new 3-day window) or mark the item `available`.
+- **R7 (event):** WHEN a member cancels a hold, THE system SHALL remove them from the queue.
+- **U2 (ubiquitous):** THE system SHALL expose all operations as REST endpoints consumed by the member web page; times are computed from reservation start.
+
+## 3. Cockburn Use Cases
+
+**UC-1 Place hold on a lent-out item** — Actor: Member; Level: user goal; Scope: Tool Library.
+- Pre: member authenticated; item status `lent_out`.
+- MSS: 1) Member opens item page, picks “Place hold.” 2) System validates status and no duplicate hold. 3) System appends member to FIFO queue. 4) System returns position to web page.
+- Extensions: 2a item available → reject, offer “borrow now”; 2b duplicate → reject “already at position N”; 3a failure → nothing saved, error shown.
+
+**UC-2 Record return (staff)** — Actor: Library staff; Trigger: item comes back.
+- MSS: 1) Staff calls return endpoint. 2) System sets `returned`. 3) System reads hold queue. 4a) Non-empty → reserve for first member, start 3-day window, notify, status `reserved`. 4b) Empty → status `available`.
+
+**UC-3 Collect reserved item** — Actor: Member.
+- Pre: item `reserved` for this member; window open.
+- MSS: 1) Member collects via endpoint. 2) System lends item to member, clears reservation, removes member from queue, status `lent_out`.
+- Ext: window expired → see UC-4.
+
+**UC-4 Expire reservation (time-triggered)** — Actor: System timer; Trigger: 3 days after reservation start.
+- MSS: 1) System releases reservation. 2) If queue non-empty → reserve next member, new 3-day window, notify both members; else status `available`.
+
+## 4. Gherkin Acceptance Scenarios
+```gherkin
+Feature: Hold queue for lent-out items
+  Background: item "Drill" is lent out.
+
+  Scenario: Place a hold while item is lent out
+    When member B calls POST /items/drill/holds
+    Then response is 201 with {"position": 1}
+    And GET /items/drill/holds lists B at position 1
+
+  Scenario: Reject duplicate hold
+    Given B is in the hold queue for "Drill"
+    When B calls POST /items/drill/holds again
+    Then response is 409 and the queue is unchanged
+
+  Scenario: Return sets item aside for first in queue
+    Given "Drill" is lent out and B is 1st, C is 2nd in the queue
+    When staff calls POST /items/drill/return
+    Then "Drill" status is reserved for B with windowEndsAt = return + 3 days
+    And B is notified
+
+  Scenario: Holder collects within 3 days
+    Given "Drill" is reserved for B and the window is open
+    When B calls POST /items/drill/collect
+    Then "Drill" is lent out to B and the reservation is cleared
+
+  Scenario: Reservation expires after 3 days and passes to next member
+    Given "Drill" reserved for B, 3 days elapsed, C next in queue
+    When the expiry job runs
+    Then B's reservation is released and B is notified
+    And "Drill" is reserved for C with a new 3-day window and C is notified
+
+  Scenario: Return with empty queue makes item available
+    Given "Drill" is lent out with no holds
+    When staff calls POST /items/drill/return
+    Then "Drill" status is available
+```
+
+## 5. REST Contract (called by the web page)
+| Method | Endpoint | Purpose | Responses |
+|---|---|---|---|
+| POST | `/items/{id}/holds` | Place hold (member) | 201 `{position}` / 409 |
+| GET | `/items/{id}/holds` | View queue | 200 list of members in order |
+| DELETE | `/items/{id}/holds/{memberId}` | Cancel hold | 204 / 404 |
+| POST | `/items/{id}/return` | Staff records return | 200; sets `reserved`+`windowEndsAt` or `available` |
+| POST | `/items/{id}/collect` | Collect reserved item | 200 lends item / 409 if window closed |
+| GET | `/items/{id}` | Item status for page | 200 `{status, reservedFor, windowEndsAt, queue}` |

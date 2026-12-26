@@ -1,0 +1,84 @@
+# Backlog: item lending (UC-1 to UC-5)
+
+Items are in proposed build order. **AC** = acceptance criteria. **[A]** = my assumption, not in the spec. **Q** = open question, listed at the end.
+
+## Release 1: lend and take back
+
+**B-01 Items and members** (enabler for all UCs), depends on: none
+As staff, I want items and members on record so that holds and loans can refer to them.
+- AC: Each item has an ID, a name and a status: available, on loan, awaiting inspection or unavailable. [A]
+- AC: Each member has an ID, a name and an e-mail address. [A]
+- AC: Existing items and members can be loaded. (Q1)
+
+**B-02 Hand out an item** (UC-2), depends on: B-01
+As counter staff, I want to record a handout so that we know who has what and until when.
+- AC: Given an available item, when it is handed out, then a loan is stored with member, item, handout date and due date, and the item is on loan.
+- AC: An item that is not available cannot be handed out.
+- AC: The loan period sets the due date. (Q2)
+
+**B-03 Refuse members with overdue items** (UC-2), depends on: B-02
+As counter staff, I want a handout refused when the member has an overdue item.
+- AC: Given a loan past its due date and not returned, the handout is refused and the overdue item is shown.
+- AC: An item due today is not overdue. [A]
+- AC: Once the overdue item is returned, the member can borrow again, even before inspection. [A]
+
+**B-04 Take an item back** (UC-3), depends on: B-02
+As counter staff, I want to record a return so that the loan is closed.
+- AC: The loan gets a return date and the item becomes "awaiting inspection".
+- AC: The item cannot be handed out or count as available before inspection.
+
+**B-05 Record the inspection** (UC-3), depends on: B-04
+As an inspector, I want to record the result so that only fit items are lent again. (Q3)
+- AC: Pass makes the item available.
+- AC: Fail makes the item unavailable, with a note. [A]
+- AC: Items awaiting inspection can be listed. [A]
+
+## Release 2: holds and reminders
+
+**B-06 Find an item** (UC-1), depends on: B-01
+As a member, I want to search for an item so that I can see whether I can get it.
+- AC: Search by name returns matching items with their current status.
+- AC: No match gives a clear message.
+
+**B-07 Place a hold** (UC-1), depends on: B-06
+As a member, I want to place a hold on an item so that it is kept for me.
+- AC: The hold is stored with member, item and date, and the member sees a confirmation.
+- AC: A member cannot hold the same item twice. [A]
+- AC: Which statuses allow a hold, and how several holds queue, follow Q4.
+
+**B-08 Honour holds at the counter** (UC-1, UC-2, UC-3), depends on: B-03, B-05, B-07
+As a member with a hold, I want the item kept from others.
+- AC: A held item is handed out only to the member whose hold is first. [A]
+- AC: That handout closes the hold.
+- AC: A returned item with a hold is reserved only after it passes inspection. [A]
+- AC: Holds expire or are cancelled as decided in Q5.
+
+**B-09 Due date reminder** (UC-4), depends on: B-02, B-04
+As a member, I want an e-mail two days before the due date so that I return the item in time.
+- AC: A loan due on day D and still open triggers one e-mail on day D−2, naming item and due date.
+- AC: No e-mail is sent for returned items.
+- AC: Running the job twice sends no duplicate.
+- AC: A failed delivery is logged and retried. [A]
+- AC: A loan shorter than two days gets no reminder. [A]
+
+## Release 3: yearly review
+
+**B-10 Never-lent report** (UC-5), depends on: B-02
+As the board, I want a yearly list of items never lent so that we can decide what to do with them.
+- AC: The list contains every item with no loan on record, with item ID, name and date added. [A]
+- AC: It can be run on demand and exported. [A] (Q6)
+- Note: loans made before this system count only if their history is imported (Q1).
+
+## Open questions
+
+| # | Question | Blocks |
+|---|----------|--------|
+| Q1 | Where do item, member and past loan data come from? | B-01, B-10 |
+| Q2 | How long is a loan? Does it vary by item? Can it be extended? | B-02 |
+| Q3 | Who inspects, and what happens to a failed item (repair, discard)? | B-05 |
+| Q4 | Can members hold available items, loaned items or both? Is there a queue? | B-07 |
+| Q5 | How long does a hold last, and is the member told when the item is ready? | B-08 |
+| Q6 | Does "never lent" mean never at all, or not in the past year? | B-10 |
+
+## Not in the backlog
+The specification does not mention login and roles, fees or fines, overdue notices or damage handling. Login is probably needed before members can place holds themselves, so decide that before starting B-07.

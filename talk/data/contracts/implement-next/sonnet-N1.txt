@@ -1,0 +1,135 @@
+The late fee is implemented as a pure calculation. I couldn't run anything here, so **the code and tests are neither compiled nor run**. I haven't seen your repository, so the package name is a placeholder and nothing calls the class yet.
+
+**Assumption:** an item is on time for the whole due date, and the first chargeable day begins at midnight after it.
+
+`src/main/java/library/returns/LateFee.java`
+
+```java
+package library.returns;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** Late fee for UC-3 "take an item back". */
+public final class LateFee {
+
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    /** Fee in euro cents. Both dates are calendar dates in the library's time zone. */
+    public static int inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return (int) Math.min(MAX_CENTS, daysLate * CENTS_PER_DAY);
+    }
+}
+```
+
+`src/test/java/library/returns/LateFeeTest.java`
+
+```java
+package library.returns;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.time.LocalDate;
+import java.util.Random;
+import java.util.stream.Stream;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.Arguments;
+
+class LateFeeTest {
+
+    @ParameterizedTest(name = "due {0}, returned {1}: {2} cents")
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0",
+        "2026-03-10, 2026-03-10,    0",
+        "2026-03-10, 2026-03-11,   50",
+        "2026-03-10, 2026-03-12,  100",
+        "2026-03-10, 2026-04-18, 1950",
+        "2026-03-10, 2026-04-19, 2000",
+        "2026-03-10, 2026-04-20, 2000",
+        "2026-12-31, 2027-01-01,   50",
+        "2028-02-28, 2028-03-01,  100"
+    })
+    void chargesByExample(LocalDate due, LocalDate returned, int cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+
+    // Fixed seed, so that a failure can be reproduced.
+    static Stream<Arguments> anyLoans() {
+        var random = new Random(17);
+        var base = LocalDate.of(2026, 1, 1);
+        return Stream.generate(() -> {
+            var due = base.plusDays(random.nextInt(-2_000, 2_000));
+            return Arguments.of(due, due.plusDays(random.nextInt(-100, 100)));
+        }).limit(500);
+    }
+
+    @ParameterizedTest
+    @MethodSource("anyLoans")
+    void staysWithinBoundsInStepsOfFiftyCents(LocalDate due, LocalDate returned) {
+        int fee = LateFee.inCents(due, returned);
+        assertTrue(fee >= 0 && fee <= 2_000);
+        assertEquals(0, fee % 50);
+    }
+
+    @ParameterizedTest
+    @MethodSource("anyLoans")
+    void isFreeExactlyWhenInTime(LocalDate due, LocalDate returned) {
+        assertEquals(!returned.isAfter(due), LateFee.inCents(due, returned) == 0);
+    }
+
+    @ParameterizedTest
+    @MethodSource("anyLoans")
+    void returningADayLaterAddsNothingOrFiftyCents(LocalDate due, LocalDate returned) {
+        int step = LateFee.inCents(due, returned.plusDays(1)) - LateFee.inCents(due, returned);
+        assertTrue(step == 0 || step == 50);
+    }
+}
+```
+
+**Commit message**
+
+```text
+feat(returns): calculate late fee for returned items
+
+Charge 50 cents per day begun after the due date, at most 20 euros.
+
+Refs #17
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+**Pull request**
+
+```markdown
+feat(returns): calculate late fee for returned items (UC-3)
+
+Refs #17. Adds `LateFee.inCents(dueDate, returnDate)`:
+50 cents per day begun after the due date, at most 20 euros, free if in time.
+
+**Not included:** calling it from the "take an item back" flow. The issue stays open until then.
+
+**Please confirm:** the whole due date counts as in time, and closed days
+(weekends, holidays) are charged like any other day.
+
+**Tests:** examples at the boundaries (Chicago School, no test doubles, as there
+are no collaborators; London School fits the wiring into UC-3) and properties
+over 500 seeded random loans each, using plain JUnit 5 (needs `junit-jupiter-params`).
+
+**Door:** two-way for the code. Fees already charged to borrowers would be harder to reverse.
+**Blast radius:** two new files, no existing callers.
+
+**Definition of Done**
+- [ ] Code compiles and tests pass (not run yet)
+- [ ] Fee wired into UC-3
+- [ ] Assumptions confirmed
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+```

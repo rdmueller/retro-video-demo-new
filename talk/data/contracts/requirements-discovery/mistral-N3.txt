@@ -1,0 +1,37 @@
+**1. Socratic Questions** (answer these to ground the PRD)
+- What's the #1 failure today: members can't find tools, items are always booked, or returns are late?
+- Where does friction live: browsing at home, reserving, physical pickup, or return inspection?
+- How many staff-hours/week go to manual checkout/return vs. answering member questions?
+- Do items have varying rules (deposits, safety certs, accessories, max loan periods)?
+- Is this mobile-first for members, plus a kiosk mode for warehouse staff?
+
+**2. MECE Problem Space** (Actors × Lifecycle)
+| | Discover | Transact | Sustain |
+|---|---|---|---|
+| **Member** | Search, browse, check availability | Reserve, QR checkout, return | Report damage, rate, waitlist |
+| **Staff** | Answer questions | Verify ID, inspect, check-in/out | Schedule maintenance, manage catalog |
+| **Admin** | View analytics | Set policies, override limits | Reports, member mgmt, billing |
+
+**3. Impact Map** (Why → Who → How)
+- **Goal**: 80% self-service transactions; <3 min checkout; 95% on-time returns
+- **Member impact**: Find & book in <2 min; auto-notified when item frees up
+- **Staff impact**: Eliminate paper ledger; automate reminders
+- **Deliverables**: Smart catalog/search, reservation queue, QR pickup/return, notifications, damage workflow
+
+**4. User Story Map** (Backbone → Releases)
+```
+Browse → Search → Reserve → Pick Up → Use → Return → Review
+  R1      R1       R1        R1       R2    R1       R3
+```
+- **R1 (MVP)**: Browse/Search/Reserve + QR checkout/return (core loop)
+- **R2**: Waitlists, deposits, loan extensions, member profiles
+- **R3**: Reviews, recommendations, admin analytics, offline mode
+
+**5. PRD Outline** (capturing the above)
+1. Context & Success Metrics (from Impact Map)
+2. Personas (e.g., "Weekend DIYer" vs. "Contractor")
+3. Scope Matrix (MECE In/Out — e.g., *out*: payment processing in v1)
+4. Epics → User Stories (from Story Map with acceptance criteria)
+5. Non-Functional: 400 concurrent users, 900 SKUs, mobile-responsive, GDPR
+
+**Next**: Which Socratic question reveals your biggest pain right now?

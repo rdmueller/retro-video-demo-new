@@ -1,0 +1,72 @@
+```java
+import java.math.BigDecimal;
+
+public class Library {
+    public Loan borrow(Member member, Item item, BigDecimal depositAmount) {
+        if (item.state() != Item.State.ON_SHELF)
+            throw new IllegalStateException("Item not on shelf");
+        item.moveTo(Item.State.ON_LOAN);
+        return new Loan(member, item, new Deposit(depositAmount));
+    }
+
+    public void returnItem(Loan loan) {
+        if (!loan.isOpen() || loan.item().state() != Item.State.ON_LOAN)
+            throw new IllegalStateException("Invalid return");
+        loan.close();
+        loan.item().moveTo(Item.State.IN_INSPECTION);
+    }
+
+    public void inspect(Loan loan, Warden warden) {
+        if (loan.item().state() != Item.State.IN_INSPECTION)
+            throw new IllegalStateException("Item not in inspection");
+        switch (warden.inspect(loan.item())) {
+            case PASSED -> {
+                loan.item().moveTo(Item.State.ON_SHELF);
+                loan.deposit().refund();
+            }
+            case FAILED -> loan.item().moveTo(Item.State.IN_WORKSHOP);
+        }
+    }
+}
+
+record Member(String name) {}
+
+final class Item {
+    enum State { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    private final String name;
+    private State state = State.ON_SHELF;
+    Item(String name) { this.name = name; }
+    void moveTo(State state) { this.state = state; }
+    State state() { return state; }
+}
+
+final class Loan {
+    private final Member member;
+    private final Item item;
+    private final Deposit deposit;
+    private boolean open = true;
+    Loan(Member member, Item item, Deposit deposit) {
+        this.member = member;
+        this.item = item;
+        this.deposit = deposit;
+    }
+    void close() { open = false; }
+    boolean isOpen() { return open; }
+    Item item() { return item; }
+    Deposit deposit() { return deposit; }
+}
+
+final class Deposit {
+    private final BigDecimal amount;
+    private boolean refunded;
+    Deposit(BigDecimal amount) { this.amount = amount; }
+    void refund() { refunded = true; }
+    boolean isRefunded() { return refunded; }
+}
+
+enum Inspection { PASSED, FAILED }
+
+interface Warden {
+    Inspection inspect(Item item);
+}
+```

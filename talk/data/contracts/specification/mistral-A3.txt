@@ -1,0 +1,85 @@
+TOOL LIBRARY HOLD QUEUE SPECIFICATION
+
+1. OVERVIEW
+Members place holds on loaned items via REST API from a web page. Holds form a FIFO queue per item. When the item is returned, it is reserved for the head-of-queue member for 72 hours (3 days). If unclaimed within 72h, the reservation expires and passes to the next member; if the queue empties, the item becomes available.
+
+2. DATA MODEL
+
+HOLD
+- id: UUID (PK)
+- item_id: UUID (FK, indexed)
+- member_id: UUID (FK, indexed)
+- status: ENUM('QUEUED','RESERVED','FULFILLED','EXPIRED','CANCELLED')
+- created_at: TIMESTAMP
+- reserved_at: TIMESTAMP NULL
+- expires_at: TIMESTAMP NULL  -- reserved_at + 72 hours
+- position: INT  -- 1-based rank in queue
+
+Constraints:
+- UNIQUE(item_id, member_id) partial index WHERE status IN ('QUEUED','RESERVED')
+- At most one row per item with status='RESERVED' (enforced via transaction lock)
+
+3. REST API
+
+POST /api/items/{itemId}/holds
+  Auth: Bearer token (member)
+  Responses:
+    201 Created: { "id": "...", "position": 2, "status": "QUEUED" }
+    409 Conflict: Member already has active hold on this item
+    404 Not Found: Item does not exist
+    422 Unprocessable: Item not currently LOANED, or queue length >= 10
+
+GET /api/members/me/holds
+  200 OK: [ { "itemId": "...", "itemName": "...", "status": "...", "position": 1, "expiresAt": "ISO8601" } ]
+
+GET /api/items/{itemId}/holds
+  200 OK: { "itemStatus": "LOANED", "queue": [ { "memberId": "...", "position": 1, "status": "QUEUED" } ] }
+
+DELETE /api/holds/{holdId}
+  Auth: Owner only
+  204 No Content: Hold cancelled, queue re-ranked
+  404 Not Found: Hold missing or already terminal
+
+4. BUSINESS RULES
+
+R1 (Queueing): A hold may only be created when item.status = 'LOANED'. Position assigned as max(position)+1.
+R2 (Reservation): When a loan closes (item returned):
+   a. Lock item row (SELECT ... FOR UPDATE).
+   b. If QUEUED holds exist: select position=1, set status='RESERVED', reserved_at=NOW(), expires_at=NOW()+72h.
+   c. Else: set item.status='AVAILABLE'.
+R3 (Expiry): Scheduled job (every 15 min) plus on-access check:
+   - Find RESERVED holds with expires_at < NOW().
+   - Set status='EXPIRED'.
+   - If next QUEUED hold exists: promote to RESERVED (reserved_at=NOW(), expires_at=NOW()+72h).
+   - If no QUEUED holds remain: item.status='AVAILABLE'.
+R4 (Fulfillment): When member checks out reserved item, hold → 'FULFILLED', new loan created.
+R5 (Notifications): On transition to RESERVED, notify member (email/web) with expires_at.
+R6 (Restrictions): Member cannot hold item they currently possess. Max 10 active holds per item.
+
+5. STATE MACHINE
+
+QUEUED   --[item returned]--> RESERVED
+QUEUED   --[DELETE]--------> CANCELLED
+RESERVED --[checkout]------> FULFILLED
+RESERVED --[expires_at<now]--> EXPIRED --[next in queue]--> RESERVED
+RESERVED --[item lost]-----> EXPIRED, item='UNAVAILABLE'
+
+6. WEB PAGE BEHAVIOR
+
+Item Detail Page:
+- If item LOANED and user has no hold: "Place Hold" button → POST endpoint. On success show "You are #N in queue".
+- If user has hold: show status badge:
+  - QUEUED: "Position N"
+  - RESERVED: "Reserved for you! Pickup by {expiresAt}" with countdown timer
+- "Cancel Hold" button → DELETE endpoint (available for QUEUED and RESERVED).
+
+My Holds Page:
+- Table of active holds with item name, status, position, and countdown for RESERVED items.
+- Poll every 60s or use WebSocket for real-time updates.
+
+7. EDGE CASES
+
+- Concurrent returns: Row lock on item prevents double-reservation.
+- Member account deleted: Cascade delete their QUEUED/RESERVED holds, re-rank remaining queue.
+- Item lost while RESERVED: Hold EXPIRED, promote next if any, item status='LOST'.
+- Use database NOW(), not application time, to avoid clock skew.

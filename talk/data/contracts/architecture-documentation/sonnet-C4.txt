@@ -1,0 +1,164 @@
+````markdown
+# Tool Library: Architecture (arc42)
+Status: draft. Items marked (A) are assumptions to confirm.
+
+## 1. Introduction and Goals
+Lends 900 items to 400 members. Members reserve in a web app; volunteers check items out and in on a tablet.
+### 1.2 Quality Goals
+| Prio | Goal | Scenario |
+|---|---|---|
+| 1 | Counter works without internet | QS-1 ★ |
+| 2 | No loan is lost or duplicated | QS-2 ★ |
+| 3 | Volunteers need little training | QS-3 ★ |
+
+Stakeholders: members (reserve), volunteers (fast counter), maintainer (A: one volunteer, simple operation).
+
+## 2. Constraints
+One server, one PostgreSQL database, external e-mail provider, offline-capable counter.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System(tl, "Tool Library", "Reservations and loans")
+System_Ext(mail, "E-mail provider")
+Rel(member, tl, "Reserves items", "HTTPS")
+Rel(volunteer, tl, "Checks items out and in")
+Rel(tl, mail, "Sends e-mail", "HTTPS API")
+Rel(mail, member, "Delivers e-mail", "SMTP")
+@enduml
+```
+
+## 4. Solution Strategy
+Modular monolith on one server. The counter is an installable web app (PWA) with a local copy of the data and a queue of operations (ADR-1). Loans are recorded as events (ADR-2).
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Boundary(tl, "Tool Library") {
+  Container(web, "Member web app", "Browser")
+  Container(counter, "Counter app", "PWA, IndexedDB", "Works offline")
+  Container(app, "Application", "Server process", "Reservations, loans, sync, mail worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Members, items, reservations, events, outbox")
+}
+System_Ext(mail, "E-mail provider")
+Rel(member, web, "Uses")
+Rel(volunteer, counter, "Uses")
+Rel(web, app, "Calls", "HTTPS")
+Rel(counter, app, "Syncs", "HTTPS")
+Rel(app, db, "Reads and writes", "SQL")
+Rel(app, mail, "Sends", "HTTPS")
+@enduml
+```
+
+## 6. Runtime View: check-out during an outage
+```plantuml
+@startuml
+!include <C4/C4_Dynamic>
+Person(volunteer, "Volunteer")
+Container(counter, "Counter app", "PWA")
+Container(app, "Application", "Server")
+ContainerDb(db, "Database", "PostgreSQL")
+Rel(volunteer, counter, "Checks out item; event queued locally")
+Rel(counter, app, "After reconnect: sends events with UUIDs")
+Rel(app, db, "Stores each UUID once, flags conflicts, queues mail")
+Rel(app, counter, "Acknowledges; returns fresh snapshot")
+@enduml
+```
+
+## 7. Deployment View
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(lib, "Library") {
+  Deployment_Node(tab, "Tablet", "Browser") {
+    Container(counter, "Counter app", "PWA")
+  }
+}
+Deployment_Node(host, "Server", "Hosted off-site (A)") {
+  Container(app, "Application", "Server process")
+  ContainerDb(db, "Database", "PostgreSQL")
+}
+Rel(counter, app, "Syncs", "HTTPS")
+Rel(app, db, "SQL")
+@enduml
+```
+Nightly encrypted database backup to a second location (A).
+
+## 8. Crosscutting Concepts
+- **Offline data:** full snapshot of items, open loans and reservations; member data limited to name and ID.
+- **Sync:** on every change when online, on app start and on reconnect. The app shows the last sync time and the number of unsent events.
+- **Conflicts:** a check-out or return is a physical fact and is always accepted. Clashing reservations are flagged and the member is notified.
+- **E-mail:** written to an outbox table in the same transaction, sent with retries.
+- **Security:** HTTPS; individual accounts; the tablet has a screen lock and a revocable device token that stays valid offline.
+
+## 9. Architecture Decisions
+Pugh scores: +1 better, 0 same, -1 worse than the baseline.
+### ADR-1: Offline-capable PWA for the counter
+**Status:** proposed. **Context:** the counter must work without internet; members need the server from outside.
+**Decision:** PWA with local storage and an event queue.
+
+| Criterion | Paper fallback (baseline) | PWA | Second server in library |
+|---|---|---|---|
+| Counter speed offline | 0 | +1 | +1 |
+| Data correctness | 0 | +1 | +1 |
+| Simple operation | 0 | -1 | -1 |
+| **Total** | 0 | +1 | +1 |
+
+The tie is broken by the one-server constraint (chapter 2).
+**Consequences:** sync logic to build and test; risks R-1, R-2, R-3.
+
+### ADR-2: Append-only loan events, counter facts win
+**Status:** proposed. **Context:** server and tablet can change the same item during an outage.
+**Decision:** the tablet sends events, not record states; the server derives item status.
+
+| Criterion | Last write wins (baseline) | Events | Server rejects conflicts |
+|---|---|---|---|
+| No lost loans | 0 | +1 | 0 |
+| Matches physical reality | 0 | +1 | -1 |
+| Simplicity | 0 | -1 | -1 |
+| **Total** | 0 | +1 | -2 |
+
+**Consequences:** conflicts need a follow-up by a volunteer; risk R-1, debt TD-1.
+
+## 10. Quality Requirements
+★ = quality goal from 1.2. Targets are proposals (A).
+
+| ID | Source | Stimulus | Artifact | Environment | Response | Response Measure |
+|---|---|---|---|---|---|---|
+| QS-1 ★ | Volunteer | Checks out an item | Counter app | Internet down up to 8 h | Records loan locally | Confirmed in ≤ 2 s; 100 % of check-outs and returns possible |
+| QS-2 ★ | Network | Connection returns, then drops mid-sync | Sync interface | 200 queued events | Resends safely | 0 lost and 0 duplicate events; synced ≤ 60 s after stable reconnect |
+| QS-3 ★ | New volunteer | First check-out | Counter app | Opening hours | Guides through the steps | Done unaided in ≤ 60 s after 10 min introduction |
+| QS-4 | E-mail provider | Is unavailable | Mail worker | Normal operation | Keeps and retries mail | 0 mails dropped for outages ≤ 24 h |
+
+## 11. Risks and Technical Debt
+### Risks
+| ID | Risk | Mitigation |
+|---|---|---|
+| R-1 | A reservation made during an outage is unknown at the counter, so the item goes to someone else | Flag on sync, notify member; A: no same-day reservations |
+| R-2 | Tablet is lost or broken, or browser storage is cleared, before sync | Request persistent storage, sync eagerly, show unsent count |
+| R-3 | App cannot start or log in while offline | Cache app and token; test in flight mode before each release |
+| R-4 | The single server fails; web app and sync stop | Counter continues offline; rehearse restore twice a year |
+
+### Technical Debt
+| ID | Debt | Repayment trigger |
+|---|---|---|
+| TD-1 | Conflicts are resolved by hand from a list | More than 5 conflicts per month |
+| TD-2 | Design supports one counter tablet only (A) | A second counter is opened |
+
+## 12. Glossary
+**Reservation:** claim on an item for a period. **Loan:** time between check-out and return. **Event:** recorded check-out or return. **Outbox:** table of unsent e-mails.
+````
+
+I couldn't load the `arc42-documentation` skill because I have no tool for it here. I followed the team conventions quoted from AGENTS.md, so the official with-help template and the skill's traceability rules haven't been applied or checked. I also haven't rendered the diagrams.
+
+Please confirm these assumptions first, since they affect the design:
+- **Server location:** I assumed it is hosted off-site. If it stands in the library, an internet outage would hit members rather than the counter, and ADR-1 would need revisiting.
+- **One tablet:** a second one would need rules for conflicts between tablets.
+- **No same-day reservations:** this is a policy choice for the library. It reduces R-1 but doesn't remove it for outages that last past midnight.
+- **Targets:** the response measures in chapter 10 are my proposals, not agreed requirements.

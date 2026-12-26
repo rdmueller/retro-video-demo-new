@@ -1,0 +1,23 @@
+**Bottom line:** Store the photo files in the file system and keep only their paths and metadata in PostgreSQL.
+
+**Why the file system fits:**
+
+- **Smaller database.** Photos add gigabytes to the database. This makes backups, restores, and `pg_dump` runs slower.
+- **Simpler serving.** A web server can send files directly and cache them. Pulling binary data through the database adds load for no benefit.
+- **Easier handling.** You can view, replace, resize, or move files with ordinary tools.
+- **Enough for 900 photos.** At a few megabytes each, the total is a few gigabytes. Either option works, but files are the more common choice.
+
+**What the database still does well:** A row can reference a file, and the database keeps its metadata. Only the file itself sits outside the database's transactional control. That is a small trade-off.
+
+**How to make it work:**
+
+1. **Store relative paths**, such as `tools/1042/photo.jpg`, not absolute paths. Relative paths survive server moves.
+2. **Use stable, unique filenames** (a UUID or the tool ID plus a version number). Replacing a photo should not overwrite the old file before the database update succeeds.
+3. **Back up both in the same job.** A nightly backup of the database alone leaves the photos unprotected. Back up the photo directory at the same time, so the rows and files match.
+4. **Generate thumbnails** for lists and keep full-size images for detail views.
+5. **Test a restore.** Restore the database and the photo directory to a separate location and confirm that the photos display correctly.
+
+**The real risk is the single server.** With one server and nightly backups, a disk failure can lose up to a day of new photos. To reduce this, consider one or both of these:
+
+- Back up more often, or sync the photo directory to another machine or to object storage (such as S3 or Backblaze B2) after each change.
+- Keep one copy off the server, so a single failure cannot destroy both the data and its backup.

@@ -1,0 +1,35 @@
+**Let the Agent Read the Logs**
+
+Your error logs have grown beyond what you can read. A production incident dumps thousands of lines across services, and you scroll until your eyes glaze over, hoping the red text spells out the answer. It rarely does. An AI agent doesn’t glaze over. It reads the trace, holds it in context, and connects dots you’d miss after an hour of squinting.
+
+**Humans scan logs; agents read them**
+
+Think of a stack trace as a story with the ending missing. You spot the symptom — a 500, a timeout — but the cause sits upstream. You skim for keywords like “null” or “connection refused,” and your brain, which is built for a dozen lines, drops the thread at ten thousand. An LLM works the other way: it treats the log as one document and can answer “Which error came first?” from the full text, not from your tired eyes.
+
+**Raw logs beat your summaries**
+
+Don’t paste a paraphrase like “the API keeps failing.” Paste the raw output. Try this prompt:
+
+```
+You are debugging a production incident. Below are the last 500 lines
+of the payment-service log and 200 lines from the gateway. Find the
+root cause, not the symptom. List the first anomalous event, the
+service that triggered it, and one concrete fix. Quote the log lines
+that prove your answer.
+
+[log lines...]
+```
+
+The agent quotes the exact line where the retry storm started — the one you scrolled past. That’s the difference between searching and reading.
+
+**The agent triages; you decide**
+
+An agent won’t deploy the fix, and it shouldn’t. What it does is compress a two-hour log dive into a two-minute read. It tells you which service is actually broken, which errors are noise, and what to check first. You still own the decision, but now you decide with the full picture instead of a hunch. In practice that turns “something is wrong” into “the cache invalidation raced the write” in one pass.
+
+**Secrets stay out of the prompt**
+
+Scrub credentials, tokens, and user data before the log leaves your machine. Run the agent locally or use a zero-retention endpoint, and pipe logs through a redaction step first. The value is in the structure — timestamps, error codes, stack frames — not the secrets. Once that’s handled, let the agent read. Your 3 a.m. self will thank you.
+
+**The agent reads; you fix**
+
+Error logs were built for machines to write and for grep to filter, not for you to read cover to cover. Now they’re rivers of text, and you’re the bottleneck. Hand the reading to the agent, and spend your attention on the fix instead of the forensics.

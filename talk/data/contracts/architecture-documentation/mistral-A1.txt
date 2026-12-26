@@ -1,0 +1,96 @@
+# Tool Library System Architecture
+
+## 1. System Context
+A tool library lends 900 items to 400 members. Two user groups interact with a single-server system:
+- **Members** reserve items via a web application.
+- **Volunteers** check items in/out at a physical counter using a tablet.
+The counter must remain fully operational during internet outages.
+
+## 2. Architecture Overview
+Monolithic single-server deployment. One PostgreSQL database is the single source of truth. The counter tablet runs an offline-first Progressive Web App (PWA) that caches data locally and syncs when connectivity returns.
+
+## 3. Components
+
+### 3.1 Client Applications
+- **Member Web App**: Responsive SPA (React/Vue/Svelte) for browsing the catalog, placing reservations, and managing accounts. Requires internet.
+- **Counter Tablet App**: Touch-optimized PWA for volunteers. Caches the full item catalog and active loans in IndexedDB. Operates offline; queues actions for later sync.
+
+### 3.2 Server
+- **Application API**: REST/JSON backend (Node.js, Django, or Go) handling auth, business logic, and sync reconciliation. Single process behind Nginx.
+- **PostgreSQL 15+**: Stores items, members, loans, reservations, and audit logs. Runs on the same host.
+- **Sync Service**: Endpoint `/api/sync` ingesting offline action queues from tablets. Uses server-authoritative timestamps and optimistic locking to prevent double check-outs.
+- **Notification Queue**: Async dispatcher (DB-backed queue or Redis) sending via external provider (SendGrid, SES, etc.). Retries with exponential backoff.
+
+### 3.3 Infrastructure
+- **Host**: Single Linux VPS (2 vCPU, 4 GB RAM is sufficient).
+- **Reverse Proxy**: Nginx with Let’s Encrypt TLS termination.
+- **Storage**: PostgreSQL data volume; daily `pg_dump` backups to encrypted off-site storage.
+- **Monitoring**: Uptime checks, disk alerts, error logging.
+
+## 4. Offline-First Counter Strategy
+Critical requirement: the counter works without internet.
+
+- **Local Data**: On load (and when online), the PWA downloads the full catalog (900 items) and current loan status into IndexedDB.
+- **Write Path**: Check-in/out actions are written immediately to a local outbox (`pending_actions` table) with UUID, timestamp, and volunteer ID. The UI updates instantly.
+- **Sync**: When connectivity returns, the tablet POSTs the outbox to `/api/sync`. The server applies actions transactionally. If a conflict occurs (e.g., item already checked out by another volunteer), the server rejects the action and returns current state; the app shows a conflict dialog.
+- **UI**: Persistent badge showing "Offline" / "Syncing…" / "Online". Critical actions never block on the network.
+
+## 5. Data Flows
+
+**Member Reservation** (online only):
+`Web App → API → PostgreSQL → Email Queue → External Provider`
+
+**Counter Check-Out (Online)**:
+`Tablet → API → PostgreSQL → Email receipt`
+
+**Counter Check-Out (Offline)**:
+`Tablet → IndexedDB outbox → [Internet restored] → API → PostgreSQL → Email`
+
+**Sync Reconciliation**:
+`Tablet outbox → API → Transaction: validate item → update loans → return success/conflict`
+
+## 6. Data Model (Core Tables)
+- `items(id, barcode, title, category, status, notes)`
+- `members(id, email, name, phone, password_hash, active)`
+- `loans(id, item_id, member_id, checked_out_at, due_at, checked_in_at, volunteer_id)`
+- `reservations(id, item_id, member_id, created_at, expires_at, status)`
+- `sync_log(id, tablet_id, action, payload, client_ts, server_ts, status)`
+- `audit_log(id, actor, action, entity, timestamp)`
+
+Indexes: `items.barcode`, `loans(item_id, member_id)`, `reservations.item_id`.
+
+## 7. Deployment Architecture
+```
+[Internet]
+   │
+   ▼
+[Nginx :443] ──► [App Server :8080] ──► [PostgreSQL :5432]
+   │                                      │
+   ▼                                      ▼
+[Static SPA]                        [Email Queue] ──► [External Email API]
+```
+- All services on one host via systemd or Docker Compose.
+- No load balancer needed at this scale.
+- Backups: Nightly `pg_dump` + WAL archiving to remote storage.
+
+## 8. Security
+- TLS 1.3 everywhere; HSTS enabled.
+- Auth: Members use email+password (bcrypt) or magic links; volunteers use PIN + device registration (short-lived JWT).
+- Parameterized queries (ORM) to prevent SQL injection.
+- Rate limiting: 100 req/min per IP.
+- CSRF protection on state-changing web requests.
+
+## 9. Operational Considerations
+- **Backups**: Daily logical backups; RPO 24h, RTO < 1h.
+- **Offline Conflicts**: Rare with one counter; server timestamp wins, volunteer notified after sync.
+- **Tablet Failure**: Spare device loads PWA and syncs; pending actions retained in server `sync_log` for 30 days.
+- **Email Failure**: Queue persists on server; retried 72h; fallback is manual contact by volunteer.
+- **Scaling**: If membership grows >5,000, add a read replica; otherwise single server suffices.
+
+## 10. Technology Stack (Suggested)
+- Backend: Node.js (Express/Fastify) or Python (Django/FastAPI)
+- Frontend: React/Vue/Svelte SPA + Service Worker
+- Database: PostgreSQL 15+
+- Queue: PostgreSQL `SKIP LOCKED` or Redis
+- Email: SendGrid, Postmark, or AWS SES
+- Hosting: Single VPS (Hetzner, DigitalOcean, etc.)

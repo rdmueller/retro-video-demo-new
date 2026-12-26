@@ -1,0 +1,8 @@
+**Use the file system. Store the file path and metadata in PostgreSQL.**
+
+- **Backups:** Your nightly backup must cover both the database and the photo directory. `pg_dump` will not include the files, so confirm the backup job archives that directory too.
+- **Database size:** Binary blobs bloat tables, slow dumps, and make restores slower. With 900 photos, this matters less, but the pattern scales poorly.
+- **Serving:** Web servers serve files from disk efficiently. Serving blobs through the app or database adds load.
+- **Consistency:** Store a hash or size in the database so you can detect missing or altered files.
+
+Store the database in the database only if you need transactional atomicity between a photo and its record, or if you plan to move the database to a host without file access. Neither applies to one server.

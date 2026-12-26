@@ -1,0 +1,46 @@
+# Product Backlog: Library Circulation System
+
+## EPIC UC-1: Member Hold Placement
+- **HOLD-01** | As a member, I can search the catalog by title/barcode to find items | AC: Results show availability (Available / On Loan / On Hold)
+- **HOLD-02** | As a member, I can place a hold on an available item | AC: Hold created; confirmation sent; item status changes to "On Hold"
+- **HOLD-03** | As a system, I validate hold eligibility | AC: Reject if member has overdue items; reject if item already on loan (unless queue allowed)
+- **HOLD-04** | As a system, I auto-expire holds after 7 days if not collected | AC: Hold cancelled; next member in queue notified
+- **HOLD-05** | As a member, I can view and cancel my active holds | AC: List shows hold date, queue position, item details
+
+## EPIC UC-2: Counter Checkout (Hand Out)
+- **OUT-01** | As counter staff, I can look up a member by card/ID | AC: Display profile, active loans, overdue flags
+- **OUT-02** | As a system, I block checkout if the member has any overdue item | AC: Transaction refused with message "Member has overdue items"; no loan created
+- **OUT-03** | As counter staff, I scan the item to start checkout | AC: Validate item is available or on hold for this member
+- **OUT-04** | As a system, I calculate the due date from loan-period rules | AC: Due date = today + configured days per item type (e.g., 21 days)
+- **OUT-05** | As a system, I create the loan and set item status to "On Loan" | AC: Loan record links member+item+due date; item unavailable to others
+- **OUT-06** | As counter staff, I print a receipt | AC: Shows member, item, checkout date, due date
+- **OUT-07** | As a system, if the item was on hold for this member, I fulfill the hold | AC: Hold removed and loan proceeds automatically
+
+## EPIC UC-3: Counter Check-in & Inspection
+- **IN-01** | As counter staff, I scan a returned item to check it in | AC: System finds active loan; shows member and due date
+- **IN-02** | As counter staff, I perform an inspection and select the result | AC: Required choice: Available / Damaged / Lost / Needs Repair
+- **IN-03** | As a system, I update item status based on inspection | AC: "Available" → item becomes lendable; other statuses flag item accordingly
+- **IN-04** | As a system, I close the loan and calculate late fees | AC: Return date stamped; fee assessed if returned after due date
+- **IN-05** | As a system, if the item is Available and holds exist, I notify the first member in queue | AC: Email sent: "Your held item is ready for pickup"
+- **IN-06** | As counter staff, I can check in multiple items in one session | AC: Batch processing supported
+
+## EPIC UC-4: Due Date Reminder Email
+- **REM-01** | As a system, I run a daily job at 08:00 to find loans due in exactly 2 days | AC: Query: `due_date = today + 2` AND status = active
+- **REM-02** | As a system, I email the member a reminder | AC: Contains member name, item title, due date, return instructions
+- **REM-03** | As a system, I log sent reminders to avoid duplicates | AC: `notification_log` table checked before sending
+- **REM-04** | As an admin, I can edit the reminder email template | AC: Template editor with placeholders `{MemberName}`, `{ItemTitle}`, `{DueDate}`
+
+## EPIC UC-5: Annual Never-Lent Report
+- **RPT-01** | As the board, I can view items never lent in the past 12 months | AC: Report columns: Item ID, Title, Acquisition Date, Category; filter `loan_count = 0`
+- **RPT-02** | As a system, I auto-generate the report every January 1st | AC: Scheduled job creates PDF and emails it to board members
+- **RPT-03** | As the board, I can export the report as CSV or PDF | AC: Export buttons available on dashboard
+- **RPT-04** | As an admin, I can run the report on-demand for any date range | AC: Options: "Ever" or "Last N months"
+
+## Foundation / Cross-Cutting
+- **FND-01** | Member management: CRUD profiles, status (Active/Suspended), contact details
+- **FND-02** | Item catalog: CRUD items, barcode, category, acquisition date, status
+- **FND-03** | Authentication: Role-based access (Member, Counter, Board, Admin)
+- **FND-04** | Loan-period configuration: Admin sets days per item type/category
+- **FND-05** | Email service infrastructure: SMTP integration with async queue
+- **FND-06** | Database schema: Tables for members, items, loans, holds, inspections, notifications, audit log
+- **FND-07** | Overdue calculation: Daily job flags loans where `due_date < today` as overdue

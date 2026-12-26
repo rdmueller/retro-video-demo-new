@@ -1,0 +1,86 @@
+# Backlog
+
+These are drafts for GitHub issues. I have no tool here to create them. **[A]** marks my assumption, which the specification does not state. MoSCoW priorities are proposals.
+
+## EPICs
+| ID | EPIC | Source | Stories |
+|----|------|--------|---------|
+| E0 | Items and members | [A] prerequisite | US-01 |
+| E1 | Find and hold | UC-1 | US-02, US-03 |
+| E2 | Hand out | UC-2 | US-04, US-05, US-06 |
+| E3 | Return and inspect | UC-3 | US-07, US-08 |
+| E4 | Due date reminder | UC-4 | US-09 |
+| E5 | Yearly report | UC-5 | US-10 |
+
+## User stories
+
+**US-01 Record items and members** · Must · E0 · depends on: none
+As counter staff, I want to record items and members, so that they can be used in holds and loans.
+- [ ] An item has a name and a status; a member has a name and an e-mail address [A]
+
+**US-02 Find an item** · Must · E1 · depends on: US-01
+As a member, I want to search for an item, so that I know whether I can get it.
+- [ ] Search by name shows matching items and their availability; no match is stated clearly
+
+**US-03 Place a hold** · Must · E1 · depends on: US-02
+As a member, I want to place a hold on an item, so that it is kept for me.
+- [ ] A hold on an available item is recorded and the item shows as held
+- [ ] A second hold on a held item is refused [A, see Q1]
+
+**US-04 Hand out an item** · Must · E2 · depends on: US-01
+As counter staff, I want to record a hand-out, so that we know who has what and until when.
+- [ ] The loan stores member, item, hand-out date and due date (see Q2)
+- [ ] An item that is on loan or unavailable cannot be handed out
+
+**US-05 Refuse members with overdue items** · Must · E2 · depends on: US-04
+As counter staff, I want the hand-out refused if the member has an overdue item, so that items come back.
+- [ ] A loan past its due date and not returned causes a refusal that names the overdue item
+- [ ] A loan due today does not count as overdue [A]
+
+**US-06 Respect holds at hand-out** · Must · E2 · depends on: US-03, US-04
+As a member with a hold, I want the item handed out only to me, so that my hold is reliable.
+- [ ] Hand-out to another member is refused; hand-out to the holder ends the hold
+
+**US-07 Take an item back** · Must · E3 · depends on: US-04
+As counter staff, I want to record a return, so that the member's loan is closed.
+- [ ] The return closes the loan and clears its overdue state
+- [ ] The item is "awaiting inspection" and cannot be held or handed out
+
+**US-08 Record the inspection result** · Must · E3 · depends on: US-07
+As an inspector, I want to record the result, so that only usable items are lent again.
+- [ ] A passed item becomes available
+- [ ] A failed item stays unavailable (see Q3)
+
+**US-09 E-mail a due date reminder** · Should · E4 · depends on: US-04
+As a member, I want an e-mail two days before the due date, so that I return the item on time.
+- [ ] One e-mail per loan, two calendar days before the due date [A], naming item and date
+- [ ] No e-mail for returned items; a failed send is logged [A]
+
+**US-10 List never-lent items** · Could · E5 · depends on: US-01, US-04
+As the board, we want a yearly list of items never lent, so that we can decide what to do with them.
+- [ ] The list contains every item without any loan on record (see Q4)
+- [ ] It shows each item's name and the date it was added [A]
+
+## Order of work
+1. US-01
+2. US-02 and US-04 (can run in parallel)
+3. US-03, US-05, US-07
+4. US-06, US-08
+5. US-09, US-10
+
+US-01 to US-08 form the first usable release. US-05 should not go live without US-07, or returned items would stay overdue.
+
+**Won't (this time):** cancelling or extending holds and loans, fines, online payment. None is in the specification.
+
+## Open questions for the product owner
+| Q | Question | Affects |
+|---|----------|---------|
+| Q1 | Can members queue holds, hold items that are on loan, and when does a hold expire? | US-03, US-06 |
+| Q2 | How long is a loan, and does it differ by item? | US-04, US-05, US-09 |
+| Q3 | What happens to a failed item (repair, retire), and to a hold on it? | US-08 |
+| Q4 | "Never lent" ever, or not lent in the past year? | US-10 |
+| Q5 | Do members place holds online themselves, and how do they log in? | US-02, US-03 |
+
+Without an expiry rule (Q1), an uncollected hold blocks an item indefinitely, so settle that before building US-03.
+
+**Grooming:** revisit this after Q1 to Q5 are answered, then estimate the stories with the team.

@@ -1,0 +1,12 @@
+**Store the photos on the file system; keep only the path (or URL) in PostgreSQL.**
+
+Why:
+- PostgreSQL serves BLOBs poorly. A web server (nginx) serving files directly is faster and keeps image traffic off the database.
+- The database stays small, so nightly `pg_dump`/backups stay fast.
+- 900 photos is a trivial load for a file system.
+
+One condition: your nightly backup must cover the photo directory, not just the database. If it can't, extend the backup to include the files. Only if that's impossible, store the photos in the database — at 900 images the size penalty is acceptable, and you get one consistent backup of data + images.
+
+Either way:
+- Store a generated filename (e.g. UUID) in the `tools` table, never the image itself as the source of truth.
+- Delete the file when you delete the tool row, or run a periodic job to remove orphaned files.

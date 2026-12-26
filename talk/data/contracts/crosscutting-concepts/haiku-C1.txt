@@ -1,0 +1,69 @@
+# 8 Crosscutting Concepts
+
+## 8.1 Threat Model
+
+Method: STRIDE. Assets: member personal data, reservations and loans, inventory state, volunteer and member credentials, the counter tablet's local data, and the email provider credentials.
+
+| ID | STRIDE | Threat | Affected |
+|---|---|---|---|
+| T-001 | Spoofing | Attacker takes over a member account (credential stuffing, phishing) and reserves items in the member's name. | UC-1 |
+| T-002 | Spoofing | Unauthorized person operates the counter tablet (lost tablet, shared volunteer login) and checks items in or out. | UC-2, UC-3 |
+| T-003 | Tampering | Client alters a reservation request (quantity, item ID, member ID) to exceed rules or reserve for another member. | UC-1 |
+| T-004 | Tampering | Offline queue on the tablet is modified or replayed before sync, creating false loans or returns. | UC-2, UC-3 |
+| T-005 | Repudiation | Volunteer denies a check-out or check-in; no record of who performed it. | UC-2, UC-3 |
+| T-006 | Information disclosure | Member data (name, e-mail, loans) exposed through an API endpoint, a database dump, or logs. | All |
+| T-007 | Information disclosure | Member data leaks through the email provider or a lost tablet with cached data. | UC-1, UC-2 |
+| T-008 | Denial of service | Flooding of the reservation endpoint, or an email provider outage that blocks reservations. | UC-1 |
+| T-009 | Elevation of privilege | Member account gains volunteer rights and access to counter functions. | UC-2, UC-3 |
+| T-010 | Elevation of privilege | Broken object-level authorization lets a member read or change another member's reservation. | UC-1 |
+| T-011 | Spoofing | Leaked email-provider API key allows sending phishing mail from the library's domain. | E-mail |
+| T-012 | Tampering | Injection through item or member input (SQL, e-mail header) reaches the database or the mail template. | All |
+
+## 8.2 Security
+
+- **Authentication, members (T-001):** password with breached-password check; MFA optional for members, required for volunteers. Login rate limit per account and per IP (T-008).
+- **Authentication, counter (T-002):** each volunteer signs in with personal credentials. The tablet holds an offline session token valid at most 12 hours, bound to the device and revocable from the server on the next sync. Idle lock after 2 minutes. Closes T-002, T-004.
+- **Authorization (T-009, T-010):** server-side role check on every endpoint; role `volunteer` is granted only by an administrator. Every reservation access is checked against the authenticated member ID (object-level check), never against a client-supplied ID alone.
+- **Input validation (T-003, T-012):** server validates all inputs against a schema and enforces business rules server-side; the client never decides a rule. Parameterized queries only. E-mail addresses and names are escaped and never placed into header fields.
+- **Integrity of offline operations (T-004):** each queued operation carries a client-generated UUID and a sequence number, and is signed with a per-device key provisioned at enrollment. The server rejects unsigned, duplicate, or out-of-sequence operations.
+- **Accountability (T-005):** see 8.4 audit trail; every counter operation stores volunteer ID, device ID, and server-received timestamp.
+- **Data protection (T-006, T-007):** TLS everywhere; PostgreSQL encrypted at rest; tablet local store encrypted with a key held in the device keystore; tablet wipes cached member data after 24 hours without sync.
+- **Secrets (T-011):** email-provider API key stored in a secret manager, injected as environment variable at start, rotated every 90 days; no secrets in the repository or logs. Sending domain protected by SPF, DKIM, and DMARC.
+- **Denial of service (T-008):** rate limit on reservation endpoint (e.g., 10 requests per member per minute); reservation does not depend synchronously on the email provider (see 8.5).
+
+## 8.3 Test
+
+Testing pyramid:
+
+- **Unit tests (base, most):** business rules such as loan limits, reservation windows, and inventory counters; signature and sequence validation of offline operations. Target: every BR has at least one positive and one negative test.
+- **Integration tests (middle):** API against a real PostgreSQL instance in a container; outbox worker against the database; email adapter against a fake provider that can simulate timeouts and 5xx responses.
+- **Contract tests:** tablet sync protocol between tablet client and server, including version mismatch and rejected operations.
+- **End-to-end tests (top, fewest):** one scenario per use case, run against the full stack, plus the offline scenario (network cut mid-session, then reconnect).
+
+Traceability:
+
+- Each UC-1, UC-2, UC-3 has at least one E2E test named `UC-n_<scenario>`.
+- Each business rule carries an ID `BR-nnn` in the requirements catalogue; each unit test names the BR it covers. A test report lists UC and BR coverage; a BR without a test fails the build.
+- Security mitigations are tested by tests that name the T-ID they verify (e.g., `T-010_member_cannot_read_foreign_reservation`).
+
+## 8.4 Observability
+
+- **Logs:** structured JSON with timestamp, level, correlation ID, and service name. No personal data (names, e-mail addresses) in logs; members are referenced by internal ID only.
+- **Metrics:** reservations per minute and rejection reasons; check-out and check-in counts per hour; offline queue length and oldest pending operation on each tablet; email send success, failure, and queue depth; PostgreSQL connections and query latency.
+- **Traces:** one trace per request spanning web app, server, database, and email adapter; the correlation ID is passed to the tablet's sync requests.
+- **Audit trail:** append-only table `audit_event` with actor (member or volunteer ID), device ID, action (RESERVE, CHECK_OUT, CHECK_IN, LOGIN, ROLE_CHANGE), item ID, member ID, server timestamp, and originating UTC time for offline events. Not editable by the application role; retained for the library's statutory period. Closes T-005.
+- **Alerts:** offline queue older than 24 hours on any tablet; email failure rate above 5% over 10 minutes; reservation error rate above 2% over 5 minutes.
+
+## 8.5 Error Handling
+
+- **Retry:** e-mail sends retried with exponential backoff (1 min, 5 min, 30 min, then give up to dead-letter); each send carries an idempotency key so retries do not duplicate mail.
+- **Circuit breaker:** wraps the email provider; opens after 5 consecutive failures, half-open probe every 60 seconds. While open, mails stay in the outbox.
+- **Fallback, reservation (T-008):** if the email provider is down, UC-1 still succeeds; the confirmation is written to the outbox and sent later. The web app tells the member that the confirmation e-mail may be delayed.
+- **Fallback, counter (offline):** the tablet keeps working from its local snapshot of inventory and reservations (refreshed on each sync). Check-out and check-in are queued locally and shown as "pending sync."
+- **Conflicts on sync:** if a queued check-out refers to an item already checked out elsewhere, the server rejects that operation and returns a conflict reason; the volunteer sees the item in a conflict list and resolves it manually. No silent overwrite.
+- **Server or database unavailable:** API returns 503 with `Retry-After`; the tablet keeps queuing and retries with backoff.
+- **Recovery:** on restart, the outbox worker resumes from the last committed row; the tablet replays its queue in sequence order; idempotency keys make replay safe.
+
+## 8.6 Persistence
+
+Two stores: the server's PostgreSQL database (system of record for members, items, reservations, loans, audit events, outbox) and the tablet's local encrypted store (snapshot cache plus pending-operation queue). Schema changes are versioned migrations applied at deployment. The tablet store is versioned; a sync protocol version mismatch forces an update before further operations are accepted.

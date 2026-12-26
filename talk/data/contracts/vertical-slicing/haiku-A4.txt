@@ -1,0 +1,56 @@
+# First Five Increments
+
+**Assumptions:** One server, one PostgreSQL database, 900 items, 400 members, and an external email provider. The counter must work during internet outages, and whether the tablet can do this is unknown.
+
+## Increment 1: Foundation and offline spike
+- Repository, CI, and server skeleton with a deployable "hello" endpoint.
+- PostgreSQL schema v1: `item`, `member`, `loan`, `reservation`, `event_log`, with migrations.
+- Import scripts for the 900 items and 400 members from CSV, with validation.
+- **Offline spike (decision gate):** on the actual tablet, in airplane mode, test (a) a PWA with a service worker and IndexedDB, and (b) a native app with local storage. Record whether each can look up items and members and save a record while offline, and whether it survives a reboot.
+- Exit: schema migrates, import is repeatable, and the spike result is written down with a chosen approach.
+
+## Increment 2: Counter check-out and check-in (online only)
+- Look up item by barcode or ID and member by card or number.
+- Check out with a due date; check in. Both are recorded as events.
+- Database constraint so an item can have only one open loan (unique partial index on open loans).
+- Tablet UI for volunteers: large buttons, minimal typing, clear error messages.
+- Volunteer login with a simple role (volunteer / admin).
+- Exit: a volunteer can lend and return items end to end; concurrent check-out tests show no double loans.
+
+## Increment 3: Offline counter mode
+- Depends on the spike result:
+  - **Tablet works offline:** local event queue on the device. Each event has a client-generated UUID so the server can accept it idempotently. The device caches items and members and refreshes the cache when online.
+  - **Tablet cannot work offline:** fall back to a small local device on the counter network (for example, a Raspberry Pi running the counter app against a local replica), or a documented paper procedure with a rule for re-entering it.
+- Sync rules: the server is the authority on item status. If an offline event conflicts (for example, the item was already lent elsewhere), flag it for a volunteer to resolve. Never silently discard it.
+- Sync shows pending and failed events on screen.
+- Exit: a one-day offline simulation (network disabled) with no lost or duplicated events after reconnect.
+
+## Increment 4: Member reservations in the web app
+- Member sign-up and login, with password reset.
+- Catalogue browsing with live availability.
+- Reserve, cancel, and see reservation status. Limit reservations per member (set by policy, to be confirmed).
+- Counter sees the reservation at check-out and marks it fulfilled.
+- Exit: a member reserves an item, the volunteer sees it, and checkout closes the reservation.
+
+## Increment 5: Email notifications through the external provider
+- Transactional outbox table in PostgreSQL: each email is written in the same transaction as the business event.
+- Background worker sends from the outbox with an idempotency key, retries with backoff, and gives up after a limit (marking the email failed for review).
+- Templates: reservation ready, due soon, overdue.
+- Webhook endpoint for bounces and complaints.
+- Email failures must never block the counter or the web app.
+- Exit: emails send, retries work, bounces are recorded, and a simulated provider outage causes no user-facing errors.
+
+## Cross-cutting, started in Increment 1 and continued
+- Automated daily database backups with a tested restore.
+- Basic monitoring and alerts (server up, database reachable, outbox backlog size).
+- Audit trail for all loan changes, kept in `event_log`.
+- Data protection: members' personal data is minimised and access-controlled.
+
+## Not in the first five
+- Fines and payments, reporting dashboards, multi-branch support, and public catalogue search beyond basic filters.
+
+## Open questions for the user
+1. Does the offline spike pass on the actual tablet model?
+2. How long must the counter work without internet (hours, or a full day)?
+3. What is the reservation limit per member, and what is the loan period?
+4. Which email provider, and is there a sending-domain setup already?

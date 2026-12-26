@@ -1,0 +1,37 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+Most of us have stared at a wall of stack traces at 2 a.m., scrolling through hundreds of lines to find the one that matters. Logs are essential, but they're also tedious to read, and that's exactly the kind of work an AI agent handles well.
+
+## The Problem With Reading Logs by Hand
+
+Logs are verbose by design. A single failed request can produce a dozen lines across three services, interleaved with unrelated noise. Finding the root cause means holding many timestamps, IDs, and stack frames in your head at once. It's easy to fixate on the first error you see, which is often a symptom rather than the cause.
+
+## What an Agent Does Differently
+
+An agent with access to your logs can:
+
+- **Read the whole trace at once.** It doesn't get tired after line 300 or skip the warning that appeared 40 minutes before the crash.
+- **Correlate across sources.** It can match a request ID in your application log to a database timeout and a load balancer retry.
+- **Form and test hypotheses.** It can grep for related events, check whether a deploy happened near the failure, and compare against a known-good run.
+- **Connect logs to code.** With access to your repository, it can point from a stack frame to the exact line and the commit that introduced the bug.
+
+## A Realistic Example
+
+Suppose your checkout service starts returning 500 errors after a deploy. The top of the log says `NullPointerException` in `PaymentMapper`. A human might start there and spend an hour on the mapper. An agent reading the full logs might notice that the null field came from an upstream API that began omitting `currency` on a specific payment provider two minutes before the first error. The fix may live in the client, not the mapper. Finding that takes reading context, not just the top line.
+
+## Getting Good Results
+
+Agents are only as useful as the access and context you give them:
+
+1. **Give read access to relevant logs.** Include timestamps and request IDs where possible, so the agent can narrow the search.
+2. **Share recent changes.** Deploy history and diffs help it separate regressions from long-standing issues.
+3. **Ask for evidence.** Request the specific log lines that support each conclusion. This makes it easy to verify the reasoning.
+4. **Verify before acting.** Treat the diagnosis as a strong hypothesis. Reproduce the bug or check the metrics before deploying a fix.
+
+## The Limits
+
+Agents can miss things. If your logs don't record the relevant state, no amount of reasoning recovers it. They can also be confidently wrong, so keep the same skepticism you'd apply to a colleague's first guess. And be careful with sensitive data: logs often contain tokens, emails, or personal information. Redact what you can, and only share what the task requires.
+
+## Start Small
+
+You don't need a complex setup. Next time you hit a confusing failure, paste the relevant log excerpt into your agent, along with the recent change history, and ask for the most likely root cause and the evidence for it. You'll likely be surprised at how quickly it narrows things down, and you'll spend less time squinting at stack traces.

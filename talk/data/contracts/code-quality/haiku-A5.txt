@@ -1,0 +1,102 @@
+I can't write files in this environment, so here is the complete file for you to save as `LoanService.java`:
+
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Loan lifecycle: borrow -> return -> inspection -> shelf (pass) or workshop (fail). */
+public class LoanService {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public enum Verdict { PASS, FAIL }
+
+    public static final class Item {
+        private final String id;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+        private Loan returnedLoan; // closed loan awaiting inspection
+
+        Item(String id) { this.id = id; }
+
+        public String id() { return id; }
+        public ItemStatus status() { return status; }
+    }
+
+    public static final class Loan {
+        private final String id = UUID.randomUUID().toString();
+        private final String memberId;
+        private final Item item;
+        private final BigDecimal deposit;
+        private boolean open = true;
+        private boolean refunded = false;
+
+        Loan(String memberId, Item item, BigDecimal deposit) {
+            this.memberId = memberId;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        public String id() { return id; }
+        public String memberId() { return memberId; }
+        public boolean isOpen() { return open; }
+        public boolean isRefunded() { return refunded; }
+        public BigDecimal deposit() { return deposit; }
+    }
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>();
+
+    public Item register(String itemId) {
+        if (items.containsKey(itemId)) throw new IllegalArgumentException("Duplicate item: " + itemId);
+        Item item = new Item(itemId);
+        items.put(itemId, item);
+        return item;
+    }
+
+    /** Member borrows an item from the shelf; a deposit is taken. */
+    public Loan borrow(String memberId, String itemId, BigDecimal deposit) {
+        Item item = find(itemId);
+        if (item.status != ItemStatus.ON_SHELF)
+            throw new IllegalStateException("Item " + itemId + " is not on the shelf: " + item.status);
+        if (deposit == null || deposit.signum() < 0)
+            throw new IllegalArgumentException("Deposit must be non-negative");
+        Loan loan = new Loan(memberId, item, deposit);
+        loans.put(loan.id, loan);
+        item.status = ItemStatus.ON_LOAN;
+        return loan;
+    }
+
+    /** Item comes back: the loan closes and the item goes into inspection. */
+    public void returnItem(String loanId) {
+        Loan loan = loans.get(loanId);
+        if (loan == null || !loan.open) throw new IllegalStateException("No open loan: " + loanId);
+        loan.open = false;
+        loan.item.returnedLoan = loan;
+        loan.item.status = ItemStatus.IN_INSPECTION;
+    }
+
+    /** Warden's verdict. PASS: back on the shelf, deposit refunded. FAIL: to workshop, deposit kept. */
+    public void inspect(String itemId, Verdict verdict) {
+        Item item = find(itemId);
+        if (item.status != ItemStatus.IN_INSPECTION)
+            throw new IllegalStateException("Item " + itemId + " is not in inspection: " + item.status);
+        if (verdict == Verdict.PASS) {
+            item.returnedLoan.refunded = true;
+            item.status = ItemStatus.ON_SHELF;
+        } else {
+            item.status = ItemStatus.IN_WORKSHOP;
+        }
+        item.returnedLoan = null;
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + itemId);
+        return item;
+    }
+}
+```
+
+The file is 96 lines. The spec doesn't say what happens to the deposit on a failed inspection, so the code keeps it (`refunded` stays false). If failed items should forfeit the deposit or be handled differently, that is a small change in `inspect`.

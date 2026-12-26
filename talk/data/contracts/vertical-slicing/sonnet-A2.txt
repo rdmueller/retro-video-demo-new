@@ -1,0 +1,42 @@
+# First five increments
+
+**The main risk** is that the counter must work without internet, and we don't know if the tablet can do that. So increment 1 settles it, before the design depends on it.
+
+**Ask first:** where does the server run? If it is in the library, the tablet can reach it over local Wi-Fi during an internet outage, and offline sync may be unnecessary. Members' web access from outside would then fail during outages. This plan **assumes the server is hosted elsewhere**.
+
+## 1. Offline proof and one real loan
+- **Build:** On the actual tablet, check one item out and in with the network off, then synchronise to the server and PostgreSQL.
+- **Test:** restart the tablet while offline, lose the connection mid-sync, send the same event twice, and leave it offline for longer than one opening day.
+- **Design:** store each check-out and check-in as an event with a unique ID created on the tablet.
+- **Done when:** no event is lost or duplicated, and we have decided on the tablet approach.
+- **If it fails:** try a native app, or a small local computer at the counter. Paper forms with later entry are the last resort, if the library accepts that.
+
+## 2. Counter ready for daily lending
+- **Build:** load the 900 items and 400 members, look them up (scan or search), check out, check in, show due dates, and note damage.
+- **Include:** volunteer login that works offline, a visible "not yet synchronised" count, and automatic backups with one tested restore.
+- **Done when:** volunteers run a real opening session with it, including a period with the network off.
+
+## 3. Member reservations
+- **Build:** member login, catalogue, reserve and cancel. The tablet keeps a local copy of current reservations.
+- **Decide with the library:** what happens when an item is lent offline while someone reserves it online? Proposal: the physical loan wins, because it has already happened. The reservation moves to the next free date and staff see the conflict.
+- **Also decide:** how late a member may reserve for the same day, since an offline tablet will not see new reservations.
+- **Done when:** a reservation appears at the counter, and the conflict case behaves as agreed.
+
+## 4. E-mails
+- **Build:** reservation confirmation, "ready to collect", due soon and overdue.
+- **Include:** an outbox table in PostgreSQL with retries, so that a provider outage delays mail without losing it or blocking lending.
+- **Watch:** offline returns that have not synchronised must not trigger wrong overdue mails. Hold overdue mails while the tablet has not synchronised since the last opening session.
+- **Done when:** a simulated provider outage ends with each mail sent once.
+
+## 5. Running it without the developer
+- **Build:** staff screens to add or retire items and members, correct wrong loans, and resolve sync conflicts.
+- **Include:** alerts for failed backups, failed mails and a tablet that has stopped synchronising, plus a one-page guide for volunteers and a procedure for a lost or broken tablet.
+- **Done when:** a volunteer handles these cases using only the guide.
+
+## Questions that could change the plan
+1. Where does the server run?
+2. Which tablet and operating system will be used?
+3. Is one tablet enough? A second one adds conflicts between tablets, which increment 1 would then need to test.
+4. How long can an internet outage last?
+5. Are items labelled, for example with barcodes or QR codes? If not, labelling 900 items needs to start during increment 1.
+6. Are there fees or deposits? This plan assumes none.

@@ -1,0 +1,64 @@
+Here is the explanation structured by our team conventions.
+
+---
+
+### Definition of Done
+Before we start, here is what "done" looks like for this explanation:
+- [ ] You can explain in your own words (Feynman) why adding an index increases write latency
+- [ ] You can articulate the underlying "theory" (Naur) of why this happens—not just the fact
+- [ ] You can evaluate (Bloom: Evaluate) when an index is worth the write cost
+- [ ] You can answer the Socratic question: *"If you had 20 indexes on a table and needed to insert 1 million rows, what would happen?"*
+
+---
+
+### 4MAT: Why (The Hook)
+Let me ask you first (Socratic): *If you maintained a master phone book, and every time you added one new name you also had to update five separate alphabetized index cards—by last name, by city, by profession, by birthday month, and by employer—would adding that one name take longer than if you only kept the master book?*
+
+Most people answer "yes." That intuition is the core of the answer. An index doesn't make the *data* slower to write; it makes the *system of representations* slower to maintain.
+
+---
+
+### 4MAT: What (Theory Building – Naur)
+In Naur's terms, programming is building a theory of the world. Here, the theory is not "indexes slow things down." The theory is:
+
+> **An index is a derived data structure that exists as an invariant of the base table. Every write is a mutation that breaks the invariant, forcing the database to perform repair work across every derived structure to restore consistency.**
+
+When you `INSERT`, `UPDATE`, or `DELETE`, the database must:
+1. Modify the base table (heap/clustered index)
+2. Modify every secondary index to keep it pointing at the correct rows
+3. Write these changes to the Write-Ahead Log (WAL) for durability
+4. Potentially rebalance B-tree nodes (page splits), causing extra disk I/O
+
+You are essentially paying the read-cost upfront at write time. The more indexes (derived views of the data), the more invariant maintenance per mutation.
+
+---
+
+### 4MAT: How (Feynman Technique – Simple Analogy)
+Imagine a library (the table) and its card catalog (the index).
+
+- **Without an index:** To find a book, you walk every shelf (full table scan). Slow to read, but adding a new book is just one action: put it on the shelf.
+- **With an index:** To find a book, you check the catalog first (fast read). But now, every time you add a book, you must also create a new card, alphabetize it into the correct drawer, and if the drawer is full, split it into two drawers and update the labels (B-tree page split).
+
+If you have **five** indexes (catalogs by title, author, subject, ISBN, and publication date), adding one book requires five card-writing operations. Technically, each of those may trigger a disk write to the WAL and possibly a page split, adding milliseconds of latency per index.
+
+**The simple rule:** Every index turns one write into *N+1* writes.
+
+---
+
+### 4MAT: What If (Socratic + Bloom's: Analyze → Evaluate → Create)
+Now let's push higher on Bloom's taxonomy:
+
+**Analyze:** If Table A has 3 indexes and Table B has 15 indexes, and both receive the same `INSERT` statement, which has higher latency, and by roughly what factor (ignoring caching)?
+
+**Evaluate:** You have a column `last_login_timestamp` that updates on every user action but is almost never used in a `WHERE` clause. Should you index it? Why or why not?
+
+**Create:** Design a strategy for a high-write analytics table that needs fast reads but must handle 10,000 inserts per second. (Hint: consider *when* you maintain the index, not just *whether*.)
+
+---
+
+### Check Against Definition of Done
+Close your eyes and explain it back to me in one sentence using an analogy (Feynman check): *Why does an index make writing slower?*
+
+If your answer captures "because every write must update multiple data structures to keep them synchronized," you've built the theory (Naur), not just memorized a fact.
+
+**Does this answer your question, or shall we drill into any specific part—such as B-tree mechanics, or the bulk-loading workaround?**

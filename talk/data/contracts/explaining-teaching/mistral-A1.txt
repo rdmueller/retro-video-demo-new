@@ -1,0 +1,48 @@
+A database index is essentially a **separate copy of your data**, organized in a different structure (usually a B-tree) to make searches fast. That’s great for reads, but it means every write must be replicated into every index. Here is why that slows things down:
+
+### 1. Every write becomes multiple writes
+When you insert, update, or delete a row in the main table, the database must also perform the same operation on **every index** that references that row.
+- **INSERT**: Write the row to the table → then write an entry into Index A, Index B, Index C, etc.
+- **UPDATE**: If an indexed column changes, the database must delete the old index entry and insert a new one (in every affected index).
+- **DELETE**: Remove the row from the table → then remove the corresponding entry from every index.
+
+If you have 5 indexes, a single `INSERT` is really 6 disk writes.
+
+### 2. Index maintenance is expensive
+Indexes aren’t static; they must stay balanced. When you add or remove entries in a B-tree, the database may need to:
+- **Split pages** when a node becomes full (moving half the data to a new page).
+- **Rebalance the tree** (merging or redistributing nodes).
+- **Update parent pointers** up the tree.
+
+These operations involve extra reads and writes, and they can cascade. A single insert at the leaf level can trigger changes all the way up to the root.
+
+### 3. More I/O and memory pressure
+Each index entry occupies space on disk and in the buffer pool (cache). During a write:
+- More pages become “dirty” (modified in memory) and must eventually be flushed to disk.
+- The database may need to read index pages from disk into memory if they aren’t cached.
+- This increases write amplification: one logical change causes many physical disk writes, wearing out SSDs faster and increasing latency.
+
+### 4. Locking and contention
+To keep indexes consistent, the database takes locks on both the table and the index structures. With more indexes, there are more lock points, which increases the chance of contention if multiple transactions are writing concurrently. One transaction may have to wait for another to finish updating an index page.
+
+### 5. The “write amplification” effect
+In a write-heavy workload (e.g., logging, high-frequency trading, IoT ingestion), these costs add up quickly. A table with no indexes might handle thousands of inserts per second; add three or four indexes and that number can drop by an order of magnitude because the storage engine is doing bookkeeping instead of just storing data.
+
+---
+
+### Analogy
+Think of a table as a notebook and an index as a detailed table of contents at the front.
+- **Reading** (SELECT): The index lets you jump straight to page 42 instead of flipping through every page.
+- **Writing** (INSERT/UPDATE): Every time you add a sentence, you must also update the table of contents. If you maintain three separate indexes (by topic, by keyword, by date), you must update all three every time you write something.
+
+---
+
+### When does this matter?
+- **Read-heavy workloads** (analytics, dashboards): The read speedup usually outweighs the write cost.
+- **Write-heavy workloads** (event streams, queues): Too many indexes can cripple throughput. In these cases, you might:
+  - Drop indexes during bulk loads and recreate them afterward (`ALTER TABLE ... ADD INDEX`).
+  - Batch inserts instead of row-by-row writes.
+  - Use fewer, more selective indexes (e.g., index only columns used in `WHERE` clauses).
+  - Consider using a different storage engine or partitioning strategy.
+
+**Bottom line:** An index is a trade-off. You pay a tax on every write to get faster reads. The more indexes you have, the higher the tax.

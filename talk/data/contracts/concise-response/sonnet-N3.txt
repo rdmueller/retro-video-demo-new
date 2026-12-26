@@ -1,0 +1,20 @@
+**Store the photos in PostgreSQL.** At 900 tools the data is small, and one backup covers both the records and their photos.
+
+**Size:** Assuming one photo per tool at 2–5 MB, you have about 2–5 GB. If you resize to about 500 KB on upload, you have under 500 MB.
+
+**Why the database**
+- **Consistency:** A photo and its tool record are saved or deleted together. You get no orphaned files or broken links.
+- **One backup:** With files, you must back up two things and keep them in step.
+- **One set of permissions:** You need no separate access rules for a photo folder.
+
+**What you give up**
+- Each full dump copies every photo again, so backups take more time and space.
+- Your application must serve the images, while a web server can deliver files directly.
+
+**How to do it**
+- Use a `bytea` column in a separate `tool_photo` table, keyed to the tool. This allows several photos per tool and keeps image data out of ordinary queries.
+- Resize photos on upload. Keep originals only if you need the detail.
+
+**Choose the file system instead** if you expect many photos or videos per tool, or tens of gigabytes. Then store only the file paths in the database.
+
+**Check your backup:** Make sure the nightly copy leaves the server, and test a restore. A backup on the same disk will not survive a disk failure.

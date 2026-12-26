@@ -1,0 +1,122 @@
+# Tool Library: Architecture
+
+Status: proposal. Items marked *(A)* are assumptions to confirm.
+
+## 1. Purpose and goals
+
+A tool library lends 900 items to 400 members. Members reserve in a web app. Volunteers check items out and in on a counter tablet.
+
+| Priority | Quality goal | Scenario |
+|---|---|---|
+| 1 | Counter availability | With the internet down, volunteers can still check items out and in. |
+| 2 | No lost loans | Every handover recorded on the tablet reaches the database exactly once. |
+| 3 | Simple operation | One part-time admin can run, update and restore the system. |
+
+Load is small, so performance and scaling do not drive the design.
+
+## 2. Context and building blocks
+
+```mermaid
+flowchart LR
+  M[Member browser] -->|HTTPS| S
+  T[Counter tablet PWA<br/>local store + outbox] <-->|HTTPS sync| S
+  subgraph Server
+    S[Web application] --> DB[(PostgreSQL)]
+    W[Mail and job worker] --> DB
+  end
+  W --> P[E-mail provider] --> M
+```
+
+| Building block | Responsibility |
+|---|---|
+| Web application | Member UI, admin UI, sync API, all business rules. One deployable unit. |
+| Counter PWA | Check-out and check-in against local data, online or offline. |
+| Worker | Sends queued e-mails and runs daily reminder jobs. |
+| PostgreSQL | The system of record for everything that has been synced. |
+
+## 3. Data
+
+| Entity | Key content |
+|---|---|
+| `member` | name, e-mail, status |
+| `item` | label code, description, condition |
+| `reservation` | item, member, date range, status |
+| `loan_event` | UUID, type (out/in), item, member, `occurred_at`, `received_at`, volunteer |
+| `loan` | current and past loans, derived from `loan_event` |
+| `conflict` | events or reservations that need a human decision |
+| `mail_outbox` | recipient, template, send status, attempts |
+
+- A PostgreSQL exclusion constraint on `(item, date range)` prevents overlapping active reservations.
+- `loan_event` is append-only. Corrections are new events.
+
+## 4. Offline counter
+
+The tablet **always** writes locally first and then syncs. There is no separate offline mode that is rarely exercised.
+
+**On the tablet**
+- A service worker caches the app, so it starts without a network.
+- IndexedDB holds all items, member names and status, open loans and all future reservations. No e-mail addresses.
+- Each handover is stored in an outbox with a client-generated UUID.
+
+**Sync** runs after each action, on reconnect and every few minutes while the app is open.
+1. The tablet uploads outbox events in the order they happened.
+2. The server stores each one. A repeated UUID is ignored, so retries are safe.
+3. The tablet removes acknowledged events and downloads a fresh snapshot.
+
+**Conflicts.** A handover has physically happened, so the server never rejects it. It records the event and raises a `conflict` if needed.
+
+| Situation | Handling |
+|---|---|
+| Item lent offline, but reserved online during the outage | Loan stands. Volunteer contacts the reserving member. |
+| Item lent, but server shows it still on loan | Flag the probable missed check-in for review. |
+| Suspended member borrowed during the outage | Loan stands. Flag for the admin. |
+
+*(A)* Online reservations must start tomorrow or later. This makes the first conflict much less likely during short outages.
+
+**Limits**
+- Until sync, the tablet holds the only copy of new events. The app requests persistent storage and always shows the unsynced count and last sync time.
+- Volunteers must not clear browser data or reset a tablet with unsynced events.
+- *(A)* There is one counter tablet. Two offline tablets would not see each other's loans.
+- The same behavior covers a server outage.
+
+## 5. Key flows
+
+**Reservation:** the member picks dates, the server inserts the reservation and the confirmation mail in one transaction, and the worker sends the mail.
+
+**E-mail failure:** the mail stays in the outbox and is retried with increasing delay. After repeated failure it appears in the admin UI. A rare duplicate mail is acceptable.
+
+**Overdue reminder:** sent only if the tablet has synced successfully after the last opening hours. Otherwise a returned item might still look overdue.
+
+## 6. Security and privacy
+
+- TLS everywhere. Members sign in by e-mail link or password.
+- The tablet is enrolled as a device with a revocable token. Volunteers unlock it with a PIN that also works offline.
+- An expired session never discards the outbox.
+- The tablet uses screen lock and device encryption. A lost tablet has its token revoked.
+- The e-mail provider receives only what a message needs and requires a data processing agreement.
+
+## 7. Deployment and operation
+
+- One server runs a reverse proxy, the web application, the worker and PostgreSQL.
+- *(A)* Encrypted nightly database backup to a different location, so up to 24 hours of server data can be lost. Use WAL archiving if that is too much.
+- A restore is rehearsed twice a year.
+- External monitoring alerts on server downtime, failed backups, stuck mail and a tablet not synced since the last opening.
+- Sync API changes stay backward compatible, because a tablet may upload old events after an update.
+
+## 8. Decisions
+
+| Decision | Reason | Cost |
+|---|---|---|
+| PWA instead of a native app | One codebase, no app store | Browser storage needs care |
+| Local-first counter | Offline path is used every day | Sync and conflict handling |
+| Accept and flag, never reject | Software cannot undo a handover | Some manual cleanup |
+| Modular monolith, outbox table | Fits one server and a small team | Single point of failure |
+| No local server at the counter | Avoids a second system to maintain | New online data is unseen offline |
+
+## 9. Risks and open questions
+
+- Tablet lost or broken during an outage: unsynced events are gone. A paper list is the fallback.
+- Server failure stops member reservations until restore.
+- How long can an outage last? Which restore time is acceptable?
+- Are there fees or deposits at the counter? These are not covered here.
+- How are items identified: printed number or QR code?

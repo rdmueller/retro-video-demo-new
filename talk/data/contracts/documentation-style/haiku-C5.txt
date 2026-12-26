@@ -1,0 +1,67 @@
+Save this as `docs/how-a-loan-works.adoc`. I haven't built it, so run your usual `dtcw` build to check that the PlantUML renders.
+
+```asciidoc
+= How a loan works
+:toc:
+:icons: font
+
+This page explains what happens to a tool from the moment a member borrows it until it is available to borrow again.
+
+== The short version
+
+. A member borrows an item at the counter.
+. The item comes back and goes into inspection.
+. If it passes, it goes back on the shelf.
+. If it fails, it goes to the workshop.
+. Two days before the due date, the member gets a reminder.
+
+== Steps
+
+=== Borrowing
+
+A member borrows an item at the counter. The system records the loan and sets a due date.
+
+=== Returning
+
+When the item comes back, it goes into inspection. It does not go straight to the shelf.
+
+=== Inspection
+
+Inspection has two outcomes:
+
+* *Pass:* the item goes back on the shelf and can be borrowed again.
+* *Fail:* the item goes to the workshop.
+
+=== Reminder
+
+Two days before the due date, the system sends the member a reminder. The reminder does not change the state of the item.
+
+== States of an item
+
+The diagram shows every state an item can be in and the events that move it from one state to the next.
+
+[plantuml, item-states, svg]
+----
+@startuml
+skinparam state {
+  BackgroundColor White
+  BorderColor Black
+}
+
+[*] --> OnShelf
+
+OnShelf --> OnLoan : borrowed at counter
+OnLoan --> InInspection : returned
+InInspection --> OnShelf : passed
+InInspection --> InWorkshop : failed
+
+note right of OnLoan
+  Reminder sent
+  two days before due date.
+  State does not change.
+end note
+@enduml
+----
+
+NOTE: The page does not describe how an item leaves the workshop. That process is not yet specified.
+```

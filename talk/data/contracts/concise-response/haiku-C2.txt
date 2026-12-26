@@ -1,0 +1,14 @@
+**Store the files on the file system. Keep only their paths in PostgreSQL.**
+
+- **Backups:** Photos bloat database dumps and slow restores. Files back up with a simple directory copy or rsync.
+- **Serving:** A web server or CDN can serve files directly from disk. Serving from the database ties up connections and needs extra application code.
+- **Scale:** 900 photos is small. Filesystem storage is simple and sufficient.
+
+**To make it safe:**
+
+1. Store a relative path, such as `tools/<uuid>.jpg`, in a column on the tool row. Don't store absolute paths.
+2. Name files with UUIDs, not user-supplied names, to avoid collisions.
+3. Back up the photo directory in the same nightly job as the database dump. Otherwise, a restore can leave rows pointing at missing files, or files without rows.
+4. Write the file before committing the database row. If the write fails, the row is never created.
+
+If you later need multiple servers or off-site redundancy, move the files to object storage such as S3. The schema stays the same: you only change where the paths resolve.

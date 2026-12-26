@@ -1,0 +1,42 @@
+**1. Socratic Opening** *(Uncover the real problem before the solution)*
+- What friction exists today? (Checkout queues? Lost tools? Manual tracking?)
+- Who are the 400 members? (Hobbyists, pros, mixed usage patterns?)
+- What is the single metric that defines success for v1? (e.g., "reduce checkout time from 15min to 2min")
+
+**2. Impact Map** *(Goal → Actors → Impacts → Deliverables)*
+- **Goal**: Frictionless borrowing lifecycle for 900 items
+- **Actors**: Members, Librarians, Admins
+- **Impacts**:
+  - *Members*: Find available tools instantly, reserve ahead, self-service checkout
+  - *Librarians*: Automated due-date reminders, digital condition reports, less clipboard work
+  - *Admins*: Utilization analytics, maintenance triggers, member insights
+- **Deliverables**: Catalog search, Booking calendar, QR checkout, Return flow, Admin dashboard
+
+**3. User Story Map** *(The member journey)*
+- **Backbone**: Discover → Reserve → Checkout → Use → Return → Review
+- **Stories**:
+  - *Discover*: Search/filter by category, view photos/condition, see real-time availability
+  - *Reserve*: Calendar slot booking, waitlist if unavailable, cancel hold
+  - *Checkout*: QR scan at locker, digital waiver signing, deposit hold
+  - *Use*: Access manuals/tutorials, report damage mid-loan
+  - *Return*: QR check-in, condition checklist, auto late-fee calculation
+  - *Review*: Rate item, view personal history, renewal request
+
+**4. PRD Structure** *(MECE: Mutually Exclusive, Collectively Exhaustive)*
+- **Context**: Problem statement, current state (spreadsheets/paper?), constraints (budget, timeline)
+- **Objectives & Metrics**: North star (tool utilization %), supporting metrics (return rate, NPS)
+- **Personas**: The Casual Borrower, The Project Pro, The Volunteer Librarian
+- **Functional Requirements** *(MECE by domain)*:
+  - *Catalog*: CRUD items, categories, images, availability status
+  - *Transactions*: Checkout/return/renew, fines, deposits, waivers
+  - *Reservations*: Calendar, waitlists, holds
+  - *Member Mgmt*: Profiles, history, notifications (email/SMS/push)
+  - *Admin*: Reporting, user roles, inventory import (900 items)
+- **Non-Functional**: Mobile-first PWA, offline QR capability, GDPR compliance, 99.9% uptime
+- **Out of Scope v1**: Payment processing, AI recommendations, multi-location support
+
+**5. Open Questions** *(Socratic close)*
+- Do librarians need offline mode for the warehouse basement?
+- How are deposits handled today (cash? card hold?), and do we integrate Stripe in v1?
+- Who owns data entry for the initial 900-item migration?
+- Native app or Progressive Web App?

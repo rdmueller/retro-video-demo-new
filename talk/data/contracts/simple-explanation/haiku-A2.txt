@@ -1,0 +1,19 @@
+A **database index** is a separate data structure that lets the database find rows without scanning the whole table. It works like a book's index: instead of reading every page to find "B-trees," you look it up in the index and jump to the right page.
+
+Most indexes are B-trees, which keep values sorted and organized in a shallow tree. A lookup on a million-row table typically takes about 3-4 page reads instead of reading every row.
+
+**Why indexes make some things slower:**
+
+1. **Writes cost more.** Every `INSERT`, `UPDATE`, or `DELETE` must also update each index on the table. A table with ten indexes means ten extra structures to maintain per write.
+
+2. **Storage overhead.** Indexes take disk space and memory. Large indexes may not fit in the buffer cache, so reads can hit disk more often.
+
+3. **The optimizer may pick the wrong plan.** More indexes mean more choices. Stale statistics can lead the planner to use an index that is slower than a sequential scan.
+
+4. **Random I/O.** An index lookup jumps around the table to fetch matching rows. If a query matches a large share of the table (often more than roughly 5-20%, depending on the system), a sequential scan can be faster because it reads pages in order.
+
+5. **Lock and latch contention.** Under heavy concurrent writes, index pages can become hot spots that block other transactions.
+
+6. **Unused or redundant indexes** add all the write cost with no read benefit. Indexes on low-selectivity columns, such as a boolean flag, are often ignored by the planner anyway.
+
+**Rule of thumb:** Index columns that appear frequently in `WHERE`, `JOIN`, and `ORDER BY` clauses and have high selectivity. Avoid indexing write-heavy tables indiscriminately. Check query plans (`EXPLAIN` / `EXPLAIN ANALYZE`) rather than assuming an index helps, and remove indexes that the workload doesn't use.

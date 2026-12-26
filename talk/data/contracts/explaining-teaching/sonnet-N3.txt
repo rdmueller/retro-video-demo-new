@@ -1,0 +1,27 @@
+# Why an index can slow down writes
+
+## Why it matters
+You add an index to speed up a query, and later your imports crawl. The read got cheaper because **the write now pays for part of it in advance**.
+
+## What happens
+Think of a book with an index at the back. Finding "deadlock" is quick. But when you add a paragraph that mentions deadlocks, you have to write the text **and** update the index, keeping it in alphabetical order.
+
+A database index works the same way. It is a separate, sorted structure (usually a B-tree) that maps column values to rows. The database keeps it in step with the table, so a table with five indexes means one row insert plus five index inserts.
+
+## How the cost arises
+1. **Finding the spot:** for each index, the database walks the tree to where the new value belongs.
+2. **Writing more:** the changed index pages must be saved, and also recorded in the transaction log.
+3. **Page splits:** if the target page is full, it is split in two and the parent is updated.
+4. **Scattered access:** ever-increasing IDs land at the end of the tree, but random values such as UUIDv4 land all over it, so more pages must be read and written.
+5. **Contention:** concurrent writers may have to wait for each other on the same index pages.
+
+## What if the situation differs?
+- **UPDATE:** changing an unindexed column often leaves indexes untouched. This depends on the database. In PostgreSQL, for example, it requires a so-called HOT update, which needs free space on the same table page.
+- **UPDATE and DELETE with a `WHERE` clause:** an index can make them *faster* overall, because finding the rows may save more time than maintaining the index costs.
+- **Bulk loads:** it is often quicker to drop secondary indexes, load the data and rebuild them. The catch is that queries and uniqueness checks lack them in the meantime.
+- **Unused indexes:** you pay their write cost and get little or nothing back, unless they enforce a constraint.
+
+## Check your understanding
+Try answering in your own words:
+
+A table has indexes on `email` and `last_login`. `last_login` changes on every sign-in, and `email` almost never does. Which index is more likely to hurt write performance, and what would you want to know before removing it?

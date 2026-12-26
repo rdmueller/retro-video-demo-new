@@ -1,0 +1,168 @@
+# Tool Library: Architecture (arc42)
+
+## 1. Introduction and Goals
+Members reserve tools in a web app. Volunteers check them out and in on a counter tablet. Scale: 900 items, 400 members.
+
+### 1.1 Requirements
+- R1 Reserve items online. R2 Check out and check in at the counter. R3 Send e-mail to members. R4 Counter works without internet.
+
+### 1.2 Quality Goals
+| Prio | Goal | Scenario (chapter 10) |
+|---|---|---|
+| 1 | Counter availability offline | QS-1 ★ |
+| 2 | No lost or duplicated loan records | QS-2 ★ |
+| 3 | Operable by volunteers | QS-3 ★ |
+
+### 1.3 Stakeholders
+Members (reserve reliably), volunteers (fast counter, no technical steps), maintainer (little operating effort), library board (inventory is accurate).
+
+## 2. Constraints
+- One server with one PostgreSQL database. E-mail goes through an external provider. The counter must work without internet.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System(lib, "Tool Library System", "Reservations and loans")
+System_Ext(mail, "E-mail Provider")
+Rel(member, lib, "Reserves items", "HTTPS")
+Rel(volunteer, lib, "Checks items out and in")
+Rel(lib, mail, "Sends messages", "HTTPS API")
+Rel(mail, member, "Delivers e-mail")
+@enduml
+```
+
+## 4. Solution Strategy
+- The tablet app is offline-first: it reads and writes locally, then synchronizes (ADR-1).
+- A handover at the counter is a fact. The server records it even if it conflicts with a reservation (ADR-2).
+- E-mails are queued in the database and sent with retries (ADR-3).
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Boundary(lib, "Tool Library System") {
+  Container(web, "Member Web App", "Browser", "Catalogue, reservations")
+  Container(counter, "Counter App", "PWA, IndexedDB", "Local snapshot and event queue")
+  Container(api, "Application Server", "Web application", "Rules, sync, mail worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, outbox")
+}
+System_Ext(mail, "E-mail Provider")
+Rel(member, web, "Uses")
+Rel(volunteer, counter, "Uses")
+Rel(web, api, "Calls", "HTTPS")
+Rel(counter, api, "Syncs when online", "HTTPS")
+Rel(api, db, "Reads and writes", "SQL")
+Rel(api, mail, "Sends", "HTTPS API")
+@enduml
+```
+
+## 6. Runtime View
+**Check-out during an outage**
+1. The counter app looks up member, item and reservations in its local snapshot.
+2. It stores a check-out event (UUID, sequence number, time) and confirms to the volunteer.
+3. When online, it sends queued events in order. The server ignores known UUIDs.
+4. The server applies each event, flags conflicts for a volunteer, and queues e-mails.
+5. The tablet deletes acknowledged events and fetches a new snapshot.
+
+## 7. Deployment View
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+Deployment_Node(site, "Library counter") {
+  Deployment_Node(tab, "Tablet", "Browser") {
+    Container(counter, "Counter App", "PWA")
+  }
+}
+Deployment_Node(host, "Server", "Hosted off site") {
+  Container(api, "Application Server")
+  ContainerDb(db, "Database", "PostgreSQL")
+}
+Rel(counter, api, "Syncs", "HTTPS over internet")
+Rel(api, db, "SQL")
+@enduml
+```
+
+## 8. Crosscutting Concepts
+- **Sync:** triggered on app start, on reconnect and every minute. The screen shows the last sync time and the number of unsent events.
+- **Security:** TLS; volunteer PIN checked locally; the snapshot holds only member names, numbers and reservations.
+- **Backup:** nightly database dump, stored off the server, with a restore test every quarter.
+
+## 9. Architecture Decisions
+Pugh scores: −1 worse, 0 same, +1 better than the baseline.
+
+### ADR-1: Offline-first counter app
+- **Status:** Proposed
+- **Context:** The counter must work without internet; the server is assumed to be off site.
+- **Decision:** A PWA on the tablet with a local snapshot and event queue.
+- **Consequences:** Sync logic is needed. Data can be stale or unsent (RSK-1, RSK-2).
+
+| Criterion | Online only (baseline) | Offline-first PWA | Server at the library |
+|---|---|---|---|
+| Counter works offline | 0 | +1 | +1 |
+| Member web access during outage | 0 | 0 | −1 |
+| Simplicity of operation | 0 | −1 | −1 |
+
+### ADR-2: Physical handovers win conflicts
+- **Status:** Proposed
+- **Context:** Reservations can change online while the tablet is offline.
+- **Decision:** Sync accepts every handover and flags conflicting reservations.
+- **Consequences:** No record is lost; some members must be told their item is gone (RSK-1).
+
+| Criterion | Server rejects conflicts (baseline) | Handover wins | Last write wins |
+|---|---|---|---|
+| Records match reality | 0 | +1 | −1 |
+| Volunteer effort | 0 | +1 | +1 |
+| Reservation reliability | 0 | −1 | −1 |
+
+### ADR-3: E-mail outbox in PostgreSQL
+- **Status:** Proposed
+- **Context:** The e-mail provider can be unreachable.
+- **Decision:** Write the message in the same transaction as the change; a worker sends it.
+- **Consequences:** No extra infrastructure. A message can be sent twice (RSK-3).
+
+| Criterion | Send in request (baseline) | Outbox table | Message broker |
+|---|---|---|---|
+| No lost e-mails | 0 | +1 | +1 |
+| Simplicity of operation | 0 | 0 | −1 |
+| Response time independent of provider | 0 | +1 | +1 |
+
+## 10. Quality Requirements
+★ marks a quality goal from 1.2. Response measures are proposed targets.
+
+| ID | Source | Stimulus | Artifact | Environment | Response | Response Measure |
+|---|---|---|---|---|---|---|
+| QS-1 ★ | Volunteer | Checks out an item | Counter App | Internet down for 8 h | Records the loan locally | 100 % of check-outs succeed, each confirmed within 1 s |
+| QS-2 ★ | Tablet | Connection drops during sync | Sync interface | 200 queued events | Resumes and deduplicates | 0 events lost, 0 applied twice |
+| QS-3 ★ | New volunteer | First check-out | Counter App | After 10 min introduction | Guides through the task | Done in under 60 s without help |
+| QS-4 | E-mail provider | Is unavailable | Outbox | Normal operation | Retries later | All queued mails sent within 1 h of recovery |
+
+## 11. Risks and Technical Debt
+### 11.1 Risks
+| ID | Risk | Mitigation |
+|---|---|---|
+| RSK-1 | Stale snapshot causes a double allocation | No same-day online reservations; conflict list |
+| RSK-2 | Tablet is lost or browser storage cleared before sync | Persistent storage, device lock, paper fallback |
+| RSK-3 | A retry sends an e-mail twice | Provider idempotency key, if offered |
+| RSK-4 | The single server fails; web reservations stop | Tested restore procedure; counter continues offline |
+
+### 11.2 Technical Debt
+| ID | Debt | Repayment trigger |
+|---|---|---|
+| TD-1 | Design supports only one counter tablet | A second tablet is needed |
+| TD-2 | New members cannot be registered offline | Volunteers report it as a problem |
+
+## 12. Glossary
+**Loan:** item in a member's possession. **Reservation:** claim on an item for a period. **Snapshot:** tablet copy of server data. **Outbox:** table of unsent e-mails.
+
+---
+
+**Check before you adopt it:**
+- **Server location:** I assumed it is hosted off site. If it stands in the library, revisit ADR-1.
+- **Proposals of mine:** the same-day reservation rule, the single tablet and all response measures are not in your description.
+- **Team procedure:** I couldn't load the `arc42-documentation` skill, so this follows only the conventions quoted from AGENTS.md. The with-help template and the skill's traceability rules still need checking.
+- **Diagrams:** I haven't rendered them.

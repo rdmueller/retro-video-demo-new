@@ -1,0 +1,25 @@
+**Store the files on the file system and keep only their paths (plus metadata and checksums) in PostgreSQL.**
+
+At 900 photos, either option works technically, so the choice comes down to operations. The file system wins on most of them:
+
+- **Backups:** Nightly backups of the file system are simple and fast with tools like restic, borg, or rsync. Putting binaries in the database inflates `pg_dump` output and makes each dump slower and larger.
+- **Serving:** Your web server or app can serve files directly, with caching and range requests, without loading them through the database.
+- **Tooling:** You can view, replace, or batch-process photos with normal tools, without writing SQL.
+- **Database size:** Keeping the database small makes it faster to restore, copy, and migrate.
+
+Database storage has one advantage: the photo and its record can't get out of sync. You can address that on the file system side with these practices:
+
+1. **Use a deterministic path**, such as `/data/tools/{tool_id}/{photo_uuid}.jpg`, and store the relative path in a column.
+2. **Store metadata in Postgres:** path, original filename, MIME type, size, SHA-256 checksum, and dimensions. The checksum lets you detect corruption or a missing file.
+3. **Write files before committing the row.** If the write fails, roll back. Periodically scan for orphaned files and rows whose files are missing.
+4. **Never overwrite files in place.** Give each upload a new UUID name so old backups stay consistent.
+5. **Generate thumbnails** at upload time if you show lists or grids, so you don't serve full-size images for previews.
+
+**The real risk is backup consistency.** If `pg_dump` runs at 02:00 and the file backup runs at 02:30, a photo uploaded in between could exist in one and not the other. Options:
+
+- Run both backups in the same nightly job, in order: dump the database first, then back up the files. Accept that the file backup may contain a few extra files, which the orphan scan can clean up.
+- Or pause writes during the backup window, if your app can tolerate that.
+
+Also make sure the nightly backup goes off the server. A backup on the same machine protects against bad deletes or a corrupted database, but not against disk or server failure. Since you have only one server, copy the backups to another location, such as object storage or another machine.
+
+**When to choose the database instead:** only if you need photos to be transactionally tied to other records with strict guarantees, or you want a single backup artifact and can accept the larger dumps. At your scale (roughly a few GB total), either works, so the file system with path references is the simpler and more standard choice.

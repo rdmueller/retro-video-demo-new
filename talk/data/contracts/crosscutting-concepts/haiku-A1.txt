@@ -1,0 +1,106 @@
+# 8. Cross-cutting Concepts
+
+This chapter describes concepts that apply across the whole system. Individual building blocks may refine them but do not contradict them.
+
+## 8.1 Scope and Scale
+
+- The library lends **900 items** to **400 members**. This is a small data volume; a single application server and a single PostgreSQL database are sufficient.
+- The system has three user-facing channels:
+  - **Member web app**: reserve items (UC-1).
+  - **Counter tablet**: volunteers check items out (UC-2) and in (UC-3).
+  - **E-mail**: notifications to members, sent through an external provider.
+- Scalability is not a driver. Availability at the counter and data correctness are.
+
+## 8.2 Domain Model
+
+| Concept | Meaning |
+|---|---|
+| **Item** | A lendable object. Has exactly one status at a time: `available`, `reserved`, `on loan`, or `unavailable`. |
+| **Member** | A registered borrower. Has an e-mail address and an account status. |
+| **Reservation** | A member's claim on an item that is not yet on loan. Expires if not collected within a set period. |
+| **Loan** | An item physically handed to a member, with a due date. Created at check-out, closed at check-in. |
+
+Invariants (enforced by the server, never by the client alone):
+
+- An item has at most one open loan at any time.
+- An item has at most one active reservation at any time.
+- A loan can only be created for an item that is `available` or reserved by the same member.
+- A member may hold at most the number of loans set by library policy.
+
+## 8.3 Authoritative State
+
+- The **server and PostgreSQL** are the single source of truth for items, members, reservations, and loans.
+- The tablet and the web app hold **copies** of state for display and for offline operation. Copies are never authoritative.
+- Status changes are always made by the server inside a database transaction. Concurrent requests for the same item are serialized with row-level locking (`SELECT ... FOR UPDATE`) or an equivalent constraint, so two volunteers cannot both check out the same item.
+
+## 8.4 Offline Operation at the Counter
+
+Requirement: the counter must keep working when the internet is down.
+
+- **Local cache on the tablet.** The tablet stores a copy of the item catalog, member records needed at the counter, and open reservations. The cache is refreshed whenever the tablet is online.
+- **Local event queue.** Check-out and check-in actions made offline are written to a durable local queue on the tablet with a client-generated ID, timestamp, and volunteer ID. The volunteer sees the action confirmed immediately.
+- **Sync on reconnect.** When connectivity returns, the tablet sends queued events to the server in order. The server applies each event idempotently: a repeated event with the same ID has no further effect.
+- **Offline rules.** While offline, the tablet applies only the checks it can verify from its cache. It refuses an action that the cache shows as impossible, for example checking out an item already on loan according to the cache.
+- **Conflicts.** If the server rejects a queued event (because another counter already changed the item), the event is marked `conflict` and shown to a volunteer for manual resolution. No event is silently dropped.
+- **Power and browser safety.** The queue survives app restarts and device reboots, because it is stored in local persistent storage, not in memory.
+
+Consequences:
+
+- Counter operations never wait on a network call to be confirmed to the volunteer. The server confirmation follows later.
+- Member-facing reservation (UC-1) requires connectivity. It is not offline-capable and says so in its error message.
+- Due dates and fines computed offline are provisional until the server processes the events.
+
+## 8.5 Use Case Behavior Across the System
+
+- **UC-1 Reserve an item** (web app): synchronous request to the server. The server checks the item status and member eligibility in one transaction, then creates the reservation. On success, it queues a confirmation e-mail (8.6).
+- **UC-2 Check out** (tablet): may run offline (8.4). The server records the loan and closes any matching reservation of that member for that item.
+- **UC-3 Check in** (tablet): may run offline (8.4). The server closes the loan and sets the item to `available`, or to `unavailable` if the volunteer marks it damaged.
+
+## 8.6 E-mail Delivery
+
+- E-mails are never sent inline during a user request. The server writes each message to an **outbox table** in PostgreSQL within the same transaction as the business change. A background worker reads the outbox and sends messages through the external provider.
+- This guarantees that a reservation is never confirmed without a queued e-mail, and that a provider outage does not fail a reservation.
+- Sending is retried with increasing delays. After a fixed number of failures, the message is marked `failed` and visible to staff.
+- Each outbox message has an idempotency key so retries do not send duplicates where the provider supports it.
+- The provider's API key is stored as a secret, not in source code or the database.
+- E-mail addresses are personal data. They are sent only to the provider and are not written to logs.
+
+## 8.7 Security and Access
+
+- **Members** authenticate to the web app with e-mail and password, or a passwordless login link. Sessions expire after a period of inactivity.
+- **Volunteers** authenticate on the tablet with individual accounts. A shared counter login is not permitted, because check-out and check-in must be attributable to a person.
+- **Authorization** is checked on the server for every request. Members can see and change only their own reservations. Volunteers can perform counter actions; only staff can edit the catalog or member records.
+- All traffic between tablet, web app, and server uses HTTPS.
+- The tablet's local cache and queue are encrypted at rest and cleared when a volunteer signs out.
+- Personal data (names, e-mail addresses, loan history) is kept only as long as library policy requires.
+
+## 8.8 Error Handling and Feedback
+
+- Every error returned to a user has a short, plain-language message and a stable error code for support.
+- Business rule violations (for example, "item already on loan") are reported as expected outcomes, not as failures. They are not logged as errors.
+- Unexpected server errors return a generic message to the user and a correlation ID that the volunteer or member can quote to staff.
+- The tablet always shows whether an action is **confirmed by the server**, **queued offline**, or **in conflict**.
+
+## 8.9 Logging, Monitoring, and Audit
+
+- Every loan and reservation change is recorded in an **append-only audit table** with the actor (member or volunteer), the device (for tablet actions), the time, and the old and new status. Audit records are not edited or deleted by the application.
+- Application logs are structured (JSON) and contain correlation IDs. They do not contain e-mail addresses, passwords, or session tokens.
+- The server reports health status and the size of the outbox and the tablet sync queue to a simple dashboard. A growing queue is the earliest sign of a connectivity or provider problem.
+
+## 8.10 Time and Dates
+
+- All timestamps are stored in **UTC** in PostgreSQL.
+- Due dates and reservation expiry are calculated and displayed in the library's local time zone.
+- Offline events carry the tablet's timestamp. The server stores both the device time and the time it received the event, and uses the device time for loan periods only when the difference is within a tolerance; otherwise it flags the event for review.
+
+## 8.11 Data Persistence and Backup
+
+- PostgreSQL is the only persistent store on the server. Schema changes are applied through versioned migrations.
+- The database is backed up daily, with point-in-time recovery enabled. Restores are tested at least once a year.
+- Tablet local storage is not backed up. Its contents are recreated from the server, except for queued events, which are sent on the next sync.
+
+## 8.12 Deployment Assumptions
+
+- One application server runs the web API, the outbox worker, and the scheduled jobs (reservation expiry, reminders).
+- One PostgreSQL instance runs on the same network as the server.
+- The tablets connect over Wi-Fi at the counter. The counter's network connection is the only dependency that may fail, and 8.4 covers that case.

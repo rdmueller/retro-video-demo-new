@@ -1,0 +1,98 @@
+# Tool Library System – Architecture Documentation
+
+## 1. System Context
+Lends 900 items to 400 members. Two user groups: **Members** reserve items via web browser; **Volunteers** process check-outs/check-ins on a tablet at the physical counter. System must remain operational at the counter during internet outages.
+
+## 2. High-Level Architecture
+```
+┌──────────────┐      ┌─────────────────┐      ┌──────────────┐
+│ Member Web   │──────│   API Server    │──────│  PostgreSQL   │
+│ (Browser)    │      │ (REST + Static) │      │   (1 DB)     │
+└──────────────┘      └────────┬────────┘      └──────────────┘
+                               │
+┌──────────────┐      ┌────────┘────────┐      ┌──────────────┐
+│ Counter      │──────│  Tablet (PWA)   │──────│ Email Provider│
+│ Tablet       │      │ (Offline-first) │      │ (SendGrid/...)│
+└──────────────┘      └─────────────────┘      └──────────────┘
+```
+
+## 3. Components
+
+### API Server
+- Single process (Node.js/Django/Go) serving REST API and static web assets
+- Handles authentication, business logic, and database access
+- Communicates with email provider via HTTPS API
+
+### Member Web App
+- Progressive Web App (SPA) served from API server
+- Public-facing; requires internet
+- Features: browse catalog, reserve items, view own loans
+
+### Counter Tablet App
+- Tablet-optimized PWA with **Service Worker** for offline capability
+- Local **IndexedDB** storage for catalog, members, and pending operations
+- Optimistic UI updates; syncs when connectivity returns
+
+### Database
+- PostgreSQL 15+ on the same host
+- Tables: `members`, `items`, `loans`, `reservations`, `sync_log`
+
+## 4. Data Model (Core)
+```sql
+items(id, title, category, status, reserved_by, location)
+members(id, email, name, phone, active)
+loans(id, item_id, member_id, checked_out_at, due_at, returned_at)
+reservations(id, item_id, member_id, created_at, fulfilled_at, status)
+```
+
+## 5. Offline Resilience Strategy (Counter)
+**Requirement**: Check-in/out must work without internet.
+
+1. **Local Cache**: On startup (or when online), tablet downloads full item catalog + active members into IndexedDB (900 items + 400 members < 5MB).
+2. **Write Path (Offline)**:
+   - Volunteer scans/selects item + member → app writes to local `pending_ops` queue
+   - Updates local item status optimistically (e.g., "loaned")
+   - Shows "Saved locally" confirmation
+3. **Sync (When Online)**:
+   - Background Sync API or connectivity listener triggers `POST /api/sync`
+   - Sends batch of pending operations with client-generated UUIDs
+   - Server applies operations idempotently (checks UUID against `sync_log` to prevent duplicates)
+   - Server responds with final state; tablet updates local DB
+4. **Conflict Handling**:
+   - If server rejects an operation (e.g., item already reserved by another member), volunteer is alerted on next sync
+   - Last-write-wins for status fields; server is authoritative
+5. **Read Path**: Tablet reads from local IndexedDB when offline; falls back to API when online
+
+## 6. External Integrations
+- **Email**: Transactional emails (reservation confirmations, due date reminders) via external provider (SendGrid, Mailgun, or AWS SES). API keys stored in server environment variables. Queued in DB if provider unavailable; retried with exponential backoff.
+
+## 7. API Endpoints (Summary)
+| Method | Endpoint | Purpose | Caller |
+|--------|----------|---------|--------|
+| GET | `/api/items` | Catalog list | Web, Tablet |
+| POST | `/api/reservations` | Reserve item | Web |
+| POST | `/api/loans` | Check out | Tablet (offline queue) |
+| POST | `/api/loans/:id/return` | Check in | Tablet (offline queue) |
+| POST | `/api/sync` | Batch sync pending ops | Tablet |
+| GET | `/api/members/:id` | Member lookup | Tablet |
+
+## 8. Deployment & Operations
+- **Host**: Single Linux VPS (2-4 CPU, 4GB RAM sufficient)
+- **Stack**: Docker Compose with `app` + `postgres` containers, or systemd services
+- **Reverse Proxy**: Nginx with Let's Encrypt SSL
+- **Backups**: `pg_dump` daily to encrypted off-site storage; WAL archiving for point-in-time recovery
+- **Monitoring**: Basic health check endpoint `/health`; uptime monitoring on web app (counter expected to work offline)
+
+## 9. Security
+- **Transport**: HTTPS only (TLS 1.2+)
+- **Auth**:
+  - Members: email magic-link or bcrypt-hashed passwords
+  - Volunteers: tablet-specific API token or PIN, stored securely on device
+- **Authorization**: Row-level security; volunteers can only modify loans/reservations, not member data
+- **API**: Rate limiting (100 req/min per IP); CSRF tokens on state-changing requests
+- **Secrets**: Environment variables, never in code
+
+## 10. Consistency & Scale Considerations
+- **Scale**: 400 members/900 items is small; single server handles load easily (<50 req/s peak)
+- **Consistency**: Eventual consistency acceptable for catalog; strong consistency for loan status (prevent double-booking via DB transactions + unique constraints)
+- **Offline duration**: Tablet can operate indefinitely offline; syncs merge on reconnect

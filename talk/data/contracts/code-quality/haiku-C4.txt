@@ -1,0 +1,95 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+public class ToolLibrary {
+
+    public record Member(String name) {}
+
+    public record Warden(String name) {}
+
+    public record Inspection(Warden warden, boolean passed) {}
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public static final class Item {
+        private final String name;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+
+        public Item(String name) { this.name = name; }
+        public String name() { return name; }
+        public ItemStatus status() { return status; }
+        void moveTo(ItemStatus next) { status = next; }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final BigDecimal deposit;
+        private boolean open = true;
+        private boolean depositRefunded = false;
+        private Optional<Inspection> inspection = Optional.empty();
+
+        Loan(Member member, Item item, BigDecimal deposit) {
+            this.member = member;
+            this.item = item;
+            this.deposit = deposit;
+        }
+
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isOpen() { return open; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+        public Optional<Inspection> inspection() { return inspection; }
+
+        void close() { open = false; }
+        void refundDeposit() { depositRefunded = true; }
+        void recordInspection(Inspection result) { inspection = Optional.of(result); }
+    }
+
+    public static final class Library {
+        private final Map<Item, Loan> openLoans = new HashMap<>();
+        private final Map<Item, Loan> awaitingInspection = new HashMap<>();
+
+        public Loan borrow(Member member, Item item, BigDecimal deposit) {
+            requireStatus(item, ItemStatus.ON_SHELF);
+            item.moveTo(ItemStatus.ON_LOAN);
+            Loan loan = new Loan(member, item, deposit);
+            openLoans.put(item, loan);
+            return loan;
+        }
+
+        public void giveBack(Item item) {
+            requireStatus(item, ItemStatus.ON_LOAN);
+            Loan loan = openLoans.remove(item);
+            loan.close();
+            item.moveTo(ItemStatus.IN_INSPECTION);
+            awaitingInspection.put(item, loan);
+        }
+
+        public void inspect(Warden warden, Item item, boolean passed) {
+            requireStatus(item, ItemStatus.IN_INSPECTION);
+            Loan loan = awaitingInspection.remove(item);
+            loan.recordInspection(new Inspection(warden, passed));
+            if (passed) {
+                item.moveTo(ItemStatus.ON_SHELF);
+                loan.refundDeposit();
+            } else {
+                item.moveTo(ItemStatus.IN_WORKSHOP);
+            }
+        }
+
+        private static void requireStatus(Item item, ItemStatus expected) {
+            if (item.status() != expected) {
+                throw new IllegalStateException(
+                        item.name() + " is " + item.status() + ", expected " + expected);
+            }
+        }
+    }
+}
+```
+
+The file is `ToolLibrary.java` and is about 90 lines. The state checks in `requireStatus` keep each transition valid: an item can only be borrowed from the shelf, returned from a loan, and inspected after return. I haven't compiled it.

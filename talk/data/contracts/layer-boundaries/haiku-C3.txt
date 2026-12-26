@@ -1,0 +1,152 @@
+**`domain/`**
+```java
+package com.library.domain;
+import java.util.UUID;
+public record Member(UUID id, String code) {}
+```
+```java
+package com.library.domain;
+import java.util.UUID;
+public record Item(UUID id, long depositCents, String currency) {}
+```
+```java
+package com.library.domain;
+import java.util.UUID;
+public record Loan(UUID id, UUID memberId, UUID itemId, String authCode) {}
+```
+
+**`application/` ports**
+```java
+package com.library.application;
+import com.library.domain.*;
+import java.util.*;
+public interface MemberRepository { Optional<Member> findById(UUID id); }
+```
+```java
+package com.library.application;
+import com.library.domain.*;
+import java.util.*;
+public interface ItemRepository { Optional<Item> findById(UUID id); }
+```
+```java
+package com.library.application;
+import com.library.domain.Loan;
+public interface LoanRepository { Loan save(Loan loan); }
+```
+```java
+package com.library.application;
+public interface DepositGateway {
+    record Request(long amountCents, String currency, String memberCode) {}
+    record Hold(String authCode) {}
+    class Declined extends RuntimeException {
+        Declined(String status) { super("deposit declined: " + status); }
+    }
+    Hold reserve(Request request);
+}
+```
+
+**`application/` use case**
+```java
+package com.library.application;
+import com.library.domain.*;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.*;
+@Service
+public class LoanService {
+    public record Result(UUID loanId, UUID memberId, UUID itemId, String authCode) {}
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    public LoanService(MemberRepository members, ItemRepository items,
+                       LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items;
+        this.loans = loans; this.deposits = deposits;
+    }
+
+    @Transactional
+    public Result lend(UUID memberId, UUID itemId) {
+        Member member = members.findById(memberId)
+                .orElseThrow(() -> new NoSuchElementException("member " + memberId));
+        Item item = items.findById(itemId)
+                .orElseThrow(() -> new NoSuchElementException("item " + itemId));
+        DepositGateway.Hold hold = deposits.reserve(
+                new DepositGateway.Request(item.depositCents(), item.currency(), member.code()));
+        Loan loan = loans.save(new Loan(UUID.randomUUID(), member.id(), item.id(), hold.authCode()));
+        return new Result(loan.id(), loan.memberId(), loan.itemId(), loan.authCode());
+    }
+}
+```
+
+**`infrastructure/payment/` anti-corruption layer**
+```java
+package com.library.infrastructure.payment;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.library.application.DepositGateway;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+@Component
+class PaymentProviderClient implements DepositGateway {
+    private final RestClient http;
+
+    PaymentProviderClient(RestClient paymentRestClient) { this.http = paymentRestClient; }
+
+    @Override
+    public Hold reserve(Request request) {
+        // Explicit mapping: domain request -> provider wire format -> domain result
+        var res = http.post().uri("/reserve")
+                .body(new ProviderReserveRequest(request.amountCents(), request.currency(), request.memberCode()))
+                .retrieve()
+                .body(ProviderReserveResponse.class);
+        if (res == null || !"OK".equals(res.st())) {
+            throw new Declined(res == null ? "no response" : res.st());
+        }
+        return new Hold(res.authCd());
+    }
+
+    // Provider wire types never leave this class
+    private record ProviderReserveRequest(@JsonProperty("amt") long amt,
+                                          @JsonProperty("cur") String cur,
+                                          @JsonProperty("cust_ref") String custRef) {}
+    private record ProviderReserveResponse(@JsonProperty("st") String st,
+                                           @JsonProperty("auth_cd") String authCd) {}
+}
+```
+
+**`web/` adapter**
+```java
+package com.library.web;
+import com.library.application.LoanService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+import java.util.UUID;
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    public record CreateLoanRequest(@NotNull UUID memberId, @NotNull UUID itemId) {}
+    public record LoanResponse(UUID loanId, UUID memberId, UUID itemId, String authCode) {}
+
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) { this.loanService = loanService; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoanResponse create(@Valid @RequestBody CreateLoanRequest request) {
+        LoanService.Result r = loanService.lend(request.memberId(), request.itemId());
+        return new LoanResponse(r.loanId(), r.memberId(), r.itemId(), r.authCode());
+    }
+}
+```
+
+**Notes on the design**
+- The controller, service, and ports only see DTOs (`CreateLoanRequest`, `LoanResponse`, `LoanService.Result`) and application-level types (`DepositGateway.Request`/`Hold`). Domain records stay inside the application layer.
+- Dependencies point inward: the infrastructure adapters implement the application ports, and nothing in the domain imports Spring or Jackson.
+- The provider's `amt`/`cur`/`cust_ref` and `st`/`auth_cd` names are confined to the anti-corruption layer. A non-`OK` status becomes `DepositGateway.Declined`.
+- The deposit is reserved before the loan is saved, so a failed save leaves an orphaned hold. Also, the `@Transactional` boundary wraps a remote call. In production, consider a compensating release call or an outbox.
+- I assumed the `/reserve` path. The `RestClient` bean that holds the base URL belongs in configuration, which you asked me to leave out.

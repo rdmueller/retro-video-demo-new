@@ -1,0 +1,115 @@
+# Tool Library: Architecture (arc42, condensed)
+
+Status: proposed design. Items marked *(A)* are assumptions to confirm.
+
+## 1. Goals
+A tool library lends 900 items to 400 members. Members reserve online; volunteers check items out and in at a counter.
+
+| Priority | Quality goal | Scenario |
+|---|---|---|
+| 1 | Offline counter | With no internet for a full opening day, every check-out and check-in still works. |
+| 2 | No lost records | Every counter action reaches the server exactly once in effect, even after restarts or retries. |
+| 3 | Low operating effort | One technically minded volunteer can update and restore the system. |
+
+Stakeholders: members, counter volunteers, an administrator *(A)*.
+
+## 2. Constraints
+- One server, one PostgreSQL database.
+- E-mail is sent through an external provider.
+- The counter uses a tablet and must work without internet.
+
+## 3. Context
+```mermaid
+flowchart LR
+  M[Member] -->|reserves, HTTPS| S[Tool library system]
+  V[Volunteer] -->|check-out and check-in on tablet| S
+  A[Administrator] -->|manages items and members| S
+  S -->|e-mail requests| E[E-mail provider]
+  E -->|e-mail| M
+```
+
+## 4. Solution strategy
+- One modular web application, not microservices.
+- The counter is an installable web app (PWA) with its own local data.
+- The counter records **events** ("item 17 handed to member 42") and syncs them later.
+- What happened physically at the counter wins over what the server expected.
+
+## 5. Building blocks
+```mermaid
+flowchart LR
+  W[Member web app] --> API
+  subgraph Tablet
+    C[Counter PWA] --> L[(IndexedDB: snapshot and outbox)]
+  end
+  C <-->|sync| API
+  subgraph Server
+    API[Application: catalog, members, reservations, loans, sync] --> DB[(PostgreSQL)]
+    J[Worker: e-mail and scheduled jobs] --> DB
+  end
+  J --> E[E-mail provider]
+```
+
+| Block | Responsibility |
+|---|---|
+| Member web app | Search the catalog; create and cancel reservations |
+| Counter PWA | Check-out and check-in, online or offline |
+| Application | Business rules, authentication, sync interface, administration |
+| Worker | Sends queued e-mails; creates reminders and overdue notices |
+| PostgreSQL | The authoritative record |
+
+Core data: `member`, `item`, `reservation`, `loan`, `counter_event`, `email_outbox`, `conflict`.
+
+## 6. Runtime scenarios
+
+**Reservation.** The application inserts the reservation in one transaction. A PostgreSQL exclusion constraint on item and date range rejects overlapping reservations. The confirmation e-mail is queued in the same transaction.
+
+**Counter action, online or offline.**
+1. The volunteer scans or selects the member and item.
+2. The PWA stores an event with a UUID, device sequence number and time, then updates its local view.
+3. When the server is reachable, it sends pending events in sequence order.
+4. The server ignores UUIDs it already has, applies the rest and acknowledges them.
+5. The PWA removes acknowledged events and fetches a fresh snapshot.
+
+**Conflict.** An offline loan may collide with a reservation the tablet has not seen. The server still records the loan, creates a `conflict` entry and shows it to the administrator, who contacts the affected member. Check this list daily.
+
+**E-mail.** The worker reads `email_outbox`, calls the provider and retries with increasing delays. After repeated failure the entry is shown to the administrator. A provider outage never blocks lending.
+
+## 7. Deployment
+- **Server:** reverse proxy with TLS, application, worker and PostgreSQL on one host, for example with Docker Compose *(A)*.
+- **Tablet:** one device *(A)*, PWA installed, app files cached by a service worker.
+- **Backups:** nightly encrypted database dump stored off the server; restore tested twice a year.
+- **Monitoring:** external uptime check; alerts for failed backups, full disk and stuck e-mails.
+
+## 8. Crosscutting concepts
+**Offline data.** The snapshot holds all items, open loans, upcoming reservations, and members' names, numbers and block status. At this size it can be replaced completely on each sync. The PWA requests persistent storage and always shows the last sync time and number of unsent events.
+
+**Security.** Members sign in by e-mailed link *(A)*. The tablet is registered as a device and can be revoked. Volunteers unlock it with a PIN, which also works offline.
+
+**Privacy.** The tablet holds no addresses or e-mail addresses and has a screen lock. A retention period for loan history must be defined.
+
+**Time.** Event order comes from the sequence number, so a wrong tablet clock cannot reorder actions.
+
+## 9. Decisions
+
+| ADR | Decision | Reason | Consequence |
+|---|---|---|---|
+| 1 | PWA instead of a native app | One code base, no app store | Depends on browser storage rules; test on the actual tablet |
+| 2 | Sync events instead of copying table rows | Safe retries and a traceable history | The server needs explicit conflict handling |
+| 3 | Never reject a counter event for a business rule | The tool has already changed hands | Conflicts need human follow-up |
+| 4 | No online reservations for the same day *(A)* | Reduces offline collisions | Less flexibility; long outages can still cause conflicts |
+| 5 | E-mail queue in PostgreSQL | No extra message broker | The worker polls the database |
+
+## 10. Risks
+| Risk | Mitigation |
+|---|---|
+| Tablet lost or broken with unsent events | Sync as soon as possible; paper form as fallback |
+| Server failure stops reservations | Counter continues offline; documented restore procedure |
+| Offline app never tested until needed | Run a flight-mode test before each release |
+| Only one person can operate the system | Written runbook and a second trained person |
+
+## 11. Open questions
+1. Is one tablet enough? Two offline tablets could each lend against outdated data.
+2. Are same-day reservations needed?
+3. Must new members be registered while offline? This design does not support it.
+4. Are there fees or deposits? Payments are not covered.
+5. How much downtime and data loss are acceptable? Nightly backups can lose up to a day of server data.

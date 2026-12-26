@@ -1,0 +1,123 @@
+A loan is saved as `PENDING` before the provider is called, then set to `ACTIVE` or `REJECTED`. This way, no database transaction stays open during the HTTP call, and no deposit is reserved without a matching loan record.
+
+```java
+// ===== domain (no framework dependencies) =====
+record Money(long cents, String currency) {}
+record Member(long id) {}
+record Item(long id, Money deposit) {}
+
+record Loan(UUID id, long memberId, long itemId, Status status, String authCode) {
+    enum Status { PENDING, ACTIVE, REJECTED }
+
+    static Loan pending(Member member, Item item) {
+        return new Loan(UUID.randomUUID(), member.id(), item.id(), Status.PENDING, null);
+    }
+    Loan activate(String code) { return new Loan(id, memberId, itemId, Status.ACTIVE, code); }
+    Loan reject() { return new Loan(id, memberId, itemId, Status.REJECTED, null); }
+}
+
+// ===== application: ports and contracts =====
+interface Members { Optional<Member> findById(long id); }
+interface Items { Optional<Item> findById(long id); }
+interface Loans {
+    boolean addIfItemFree(Loan loan); // atomic: one PENDING or ACTIVE loan per item
+    void update(Loan loan);
+}
+interface DepositGateway {
+    Optional<String> reserve(long memberId, Money amount); // empty = declined
+}
+
+record LendCommand(long memberId, long itemId) {}
+record LendResult(UUID loanId) {}
+
+class LendingException extends RuntimeException {
+    enum Reason { NOT_FOUND, ITEM_UNAVAILABLE, DEPOSIT_DECLINED, PAYMENT_UNAVAILABLE }
+    final Reason reason;
+    LendingException(Reason reason) { super(reason.name()); this.reason = reason; }
+}
+
+@Service
+class LendItemService {
+    private final Members members;
+    private final Items items;
+    private final Loans loans;
+    private final DepositGateway deposits;
+
+    LendItemService(Members members, Items items, Loans loans, DepositGateway deposits) {
+        this.members = members; this.items = items;
+        this.loans = loans; this.deposits = deposits;
+    }
+
+    LendResult lend(LendCommand command) {
+        var member = members.findById(command.memberId())
+                .orElseThrow(() -> new LendingException(Reason.NOT_FOUND));
+        var item = items.findById(command.itemId())
+                .orElseThrow(() -> new LendingException(Reason.NOT_FOUND));
+        var loan = Loan.pending(member, item);
+        if (!loans.addIfItemFree(loan)) throw new LendingException(Reason.ITEM_UNAVAILABLE);
+
+        var authCode = deposits.reserve(member.id(), item.deposit());
+        loans.update(authCode.map(loan::activate).orElseGet(loan::reject));
+        if (authCode.isEmpty()) throw new LendingException(Reason.DEPOSIT_DECLINED);
+        return new LendResult(loan.id());
+    }
+}
+
+// ===== adapter.payment: anti-corruption layer =====
+record ProviderRequest(long amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+record ProviderReply(String st, @JsonProperty("auth_cd") String authCd) {}
+
+@Component
+class ProviderDepositGateway implements DepositGateway {
+    private final RestClient client; // base URL and timeouts are configured elsewhere
+
+    ProviderDepositGateway(RestClient client) { this.client = client; }
+
+    public Optional<String> reserve(long memberId, Money amount) {
+        var request = new ProviderRequest(amount.cents(), amount.currency(), "m-" + memberId);
+        try {
+            var reply = client.post().uri("/reservations").body(request)
+                    .retrieve().body(ProviderReply.class);
+            if (reply == null) throw new LendingException(Reason.PAYMENT_UNAVAILABLE);
+            return "OK".equals(reply.st()) ? Optional.of(reply.authCd()) : Optional.empty();
+        } catch (RestClientException e) {
+            throw new LendingException(Reason.PAYMENT_UNAVAILABLE);
+        }
+    }
+}
+
+// ===== adapter.web =====
+record LoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+record LoanResponse(UUID loanId) {}
+
+@RestController
+class LoanController {
+    private final LendItemService service;
+
+    LoanController(LendItemService service) { this.service = service; }
+
+    @PostMapping("/loans")
+    @ResponseStatus(HttpStatus.CREATED)
+    LoanResponse lend(@Valid @RequestBody LoanRequest request) {
+        var result = service.lend(new LendCommand(request.memberId(), request.itemId()));
+        return new LoanResponse(result.loanId());
+    }
+
+    @ExceptionHandler(LendingException.class)
+    ProblemDetail handle(LendingException e) {
+        var status = switch (e.reason) {
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case ITEM_UNAVAILABLE -> HttpStatus.CONFLICT;
+            case DEPOSIT_DECLINED -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case PAYMENT_UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return ProblemDetail.forStatusAndDetail(status, e.reason.name());
+    }
+}
+```
+
+Imports are omitted, and I haven't compiled or run this.
+
+- **Persistence:** the adapters for `Members`, `Items` and `Loans` are not included. They should map JPA entities to the domain records explicitly. `addIfItemFree` needs a database guarantee, such as a partial unique index on the item for open loans.
+- **Unclear payment outcome:** after a timeout or a failure between the reservation and `update`, the loan stays `PENDING` and blocks the item. Production use needs a reconciliation job, plus an idempotency key or status query if the provider offers one.
+- **Assumptions about the provider:** the path `/reservations` is a placeholder. `amt` is taken to be in cents, `cust_ref` to be `m-` plus the member ID, and any `st` other than `OK` to mean declined.

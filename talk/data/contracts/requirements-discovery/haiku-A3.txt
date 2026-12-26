@@ -1,0 +1,46 @@
+# Tool Library App: Draft Requirements
+
+**Context:** ~400 members, ~900 items. Goal: a members-facing app.
+
+## Core Users
+- **Members**: browse, reserve, check loan status.
+- **Staff/admins**: manage inventory, loans, and members.
+
+## Must-Have (MVP)
+1. **Accounts**: member sign-up/login, membership status (active/expired).
+2. **Catalog**: searchable list of ~900 items with name, category, description, photo, condition, location.
+3. **Availability**: real-time status (available / on loan / under repair).
+4. **Reservations**: members reserve an item for a date range; first-come queue if taken.
+5. **Loans**: checkout/return tracking, due dates, overdue flags.
+6. **Notifications**: reminders before due date, overdue alerts, reservation-ready alerts (email at minimum).
+7. **Admin panel**: add/edit items, process checkouts/returns, manage members.
+
+## Should-Have (Phase 2)
+- Member account page: current loans, history, reservations.
+- Item condition reporting by members (damage notes, photos).
+- Maintenance schedule and "out for repair" tracking.
+- Waitlists and reservation limits per member.
+- Multi-language support, if members need it.
+
+## Nice-to-Have
+- Barcode/QR scanning for check-in/out.
+- Usage statistics for the board (popular items, idle items).
+- Online membership fee payment.
+
+## Non-Functional
+- Mobile-friendly web app (or native app, if you prefer; to decide).
+- Data privacy: GDPR-compliant handling of member data.
+- Accessible (WCAG AA).
+- Hosting and maintenance cost kept low; ideally volunteer-maintainable.
+
+## Open Questions for You
+1. Do you have an existing system (spreadsheet, another tool) to migrate from?
+2. Is there a membership fee, and do you need to collect it in the app?
+3. Are loans free, or do items have deposits or fees?
+4. Who will administer the app day to day, and how technical are they?
+5. Web app or native mobile app?
+6. Do you need a physical pickup/return process (opening hours, locker, etc.) reflected in the app?
+7. What language(s) should the app support?
+8. Budget and timeline for a first version?
+
+Once you answer these, I can tighten this into a final spec.

@@ -1,0 +1,22 @@
+**Store the files on the file system and keep only metadata and the file path in PostgreSQL.** At 900 photos, either option works, but this is the better fit for your setup.
+
+**Why the file system:**
+- **Simpler serving.** A web server like nginx can serve files directly with caching and range requests. Serving from the database means every image load goes through your application and a DB query.
+- **Smaller, faster database.** Binary blobs make `pg_dump` and `pg_basebackup` larger and slower, and they bloat tables and the TOAST store. A 900-photo library isn't huge, but there's no benefit to putting blobs in the DB.
+- **Easier to inspect and manage.** You can view, replace, or move files with normal tools.
+
+**Why not the database:** Its main advantage is transactional consistency between the photo and its row. That matters more in multi-server or high-concurrency systems. On one server with a nightly backup, it's not worth the cost.
+
+**Make it work well:**
+1. **Store a relative path in the DB** (e.g. `tools/4711/front.jpg`), not an absolute path, so you can move the storage root later.
+2. **Store a content hash (SHA-256) and file size** in the DB. This lets you detect missing or corrupted files.
+3. **Use generated, unguessable filenames** (e.g. UUIDs) rather than user-supplied names.
+4. **Back up both together.** Take the nightly DB dump and the photo directory in the same job, and make sure the backup tool includes the photo directory. A backup of the DB without the files (or the reverse) leaves dangling references.
+5. **Generate thumbnails** for list views if you show many photos at once.
+
+**The bigger risk is the nightly backup itself.** On one server, a disk failure loses up to a day of data, and a single backup location is a single point of failure. Consider:
+- A second copy off the server (another machine, or object storage like S3/B2/Hetzner Storage Box), using a tool like restic or borg, which also handles deduplication and versioning.
+- Keeping several dated backups rather than overwriting one.
+- Testing a restore occasionally. A backup you haven't restored is only a hope.
+
+If the library grows to tens of thousands of photos or you add more servers, moving the files to object storage is the natural next step. The path-in-DB design makes that migration straightforward.

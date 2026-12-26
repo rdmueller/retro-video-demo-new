@@ -1,0 +1,29 @@
+# Database Indexes: The Book Analogy
+
+**The problem:** Imagine a huge cookbook with 10,000 recipes, none sorted or indexed. You want the recipe that uses "saffron." You have to read every page. That's a **full table scan**, and the database does the same thing when it has no help.
+
+**The index:** An index is like the alphabetical list at the back of the book:
+
+```
+Saffron ........ page 412
+Salt ........... page 7
+Sugar .......... page 98
+```
+
+Now you flip straight to the right page. The database does the same: it looks up the value in the index, then jumps to the matching row.
+
+**Why it's faster:** Looking up a word in a sorted list takes a few steps, even with a million entries. Reading every page takes forever.
+
+**Why it can be slower:**
+
+1. **Every change costs extra.** When you add a recipe, you must also add a line to the index. Adding a new recipe to a book with five indexes means updating all five lists. Inserts, updates, and deletes get slower with each index.
+
+2. **Storage cost.** The index is a second copy of part of the data, sorted differently. It takes up disk space and memory.
+
+3. **Index lookups aren't always better.** If you want *most* of the recipes, say "every recipe with sugar, which is 80% of them," it's faster to just read the book front to back. Jumping around via the index for almost every page means more work, not less. The database planner often ignores an index for this reason.
+
+4. **Bad indexes waste effort.** An index on a column with only two values (like `is_active: true/false`) splits the data roughly in half, so it rarely helps.
+
+5. **Maintenance overhead.** Indexes fragment over time and need rebuilding or vacuuming, which uses CPU and I/O.
+
+**The trade-off in one sentence:** Indexes make *reading* faster and *writing* slower, so add them where you read often and filter by a specific column, and skip them where you write heavily or rarely query that column.

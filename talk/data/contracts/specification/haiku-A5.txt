@@ -1,0 +1,126 @@
+# Specification: Item Holds with Timed Set-Aside
+
+## 1. Overview
+
+Members of a tool library can place a hold on an item that is currently on loan. When the item is returned, it is set aside for the first member in the hold queue for 3 days. If that member does not borrow it within the window, the next member in the queue receives it. Members use a web page that calls a REST API.
+
+## 2. Terms
+
+- **Item**: a lendable tool with status `available`, `on_loan`, or `reserved`.
+- **Hold**: a member's place in the queue for one item.
+- **Queue**: the holds for an item, ordered by `placed_at` (first come, first served).
+- **Set-aside**: the period during which a returned item is reserved for the head of the queue. It lasts 3 days from the moment the return is recorded.
+
+## 3. Data Model
+
+**Item** (existing; new fields shown)
+- `status`: `available | on_loan | reserved`
+- `reserved_for_hold_id`: nullable reference to a Hold
+- `reserved_until`: nullable UTC timestamp
+
+**Hold**
+- `id`
+- `item_id`
+- `member_id`
+- `status`: `waiting | active | fulfilled | cancelled | expired`
+- `placed_at`: UTC timestamp
+- `activated_at`: nullable; set when the hold becomes `active`
+- `expires_at`: nullable; `activated_at + 3 days`
+
+Constraints:
+- A member may have at most one `waiting` or `active` hold per item.
+- Holds are never deleted; they move to a terminal state.
+
+## 4. Behavior
+
+### 4.1 Placing a hold
+- A hold may be placed only when the item status is `on_loan`.
+- If the item is `available`, the request is rejected (the member should borrow it instead).
+- If the item is `reserved`, a hold may still be placed (it joins the queue).
+- The new hold is `waiting` and is appended to the queue.
+
+### 4.2 Return
+When a loan is returned:
+1. If the queue has no `waiting` holds, the item becomes `available`.
+2. Otherwise, the head of the queue (lowest `placed_at` among `waiting` holds) becomes `active`:
+   - `activated_at = now`, `expires_at = now + 3 days`
+   - Item becomes `reserved`, `reserved_for_hold_id` set to that hold, `reserved_until = expires_at`.
+
+### 4.3 Fulfilment
+- When the member whose hold is `active` borrows the item before `expires_at`, the hold becomes `fulfilled`, the item becomes `on_loan` to that member, and the reservation fields are cleared.
+- Only the active hold's member may borrow a `reserved` item. Other members receive a rejection.
+
+### 4.4 Expiry
+- If `now >= expires_at` and the hold is still `active`:
+  1. The hold becomes `expired`.
+  2. The next `waiting` hold in the queue (if any) becomes `active` with a new 3-day window starting now.
+  3. If no `waiting` hold remains, the item becomes `available` and reservation fields are cleared.
+- An expired hold is removed from the queue. The member may place a new hold, which goes to the end of the queue.
+- Expiry is enforced at read time (an item whose `reserved_until` has passed is treated as expired on access) and by a background job that runs at least every 15 minutes.
+
+### 4.5 Cancellation
+- A member may cancel their own `waiting` or `active` hold at any time.
+- Cancelling a `waiting` hold removes it from the queue. Positions of later holds shift up.
+- Cancelling the `active` hold triggers the same handoff as expiry (step 4.4, items 2–3).
+
+## 5. REST API
+
+All endpoints require an authenticated member. Timestamps are ISO 8601 UTC.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/items/{itemId}/holds` | Place a hold. Returns 201 with the Hold. |
+| GET | `/api/items/{itemId}` | Item with status, `reserved_until`, and queue length. |
+| GET | `/api/items/{itemId}/holds` | Queue for the item (member IDs redacted except for the caller). |
+| DELETE | `/api/holds/{holdId}` | Cancel own hold. Returns 204. |
+| GET | `/api/members/me/holds` | Caller's holds with `status`, `position`, and `expires_at`. |
+
+Error responses use a JSON body `{ "error": "<code>", "message": "<text>" }`.
+
+| Status | Code | Condition |
+|---|---|---|
+| 401 | `unauthenticated` | No valid session. |
+| 403 | `not_a_member` | Caller is not an active member. |
+| 404 | `item_not_found` / `hold_not_found` | Unknown ID or not visible to caller. |
+| 409 | `item_not_on_loan` | Hold requested on an `available` item. |
+| 409 | `already_holding` | Caller already has a `waiting` or `active` hold on this item. |
+| 409 | `not_your_hold` | Cancel attempted on another member's hold. |
+| 409 | `hold_not_cancellable` | Hold is already `fulfilled`, `cancelled`, or `expired`. |
+
+## 6. Web Page
+
+- Shows item name, current status, and the caller's queue position if they have a hold.
+- If the caller is the active hold holder, shows the deadline in the member's local time zone with a countdown.
+- Buttons: **Place hold** (shown when the item is `on_loan` and the caller has no hold), **Cancel hold** (shown when the caller has a `waiting` or `active` hold).
+- After any action, the page refreshes its state from the API.
+- On a 409 response, the page displays the `message` text and reloads state.
+
+## 7. Non-Functional Requirements
+
+- All time comparisons use UTC on the server.
+- Hold placement and return handling must be atomic per item so two concurrent actions cannot both make the same hold active.
+- Expiry job must be idempotent; running it twice has no additional effect.
+
+## 8. Out of Scope
+
+- Notifications (email/SMS) when a hold becomes active or is about to expire.
+- Limits on the number of holds per member.
+- Changes to the existing loan or checkout flow beyond the hooks in 4.2 and 4.3.
+
+## 9. Acceptance Criteria
+
+1. Placing a hold on an `on_loan` item adds the member to the end of the queue.
+2. Placing a hold on an `available` item returns 409 `item_not_on_loan`.
+3. On return with a non-empty queue, the head member's hold is `active` with `expires_at` exactly 3 days after the return.
+4. Only the active hold holder can borrow a `reserved` item before expiry.
+5. After expiry with a waiting member, that member becomes active with a fresh 3-day window.
+6. After expiry with an empty queue, the item becomes `available`.
+7. Cancelling the active hold hands the item to the next waiting member immediately.
+8. A member cannot hold the same item twice.
+9. The web page shows the correct queue position and deadline for the caller.
+
+## 10. Open Questions
+
+- Should the 3-day window count business days or calendar days? (Assumed calendar days.)
+- Should an expired member be placed back at the end of the queue automatically, or must they re-place the hold? (Assumed manual re-placement.)
+- Does an item that is `reserved` count as "on loan" for the hold-placement rule? (Assumed yes, per 4.1.)

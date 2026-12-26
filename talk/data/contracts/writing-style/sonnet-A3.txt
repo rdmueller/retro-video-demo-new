@@ -1,0 +1,40 @@
+# Let an AI Agent Read Your Error Logs
+
+Most of us debug the same way: something breaks, we open the logs, search for `ERROR`, scroll, copy a stack trace into a search box, and repeat. It works, but it's slow and it depends on how tired you are. An AI agent can take over much of that first pass.
+
+## Logs Are Too Big for Patience
+
+A single failing request can leave traces across a gateway, three services, a queue and a database. The line that matters is often not the loudest one. It might be a warning about an exhausted connection pool, logged 40 seconds before the exception everyone is staring at.
+
+An agent can search all of it, group thousands of similar messages into a handful of patterns, and line events up by timestamp or correlation ID. It doesn't get bored on page twelve.
+
+## It Can Follow the Trail Into Your Code
+
+Pasting a stack trace into a chatbot gets you a generic explanation. An agent with access to your repository can do more. It can open the file named in the trace, check who calls that method, look at recent commits and ask whether the timing matches.
+
+Instead of "a `NullPointerException` means something is null," you can get "`customer.address` became optional in last week's migration, and this mapper still assumes it's present." That is a hypothesis you can test.
+
+## It Lowers the Cost of Looking
+
+Every project has errors that everyone ignores: the nightly job that fails and retries, the deprecation warning, the timeout that "just happens." Nobody investigates because an hour is too much to spend on something that might be nothing.
+
+When the first look costs you one sentence, you can afford to be curious. Ask the agent which errors are new since the last release, or which ones are growing. Small problems are cheaper to fix before they page someone at 3 a.m.
+
+## Set It Up Safely
+
+Logs are sensitive and untrusted, so treat access accordingly:
+
+- **Redact first.** Strip tokens, passwords and personal data before the agent sees them. Check where the data is processed and whether your policies allow it.
+- **Grant read-only access.** Diagnosis doesn't require permission to restart services or change data.
+- **Watch for prompt injection.** Logs contain user input. An attacker can plant instructions in a request header, so the agent must treat log content as data, and its permissions should limit the damage if it doesn't.
+- **Verify the answer.** Agents can produce confident, plausible and wrong explanations. Ask for the log lines and code locations behind every claim.
+
+## Start Small
+
+Take the last bug you fixed, give an agent the logs from before the fix, and ask:
+
+> Find the most likely root cause. Show the evidence, and tell me what you're unsure about.
+
+Compare its answer with what you know. You'll quickly see where it helps and what context it's missing, such as correlation IDs or meaningful error messages. Improving those helps your human colleagues too.
+
+You still decide what's true and what to change. The agent just gets you to that decision with less scrolling.

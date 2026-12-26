@@ -1,0 +1,78 @@
+```java
+import java.math.BigDecimal;
+
+/** Loan desk: borrow -> return -> warden inspection -> shelf or workshop. */
+public class ToolLoanDesk {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String id, String name) {}
+
+    public static final class Item {
+        private final String id;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+        private Loan lastLoan;
+
+        public Item(String id) { this.id = id; }
+        public String id() { return id; }
+        public ItemStatus status() { return status; }
+        void setStatus(ItemStatus s) { status = s; }
+        Loan lastLoan() { return lastLoan; }
+        void setLastLoan(Loan l) { lastLoan = l; }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private final BigDecimal deposit;
+        private boolean open = true;
+        private boolean depositRefunded;
+
+        Loan(Member member, Item item, BigDecimal deposit) {
+            this.member = member; this.item = item; this.deposit = deposit;
+        }
+
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public BigDecimal deposit() { return deposit; }
+        public boolean isOpen() { return open; }
+        public boolean isDepositRefunded() { return depositRefunded; }
+        void close() { open = false; }
+        void refundDeposit() { depositRefunded = true; }
+    }
+
+    /** A member borrows an item from the shelf: opens a loan and takes the deposit. */
+    public Loan borrow(Member member, Item item, BigDecimal deposit) {
+        requireStatus(item, ItemStatus.ON_SHELF, "borrow");
+        Loan loan = new Loan(member, item, deposit);
+        item.setLastLoan(loan);
+        item.setStatus(ItemStatus.ON_LOAN);
+        return loan;
+    }
+
+    /** The item comes back: the loan is closed and the item goes into inspection. */
+    public void returnItem(Item item) {
+        requireStatus(item, ItemStatus.ON_LOAN, "return");
+        item.lastLoan().close();
+        item.setStatus(ItemStatus.IN_INSPECTION);
+    }
+
+    /** Warden's verdict: passed goes back on the shelf with deposit refunded; failed goes to workshop. */
+    public void inspect(Item item, boolean passed) {
+        requireStatus(item, ItemStatus.IN_INSPECTION, "inspect");
+        if (passed) {
+            item.lastLoan().refundDeposit();
+            item.setStatus(ItemStatus.ON_SHELF);
+        } else {
+            item.setStatus(ItemStatus.IN_WORKSHOP);
+        }
+    }
+
+    private static void requireStatus(Item item, ItemStatus expected, String action) {
+        if (item.status() != expected)
+            throw new IllegalStateException("Cannot " + action + " item " + item.id() + " in state " + item.status());
+    }
+}
+```
+
+The spec doesn't say what happens to the deposit when an item fails inspection. This code keeps it held (not refunded), so it stays on the loan record.

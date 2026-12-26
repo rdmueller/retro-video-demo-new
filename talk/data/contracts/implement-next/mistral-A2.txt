@@ -1,0 +1,90 @@
+**`src/main/java/com/example/library/LateFeeCalculator.java`**
+```java
+package com.example.library;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public class LateFeeCalculator {
+    private static final BigDecimal DAILY_FEE = new BigDecimal("0.50");
+    private static final BigDecimal MAX_FEE = new BigDecimal("20.00");
+    private static final BigDecimal ZERO = new BigDecimal("0.00");
+
+    public BigDecimal calculate(LocalDate dueDate, LocalDate returnDate) {
+        if (!returnDate.isAfter(dueDate)) return ZERO;
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnDate);
+        return DAILY_FEE.multiply(BigDecimal.valueOf(daysLate)).min(MAX_FEE);
+    }
+}
+```
+
+**`src/test/java/com/example/library/LateFeeCalculatorTest.java`**
+```java
+package com.example.library;
+
+import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class LateFeeCalculatorTest {
+    private final LateFeeCalculator calc = new LateFeeCalculator();
+
+    @Test void onTimeIsFree() {
+        var due = LocalDate.of(2024, 1, 10);
+        assertEquals(new BigDecimal("0.00"), calc.calculate(due, due));
+    }
+
+    @Test void earlyIsFree() {
+        var due = LocalDate.of(2024, 1, 10);
+        assertEquals(new BigDecimal("0.00"), calc.calculate(due, due.minusDays(1)));
+    }
+
+    @Test void oneDayLate() {
+        var due = LocalDate.of(2024, 1, 10);
+        assertEquals(new BigDecimal("0.50"), calc.calculate(due, due.plusDays(1)));
+    }
+
+    @Test void multipleDaysLate() {
+        var due = LocalDate.of(2024, 1, 10);
+        assertEquals(new BigDecimal("1.50"), calc.calculate(due, due.plusDays(3)));
+    }
+
+    @Test void exactlyAtCap() {
+        var due = LocalDate.of(2024, 1, 1);
+        assertEquals(new BigDecimal("20.00"), calc.calculate(due, due.plusDays(40)));
+    }
+
+    @Test void cappedAtMax() {
+        var due = LocalDate.of(2024, 1, 1);
+        assertEquals(new BigDecimal("20.00"), calc.calculate(due, due.plusDays(100)));
+    }
+}
+```
+
+**Commit messages**
+```
+test: add failing tests for late fee UC-3 (#17)
+
+feat: implement late fee calculator capped at 20 EUR
+
+Implement LateFeeCalculator for use case UC-3 "take an item back":
+€0.50 per begun day after due date, max €20.00, €0.00 when on time.
+Closes #17
+```
+
+**Pull request text**
+```
+## Summary
+Implements Issue #17 (UC-3 "take an item back"): late-fee calculation on return.
+
+## Rules
+- €0.50 for every begun day after the due date
+- Capped at €20.00
+- €0.00 when returned on or before the due date
+
+## Changes
+- `LateFeeCalculator.calculate(dueDate, returnDate)` returns `BigDecimal`
+- JUnit 5 tests cover on-time, early, 1 day, 3 days, exactly 40 days (cap), and 100 days (over cap)
+```

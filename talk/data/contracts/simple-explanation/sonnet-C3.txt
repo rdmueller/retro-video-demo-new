@@ -1,0 +1,40 @@
+# Database Indexes, Explained Simply
+
+## What is an index?
+
+Imagine a 1,000-page cookbook, and you want the pancake recipe.
+
+- **Without an index**, you flip through every page until you find it. A database calls this a **full table scan**.
+- **With an index**, you look up "Pancakes" in the alphabetical list at the back, see "page 612", and jump there.
+
+A database index is that list at the back of the book. It is a separate, sorted copy of one or more columns, with a pointer to where each full row lives.
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+```
+
+Searching by `email` can now skip almost all the rows.
+
+## Why can it make things slower?
+
+**1. Every change means extra work.**
+Add a recipe to the book, and you must also add it to the list, in the right spot. With five indexes, one new row means updating the table *and* five lists. This slows down `INSERT`, `DELETE` and many `UPDATE`s.
+
+**2. Jumping back and forth can cost more than reading straight through.**
+Say you want every recipe containing salt, which is 900 of 1,000. Going to the index, then to a page, then back to the index, again and again, is slower than just reading the book. Databases usually notice this and ignore the index, but they sometimes guess wrong.
+
+**3. The lists take up space.**
+A thicker book is heavier to carry. Indexes use disk and memory, leaving less room to keep frequently used data close at hand.
+
+## When is an index worth it?
+
+| Usually helps | Usually doesn't |
+|---|---|
+| Large tables | Tiny tables |
+| Searches returning few rows | Searches returning most rows |
+| Columns used to filter, join or sort | Columns you never search by |
+| Data read often | Data written constantly, rarely read |
+
+## The one-sentence version
+
+An index makes **finding** faster by making **changing** more expensive, so only add the ones your searches actually use.

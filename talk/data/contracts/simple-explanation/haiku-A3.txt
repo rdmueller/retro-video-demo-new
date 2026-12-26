@@ -1,0 +1,23 @@
+A **database index** is a separate data structure that lets the database find rows matching a condition without scanning the whole table. It works like the index at the back of a book: instead of reading every page to find "B-tree," you look it up in the sorted index and jump to the right page.
+
+Most indexes are B-trees, which keep values sorted in a balanced tree. A lookup takes a few steps down the tree, so finding one row among millions takes roughly O(log n) time instead of O(n) for a full table scan.
+
+**Why indexes can make things slower:**
+
+1. **Writes get more expensive.** Every `INSERT`, `UPDATE`, or `DELETE` must also update each index on the affected columns. A table with ten indexes does roughly ten extra index writes per row changed.
+
+2. **Extra storage.** Indexes are copies of key data plus pointers, and they can take up as much space as the table itself.
+
+3. **Extra I/O and cache pressure.** Indexes compete for memory. If the working set no longer fits in the buffer cache, more disk reads happen.
+
+4. **Lookups can still be slow.** An index only helps if the planner uses it. For a query that returns a large fraction of the table, a sequential scan is often faster than many random index lookups followed by heap reads.
+
+5. **Poor selectivity.** Indexing a column with few distinct values, like a boolean, gives little benefit because the index still points to about half the table.
+
+6. **Index bloat and maintenance.** Heavily updated indexes fragment and need `REINDEX` or `VACUUM` to stay efficient.
+
+7. **Planner confusion.** Redundant or overlapping indexes can lead the optimizer to choose poor plans, and the planning step itself takes longer with more candidates.
+
+8. **Functions or type mismatches.** Wrapping an indexed column in a function (e.g., `WHERE LOWER(email) = ...`) or comparing mismatched types can stop the index from being used at all, leaving you paying the write cost without the read benefit.
+
+**Rule of thumb:** Index columns that appear frequently in `WHERE`, `JOIN`, and `ORDER BY` clauses for selective queries, and avoid indexes you don't use. Check with `EXPLAIN` or `EXPLAIN ANALYZE` to confirm whether a query actually uses an index.

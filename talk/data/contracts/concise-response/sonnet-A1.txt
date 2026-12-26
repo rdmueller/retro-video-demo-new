@@ -1,0 +1,10 @@
+Store them in the file system and keep only the path (or filename) in PostgreSQL. A database would also work at this size: 900 photos at a few MB each is only a few GB, but files keep your database dumps small and fast, and your web server can serve them directly.
+
+- **Back up both:** check that the nightly job includes the photo directory as well as a `pg_dump` (copying a running PostgreSQL data directory is not a safe backup).
+- **Order:** dump the database first, then copy the photos. If you never overwrite or immediately delete photo files, every path in the dump will have its file in the backup.
+- **Naming:** use a new unique name for each upload, such as a UUID, and store the path relative to a configurable base directory.
+- **Cleanup:** remove unused files only after they are older than your backup retention period.
+
+Choose the database instead (a `bytea` column in a separate table) if you want the simplest consistency, where the photo and tool record are saved, deleted and restored together, and your backup only covers the database today.
+
+Either way, keep a copy of the backup off that one server, and test a restore once.

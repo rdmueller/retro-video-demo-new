@@ -1,0 +1,62 @@
+## 8. Cross-Cutting Concepts
+
+### 8.1 Threat Model (STRIDE)
+
+Assets and flows: member PII and loan history, item availability; browser → server → PostgreSQL; tablet → server (online) or tablet-local queue (offline); server → external e-mail provider.
+
+| ID | STRIDE | Threat |
+|----|--------|--------|
+| T-001 | Spoofing | Forged member/volunteer login; stolen or reused tablet session |
+| T-002 | Tampering | Reservation/loan data altered in transit, in the DB, or in the tablet's offline queue |
+| T-003 | Repudiation | A check-out (UC-2) or check-in (UC-3) is later denied by the actor |
+| T-004 | Information disclosure | Member PII / loan history leak via DB, logs, or e-mail provider |
+| T-005 | Denial of service | Server, DB, internet link, or e-mail provider unavailable |
+| T-006 | Elevation of privilege | Volunteer account reaches admin functions or other members' data |
+
+### 8.2 Security
+
+Every mitigation names the threats it closes:
+
+- TLS on web app and tablet↔server, HSTS — closes T-002 (in transit).
+- Argon2id password hashing; HttpOnly + Secure session cookies; the tablet stores only a short-lived token — closes T-001.
+- Server-side authorization on every request; roles member / volunteer / admin — closes T-006 and T-001.
+- CSRF tokens on member-facing changes (UC-1) — closes T-002.
+- ORM with parameterized queries and input validation on all UC-1/2/3 input — closes T-002 (injection).
+- Least-privilege DB user, PII encrypted at rest, e-mail API key only on the server via environment variables (no secrets in code or config files) — closes T-004.
+- Append-only audit log for UC-1/2/3 (see 8.4) — closes T-003.
+- Login throttling and rate limiting — mitigates T-005 (abuse).
+- Offline tablet: queued operations are accepted only under the volunteer's still-valid session; local data wiped on logout — closes T-001, T-003.
+
+### 8.3 Test
+
+Testing pyramid; every test traces to a use case (UC) or business rule (BR).
+
+Business rules: BR-1 an item can be reserved only while available; BR-2 at most 3 concurrent loans per member; BR-3 check-out only if the item is free or reserved by that member; BR-4 check-in makes the item available and notifies the next reserver.
+
+- Unit (most tests): BR-1…BR-4, overdue calculation, validation, offline-sync conflict resolution.
+- Integration: repositories against a real PostgreSQL (Testcontainers); e-mail provider behind a mock; login/session flows.
+- End-to-end (few): UC-1 reserve (success and conflict, BR-1); UC-2 check out on the tablet online and offline; UC-3 check in including the notification (BR-4).
+- Traceability: test names embed their UC/BR (e.g. `UC1_reserve_conflict_BR1`, `UC2_checkout_offline`, `UC3_checkin_notifies_BR4`); CI reports any UC/BR without a test.
+
+### 8.4 Observability
+
+- Logs: structured JSON on the server, one request ID per call, no PII in log lines (T-004).
+- Metrics: counts of UC-1/2/3 per day, offline-queue depth and sync lag per tablet, e-mail send failures, failed logins.
+- Traces: the request ID spans browser → server → PostgreSQL; each tablet sync run is one trace.
+- Audit trail: append-only `audit_log` (actor, UC, item, member, timestamp) — the authoritative record against repudiation (T-003) and for member inquiries.
+
+### 8.5 Error Handling
+
+- E-mail provider: retry with exponential backoff + jitter (max 5 attempts), then the circuit breaker opens so UC-1/2/3 never block on e-mail; fallback — mail is queued locally and the member sees "you will be notified later"; recovery — the queue drains once the provider is healthy; idempotency keys prevent duplicate mails (T-005).
+- Internet down at the counter: the tablet keeps working; UC-2/UC-3 are written to the local queue ("saved offline — will sync") and replayed on reconnect; the server rejects duplicates and flags real conflicts for the volunteer (T-005).
+- Server/DB outage: the web app shows a maintenance page; the DB is restored from the nightly backup (RPO ≤ 24 h).
+- Transient DB errors: one retry; UC-2/UC-3 run in a single transaction, so a failure never leaves a half-written loan.
+
+### 8.6 Persistence
+
+- The single PostgreSQL database is the source of truth: `items`, `members`, `reservations`, `loans`, `audit_log`.
+- UC-2/UC-3 commit item status + loan row + audit entry in one transaction.
+- Each tablet keeps a local store (SQLite): cached read-only item/member data plus a write-ahead queue of offline operations; on reconnect it syncs — server wins, conflicts are listed for the volunteer.
+- Nightly backup to a second location; restore rehearsed quarterly.
+
+No dedicated 8.x sections for performance, i18n, accessibility, or configuration: at 900 items / 400 members on one server these are not system-wide concerns (runtime configuration is environment variables only, see 8.2).

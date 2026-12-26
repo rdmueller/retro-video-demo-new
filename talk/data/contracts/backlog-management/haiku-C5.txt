@@ -1,0 +1,78 @@
+I can't create the GitHub issues from this session because I have no command-running tools. Below is the backlog, ready to paste into issues or pass to `gh issue create`.
+
+## EPIC-1: Holds (UC-1)
+Members can reserve items.
+
+**US-1.1 Search catalogue for an item** · Must · deps: none
+AC: a search by title returns matching items with their availability.
+
+**US-1.2 Place a hold on an item** · Must · deps: US-1.1, US-2.2
+AC: given an item on loan, when a member places a hold, the hold is queued and the member sees their position.
+
+**US-1.3 Cancel a hold** · Should · deps: US-1.2
+AC: a member can cancel their own hold, and the queue closes the gap.
+
+**US-1.4 Notify the next holder when an item returns** · Could · deps: US-1.2, US-3.3
+AC: when an item passes inspection and a hold exists, the next member is notified.
+
+## EPIC-2: Lending at the counter (UC-2)
+The counter hands out items and blocks members with overdue items.
+
+**US-2.1 Look up a member's loan status** · Must · deps: none
+AC: the counter sees a member's current loans and any overdue items.
+
+**US-2.2 Check out an item with a due date** · Must · deps: US-2.1
+AC: checkout creates a loan with a due date and marks the item as on loan.
+
+**US-2.3 Refuse checkout when the member has an overdue item** · Must · deps: US-2.2
+AC: given an overdue loan, checkout is refused and the counter sees the reason.
+
+## EPIC-3: Returns and inspection (UC-3)
+The counter takes items back, and an inspection decides whether they circulate again.
+
+**US-3.1 Check in a returned item** · Must · deps: US-2.2
+AC: check-in closes the loan and records the return date.
+
+**US-3.2 Record inspection outcome** · Must · deps: US-3.1
+AC: the inspector can record pass or fail with a note.
+
+**US-3.3 Make item available only after passing inspection** · Must · deps: US-3.2
+AC: a failed item is not available for loan and is flagged for repair or withdrawal; a passed item becomes available.
+
+**US-3.4 Show inspection history per item** · Could · deps: US-3.2
+AC: the item record lists past inspection results with dates.
+
+## EPIC-4: Due-date reminders (UC-4)
+Members get an e-mail two days before the due date.
+
+**US-4.1 Select loans due in two days** · Must · deps: US-2.2
+AC: a daily job selects exactly the loans whose due date is two days away.
+
+**US-4.2 Send reminder e-mail** · Must · deps: US-4.1
+AC: each selected member receives one e-mail with the item title and due date.
+
+**US-4.3 Prevent duplicate reminders** · Should · deps: US-4.2
+AC: re-running the job does not send a second reminder for the same loan.
+
+## EPIC-5: Annual unlent-items report (UC-5)
+The board sees once a year which items were never lent.
+
+**US-5.1 Compute items never lent** · Should · deps: US-2.2, US-3.1
+AC: the report lists items with no loan record in the reporting period, and the period is configurable.
+
+**US-5.2 Make the report available to the board** · Should · deps: US-5.1
+AC: the board can view or export the report as CSV or PDF.
+
+**US-5.3 Run the report automatically once a year** · Could · deps: US-5.1
+AC: the report is generated on a fixed yearly date without manual action.
+
+## Dependency summary
+- US-2.2 blocks US-1.2, US-2.3, US-3.1, US-4.1, US-5.1.
+- US-3.2 blocks US-3.3, which blocks US-1.4.
+- US-4.1 blocks US-4.2, which blocks US-4.3.
+
+## Open questions for grooming
+- UC-1 does not say how items are found. US-1.1 is my assumption.
+- UC-2 does not say what happens when an overdue member wants a loan after paying the fine. I left this out.
+- UC-5 does not define "never lent." I assumed no loan record in the reporting period.
+- Scope to confirm: whether reminders need an opt-out (not included).

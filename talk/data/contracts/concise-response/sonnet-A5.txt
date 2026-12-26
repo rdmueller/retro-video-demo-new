@@ -1,0 +1,16 @@
+**Store them in the file system, and keep only the path and metadata in PostgreSQL**, unless keeping backups consistent matters more to you than simplicity.
+
+At your scale either option works. 900 tools at a few photos each and 2–5 MB per photo comes to roughly 2–15 GB, so performance won't decide it.
+
+**File system (my recommendation)**
+- The database stays small, so dumps and test restores stay quick.
+- Your web server can serve the images directly.
+- The nightly backup can copy only new or changed files, whereas a plain `pg_dump` rewrites every photo each night.
+
+**What you need to watch**
+- **Back up both:** check that the nightly job includes the photo directory, not just the database.
+- **Order:** dump the database first, then copy the files. As long as photos aren't deleted or overwritten in between, every path in the dump will have its file.
+- **No overwrites:** give each upload a new unique filename, such as a UUID. Delete old files only after they are older than your oldest backup you might restore.
+- **Off the server:** with one server, the backup has to live on another machine or storage service.
+
+**When to choose the database instead:** if you want one backup that always contains matching records and photos, and no file cleanup logic, store them in a `bytea` column in a separate `tool_photos` table. That is a perfectly reasonable choice for a few gigabytes, especially if you resize photos on upload (for example to 2000 px on the long edge, often a few hundred KB each).

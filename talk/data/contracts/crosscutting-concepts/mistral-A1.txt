@@ -1,0 +1,69 @@
+# System-Wide Concepts
+
+This chapter describes the concepts that apply to the whole tool-library system, independently of the individual use cases UC-1 (reserve an item), UC-2 (check out) and UC-3 (check in).
+
+## Scope and scale
+
+The system is small: 900 items, 400 members, one counter. It therefore runs on a single server with a single PostgreSQL database; no clustering, load balancing or sharding is needed. The only hard availability requirement is that UC-2 and UC-3 keep working at the counter when the internet connection is down.
+
+## Domain model
+
+The core domain consists of four entities:
+
+- **Member** – a registered member (400 in total), identified by a membership number; contact data is used for e-mail notifications.
+- **Item** – a lendable tool (900 in total) with a unique inventory number, title, category and a status: *available*, *reserved* or *on loan*.
+- **Reservation** – created by a member via the web app (UC-1); has a creation timestamp, an expiry (e.g. 7 days) and a position in the item's reservation queue.
+- **Loan** – opened at the counter (UC-2) and closed by check-in (UC-3); links one item to one member with check-out date, due date and return date.
+
+Item state transitions: available → reserved (UC-1) → on loan (UC-2) → available (UC-3). An item can carry a queue of several reservations; the earliest non-expired reservation is served first at the counter.
+
+## System landscape
+
+- **Web app** – used by members in the browser, online only; implements UC-1.
+- **Tablet app** – used by volunteers at the counter; implements UC-2 and UC-3; must also work without internet (see "Offline operation").
+- **Application server** – exactly one server hosting the API and business logic for both clients.
+- **PostgreSQL database** – exactly one database on the same server; the single source of truth for all data.
+- **External e-mail provider** – sends notifications (reservation confirmation, due-date reminder, overdue notice) via its API.
+
+## Persistence and transactions
+
+All persistent data lives in the single PostgreSQL database. UC-2 and UC-3 run as single transactions that update item status and loan record atomically. Integrity is enforced by database constraints: unique inventory number, at most one active loan per item, check-out only if the item is freely available or reserved for that member. All timestamps are stored in UTC. Because the database is a single point of failure, it is backed up daily.
+
+## Offline operation at the counter
+
+The tablet keeps a local read model (items, reservations, open loans) plus a local outbox of pending operations. When the internet is down:
+
+- UC-2/UC-3 are recorded locally with a client-generated idempotency key and a timestamp; the volunteer sees them as "pending sync".
+- When connectivity returns, the tablet sends the queued operations to the server in their original order; the server applies them idempotently (repeated keys are ignored).
+- Conflicts (e.g. the item was reserved for another member in the meantime, or is already on loan) are detected and rejected by the server, which returns the current state; the tablet shows the conflict for manual resolution. Server state always wins.
+
+UC-1 requires internet and is not available offline.
+
+## E-mail notifications
+
+Mails are sent asynchronously: the server writes a mail job into an outbox table, and a background worker delivers it to the external provider with retries. Mail failures never block UC-1–UC-3; permanently failed jobs are logged as dead letters.
+
+## Concurrency
+
+Reservations are first-come-first-served by creation timestamp; availability is derived from item status plus the reservation queue, so no separate availability counter is kept. Optimistic locking (a version column on item and loan) prevents lost updates between the web app and the tablet.
+
+## Security
+
+- All client–server communication uses HTTPS/TLS.
+- Members log in to the web app (credentials hashed server-side); volunteers have individual accounts with role *volunteer* in the tablet app.
+- Members see only their own reservations and loans; volunteers may perform UC-2/UC-3 but cannot manage member data.
+- Personal data (name, e-mail) is stored only as far as lending and notifications require.
+
+## Error handling, logging and operations
+
+The server writes structured logs for every use case (who, what, when, result). Clients receive generic error messages; details stay in the logs. A health endpoint plus the daily database backup define the recovery procedure for the single-server setup.
+
+## Use-case overview
+
+| Use case | Actor | Client | Works offline? |
+|---|---|---|---|
+| UC-1 reserve an item | member | web app | no |
+| UC-2 check out | volunteer | tablet app | yes |
+| UC-3 check in | volunteer | tablet app | yes |
+
+(The chapter above is about 70 lines, well within the 120-line limit.)

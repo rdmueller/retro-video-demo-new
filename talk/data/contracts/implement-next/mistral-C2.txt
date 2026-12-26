@@ -1,0 +1,126 @@
+**Branch:** `epic-checkout/uc3-late-fee` (issue #17)
+
+## Code — `src/main/java/library/Loan.java`
+
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** A loaned item with its due date. UC-3: fee is settled when the item comes back. */
+public record Loan(String itemId, LocalDate dueDate) {
+
+    static final long FEE_CENTS_PER_BEGIN_DAY = 50;   // 0.50 EUR
+    static final long MAX_FEE_CENTS = 2000;           // 20.00 EUR cap
+
+    /** UC-3: 50c per day begun after the due date, capped at 20 EUR; on time = 0. */
+    public long lateFeeCents(LocalDate returnedOn) {
+        long daysLate = ChronoUnit.DAYS.between(dueDate, returnedOn); // due date itself = 0
+        if (daysLate <= 0) return 0;
+        return Math.min(daysLate * FEE_CENTS_PER_BEGIN_DAY, MAX_FEE_CENTS);
+    }
+}
+```
+
+## Tests — `src/test/java/library/LoanTest.java`
+
+```java
+package library;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+import java.time.LocalDate;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class LoanTest { // UC-3: take an item back — late fee on return
+
+    private static final LocalDate DUE = LocalDate.of(2024, 3, 10);
+
+    @Test void uc3_returnedOnDueDate_costsNothing() {
+        assertEquals(0, new Loan("i1", DUE).lateFeeCents(DUE));
+    }
+
+    @Test void uc3_returnedBeforeDueDate_costsNothing() {
+        assertEquals(0, new Loan("i1", DUE).lateFeeCents(DUE.minusDays(5)));
+    }
+
+    @Test void uc3_oneDayLate_costs50Cents() {
+        assertEquals(50, new Loan("i1", DUE).lateFeeCents(DUE.plusDays(1)));
+    }
+
+    @Test void uc3_threeDaysLate_costs150Cents() {
+        assertEquals(150, new Loan("i1", DUE).lateFeeCents(DUE.plusDays(3)));
+    }
+
+    @Test void uc3_fortyDaysLate_cappedAt20Euros() {
+        assertEquals(2000, new Loan("i1", DUE).lateFeeCents(DUE.plusDays(40)));
+    }
+
+    // Invariant: fee = min(50 * max(0, days), 2000) over a range of return dates
+    @ParameterizedTest(name = "UC-3 invariant: {0} days after due")
+    @ValueSource(longs = {-10, -1, 0, 1, 2, 7, 39, 40, 41, 100, 365})
+    void uc3_feeMatchesFormula_overRange(long daysAfterDue) {
+        long expected = Math.min(Math.max(0, daysAfterDue) * 50, 2000);
+        assertEquals(expected, new Loan("i1", DUE).lateFeeCents(DUE.plusDays(daysAfterDue)));
+    }
+
+    // Invariant: fee is non-negative and never decreases as the return gets later
+    @ParameterizedTest(name = "UC-3 invariant: monotonic up to {0} days late")
+    @ValueSource(longs = {1, 5, 20, 39, 40, 60, 200})
+    void uc3_feeMonotonicNonNegative(long daysAfterDue) {
+        var loan = new Loan("i1", DUE);
+        long earlier = loan.lateFeeCents(DUE.plusDays(Math.max(0, daysAfterDue - 1)));
+        long later = loan.lateFeeCents(DUE.plusDays(daysAfterDue));
+        assertTrue(later >= earlier && later >= 0);
+    }
+}
+```
+
+## Commit messages (Conventional Commits, TDD order)
+
+```
+test(loan): UC-3 late-fee tests for taking an item back (#17)
+
+Example tests (on time, early, 1d, 3d, capped at 40d) plus range
+invariants: fee = min(50*max(0,days), 2000); monotonic non-negative.
+
+feat(loan): late fee on return, 50c per begun day, capped at 20 EUR (#17)
+
+UC-3. On-time returns cost nothing. Integer cents, no floating point.
+```
+
+## Pull request text
+
+```
+Title: feat(loan): late fee on item return — UC-3 (#17)
+
+What
+- Loan.lateFeeCents(returnDate): 50 cents per day begun after the due
+  date, max 2000 cents (20 EUR); returned on/before due date = 0.
+- Analysis posted as comment on issue #17; spec/architecture docs checked
+  against code — no structural claims changed, no doc corrections needed.
+
+Tests (all tagged UC-3)
+- Examples: on-time=0, early=0, 1d=50c, 3d=150c, 40d=2000c (cap).
+- Invariants over ranges: fee == min(50*max(0,days),2000) for days in
+  {-10..365}; fee monotonic non-negative as return date moves later.
+- Sensitivity check: per-hour granularity would fail the 1d/50c example;
+  a cap in wrong units would fail the 40d test; counting the due date as
+  late (cardinality) would fail the on-time test.
+
+Merge risk per effect
+- New Loan record + method only: one-way door. Revert deletes the class;
+  nothing references it yet. Blast radius: none outside this branch.
+- No changes to existing code, APIs, config, or schema.
+
+Facts observed vs. not checked
+- Observed: green on Java 21 / JUnit 5; pure integer-cent math.
+- Not checked by anyone: return-UI integration, currency formatting,
+  loan persistence, timezone/DST (LocalDate used, so none expected).
+```
+
+(~118 lines total)

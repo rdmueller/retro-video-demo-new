@@ -1,0 +1,9 @@
+**Store them in PostgreSQL.** At 900 photos, one backup and consistent data matter more than file system speed.
+
+- **Size:** At an assumed 3 MB per photo, that is about 2.7 GB. PostgreSQL handles this easily.
+- **Consistency:** Photo and tool record are saved, deleted and restored together. No orphaned files or broken paths.
+- **How:** Use a `bytea` column in a separate `tool_photo` table. Resize photos on upload.
+
+**Check your backup:** It must include the database through `pg_dump` or `pg_basebackup`, not a plain copy of the running data directory. Keep a copy off the server and test a restore.
+
+Switch to the file system if photos grow to many gigabytes and slow down the nightly backup.

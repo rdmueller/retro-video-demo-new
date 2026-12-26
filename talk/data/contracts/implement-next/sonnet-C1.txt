@@ -1,0 +1,130 @@
+I had no access to your repository or any tools, so **nothing below has been compiled or run**, and nothing is committed or posted.
+
+## Analysis (comment for #17)
+
+```markdown
+UC-3, late fee: min(max(0, days from due date to return date) × 50, 2000) cents.
+Assumptions, please confirm:
+1. Due and return are calendar dates in the library's local time. The whole due date is on time,
+   and each later date counts as a day that has begun (not a 24-hour period).
+2. The 20 euro maximum applies per item, not per return visit or per borrower.
+3. Weekends, holidays and closing days count.
+Design: a pure function, tested Chicago style (no collaborators to mock). Cap is reached at day 40.
+```
+
+## Code
+
+`src/main/java/library/returns/LateFee.java`
+```java
+package library.returns;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3: late fee for one returned item, in euro cents. */
+public final class LateFee {
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static int inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(dueDate, returnDate));
+        return (int) Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+
+`src/test/java/library/returns/LateFeeTest.java`
+```java
+package library.returns;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
+
+@Tag("UC-3")
+class LateFeeTest {
+
+    @ParameterizedTest(name = "UC-3: due {0}, returned {1}, fee {2} cents")
+    @CsvSource({
+        "2026-03-10, 2026-03-01,    0",
+        "2026-03-10, 2026-03-10,    0",
+        "2026-03-10, 2026-03-11,   50",
+        "2026-03-10, 2026-04-18, 1950",
+        "2026-03-10, 2026-04-19, 2000",
+        "2026-03-10, 2027-03-10, 2000",
+        "2028-02-28, 2028-03-01,  100",
+        "2026-12-31, 2027-01-01,   50"
+    })
+    void examples(LocalDate due, LocalDate returned, int expected) {
+        assertEquals(expected, LateFee.inCents(due, returned));
+    }
+
+    // Invariant: one more day late adds 50 cents from the due date until the cap, otherwise nothing.
+    @ParameterizedTest(name = "UC-3: daily step, due {0}")
+    @ValueSource(strings = {"2026-03-10", "2026-10-20", "2026-12-15", "2028-02-20"})
+    void eachDayAddsFiftyCentsUntilTheCap(LocalDate due) {
+        assertEquals(0, LateFee.inCents(due, due));
+        for (int day = -60; day < 400; day++) {
+            int step = LateFee.inCents(due, due.plusDays(day + 1))
+                     - LateFee.inCents(due, due.plusDays(day));
+            assertEquals(day >= 0 && day < 40 ? 50 : 0, step, "day " + day);
+        }
+    }
+
+    // Invariant: only the distance between the dates matters, not where they are in the calendar.
+    @ParameterizedTest(name = "UC-3: shifted by {0} days")
+    @ValueSource(ints = {-800, -1, 1, 31, 366, 1500})
+    void shiftingBothDatesKeepsTheFee(int shift) {
+        LocalDate due = LocalDate.parse("2026-03-10");
+        for (int day = -5; day <= 45; day++) {
+            assertEquals(
+                LateFee.inCents(due, due.plusDays(day)),
+                LateFee.inCents(due.plusDays(shift), due.plusDays(shift + day)));
+        }
+    }
+}
+```
+
+**What the invariants catch:** if the result changed to euros, or the fee were charged per week, the daily-step test would fail. The shift test would still pass, since it only guards against calendar dependence. **No test covers several items**, because the method takes one and the cap's scope is assumption 2.
+
+## Commit message
+
+```
+feat(returns): calculate late fee for a returned item (#17)
+
+UC-3: 50 cents per calendar day after the due date, at most 20 euros per item.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+## Pull request
+
+Open it only once the EPIC is complete. This text covers #17 only.
+
+```markdown
+feat(returns): late fee on return (UC-3, #17)
+
+Adds `LateFee.inCents(dueDate, returnDate)`: 50 cents per day after the due date, max 2000 cents.
+Assumes calendar dates, a per-item cap, and that closing days count.
+
+## Merge risk
+- New calculation: two-way door. A revert removes the class and its test, and leaves no data behind
+  (the change stores nothing). Blast radius: this change adds no caller.
+- Charging borrowers: not part of this change. Connecting the fee to the return process needs its own assessment.
+
+## Not checked
+- Code and tests have not been compiled or run; no red/green TDD cycle was observed.
+- The three assumptions above.
+- Existing code: package layout, money type, other fee logic, JUnit `params` dependency.
+- Spec and architecture documents against the code.
+- Dependencies of #17 in the backlog.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+```

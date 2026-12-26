@@ -1,0 +1,16 @@
+**Bottom line: store the photos in the file system and keep only their paths in PostgreSQL.**
+
+With 900 tools, either choice works. The file system is the better fit for these reasons:
+
+- **Smaller, faster database.** Large binary columns make dumps, backups, and restores slower. Your nightly `pg_dump` stays small.
+- **Simpler serving.** A web server can send image files directly, without the database handling each request.
+- **Easier to inspect and move.** You can view, replace, or resize a photo with ordinary tools.
+
+Some things to handle:
+
+- **Keep the two in step.** Save the file first, then insert or update the row that points to it. Delete the row and file together. Otherwise you will get orphaned files or broken links. A periodic check that every path exists catches drift.
+- **Back up both.** `pg_dump` does not include the photo directory. Confirm the nightly job covers that directory as well as the database, and that both run in the same window so they describe the same state.
+- **Plan for the single server.** One machine means one point of failure. A nightly backup that stays only on that machine will not save you from a disk failure. Copy backups to another location.
+- **Test a restore.** A backup you have never restored is unproven. Restore both the database and the photo folder to a scratch machine at least once.
+
+The database would store the path, file name, size, and checksum for each photo. Choose the database option only if you need photos to change atomically with other records, or if you expect to outgrow the single server and need a shared store.

@@ -1,0 +1,89 @@
+```java
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+public class Library {
+    public record MemberId(UUID value) {}
+    public record ItemId(UUID value) {}
+    public record Deposit(BigDecimal amount) {
+        public Deposit { if (amount == null || amount.signum() <= 0) throw new IllegalArgumentException(); }
+    }
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+    public enum InspectionResult { PASSED, FAILED }
+
+    public static class Item {
+        private final ItemId id;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+        public Item(ItemId id) { this.id = id; }
+        public ItemId id() { return id; }
+        public ItemStatus status() { return status; }
+        void onLoan() { status = ItemStatus.ON_LOAN; }
+        void inInspection() { status = ItemStatus.IN_INSPECTION; }
+        void onShelf() { status = ItemStatus.ON_SHELF; }
+        void toWorkshop() { status = ItemStatus.IN_WORKSHOP; }
+    }
+
+    public static class Loan {
+        private final MemberId member; private final ItemId item; private final Deposit deposit;
+        private final LocalDate openedAt = LocalDate.now();
+        private LocalDate closedAt; private InspectionResult inspectionResult;
+        public Loan(MemberId m, ItemId i, Deposit d) { member=m; item=i; deposit=d; }
+        public boolean isOpen() { return closedAt == null; }
+        public void close() { closedAt = LocalDate.now(); }
+        public void recordInspection(InspectionResult r) { inspectionResult = r; }
+        public Deposit deposit() { return deposit; }
+        public ItemId item() { return item; }
+    }
+
+    private final Map<ItemId, Item> inventory = new HashMap<>();
+    private final List<Loan> loans = new ArrayList<>();
+    private final List<Deposit> refunds = new ArrayList<>();
+
+    public ItemId registerItem() {
+        ItemId id = new ItemId(UUID.randomUUID());
+        inventory.put(id, new Item(id));
+        return id;
+    }
+
+    public void borrow(MemberId member, ItemId itemId, Deposit deposit) {
+        Item item = requireItem(itemId);
+        if (item.status() != ItemStatus.ON_SHELF) throw new IllegalStateException("Not on shelf");
+        item.onLoan();
+        loans.add(new Loan(member, itemId, deposit));
+    }
+
+    public void returnItem(ItemId itemId) {
+        Item item = requireItem(itemId);
+        if (item.status() != ItemStatus.ON_LOAN) throw new IllegalStateException("Not on loan");
+        Loan loan = loans.stream().filter(l -> l.item().equals(itemId) && l.isOpen()).findFirst().orElseThrow();
+        loan.close();
+        item.inInspection();
+    }
+
+    public void inspect(ItemId itemId, InspectionResult result) {
+        Item item = requireItem(itemId);
+        if (item.status() != ItemStatus.IN_INSPECTION) throw new IllegalStateException("Not in inspection");
+        Loan loan = loans.stream().filter(l -> l.item().equals(itemId) && !l.isOpen()).findFirst().orElseThrow();
+        loan.recordInspection(result);
+        if (result == InspectionResult.PASSED) {
+            item.onShelf();
+            refunds.add(loan.deposit());
+        } else {
+            item.toWorkshop();
+        }
+    }
+
+    public void wardenPasses(ItemId id) { inspect(id, InspectionResult.PASSED); }
+    public void wardenFails(ItemId id) { inspect(id, InspectionResult.FAILED); }
+    public ItemStatus statusOf(ItemId id) { return requireItem(id).status(); }
+    public List<Deposit> refunds() { return List.copyOf(refunds); }
+
+    private Item requireItem(ItemId id) {
+        Item item = inventory.get(id);
+        if (item == null) throw new IllegalArgumentException("Unknown item");
+        return item;
+    }
+}
+```

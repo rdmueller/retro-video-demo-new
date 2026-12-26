@@ -1,0 +1,126 @@
+# Tool Library: Architecture (arc42)
+
+Status: draft, 2026-12-26. Items marked *(A)* are assumptions or proposed values to confirm.
+
+## 1. Introduction and Goals
+The system lets 400 members reserve 900 items online and lets volunteers check items out and in at a counter.
+
+| Priority | Quality goal | Meaning |
+|---|---|---|
+| 1 | Availability at the counter | Lending and returns continue without internet |
+| 2 | Data integrity | No check-out or return is lost or counted twice |
+| 3 | Operability | Volunteers and a part-time admin can run it |
+
+Stakeholders: members (reserve), volunteers (lend, resolve conflicts), admin *(A)* (operate, back up).
+
+## 2. Constraints
+- One server with one PostgreSQL database.
+- E-mail is sent through an external provider.
+- The counter uses a tablet and must work without internet.
+
+## 3. Context and Scope (C4 level 1)
+```mermaid
+flowchart LR
+  M[Member] -->|reserves| S[Tool Library System]
+  V[Volunteer] -->|checks out and in| S
+  S -->|sends mail requests| E[E-mail provider]
+  E -->|delivers| M
+```
+Out of scope *(A)*: payments, deposits, barcode label printing.
+
+## 4. Solution Strategy
+- The counter app is an offline-first PWA that records events locally and syncs them (ADR-1).
+- Physical events at the counter outrank online reservations (ADR-2).
+- E-mails go through an outbox table, so a provider outage delays mail but blocks nothing.
+- One deployable backend: at this size, more services would only add operating work.
+
+## 5. Building Block View (C4 level 2)
+```mermaid
+flowchart LR
+  M[Member] --> W[Web app, browser]
+  V[Volunteer] --> C[Counter PWA with IndexedDB, tablet]
+  W -->|HTTPS| A[Backend application, server]
+  C -->|HTTPS sync| A
+  A --> D[(PostgreSQL, server)]
+  A -->|HTTPS| E[E-mail provider]
+```
+| Backend module | Responsibility |
+|---|---|
+| Catalogue and members | Items, members, volunteer accounts |
+| Reservations | Availability and booking, checked inside a database transaction |
+| Lending and sync | Accepts counter events, derives loan status, flags conflicts |
+| Notifications | Writes and sends the outbox, retries failures |
+
+## 6. Runtime View: check-out during an outage
+```mermaid
+sequenceDiagram
+  participant V as Volunteer
+  participant T as Tablet
+  participant S as Server
+  V->>T: check out item
+  T->>T: store event (UUID, sequence no., time)
+  T-->>V: confirmed, "not yet synced"
+  Note over T,S: internet returns
+  T->>S: send pending events in order
+  S->>S: ignore known UUIDs, apply, flag conflicts
+  S-->>T: acknowledgements, fresh snapshot
+```
+The tablet deletes a pending event only after the server acknowledges it.
+
+## 7. Deployment View
+- **Server** (hosted outside the library *(A)*): web server with TLS, backend, PostgreSQL.
+- **Tablet:** installed PWA with persistent storage requested. One counter tablet *(A)*.
+- **Backup:** nightly encrypted database dump to a second location; restore tested quarterly *(A)*.
+
+## 8. Crosscutting Concepts
+- **Offline data:** the tablet holds items, open loans, reservations and only the member data needed to identify a borrower.
+- **Security:** members log in online. The tablet is registered as a device; volunteers use a PIN that works offline. A lost tablet is revoked on the server.
+- **Sync:** triggered on app start, on reconnect and periodically while the app is open. The screen shows the last sync time and pending count.
+- **Privacy:** the tablet is locked and its cache is cleared when the server rejects a revoked device at its next connection.
+
+## 9. Architecture Decisions
+
+### Pugh matrix for the offline counter
+Baseline: an online-only web app (all zeros). Scores are +1, 0 or -1, multiplied by the weight.
+
+| Criterion | Weight | Offline PWA | Server in the library | Mobile data fallback |
+|---|---|---|---|---|
+| Works without any internet (must) | 5 | +1 | +1 | 0 |
+| Web app reachable for members | 4 | 0 | -1 | 0 |
+| Simplicity of software | 3 | -1 | 0 | 0 |
+| Operating effort | 3 | 0 | -1 | 0 |
+| Data consistency | 2 | -1 | 0 | 0 |
+| **Total** | | **0** | **-2** | **0** |
+
+Mobile fallback fails the must criterion. Of the two options that meet it, the offline PWA scores higher.
+
+### ADR-1: Offline-first counter app
+- **Status:** Proposed
+- **Context:** The counter must work without internet, and members need to reach the web app from home.
+- **Decision:** Build the counter as a PWA with a local snapshot and an event queue.
+- **Consequences:** Lending continues during outages. We must build and test sync. The tablet may show stale reservations, and unsynced events are lost if it breaks.
+
+### ADR-2: Counter events win over reservations
+- **Status:** Proposed
+- **Context:** During an outage, members can reserve items that the counter is lending out.
+- **Decision:** The server always records check-outs and returns. A clashing reservation is flagged, the member is e-mailed, and a volunteer resolves it.
+- **Consequences:** Records match what physically happened. Some members will have reservations cancelled or moved.
+
+## 10. Quality Requirements (scenarios, targets *(A)*)
+| ID | Source and stimulus | Environment | Response | Measure |
+|---|---|---|---|---|
+| Q1 | Volunteer checks out an item | Internet down for 8 h | Tablet records it locally | Under 2 s, all functions of check-out and return usable |
+| Q2 | Connection returns with 100 pending events | Normal operation | Events sync | Within 1 min, no loss, no duplicates |
+| Q3 | Connection drops during sync | Flaky network | Tablet resends | Each event applied exactly once |
+| Q4 | E-mail provider fails for 24 h | Normal operation | Mail stays queued | All sent after recovery, lending unaffected |
+| Q5 | Server disk fails | Any | Admin restores backup | Back within 1 working day, at most 24 h of data lost |
+
+## 11. Risks and Technical Debt
+- The single server is a single point of failure for reservations. Accepted; see Q5.
+- A nightly backup can lose a day of loans. Consider continuous WAL archiving.
+- The browser or a device reset can erase unsynced events. Sync early and show the pending count.
+- A tablet restarted during an outage must still open the app. Test this on the real device.
+- Open: how long may reservations be, and should same-day online reservations be blocked?
+
+## 12. Glossary
+**Reservation:** a member's intent to borrow. **Loan:** an item physically handed out. **Event:** a recorded check-out or return. **Outbox:** table of e-mails waiting to be sent.

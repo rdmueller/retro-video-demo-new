@@ -1,0 +1,118 @@
+# Specification: Item Holds with Pickup Window
+
+## 1. Overview
+
+Members of a tool library can place a hold on an item that is currently on loan. When the item is returned, it is set aside for the first member in the hold queue for a 3-day pickup window. If that member does not collect it in time, the hold passes to the next member in the queue. Members use a web page that calls a REST API.
+
+## 2. Terms
+
+- **Item**: a lendable tool with a status of `ON_SHELF`, `ON_LOAN`, or `ON_HOLD`.
+- **Hold**: a member's request for an item. Holds are ordered by creation time (first-in, first-out).
+- **Pickup window**: 3 days from the moment an item is set aside for a specific member.
+- **Set aside**: the item is reserved for one member and cannot be lent to anyone else.
+
+## 3. Business Rules
+
+**R1. Placing a hold**
+- A member may place a hold only on an item with status `ON_LOAN` or `ON_HOLD`.
+- A member may not hold an item they currently have on loan.
+- A member may hold an item only once. A duplicate request returns an error.
+- A member may not hold an item that is `ON_SHELF`. The member should borrow it directly.
+
+**R2. Returning an item**
+- When an item is returned and at least one active hold exists, the item becomes `ON_HOLD`.
+- The first active hold in the queue is set to `READY`. Its `pickup_deadline` is `now + 3 days`.
+- When an item is returned and no active hold exists, the item becomes `ON_SHELF`.
+
+**R3. Collecting an item**
+- The holder may collect the item at any time before `pickup_deadline`.
+- Collecting creates a loan for the holder, sets the hold to `COLLECTED`, and sets the item to `ON_LOAN`.
+
+**R4. Expiry**
+- If `now > pickup_deadline` and the hold is still `READY`, the hold becomes `EXPIRED`.
+- The next `WAITING` hold in the queue becomes `READY` with a new 3-day deadline.
+- If no `WAITING` hold remains, the item becomes `ON_SHELF`.
+- Expiry is checked at the start of every API call that reads or changes the item, and by a scheduled job at least every 15 minutes.
+
+**R5. Cancelling a hold**
+- A member may cancel their own `WAITING` or `READY` hold at any time.
+- Cancelling a `READY` hold immediately passes the item to the next waiting member under R4, with a new 3-day deadline.
+- Cancelled holds are not reused.
+
+**R6. Time**
+- All deadlines are stored and compared in UTC.
+- A deadline is exactly 72 hours after the moment the hold became `READY`.
+
+## 4. Hold States
+
+| From | Event | To |
+|---|---|---|
+| (none) | Member places hold | `WAITING` |
+| `WAITING` | Item returned and this is the first in queue | `READY` |
+| `READY` | Member collects | `COLLECTED` |
+| `READY` | Deadline passes | `EXPIRED` |
+| `WAITING` or `READY` | Member cancels | `CANCELLED` |
+
+## 5. REST API
+
+All endpoints require an authenticated member session. Members can act only on their own holds. Staff endpoints are out of scope.
+
+| Method | Path | Purpose | Success |
+|---|---|---|---|
+| POST | `/api/items/{itemId}/holds` | Place a hold | 201 with hold |
+| GET | `/api/items/{itemId}/holds` | List the queue for an item | 200 with ordered list |
+| GET | `/api/members/me/holds` | List the caller's holds | 200 |
+| POST | `/api/holds/{holdId}/collect` | Collect a `READY` hold | 200 with loan |
+| DELETE | `/api/holds/{holdId}` | Cancel a hold | 204 |
+
+**Hold representation**
+
+```json
+{
+  "id": "string",
+  "itemId": "string",
+  "memberId": "string",
+  "status": "WAITING | READY | COLLECTED | EXPIRED | CANCELLED",
+  "position": 1,
+  "createdAt": "ISO-8601 UTC",
+  "pickupDeadline": "ISO-8601 UTC or null"
+}
+```
+
+`position` is the 1-based queue position for `WAITING` holds and `null` otherwise.
+
+**Error responses**
+
+| Condition | Status |
+|---|---|
+| Item does not exist | 404 |
+| Item is `ON_SHELF` when placing a hold | 409 `ITEM_AVAILABLE` |
+| Caller already has a hold or loan on the item | 409 `ALREADY_HELD` |
+| Collect on a hold that is not `READY` | 409 `NOT_READY` |
+| Collect after `pickupDeadline` | 410 `PICKUP_WINDOW_CLOSED` |
+| Hold belongs to another member | 404 (do not reveal existence) |
+
+## 6. Web Page Behavior
+
+- The item page shows the item status, the queue length, and a "Place hold" button when the item is not on the shelf.
+- A member with a `READY` hold sees a "Collect" button and the time remaining, shown as hours and minutes.
+- The "My holds" page lists all of the caller's holds with their status and deadline.
+- The page polls `GET /api/members/me/holds` every 60 seconds and after each action.
+- Errors show the message for the error code. The page must not display another member's identity.
+
+## 7. Acceptance Criteria
+
+1. Placing a hold on an `ON_LOAN` item returns 201 with `status: WAITING` and `position` equal to the queue length.
+2. Returning an item with two waiting holds makes the first hold `READY` with a deadline 72 hours ahead, and the second stays `WAITING` at position 1.
+3. Collecting before the deadline creates a loan and sets the item to `ON_LOAN`.
+4. A `READY` hold not collected within 72 hours becomes `EXPIRED`, and the next member becomes `READY`.
+5. Cancelling a `READY` hold passes the item to the next member immediately.
+6. Collecting after the deadline returns 410 even if the expiry job has not yet run.
+7. A member cannot place a second hold on the same item.
+8. A member cannot read or cancel another member's hold.
+
+## 8. Open Questions
+
+- Should a member be notified (email or in-app) when their hold becomes `READY`?
+- Is there a limit on how many holds one member may have active at once?
+- If a hold expires, should the member lose their queue position or be moved to the end?

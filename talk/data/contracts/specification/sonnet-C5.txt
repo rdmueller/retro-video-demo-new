@@ -1,0 +1,106 @@
+# Specification: Tool Library Holds
+Sources: **T** = your task statement, **A** = my assumption, please confirm.
+
+## 1. Persona use cases (user goal level)
+**UC-1 Place a hold.** Primary actor: Member. Trigger: Member wants an item that is lent out.
+Main success: 1. Member opens the item page. 2. Member chooses "Place hold". 3. System checks the request. 4. System adds the hold to the queue. 5. Page shows the queue position.
+Extensions: 2a not signed in: sign-in required. 3a item unknown: rejected. 3b item available: rejected, Member can borrow it. 3c Member is the borrower: rejected. 3d Member already has an active hold: rejected.
+Postcondition: one new waiting hold. On rejection, nothing changes.
+
+**UC-2 Collect a held item.** Primary actor: Member. Trigger: the item is set aside for Member.
+Main success: 1. Member sees "ready" and the deadline on the page. 2. Member asks for the item at the desk. 3. System records the loan. 4. Member takes the item.
+Extensions: 2a deadline passed: the hold has expired and the next member is served. 2b a different person asks for the item: loan refused.
+Postcondition: item lent to Member, hold fulfilled.
+
+**UC-3 Cancel a hold.** Primary actor: Member. Trigger: Member no longer wants the item.
+Main success: 1. Member opens "My holds". 2. Member chooses "Cancel". 3. System cancels the hold. 4. Page removes it.
+Extensions: 3a hold not found, not Member's, or no longer active: rejected. 3b item was set aside for this hold: the next member is served.
+Postcondition: hold cancelled. On rejection, nothing changes.
+
+## 2. Rules
+| ID | Rule (EARS) | Source |
+|---|---|---|
+| BR-1 | While an item is lent out or set aside, the system shall accept holds on it from members. | T; "set aside" A |
+| BR-2 | If an item is available or unknown, then the system shall reject a hold on it. | A |
+| BR-3 | If the member is the borrower or already has an active hold on the item, then the system shall reject the hold. | A |
+| BR-4 | The system shall order each item's queue by the time it accepted the hold. | T ("first"), ordering A |
+| BR-5 | When an item is returned and has a waiting hold, the system shall set it aside for the first one. | T |
+| BR-6 | When an item is set aside, the system shall set the deadline to 72 hours later. | T ("three days"), hours A |
+| BR-7 | When the deadline is reached without collection, the system shall expire the hold. | T, removal from queue A |
+| BR-8 | When a ready hold expires or is cancelled, the system shall set the item aside for the next waiting hold. | T; cancel A |
+| BR-9 | If no waiting hold remains for a returned or set-aside item, then the system shall make it available. | A |
+| BR-10 | While an item is set aside, the system shall lend it only to the member with the ready hold. | T |
+| BR-11 | When a member cancels their own active hold, the system shall mark it cancelled. | A |
+| BR-12 | If a request has no signed-in member, then the system shall reject it. | A |
+| BR-13 | When a hold becomes ready, the system shall email the member the deadline. | A |
+
+## 3. System use cases
+The member ID comes from the session. All member endpoints return 401 without one (BR-12).
+
+| Interface | Input / validation | Processing | Success | Errors |
+|---|---|---|---|---|
+| `POST /items/{itemId}/holds` | item exists; BR-1–3 | append waiting hold atomically | 201 `{holdId, position}` | 404 `ITEM_UNKNOWN`; 409 `ITEM_AVAILABLE`, `IS_BORROWER`, `DUPLICATE_HOLD` |
+| `GET /me/holds` | session | read active holds | 200 `[{holdId, itemId, status, position, expiresAt}]` | 401 |
+| `DELETE /holds/{holdId}` | own, active hold | BR-11, then BR-8/9 if ready | 204 | 404 `HOLD_NOT_FOUND` (also others' or inactive holds) |
+| Event `ItemReturned {itemId}` | item is lent | BR-5, 6, 9, 13 | acknowledged | unknown or not lent: log and ignore (covers redelivery) |
+| Command `LendItem {itemId, memberId}` | item available, or BR-10 | record loan; fulfil ready hold | `LOANED` | `RESERVED`, `NOT_AVAILABLE` |
+| Timer, every minute | ready holds with `expiresAt <= now` | BR-7, 8, 9, 13 | holds expired | retry on next run |
+
+`LendItem` also checks the deadline itself, so a late timer cannot allow a late collection.
+
+## 4. Activity diagrams
+```mermaid
+flowchart TD
+  P[Place hold] --> A{Signed in?} -- no --> E1[401]
+  A -- yes --> B{Item known?} -- no --> E2[404]
+  B -- yes --> C{Lent or set aside, not borrower, no active hold?} -- no --> E3[409]
+  C -- yes --> D[Append to queue, 201]
+  X[Cancel] --> S{Signed in?} -- no --> E4[401]
+  S -- yes --> Y{Own active hold?} -- no --> E5[404]
+  Y -- yes --> Z[Cancel hold] --> W{Was ready?} -- no --> V[204]
+  W -- yes --> N
+  R[Item returned] --> L{Item lent?} -- no --> I[Log, ignore]
+  L -- yes --> N{Waiting hold?}
+  T[Deadline reached] --> U[Expire hold] --> N
+  N -- yes --> O[Set aside 72 h, email member]
+  N -- no --> Q[Item available]
+  G[LendItem] --> H{Item state?} -- lent --> E6[NOT_AVAILABLE]
+  H -- available --> K[Record loan]
+  H -- set aside --> J{Ready member, before deadline?} -- yes --> K
+  J -- no --> E7[RESERVED]
+  M[GET my holds] --> M1{Signed in?} -- yes --> M2[200 list]
+  M1 -- no --> M3[401]
+```
+
+## 5. Entity model and states
+`Member 1—* Hold *—1 Item`; `Hold {id, createdAt, status, expiresAt?}`; at most one ready hold per item.
+Hold: `Waiting → Ready → Fulfilled | Expired`; `Waiting | Ready → Cancelled`.
+Item: `Available → Lent → SetAside | Available`; `SetAside → Lent | SetAside (next member) | Available`.
+
+## 6. Acceptance criteria
+```gherkin
+Scenario Outline: Rules and extensions
+  Given <given>
+  When <when>
+  Then <then>
+  Examples:
+    | rule      | ext  | given                      | when                   | then                            |
+    | BR-1,4    | UC-1 | Ann already waits          | Ben places a hold      | Ben is at position 2            |
+    | BR-12     | 1:2a | no session                 | a hold is posted       | 401                             |
+    | BR-2      | 1:3a | no such item               | Ann places a hold      | 404                             |
+    | BR-2      | 1:3b | the drill is available     | Ann places a hold      | 409 ITEM_AVAILABLE              |
+    | BR-3      | 1:3c | Ann has borrowed the drill | Ann places a hold      | 409 IS_BORROWER                 |
+    | BR-3      | 1:3d | Ann waits for the drill    | Ann places a hold      | 409 DUPLICATE_HOLD              |
+    | BR-5,6,13 | UC-2 | Ann is first in queue      | the drill is returned  | it is Ann's for 72 h, by email  |
+    | BR-10     | UC-2 | the drill is ready for Ann | Ann collects it        | it is lent, hold fulfilled      |
+    | BR-7,8    | 2:2a | Ann ready, Ben waiting     | 72 h pass              | Ann expired, Ben ready          |
+    | BR-10     | 2:2b | the drill is ready for Ann | Ben asks to borrow it  | RESERVED                        |
+    | BR-11     | UC-3 | Ann is waiting             | Ann cancels            | hold cancelled                  |
+    | BR-11     | 3:3a | the hold belongs to Ben    | Ann cancels it         | 404, hold unchanged             |
+    | BR-8      | 3:3b | Ann ready, Ben waiting     | Ann cancels            | Ben ready with a new deadline   |
+    | BR-9      | -    | Ann ready, nobody waiting  | 72 h pass              | the drill is available          |
+```
+
+## 7. Open questions
+1. Is "three days" 72 hours, or until closing time on the third opening day? This matters if the library closes on some days (BR-6).
+2. Is there a limit on holds per member, or a block for members with overdue items? None is specified here.

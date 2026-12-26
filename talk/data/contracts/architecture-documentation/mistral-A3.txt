@@ -1,0 +1,88 @@
+# Tool Library System Architecture
+
+## Overview
+Web-based reservation and lending system for a tool library managing **900 items** and **400 members**. Single-server deployment with PostgreSQL persistence, external email integration, and offline-capable counter operations.
+
+## System Components
+
+### Member Web App (Online)
+- **Access**: Public HTTPS, responsive design
+- **Functions**: Browse catalog, reserve items, view loan history, manage profile
+- **Communication**: REST API to application server
+
+### Counter Tablet App (Offline-First)
+- **Platform**: Progressive Web App or native wrapper with embedded browser
+- **Local Storage**: SQLite or IndexedDB holding full item catalog (900 items), member database, and pending reservations
+- **Functions**: Check out/in items, look up members, process returns, view reservation queue
+- **Sync**: Background synchronization when connectivity available
+
+### Application Server
+- **Deployment**: Single server (VM/bare metal) running application runtime (Node.js/Python/Go)
+- **Responsibilities**: Business logic (loan rules, due dates), authentication, sync conflict resolution, email dispatch
+- **Interfaces**: HTTPS API on port 443 (via reverse proxy)
+
+### Database
+- **Engine**: Single PostgreSQL instance
+- **Schema**: `Members`, `Items`, `Reservations`, `Loans`, `AuditLog`, `SyncQueue`
+- **Backup**: Daily automated backups plus WAL archiving
+
+### External Email Provider
+- **Integration**: REST API or SMTP (SendGrid, SES, etc.)
+- **Triggers**: Reservation confirmations, due reminders, overdue notices
+
+## Offline Strategy (Critical Requirement)
+
+The counter operates fully when internet is down using a **local-first architecture**:
+
+1. **Local Cache**: Tablet maintains complete read-only copy of catalog and active members in local database
+2. **Write Queue**: All check-in/out operations append to a local outbox table with `timestamp`, `volunteer_id`, `item_id`, `action`
+3. **Sync Protocol**:
+   - **Push**: When online, tablet uploads outbox entries to `/api/sync/push`; server applies them transactionally to PostgreSQL
+   - **Pull**: Tablet downloads delta changes (`/api/sync/pull`) since last sync
+   - **Conflict Resolution**: Server-side last-write-wins using timestamps; conflicts logged in `AuditLog` for manual review
+4. **Operation**: Without connectivity, volunteers continue checking items in/out normally; sync occurs automatically when WiFi/4G restores (typically within seconds)
+5. **Consistency**: Reservations made online appear on tablets within 30 seconds when online; offline backlog replays chronologically
+
+## Data Flows
+
+**Online Reservation**:
+`Member Browser → HTTPS → Server → PostgreSQL → Email Provider → Member`
+
+**Counter Checkout (Online)**:
+`Tablet → HTTPS → Server → PostgreSQL → Sync to all clients`
+
+**Counter Checkout (Offline)**:
+`Tablet → Local SQLite → Outbox → [queued] → Server → PostgreSQL → Conflict resolution`
+
+## Deployment Topology
+
+```
+Internet ←→ [NGINX Reverse Proxy] ←→ [App Server :8000] ←→ [PostgreSQL :5432]
+                ↓                         ↓
+        [Static Web Files]      [Email Provider API]
+
+Counter Tablet ←→ WiFi/4G ←→ Internet (when available)
+       ↓
+ [Local SQLite + Outbox]
+```
+
+## Security & Operations
+
+- **Authentication**: Session cookies/JWT for members; device certificate or PIN+token for volunteer tablets
+- **Authorization**: Role-based access (member vs. volunteer); volunteers restricted to operational functions
+- **Encryption**: TLS 1.3 for all external traffic; data at rest encrypted on server
+- **Audit Trail**: Every loan action records `timestamp`, `item_id`, `member_id`, `volunteer_id`, and `online/offline` flag
+- **Monitoring**: Server health endpoints; tablet displays sync status indicator (green/amber/red)
+
+## Scale & Capacity
+
+- **Volume**: 400 members, 900 items → sub-1GB database; single server handles 100× this load
+- **Concurrency**: Up to 10 simultaneous volunteer sessions at counter
+- **Storage**: Tablet local cache < 50MB; server disk < 10GB
+
+## Key Architectural Decisions
+
+1. **Single Server**: Sufficient for 400 members; eliminates complexity of distributed systems
+2. **Offline-First Tablet**: Local SQLite with sync queue chosen over thin-client architecture to satisfy no-internet requirement
+3. **PostgreSQL**: ACID transactions ensure loan integrity; supports reliable conflict resolution via timestamps
+4. **External Email**: Offloads deliverability and spam compliance to specialized provider

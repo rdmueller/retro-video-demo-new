@@ -1,0 +1,81 @@
+I can't create the GitHub issues from here because I have no tool to run commands. Below is the backlog, ready to paste into issues. Once you grant command access, I can create them with `gh`.
+
+**Assumptions to confirm:** members and items already exist in the system, a hold only applies to an item that is currently on loan, and "overdue" means past the due date.
+
+## Epic E1: Holds (UC-1)
+
+**US-1: Place a hold on an item** · Must · Depends on: US-0
+As a member, I want to place a hold on an item that is out on loan, so that I am next in line when it returns.
+- Given an item on loan, when a member places a hold, then the hold is stored with the member and item.
+- A member cannot place a second hold on the same item.
+
+**US-2: Cancel a hold** · Should · Depends on: US-1
+As a member, I want to cancel my hold, so that the item is not reserved for me when I no longer need it.
+- Cancelling removes the hold and the item is no longer reserved for that member.
+
+## Epic E2: Checkout (UC-2)
+
+**US-3: Hand out an item to a member** · Must · Depends on: US-0
+As a counter clerk, I want to record that an item was handed to a member, so that the loan and its due date are on record.
+- The item is marked on loan to the member with a due date.
+- An item already on loan cannot be checked out.
+
+**US-4: Refuse checkout when the member has an overdue item** · Must · Depends on: US-3
+As a counter clerk, I want checkout refused while the member has an overdue item, so that overdue items are returned first.
+- Checkout is blocked when at least one of the member's loans is past its due date.
+- The refusal names the overdue item and its due date.
+
+## Epic E3: Return and Inspection (UC-3)
+
+**US-5: Check in a returned item** · Must · Depends on: US-3
+As a counter clerk, I want to record a returned item, so that the loan is closed.
+- The loan is closed and the item is no longer assigned to the member.
+
+**US-6: Record the inspection outcome** · Must · Depends on: US-5
+As an inspector, I want to record whether a returned item passes inspection, so that only sound items return to circulation.
+- Each return has exactly one outcome: pass or fail.
+
+**US-7: Make passed items available again** · Must · Depends on: US-6
+As a member, I want passed items to be available for loan, so that they can be borrowed again.
+- Passed items are available for checkout and failed items are not.
+- A failed item stays unavailable until someone records a new pass.
+
+## Epic E4: Due-Date Reminders (UC-4)
+
+**US-8: Send a reminder two days before the due date** · Must · Depends on: US-3
+As a member, I want an e-mail two days before my due date, so that I can return the item on time.
+- The e-mail is sent on the day that is two days before the due date.
+- The e-mail names the item and the due date.
+
+**US-9: Send each reminder exactly once** · Must · Depends on: US-8
+As a member, I want to receive one reminder per loan, so that my inbox is not flooded.
+- Re-running the reminder job does not send a duplicate for the same loan.
+
+## Epic E5: Annual Unlent-Items Report (UC-5)
+
+**US-10: List items never lent** · Must · Depends on: US-3, US-0
+As a board member, I want a list of items that were never lent, so that I can decide what to do with them.
+- The report includes each item that has no loan in the reporting period.
+- Items that were lent at least once are excluded.
+
+**US-11: Deliver the report once a year** · Should · Depends on: US-10
+As a board member, I want the report delivered once a year, so that I see it at a predictable time.
+- The report is generated once per year and delivered to the board.
+
+## Foundation
+
+**US-0: Item and member records exist** · Must · Depends on: none
+As the system, I need item and member records, so that holds, loans, and reports have something to reference.
+- An item has an identifier and status. A member has an identifier and an e-mail address.
+
+## Dependency Summary
+
+- US-0 blocks US-1, US-3, US-10.
+- US-3 blocks US-2 (via US-1 ordering only if you prefer), US-4, US-5, US-8, US-10.
+- US-6 blocks US-7. US-8 blocks US-9. US-10 blocks US-11.
+
+## Backlog Health Notes
+
+- Split candidates: US-7 covers both the pass decision and its effect on availability. Keep it whole for now and split if estimates are too large.
+- Open questions: What happens to a hold when the item returns and passes inspection? Should the board see a report if no items are unlent? The spec does not say.
+- Re-groom after the first sprint.

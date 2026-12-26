@@ -1,0 +1,31 @@
+A **database index** is a separate data structure that helps the database find rows without reading the whole table. It works like the index at the back of a book: you look up a term and jump to the right page.
+
+Most indexes are **B-trees**. They keep the values of one or more columns in sorted order, with pointers to the matching rows. Finding one value among millions then takes a few page reads instead of millions of row checks.
+
+```sql
+CREATE INDEX idx_users_email ON users (email);
+SELECT * FROM users WHERE email = 'anna@example.com';
+```
+
+Indexes also help with range queries, joins and `ORDER BY`.
+
+**Why an index can make things slower**
+
+1. **Writes cost more.** An `INSERT` or `DELETE` usually has to update every index on the table, and an `UPDATE` may have to as well. A table with ten indexes does much more work per write than a table with one.
+
+2. **Index lookups can cost more than a full scan.** If a query matches a large share of the table, such as `WHERE active = true` when 90% of rows are active, following pointers means jumping around the disk. Reading the table from start to end is often cheaper.
+
+3. **The planner can choose badly.** The database estimates which plan is cheapest. With outdated or misleading statistics, it may use an index where a scan or another index would be faster.
+
+4. **They take up space.** Indexes use disk and compete with table data for memory. This can push useful pages out of the cache.
+
+5. **Maintenance and locking.** Indexes can become bloated over time. Building one on a large table takes a while and may block writes unless you use an online option.
+
+**Rules of thumb**
+
+- Index columns that you often filter, join or sort on, especially if the filter matches few rows.
+- In a multi-column index, order matters: an index on `(last_name, first_name)` helps a search by `last_name`, but usually not one by `first_name` alone.
+- Remove indexes that are never used.
+- Measure instead of guessing: use `EXPLAIN` (or `EXPLAIN ANALYZE`, which actually runs the query) on realistic data.
+
+In short, an index trades extra work on writes and extra storage for faster reads. It pays off only when the reads gain more than that costs.

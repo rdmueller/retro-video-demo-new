@@ -1,0 +1,52 @@
+# Backlog: Lending System
+
+## Epic 1 – Discovery & Holds (UC‑1)
+**US‑1.1** As a *member*, I want to search the catalog so that I can find an item.
+- AC: Search by title, author, ISBN, category; filter by availability (Available / On Loan / On Hold)
+- AC: View item details, location, and current hold queue length
+
+**US‑1.2** As a *member*, I want to place a hold so that I am queued for the item.
+- AC: Hold can be placed on any item (available → reserve; checked‑out → join FIFO queue)
+- AC: System notifies member (e‑mail/app) when item becomes available
+- AC: Hold auto‑expires after 3 days if the item is not collected
+
+## Epic 2 – Checkout (UC‑2)
+**US‑2.1** As *counter staff*, I want to hand out an item so that the member can borrow it.
+- AC: Scan member card + item barcode; system calculates due date (loan period = 14 days)
+- AC: Item status → “On Loan”; loan record created with timestamps
+
+**US‑2.2** As the *system*, I want to refuse checkout if the member has any overdue item so that policy is enforced.
+- AC: Before processing, query member account for loans where due date < today
+- AC: If overdue exists, block transaction and display list of overdue titles + days overdue
+- AC: Transaction proceeds only after overdue items are returned or fines cleared
+
+## Epic 3 – Returns & Inspection (UC‑3)
+**US‑3.1** As *counter staff*, I want to take an item back so that the loan is closed.
+- AC: Scan item barcode to check‑in; loan record closed
+- AC: Item status → “Returned – Pending Inspection”
+- AC: If returned late, calculate and record fine
+
+**US‑3.2** As *counter staff*, I want to record the inspection result so that availability is decided correctly.
+- AC: Choose outcome: **Available**, **Damaged**, **Lost**
+- AC: Available → status “Available”, trigger notification to next hold (if any)
+- AC: Damaged → status “Under Repair”, optional damage fine to member
+- AC: Lost → status “Lost”, replacement fee charged to member
+
+## Epic 4 – Due‑Date Reminders (UC‑4)
+**US‑4.1** As a *member*, I want an e‑mail two days before the due date so that I can return the item on time.
+- AC: Scheduled daily job selects loans where due date = today + 2 days
+- AC: Send e‑mail to member’s registered address containing item title, due date, and return instructions
+- AC: Log the notification (timestamp, recipient, item ID) for audit
+
+## Epic 5 – Annual Collection Report (UC‑5)
+**US‑5.1** As a *board member*, I want a yearly report of items never lent so that we can review the collection.
+- AC: Report lists all items with zero loan transactions in the last 12 months
+- AC: Columns: Item ID, Title, Author, Acquisition Date, Category, Purchase Cost
+- AC: Export to PDF/CSV; available on‑demand in Board dashboard and auto‑generated each Jan 1
+
+## Cross‑Cutting Enablers
+- **EN‑1** Member profile management (registration, e‑mail, contact data)
+- **EN‑2** Item catalog CRUD (add, edit, retire items; barcode management)
+- **EN‑3** Authentication & roles (Member vs. Counter Staff vs. Board)
+- **EN‑4** E‑mail service integration (SMTP/API) for UC‑4
+- **EN‑5** Scheduler/cron infrastructure for UC‑4 and UC‑5

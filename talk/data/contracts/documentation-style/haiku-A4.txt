@@ -1,0 +1,48 @@
+# How a loan works
+
+This page describes the life of a loan, from the counter to the shelf, and the states an item moves through along the way.
+
+## Overview
+
+1. A member borrows an item at the counter. The item becomes **Borrowed**.
+2. The member returns the item. It goes to **Inspection**.
+3. If the item passes inspection, it goes back on the **Available** shelf.
+4. If it fails, it goes to the **Workshop**.
+5. Two days before the due date, the member gets a reminder.
+
+## States of an item
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available
+    Available --> Borrowed: borrowed at counter
+    Borrowed --> Inspection: returned
+    Inspection --> Available: passes
+    Inspection --> Workshop: fails
+```
+
+| State      | Meaning                                        |
+|------------|------------------------------------------------|
+| Available  | On the shelf and can be borrowed               |
+| Borrowed   | With a member, has a due date                  |
+| Inspection | Returned, waiting to be checked                |
+| Workshop   | Failed inspection, awaiting repair             |
+
+## Transitions
+
+| From       | To         | Trigger                        |
+|------------|------------|--------------------------------|
+| Available  | Borrowed   | Member borrows at the counter  |
+| Borrowed   | Inspection | Item is returned               |
+| Inspection | Available  | Item passes inspection         |
+| Inspection | Workshop   | Item fails inspection          |
+
+## Reminders
+
+A reminder is sent to the member two days before the due date. A reminder does not change the item's state, so the item stays **Borrowed** until it is returned.
+
+## Notes for developers
+
+- The due date is set when the loan starts at the counter.
+- The reminder is scheduled at the due date minus two days.
+- The exit from **Workshop** is not defined yet. Until it is, a repaired item has no transition back to the shelf.

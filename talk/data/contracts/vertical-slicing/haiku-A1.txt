@@ -1,0 +1,52 @@
+# Plan: First Five Increments
+
+**Assumptions:** 900 items and 400 members, a few volunteers at one counter, one server with PostgreSQL, and an external email provider. The counter must keep working during internet outages. Whether the tablet can work offline is unknown, so Increment 1 answers that question.
+
+## Increment 1: Walking skeleton and offline spike
+**Goal:** Deployable system and a decision on offline operation.
+- Server with PostgreSQL, automated daily backups, and a restore test.
+- Empty app skeleton with health check, login stub, and CI that runs tests and deploys.
+- Core schema: `item`, `member`, `loan`, `reservation`, plus an append-only `counter_event` table.
+- **Spike (time-boxed, 2–3 days):** Build a throwaway page on the actual tablet that checks out and returns one item with the network off, then syncs when it returns. Test with airplane mode and a blocked network.
+- **Exit:** Written decision record: tablet offline works (go to Increment 4 as planned) or does not (choose a fallback, such as a local box at the counter, and record the trade-off).
+
+## Increment 2: Catalogue and member data
+**Goal:** The real data is in the system and staff can maintain it.
+- Staff login with two roles: volunteer and admin.
+- Import of 900 items and 400 members from CSV, with validation and a dry-run report.
+- Item states: available, on loan, reserved, lost, withdrawn.
+- Admin screens to search, edit, and deactivate items and members.
+- Printable labels with item IDs (barcodes or QR codes).
+- **Exit:** Import reproduces the existing data counts. Every item has exactly one state.
+
+## Increment 3: Counter check-out and check-in (online)
+**Goal:** Volunteers can lend and return items on the tablet while connected.
+- Scan member card and item, then check out with a due date. Return by scanning the item.
+- Each action writes a `counter_event` with a client-generated UUID and timestamp, so the event is safe to retry.
+- Loan rules: maximum items per member, loan period, overdue flag.
+- Counter screen shows the member's current loans and any problems.
+- Tablet UI is large-button and handles slow responses (spinner, timeout, retry message).
+- **Exit:** A check-out and return cycle takes under 10 seconds on the test network. Repeated submission of the same event creates only one loan change.
+
+## Increment 4: Offline counter operation
+**Goal:** The counter keeps working without internet and reconciles later. Build this only if Increment 1 confirmed offline is feasible.
+- Tablet stores a local copy of members and items (snapshot refreshed when online) and a queue of pending events.
+- Queued events are sent in order when connectivity returns. The server applies them idempotently.
+- Conflict handling: if an item was already checked out elsewhere, the server records the conflict and shows it to an admin. It never silently overwrites.
+- Visible sync status on the tablet (online, offline, N events pending).
+- Tests: scripted outage scenarios (drop network mid-action, restart tablet, duplicate delivery).
+- **Exit:** Two-hour offline session with 50 actions syncs with zero lost or duplicated events.
+
+## Increment 5: Member reservations and email
+**Goal:** Members reserve items online, and staff and members get notified.
+- Member login and web catalogue with availability.
+- Reservation rules: one active reservation per item, a hold period, and automatic release when the hold expires.
+- Reserved items show on the counter screen when checked in, and the counter can issue them.
+- Email via the external provider using an outbox table: messages are written in the same transaction as the event, and a worker sends them with retries. A provider outage delays email but does not block the counter or reservations.
+- Emails: reservation confirmed, item ready for pickup, return reminder.
+- **Exit:** Provider down for one hour produces no errors on the counter and all queued emails send afterward.
+
+## Cross-cutting, every increment
+- Each increment ends with a deployed, usable version and a short demo to the volunteers.
+- Keep a list of open risks (for example, network reliability at the counter and whether members have email).
+- Revisit this plan after Increment 1's spike result.

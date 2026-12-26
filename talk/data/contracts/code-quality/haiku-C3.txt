@@ -1,0 +1,76 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+
+public final class Library {
+
+    public record Member(String id) {}
+
+    public record Item(String id) {}
+
+    public record Deposit(BigDecimal amount) {}
+
+    public record Loan(Member member, Item item, Deposit deposit) {}
+
+    public enum InspectionResult { PASSED, FAILED }
+
+    public interface DepositLedger {
+        void take(Member member, Deposit deposit);
+
+        void refund(Member member, Deposit deposit);
+    }
+
+    public interface Shelf {
+        void place(Item item);
+    }
+
+    public interface Workshop {
+        void receive(Item item);
+    }
+
+    private final DepositLedger depositLedger;
+    private final Shelf shelf;
+    private final Workshop workshop;
+    private final Map<Item, Loan> openLoans = new HashMap<>();
+    private final Map<Item, Loan> itemsUnderInspection = new HashMap<>();
+
+    public Library(DepositLedger depositLedger, Shelf shelf, Workshop workshop) {
+        this.depositLedger = depositLedger;
+        this.shelf = shelf;
+        this.workshop = workshop;
+    }
+
+    public Loan borrow(Member member, Item item, Deposit deposit) {
+        if (openLoans.containsKey(item) || itemsUnderInspection.containsKey(item)) {
+            throw new IllegalStateException(item + " is not available");
+        }
+        depositLedger.take(member, deposit);
+        Loan loan = new Loan(member, item, deposit);
+        openLoans.put(item, loan);
+        return loan;
+    }
+
+    public void returnItem(Item item) {
+        Loan loan = openLoans.remove(item);
+        if (loan == null) {
+            throw new IllegalStateException(item + " is not on loan");
+        }
+        itemsUnderInspection.put(item, loan);
+    }
+
+    public void inspect(Item item, InspectionResult result) {
+        Loan loan = itemsUnderInspection.remove(item);
+        if (loan == null) {
+            throw new IllegalStateException(item + " is not under inspection");
+        }
+        switch (result) {
+            case PASSED -> {
+                shelf.place(item);
+                depositLedger.refund(loan.member(), loan.deposit());
+            }
+            case FAILED -> workshop.receive(item);
+        }
+    }
+}
+```

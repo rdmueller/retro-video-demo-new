@@ -1,0 +1,88 @@
+I can't create GitHub issues from this session, so here is the backlog as text, ready to copy into issues. IDs such as S1 stand in for issue numbers. Priorities and sizes (S/M) are my proposals.
+
+# Lending backlog
+
+| ID | Story | Epic | UC | MoSCoW | Size | Depends on |
+|----|-------|------|----|--------|------|------------|
+| S1 | Record items and members | E1 | prerequisite | Must | M | none |
+| S2 | Find an item | E1 | UC-1 | Must | S | S1 |
+| S3 | Place a hold | E1 | UC-1 | Must | M | S2 |
+| S4 | Hand out an item | E2 | UC-2 | Must | M | S1 |
+| S5 | Refuse members with overdue items | E2 | UC-2 | Must | S | S4 |
+| S6 | Take an item back | E2 | UC-3 | Must | S | S4 |
+| S7 | Inspect a returned item | E2 | UC-3 | Must | S | S6 |
+| S8 | Remind before the due date | E3 | UC-4 | Should | M | S4, S6 |
+| S9 | List items never lent | E3 | UC-5 | Could | S | S1, S4 |
+
+## EPIC E1: Catalogue and holds
+
+**S1: Record items and members** (not in the specification, but the other stories need it)
+As staff, I want items and members on record so that loans can refer to them.
+- [ ] Each item has an identifier, a name and a status
+- [ ] Each member has an identifier, a name and an e-mail address
+
+**S2: Find an item**
+As a member, I want to search for an item so that I can see whether I can get it.
+- [ ] Search by name shows matching items and their status
+- [ ] A search with no match says so
+
+**S3: Place a hold**
+As a member, I want to hold an item so that nobody else gets it first.
+- [ ] A hold on an available item is recorded and shown in its status
+- [ ] A second hold on the same item is refused (assumption, see Q1)
+
+## EPIC E2: Counter
+
+**S4: Hand out an item**
+As counter staff, I want to record a handout so that we know who has the item and until when.
+- [ ] A loan stores member, item, handout date and due date
+- [ ] An item that is on loan or not available is refused
+- [ ] An item held by another member is refused
+- [ ] Handing out to the holder closes the hold
+
+**S5: Refuse members with overdue items**
+As counter staff, I want the handout refused if the member has an overdue item.
+- [ ] An unreturned item past its due date causes refusal, with the reason shown
+- [ ] An item due today does not count as overdue
+- [ ] Once the overdue item is returned, handout works again
+
+**S6: Take an item back**
+As counter staff, I want to record a return so that the loan is closed.
+- [ ] The loan is closed with the return date
+- [ ] The item is awaiting inspection and cannot be handed out
+
+**S7: Inspect a returned item**
+As an inspector, I want to record the result so that only usable items are lent again.
+- [ ] A passed item becomes available
+- [ ] A failed item stays unavailable
+
+## EPIC E3: Reminders and reporting
+
+**S8: Remind before the due date**
+As a member, I want an e-mail two days before the due date so that I return on time.
+- [ ] Each open loan triggers one e-mail two days before it is due
+- [ ] Returned items trigger no e-mail
+- [ ] A failed delivery is logged
+
+**S9: List items never lent**
+As a board member, I want a yearly list of items never lent so that we can decide what to keep.
+- [ ] The list contains every item with no loan on record (see Q6)
+- [ ] It contains no member data
+
+## Open questions (please settle before the affected story starts)
+
+| # | Question | Affects |
+|---|----------|---------|
+| Q1 | Can a member hold an item that is on loan, and is there a queue? | S3 |
+| Q2 | When does an uncollected hold expire? | S3, S4 |
+| Q3 | How long is a loan, and does it vary by item? | S4 |
+| Q4 | What happens to a failed item: repair or disposal? | S7 |
+| Q5 | What if the loan period is two days or shorter? | S8 |
+| Q6 | "Never lent" ever, or not lent during the past year? | S9 |
+| Q7 | How do members and staff sign in? | S1, S3 |
+| Q8 | Does lending history from before this system need importing? | S9 |
+
+## Suggested order
+1. S1, S4, S6, S7: the counter can lend and take back
+2. S5, S2, S3: overdue rule and holds
+3. S8, then S9

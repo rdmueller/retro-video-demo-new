@@ -1,0 +1,15 @@
+**Store the photos in PostgreSQL.** With 900 tools and one server, simple backup and consistent data matter more than the file system's speed.
+
+**Why**
+- **One backup covers everything.** Records and photos are saved at the same moment, so a restore cannot leave tools without photos or photos without tools.
+- **Changes are safe.** A transaction adds or deletes a tool and its photo together.
+- **The size is small.** At one photo per tool and 3 MB per photo, you have about 2.7 GB.
+
+**How**
+- Put the photos in their own table, in a `bytea` column, linked to the tool by its ID. Ordinary queries on tools then never load image data.
+- Resize photos on upload. At about 300 KB each, 900 photos take only 270 MB.
+- Store the content type with each photo.
+
+**When to choose the file system instead:** if you expect many large photos (tens of gigabytes), or a nightly full dump takes too long or too much space. A web server also serves files directly with less work.
+
+**Check your backup.** Copy it off the server, or one disk failure may take both the data and the backup. Then restore it once as a test.

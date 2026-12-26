@@ -1,0 +1,49 @@
+# Let an AI Agent Read Your Error Logs
+
+## Logs bury the clue you need
+
+Your error log records what went wrong, but it rarely puts the cause next to the symptom. You see 400 lines of stack trace, scroll to the last exception, and search the code from there. An AI agent can do that legwork: it reads the whole log, opens the files named in the trace, and checks recent commits. Think of a colleague who reads everything before offering a theory.
+
+## The cause often hides above the crash
+
+The last error in a log is frequently only a consequence. Here's a shortened, made-up example:
+
+```text
+09:14:02 WARN  ConfigLoader - DB_POOL_SIZE not set, using default 2
+09:14:40 INFO  ReportJob - started, 8 parallel workers
+09:15:10 ERROR OrderService - Connection is not available,
+               request timed out after 30000ms
+```
+
+The `ERROR` line points at `OrderService`. The `WARN` line 68 seconds earlier suggests a different story: the pool holds two connections, while a report job runs eight workers. An agent can connect these lines and then check in your code whether `ReportJob` and `OrderService` share that pool.
+
+## Your prompt should ask for evidence
+
+A vague request like "fix this error" invites the agent to patch the line that threw the exception. Ask for a diagnosis first:
+
+```text
+Read logs/app.log and find the cause of the timeout in OrderService.
+1. List the log lines that support your theory, with timestamps.
+2. Check the theory against the code and recent commits.
+3. Separate what you verified from what you assume.
+4. Don't change any files yet.
+```
+
+Now you can review the reasoning the way you'd review a pull request. If the agent cites a line that doesn't support its theory, you catch that before it touches your code.
+
+## Logs need a filter and a fence
+
+Your logs may contain things an external model shouldn't see, such as session tokens, email addresses, or customer data. Mask them before the agent gets access, and check what your company allows. A simple filter is a start:
+
+```bash
+sed -E 's/[[:alnum:]._%+-]+@[[:alnum:].-]+/<email>/g;
+        s/(Bearer )[^ "]+/\1<token>/g' app.log > app.masked.log
+```
+
+This catches only email addresses and bearer tokens, so extend it for your own data, and point the agent at the masked file.
+
+Logs also carry text that strangers wrote, like user agents or form input. An attacker can plant instructions there, hoping your agent follows them (prompt injection). Give the agent read-only access, keep production credentials out of its reach, and approve changes yourself.
+
+## Start with your next bug
+
+Make the agent your first reader of error logs, and keep the verdict for yourself. The next time a stack trace lands on your desk, mask the log, paste the prompt above, and compare the cited lines with your own first guess. You'll spend your attention on judging a theory, which is a better use of it than scrolling.

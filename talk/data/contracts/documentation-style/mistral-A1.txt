@@ -1,0 +1,52 @@
+# How a loan works
+
+A loan moves an item through a small state machine. Staff actions drive
+transitions; a scheduled job sends reminders.
+
+## States
+
+| State | Description |
+|-------|-------------|
+| `AVAILABLE` | On the shelf, ready to borrow |
+| `ON_LOAN` | Checked out to a member |
+| `INSPECTION` | Returned, pending staff check |
+| `WORKSHOP` | Failed inspection; awaiting repair |
+
+## Flow
+
+1. **Borrow (counter)** – Staff scans item + member card:
+   `AVAILABLE → ON_LOAN`. System stamps a due date.
+
+2. **Reminder** – Two days before the due date the system emails/SMS the
+   member. State stays `ON_LOAN`.
+
+3. **Return (counter)** – Member hands the item back:
+   `ON_LOAN → INSPECTION`.
+
+4. **Inspection** – Staff checks condition:
+   - Pass → `INSPECTION → AVAILABLE` (back on shelf)
+   - Fail → `INSPECTION → WORKSHOP`
+
+5. **Repair** – Workshop fixes the item, then:
+   `WORKSHOP → AVAILABLE` (optionally via a final inspection).
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> AVAILABLE
+    AVAILABLE --> ON_LOAN : borrow at counter
+    ON_LOAN --> INSPECTION : returned
+    INSPECTION --> AVAILABLE : passes
+    INSPECTION --> WORKSHOP : fails
+    WORKSHOP --> AVAILABLE : repaired
+
+    note right of ON_LOAN : reminder sent at due_date − 2 days
+```
+
+## Implementation notes
+
+- Persist every transition with `item_id`, `from`, `to`, `actor`, `timestamp`.
+- Reminder query: `WHERE state = 'ON_LOAN' AND due_date = CURRENT_DATE + 2`.
+- Guard check-out: reject unless `state = 'AVAILABLE'`.

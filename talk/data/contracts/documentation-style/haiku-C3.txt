@@ -1,0 +1,43 @@
+```asciidoc
+= How a loan works
+
+This page describes what happens to an item from the moment a member borrows it until it returns to the shelf or goes to the workshop.
+
+== Borrowing
+
+A member brings an item to the counter. The staff member records the loan. The item is now on loan and has a due date.
+
+== Returning
+
+The member brings the item back to the counter. The item goes into inspection.
+
+== Inspection
+
+Inspection decides where the item goes next:
+
+* If the item passes, it goes back on the shelf.
+* If the item fails, it goes to the workshop.
+
+== Reminder
+
+Two days before the due date, the system sends the member a reminder. The reminder does not change the state of the item.
+
+== States of an item
+
+[plantuml, target=loan-states, format=svg]
+----
+@startuml
+[*] --> OnShelf
+OnShelf --> OnLoan : borrowed at counter
+note right of OnLoan : reminder sent\n2 days before due date
+OnLoan --> Returned : returned at counter
+Returned --> Inspection : checked in
+Inspection --> OnShelf : passed
+Inspection --> Workshop : failed
+@enduml
+----
+
+The workshop has no outgoing transition yet. The process after repair is not yet defined.
+```
+
+Save this as a `.adoc` file in your docs folder. The diagram renders when the docToolchain build runs through `dtcw`, using the settings in `docToolchainConfig.groovy`.

@@ -1,0 +1,52 @@
+```asciidoc
+= How a loan works
+
+This page follows one item from the shelf, through a loan, and back.
+
+== The loan
+
+. A member borrows an item at the counter. The item is now on loan.
+. Two days before the due date, a reminder goes out.
+  The item stays on loan.
+. The item comes back and goes into inspection.
+. Inspection decides where it goes next:
++
+[cols="1,2",options="header"]
+|===
+|Result |Next state
+|Passes |On the shelf
+|Fails  |In the workshop
+|===
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On shelf" as Shelf
+state "On loan" as Loan
+state "Inspection" as Inspection
+state "Workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : member borrows at counter
+Loan --> Inspection : item comes back
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+
+note right of Loan
+  Reminder goes out
+  two days before the due date
+end note
+@enduml
+----
+
+== Open questions
+
+* Where does an item go after the workshop: back to inspection,
+  straight to the shelf, or out of the library?
+```
+
+The page leaves the workshop without an exit because your description doesn't say what happens after a repair. Once you know, add that arrow to the diagram and remove the open question. I also assumed that a new item starts on the shelf. I haven't rendered the page with docToolchain.

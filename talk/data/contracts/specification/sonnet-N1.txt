@@ -1,0 +1,116 @@
+# Specification: Holds on Lent-Out Items
+
+## 1. Use case (Cockburn, user goal level)
+
+**UC-1: Place a hold on a lent-out item**
+
+- **Primary actor:** Member
+- **Scope:** Tool library system
+- **Stakeholders:** Member (fair turn), borrower (unaffected loan), staff (know what to set aside)
+- **Precondition:** The member is signed in.
+- **Minimal guarantee:** The queue order of existing holds is unchanged.
+- **Success guarantee:** The member has one hold at the end of the item's queue.
+- **Trigger:** The member chooses "Place hold" on an item's page.
+
+**Main success scenario**
+1. The member requests a hold on the item.
+2. The system confirms that the item can be held by this member.
+3. The system adds the hold to the end of the queue and shows the member's position.
+4. The item is returned, and the system sets it aside for the first member in the queue.
+5. The system notifies that member of the pickup deadline.
+6. The member collects the item, and the system records the loan and closes the hold.
+
+**Extensions**
+- 2a. The item is available, already held by this member, or lent to this member: the system rejects the request with the reason.
+- *a. The member cancels the hold: the system removes it (R9).
+- 6a. The deadline passes: the system expires the hold and continues at step 4 for the next member. If the queue is empty, the item becomes available.
+
+## 2. Requirements (EARS)
+
+- **R1** When a member requests a hold on an item that is lent out or set aside, the system shall append the hold to that item's queue.
+- **R2** If the item is available, then the system shall reject the hold.
+- **R3** If the member already has an open hold on the item or is its borrower, then the system shall reject the hold.
+- **R4** When an item with a waiting hold is returned, the system shall set it aside for the first member in the queue.
+- **R5** When an item is set aside, the system shall set the pickup deadline to 72 hours later and notify the member.
+- **R6** While an item is set aside, the system shall lend it only to the member it is set aside for.
+- **R7** When the pickup deadline passes without a loan, the system shall expire the hold and set the item aside for the next member.
+- **R8** When the last open hold on a set-aside item expires or is cancelled, the system shall make the item available.
+- **R9** When a member cancels their hold, the system shall remove it, and if the item was set aside for them, pass it to the next member.
+- **R10** When several requests for the same item arrive concurrently, the system shall give each accepted hold a distinct queue position.
+
+Hold states: `waiting` → `ready` → `collected` or `expired`. An open hold (`waiting` or `ready`) can become `cancelled`.
+
+## 3. REST API
+
+The member is identified by the session, never by a request parameter.
+
+| Method and path | Success | Errors |
+|---|---|---|
+| `POST /items/{itemId}/holds` | 201 with hold | 401, 404 unknown item, 409 |
+| `GET /members/me/holds` | 200 with open holds | 401 |
+| `DELETE /holds/{holdId}` | 204 | 401, 404 unknown, closed or another member's hold |
+
+```json
+{ "holdId": "h-17", "itemId": "drill-3", "status": "waiting",
+  "position": 2, "pickupDeadline": null }
+```
+
+`position` counts all open holds, starting at 1. `pickupDeadline` is an ISO 8601 UTC time when `status` is `ready`.
+A 409 body is `{ "code": "..." }` with `ITEM_AVAILABLE`, `ALREADY_HELD` or `ALREADY_BORROWED`.
+
+## 4. Acceptance criteria (Gherkin)
+
+```gherkin
+Feature: Holds on lent-out items
+
+  Background:
+    Given "Drill" is lent to Carol
+
+  Scenario: Members queue in order of request (R1)
+    When Alice places a hold on "Drill"
+    And Bob places a hold on "Drill"
+    Then Alice is at position 1 and Bob is at position 2
+
+  Scenario Outline: A hold is rejected (R2, R3)
+    Given <situation>
+    When <member> places a hold on "<item>"
+    Then the response is 409 with code "<code>"
+
+    Examples:
+      | situation                  | member | item  | code             |
+      | "Saw" is available         | Alice  | Saw   | ITEM_AVAILABLE   |
+      | Alice has a hold on Drill  | Alice  | Drill | ALREADY_HELD     |
+      | Carol has not returned it  | Carol  | Drill | ALREADY_BORROWED |
+
+  Scenario: Returned item is set aside (R4, R5, R6)
+    Given Alice and Bob hold "Drill" in that order
+    When "Drill" is returned on 1 March at 10:00
+    Then Alice is notified with the deadline 4 March at 10:00
+    And "Drill" cannot be lent to Bob
+
+  Scenario: Unclaimed item passes to the next member (R5, R7)
+    Given "Drill" is set aside for Alice until 4 March at 10:00
+    And Bob is waiting for "Drill"
+    When the deadline passes
+    Then Alice's hold is expired
+    And "Drill" is set aside for Bob until 7 March at 10:00
+
+  Scenario Outline: The last hold ends (R8, R9)
+    Given "Drill" is set aside for Alice and nobody else is waiting
+    When <event>
+    Then "Drill" is available
+
+    Examples:
+      | event                  |
+      | the deadline passes    |
+      | Alice cancels her hold |
+```
+
+## 5. Assumptions and open questions
+
+Please confirm these, as your description did not settle them:
+1. "Three days" means 72 hours. Should closed days extend the deadline, or should it end at closing time?
+2. Members are notified by email.
+3. Members can cancel holds.
+4. An expired member leaves the queue and may place a new hold at the end.
+5. There is no limit on holds per member. Should there be one?

@@ -1,0 +1,186 @@
+I couldn't load the arc42-documentation skill in this environment, so this follows the AGENTS.md vocabulary and standard arc42 structure directly. Check it against the skill's procedure if your team needs the exact scaffold.
+
+# Architecture Documentation: Tool Lending Library
+
+Status: Draft | Template: arc42 | Diagrams: C4 (C4-PlantUML stdlib) | Decisions: Nygard ADRs
+
+## 1 Introduction and Goals
+
+### 1.1 Requirements Overview
+- Lend 900 items to 400 members.
+- Members reserve items in a web app.
+- Volunteers check items out and in at the counter on a tablet.
+- The system sends e-mails (reservation confirmations, reminders, overdue notices) through an external provider.
+- The counter keeps working when the internet is down.
+
+### 1.2 Quality Goals (detailed in Chapter 10)
+| Priority | Goal | Scenario |
+|---|---|---|
+| 1 | Counter works without internet | QA-1 |
+| 2 | Lending is correct (no item lent twice) | QA-2 |
+| 3 | E-mails are not lost during provider outages | QA-3 |
+| 4 | Operable by volunteers with one server and one database | QA-4 |
+
+## 2 Constraints
+- C-1: One server and one PostgreSQL database (given).
+- C-2: E-mail only through an external provider (given).
+- C-3: Counter checkout must work with no internet connection (given).
+- C-4: Operated by volunteers; no dedicated IT staff (assumed).
+- C-5: Small load: 900 items, 400 members, at most about 50 concurrent users (assumed).
+
+## 3 Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Volunteer", "Checks items in and out at the counter")
+System(library, "Lending Library System", "Web app, counter app, server, PostgreSQL")
+System_Ext(email, "E-mail Provider", "Delivers transactional e-mail")
+Rel(member, library, "Reserves items", "HTTPS")
+Rel(volunteer, library, "Check-in and check-out", "HTTPS via tablet")
+Rel(library, email, "Sends e-mail", "HTTPS API")
+@enduml
+```
+
+## 4 Solution Strategy
+- One deployable server (modular monolith) with PostgreSQL. Meets C-1 and keeps operations simple (ADR-001).
+- The counter app is an offline-first PWA on the tablet. It keeps a local copy of the catalogue and a durable event queue, and syncs when online (ADR-002).
+- E-mails go through a transactional outbox in PostgreSQL. A worker in the server sends them with retries (ADR-003).
+- The "one active loan per item" rule is enforced by a database constraint, not only by application code.
+
+## 5 Building Block View
+
+### 5.1 Level 2: Containers
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(email, "E-mail Provider")
+System_Boundary(lib, "Lending Library System") {
+  Container(web, "Web App", "Browser SPA", "Catalogue and reservations")
+  Container(counter, "Counter App", "Offline-first PWA", "Check-in and check-out; local store and sync queue")
+  Container(server, "Application Server", "Single process", "REST API, business rules, e-mail worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, reservations, outbox")
+}
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses")
+Rel(web, server, "API calls", "HTTPS/JSON")
+Rel(counter, server, "Syncs when online", "HTTPS/JSON")
+Rel(server, db, "Reads and writes", "SQL")
+Rel(server, email, "Sends e-mail", "HTTPS API")
+@enduml
+```
+
+### 5.2 Responsibilities
+| Container | Responsibility |
+|---|---|
+| Web App | Browse catalogue, reserve items, view own loans |
+| Counter App | Check out and check in offline; show conflicts for review |
+| Application Server | Business rules, API, sync endpoint, outbox worker |
+| Database | Source of truth; uniqueness and transaction guarantees |
+
+## 6 Runtime View
+
+### 6.1 Offline Checkout and Later Sync
+1. The volunteer scans the item and member card. The counter app validates them against its local snapshot.
+2. The app appends `CheckedOut(item, member, time, deviceId)` to the local queue and updates the local state. The volunteer gets a confirmation at once.
+3. When connectivity returns, the app posts the queued events in order. Each carries a unique ID.
+4. The server applies each event in a transaction. If the item is already on loan elsewhere, the server records a conflict and places it in the volunteer review list.
+
+### 6.2 Reservation and Confirmation E-mail
+1. The member reserves an item. The server writes the reservation and an outbox row in one transaction.
+2. The outbox worker reads the row and calls the provider with an idempotency key.
+3. On success, the row is marked sent. On failure, the worker retries with exponential backoff.
+
+## 7 Deployment
+- One application server host and one PostgreSQL instance, with nightly backups (assumed).
+- Counter tablets run the PWA in a browser. The app cache refreshes while online.
+- The counter needs no internet for checkout. Syncing needs a network path to the server, so the server's location matters (OQ-1).
+
+## 8 Crosscutting Concepts
+- Security: HTTPS everywhere; role-based access for volunteers and members; local tablet store encrypted at rest; personal data minimised.
+- Consistency: transactions for each business operation; partial unique index on active loans per item.
+- Idempotency: sync events and outbox messages carry unique IDs, so retries never duplicate loans or e-mails.
+- Observability: structured logs; dashboards for sync queue depth and outbox backlog.
+
+## 9 Architecture Decisions
+
+### ADR-001: Single Deployable Server with PostgreSQL
+- Status: Accepted
+- Context: One server and one database are given. Load is small, and volunteers run operations.
+- Decision: Build a modular monolith with one application server and one PostgreSQL database.
+- Consequences: Simple deployment and backup. Scales vertically only. Module boundaries rely on team conventions (TD-01).
+
+Pugh matrix (reference: microservices; scores −1, 0, +1 against it):
+| Criterion | Microservices (ref.) | Modular monolith | Serverless |
+|---|---|---|---|
+| Operational simplicity | 0 | +1 | −1 |
+| Fit with one-server constraint | 0 | +1 | −1 |
+| Team skill fit | 0 | +1 | −1 |
+| **Total** | **0** | **+3** | **−3** |
+
+### ADR-002: Offline-First Counter with Durable Event Queue
+- Status: Accepted
+- Context: C-3 requires checkout without internet. Two counters may act on the same item while offline.
+- Decision: The counter app records events locally and syncs them later. The server resolves conflicts by flagging them for volunteer review.
+- Consequences: Conflicts are possible and need a review screen (R-01). Tablet data must be protected (R-02).
+
+Pugh matrix (reference: online-only; that option fails C-3 and is excluded as a gate, so the matrix compares the two offline options):
+| Criterion | Online-only (ref.) | Offline event queue | Local replica server |
+|---|---|---|---|
+| Works without internet | 0 | +1 | +1 |
+| Data consistency | 0 | −1 | −1 |
+| Extra hardware and effort | 0 | 0 | −1 |
+| **Total** | **0** | **0** | **−1** |
+
+### ADR-003: Transactional Outbox for E-mail
+- Status: Accepted
+- Context: The provider may be down. Sending inline in the request can lose e-mails or slow the user.
+- Decision: Write e-mails to an outbox table in the same transaction. A worker in the server sends them.
+- Consequences: Delivery is at least once, so idempotency keys are needed. One more table and worker to maintain.
+
+Pugh matrix (reference: inline send in the request):
+| Criterion | Inline send (ref.) | Outbox and worker | External broker |
+|---|---|---|---|
+| Survives provider outage | 0 | +1 | +1 |
+| Extra moving parts | 0 | 0 | −1 |
+| Extra infrastructure | 0 | 0 | −1 |
+| **Total** | **0** | **+1** | **−1** |
+
+## 10 Quality Requirements
+
+| Part | QA-1 Offline checkout | QA-2 Lending correctness | QA-3 E-mail delivery | QA-4 Operability |
+|---|---|---|---|---|
+| Source | Volunteer at counter | Two counters or members | Application server | Volunteer administrator |
+| Stimulus | Checks out an item with internet down | Same item checked out twice, online or after sync | E-mail provider unavailable for 1 hour | Deploys a new release |
+| Artifact | Counter app, local store | Server loan logic, PostgreSQL | Outbox worker | Deployment pipeline |
+| Environment | Internet down up to 8 hours (assumed) | Ten volunteers syncing after an outage | Normal load, about 200 e-mails a day | Normal operation |
+| Response | Checkout completes locally and shows "pending sync" | Second loan is rejected or flagged for review | E-mails queue and send after recovery | Deployment runs from one command |
+| Response Measure | 100% of checkouts finish in ≤ 1 s with no network; 0 queued events lost | 0 items with more than one active loan; 100% of conflicts in the review list within 1 min of sync | 0 e-mails lost; backlog cleared within 15 min of recovery | Deploy takes ≤ 15 min; downtime ≤ 5 min |
+
+## 11 Risks and Technical Debt
+
+### 11.1 Risks
+| ID | Risk | Likelihood | Impact | Mitigation | Links |
+|---|---|---|---|---|---|
+| R-01 | Offline conflicts confuse volunteers | Medium | Medium | Clear review screen and messages | ADR-002, QA-2 |
+| R-02 | Lost tablet holds unsynced data | Low | High | Encrypted local store; frequent sync; remote wipe | ADR-002 |
+| R-03 | Single server and database are a single point of failure | Medium | High | Tested nightly backups; counter still works offline | ADR-001 |
+| R-04 | E-mail provider outage or changed terms | Medium | Medium | Provider behind an interface; outbox retains messages | ADR-003, QA-3 |
+
+### 11.2 Technical Debt
+| ID | Debt | Reason | Planned Resolution |
+|---|---|---|---|
+| TD-01 | Module boundaries enforced by convention only | Speed of first release | Add architecture tests |
+| TD-02 | Outbox retry policy hard-coded | Simplicity | Make configurable after first year |
+
+## 12 Glossary
+- **Outbox**: a table where messages are stored in the same transaction as the business change, then sent asynchronously.
+- **Pugh matrix**: a decision tool that scores alternatives as better (+1), equal (0), or worse (−1) against a reference.
+- **QAS**: Quality Attribute Scenario, with six parts: Source, Stimulus, Artifact, Environment, Response, Response Measure.
+
+## 13 Open Questions
+- OQ-1: Is the server on the library premises or in the cloud? This determines how the counter syncs when the internet is down.
+- OQ-2: What is the longest outage the counter must survive? The 8-hour value is assumed.
+- OQ-3: How do members authenticate? This is not yet decided.

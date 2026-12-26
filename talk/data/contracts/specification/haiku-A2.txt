@@ -1,0 +1,121 @@
+# Specification: Item Holds with Timed Set-Aside
+
+## 1. Overview
+
+Members of a tool library can place a hold on an item that is currently on loan. When the item is returned, it is set aside for the first member in the hold queue for 3 days. If that member does not pick it up in time, the hold passes to the next member in the queue.
+
+Members use a web page that calls a REST API.
+
+## 2. Terms
+
+- **Item**: a lendable tool with a status of `ON_SHELF`, `ON_LOAN`, or `SET_ASIDE`.
+- **Hold**: a member's request for an item, with a `status` of `WAITING`, `SET_ASIDE`, `FULFILLED`, `CANCELLED`, or `EXPIRED`.
+- **Queue**: the holds for one item in `WAITING` status, ordered by `placed_at` (first come, first served).
+- **Set-aside window**: 3 days, starting at the moment the item is checked in, or the moment a previous set-aside expires or is cancelled.
+- **Active set-aside**: the one hold in `SET_ASIDE` status for an item. An item has at most one.
+
+## 3. Business Rules
+
+**R1. Placing a hold**
+- A member may place a hold only on an item with status `ON_LOAN`.
+- If the item is `ON_SHELF`, the request is rejected. The member should borrow it directly.
+- A member may hold an item at most once at a time, across both `WAITING` and `SET_ASIDE`.
+- A hold is appended to the end of the queue.
+
+**R2. Check-in with a non-empty queue**
+- When an item is checked in and the queue is not empty, the item becomes `SET_ASIDE`.
+- The first `WAITING` hold becomes `SET_ASIDE` and gets `set_aside_until = checkin_time + 3 days`.
+- The item is not placed on the general shelf.
+
+**R3. Check-in with an empty queue**
+- The item becomes `ON_SHELF`.
+
+**R4. Pickup**
+- Staff check the item out to the holder. The hold becomes `FULFILLED` and the item becomes `ON_LOAN` to that member.
+- Only the active set-aside holder may check out a `SET_ASIDE` item. Anyone else is refused.
+- Pickup is allowed at any time before `set_aside_until`.
+
+**R5. Expiry**
+- When `set_aside_until` passes and the hold is still `SET_ASIDE`:
+  - The hold becomes `EXPIRED` and is removed from the queue.
+  - If `WAITING` holds remain, the next one becomes `SET_ASIDE` with `set_aside_until = expiry_time + 3 days`.
+  - If the queue is empty, the item becomes `ON_SHELF`.
+- Expiry is enforced by a scheduled job that runs at least every 5 minutes. Any API call that reads or changes a hold must first apply pending expiry for that item, so a stale job never shows an expired hold as active.
+
+**R6. Cancellation**
+- A member may cancel their own `WAITING` hold at any time. The hold becomes `CANCELLED` and leaves the queue. Queue positions behind it move up by one.
+- Cancelling the active `SET_ASIDE` hold is treated like expiry (R5). The next waiting member receives a new 3-day window.
+
+**R7. Eligibility**
+- Holds from members whose membership is inactive or suspended are skipped during promotion. They are marked `EXPIRED` with reason `INELIGIBLE`.
+- Eligibility is checked when a hold is promoted, not when it is placed.
+
+**R8. Concurrency**
+- Check-in, promotion, expiry, cancellation, and pickup for the same item run in a transaction that locks the item row. This guarantees at most one active set-aside per item and no double promotion.
+
+## 4. Data Model (minimum)
+
+```
+Hold {
+  id            UUID
+  item_id       UUID
+  member_id     UUID
+  status        WAITING | SET_ASIDE | FULFILLED | CANCELLED | EXPIRED
+  placed_at     timestamp (UTC)
+  set_aside_until timestamp (UTC), null unless SET_ASIDE
+  closed_at     timestamp (UTC), null while open
+  close_reason  string, null while open
+}
+```
+
+Queue position is derived: the 1-based rank among `WAITING` holds for the item, ordered by `placed_at`. It is not stored.
+
+## 5. REST API
+
+All endpoints require member authentication unless marked staff. Times are ISO 8601 in UTC.
+
+| Method | Path | Purpose | Success | Errors |
+|---|---|---|---|---|
+| POST | `/api/items/{itemId}/holds` | Place a hold | 201 + Hold with `position` | 404 item not found; 409 item not on loan; 409 already held by caller |
+| GET | `/api/items/{itemId}` | Item detail with status and queue length | 200 | 404 |
+| GET | `/api/members/me/holds` | List caller's open holds (`WAITING` or `SET_ASIDE`) with position or `set_aside_until` | 200 | — |
+| DELETE | `/api/holds/{holdId}` | Cancel caller's open hold (R6) | 204 | 403 not owner; 404; 409 hold already closed |
+| POST | `/api/items/{itemId}/checkin` (staff) | Return an item (R2, R3) | 200 + item status | 409 item not on loan |
+| POST | `/api/items/{itemId}/checkout` (staff) | Lend an item, fulfilling a set-aside hold if applicable (R4) | 200 | 409 item set aside for another member; 409 item not available |
+
+Error bodies use `{ "error": "<code>", "message": "<text>" }`. Codes include `NOT_ON_LOAN`, `ALREADY_HELD`, `NOT_OWNER`, `SET_ASIDE_FOR_OTHER`, and `HOLD_CLOSED`.
+
+## 6. Web Page
+
+- The item page shows the item's status. If the status is `ON_LOAN`, it shows a "Place hold" button and the current queue length. Once the caller has a hold, it shows their position.
+- If the item is `SET_ASIDE` for the caller, the page shows "Ready for pickup until <set_aside_until>, local time."
+- If the item is `SET_ASIDE` for someone else, the page shows "Reserved for another member" and no hold button.
+- A "My holds" page lists open holds with their status and a cancel button for each.
+- The page reloads hold state on each visit and after each action. It does not poll.
+- Server errors are shown as plain messages using the `message` field.
+
+## 7. Acceptance Criteria
+
+1. **Queue order**: Given holds A then B on a loaned item, when the item is checked in, then A is `SET_ASIDE` and B is `WAITING` at position 1.
+2. **Window length**: Given a check-in at T, then `set_aside_until` equals T + 72 hours.
+3. **Expiry hand-off**: Given A's window ends at T+72h without pickup, when expiry runs, then A is `EXPIRED`, B is `SET_ASIDE` with `set_aside_until` equal to the expiry time + 72 hours, and the item is not `ON_SHELF`.
+4. **Pickup within window**: Given A is `SET_ASIDE`, when staff check out to A before the window ends, then A is `FULFILLED` and the item is `ON_LOAN` to A.
+5. **Exclusive pickup**: Given B is `SET_ASIDE`, when staff check out to A, then the request is refused with `SET_ASIDE_FOR_OTHER`.
+6. **Empty queue**: Given no waiting holds, when the item is checked in, then it is `ON_SHELF`.
+7. **Cancel active set-aside**: Given A is `SET_ASIDE` and B is waiting, when A cancels, then B becomes `SET_ASIDE` with a new 72-hour window.
+8. **Stale job**: Given A's window has ended but the scheduled job has not run, when any hold endpoint is called for that item, then the expiry is applied first and the response reflects B as the holder.
+9. **Duplicate hold**: Placing a second hold on the same item returns 409 `ALREADY_HELD`.
+10. **Hold on shelf item**: Placing a hold on an `ON_SHELF` item returns 409 `NOT_ON_LOAN`.
+
+## 8. Out of Scope
+
+- Notifications (email, SMS, push) when a hold is set aside or expires. Members must check the page.
+- Limits on the number of holds per member.
+- Lost, damaged, or withdrawn items.
+- Renewals of loans that have holds on them.
+
+## 9. Open Questions
+
+1. Should a member be notified when their set-aside window is about to end?
+2. Is there a cap on holds per member? If so, what is it?
+3. Should staff be able to extend a set-aside window manually?

@@ -1,0 +1,109 @@
+I have no tools here, so **nothing was compiled or run**, and no branch, issue comment, commit or PR was created. I wrote tests and code together, so this was not a real red-green TDD cycle.
+
+**Analysis (comment for #17)**
+- UC-3: fee = 50 cents × calendar days after the due date, capped at 2,000 cents (reached on day 40).
+- Returning on the due date or earlier is free. The first day after it costs 50 cents.
+- Assumption: a "day" is a calendar date, not a 24-hour period. The caller converts timestamps to the library's local date.
+- Assumption: the cap applies per item, not per borrower or per return visit.
+
+**`src/main/java/library/LateFee.java`**
+```java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+/** UC-3 "take an item back": late fee for one item, in euro cents. */
+public final class LateFee {
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static int inCents(LocalDate dueDate, LocalDate returnDate) {
+        long daysAfterDue = ChronoUnit.DAYS.between(dueDate, returnDate);
+        return Math.clamp(daysAfterDue * CENTS_PER_DAY, 0, MAX_CENTS);
+    }
+}
+```
+
+**`src/test/java/library/LateFeeTest.java`** (needs `junit-jupiter-params`)
+```java
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.LocalDate;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+    @ParameterizedTest(name = "due {0}, returned {1}: {2} cents")
+    @DisplayName("UC-3: late fee examples")
+    @CsvSource({
+        "2026-03-10, 2026-03-01, 0",
+        "2026-03-10, 2026-03-10, 0",
+        "2026-03-10, 2026-03-11, 50",
+        "2026-03-10, 2026-04-18, 1950",
+        "2026-03-10, 2026-04-19, 2000",
+        "2026-03-10, 2026-04-20, 2000",
+        "2026-12-31, 2027-01-01, 50",
+        "2028-02-28, 2028-03-01, 100"
+    })
+    void examples(LocalDate due, LocalDate returned, int cents) {
+        assertEquals(cents, LateFee.inCents(due, returned));
+    }
+
+    @ParameterizedTest
+    @DisplayName("UC-3: fee depends only on days late, 50 cents each, within 0..2000")
+    @CsvSource({"2026-01-01", "2026-03-28", "2026-10-24", "2026-12-31", "2028-02-28"})
+    void feeFollowsDaysLate(LocalDate due) {
+        for (int offset = -400; offset <= 400; offset++) {
+            int expected = offset <= 0 ? 0 : offset >= 40 ? 2_000 : offset * 50;
+            assertEquals(expected, LateFee.inCents(due, due.plusDays(offset)), "offset " + offset);
+        }
+    }
+}
+```
+
+**Would the tests catch a change to the inputs or the result?**
+- **Units:** yes. Returning euros instead of cents fails every test with a non-zero fee.
+- **Granularity:** only partly. Switching to `LocalDateTime` breaks compilation, but no test covers how a caller turns a timestamp into a date.
+- **Cardinality:** no. A caller handling several items could apply the 20-euro cap to their total, and these tests would still pass.
+
+**Commit message**
+```
+feat(uc-3): calculate late fee for a returned item (#17)
+
+50 cents per calendar day after the due date, capped at 20 euros.
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+**Pull request** (open it once the EPIC is complete)
+
+Title: `feat(uc-3): late fee on item return (#17)`
+
+```markdown
+Adds `LateFee.inCents(dueDate, returnDate)` for UC-3, with example and range tests.
+
+Assumptions to confirm: days are calendar dates; the 20 euro cap is per item.
+
+## Merge risk
+| Effect | Door | After a revert | Blast radius |
+|---|---|---|---|
+| New `LateFee` class and tests | Two-way | Nothing from this code; it stores no data | This change adds no caller |
+
+## Not checked
+- Code and tests have not been compiled or run.
+- The existing codebase, build setup and backlog were not seen.
+- Spec and architecture docs were not verified against the code.
+- Existing fee logic or callers are unknown.
+- Time zone used to derive the return date.
+- Closed days and holidays: they are counted, as the issue names no exception.
+- Once this is wired into returns, charged fees may persist after a revert.
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+```

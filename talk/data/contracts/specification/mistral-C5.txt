@@ -1,0 +1,113 @@
+# Specification: Hold queue for lent-out tools
+
+## 1. Use cases (Cockburn Fully Dressed, user-goal level)
+
+### UC-1 Place a hold on a lent-out item
+- **Primary actor:** Member (persona: "Sam, weekend DIYer"). **Trigger:** Sam selects "Place hold" on the web page for an item shown as lent out.
+- **Main success scenario:** 1. Web page calls `POST /items/{itemId}/holds`. 2. System validates the item is lent out and Sam has no duplicate hold. 3. System appends the hold to the queue tail, returns 201 + position. 4. Web page displays Sam's queue position.
+- **Extensions:** 2a item not lent out → 409 (BR-07); 2b member already holds the item → 409 (BR-08); 3a member later cancels via `DELETE /holds/{id}` → hold removed (BR-09).
+- **Postconditions:** active hold in the item's FIFO queue; member notified of position (BR-11).
+
+### UC-2 Return an item that has holds
+- **Primary actor:** Librarian (persona: "Priya, desk volunteer"). **Trigger:** Priya scans the item as returned.
+- **Main success scenario:** 1. System marks the item returned. 2. Hold queue is non-empty. 3. System sets the item aside, reserves it for the queue head for 3 days, notifies the head. 4. Status shows "set aside until \<date\>".
+- **Extensions:** 2a queue empty → item Available on shelf; 3a head collects within 3 days → item lent to the head (BR-10).
+- **Postconditions:** item is SetAside(reservedFor = head, expiresAt = now+3d), or Available.
+
+### UC-3 Set-aside window expires
+- **Primary actor:** System (timer). **Trigger:** 3 days elapse since set-aside without collection.
+- **Main success scenario:** 1. System releases the reservation. 2. System reserves the item for the next member in the queue for 3 days and notifies them (BR-06).
+- **Extensions:** 2a queue now empty → item Available on shelf.
+- **Postconditions:** item reserved for the next member, or Available.
+
+## 2. Rules — one numbered list, EARS grammar (source: PO = product owner feature brief)
+1. **BR-01** The system shall maintain one FIFO hold queue per item. (PO)
+2. **BR-02** When a member places a hold on an item that is lent out, the system shall append the hold to the tail of that item's queue and return its position. (PO)
+3. **BR-03** While an item is set aside, the system shall still accept new holds at the queue tail. (PO)
+4. **BR-04** When a lent-out item with a non-empty hold queue is returned, the system shall set the item aside and reserve it for the queue head. (PO)
+5. **BR-05** The system shall keep a set-aside item reserved for the queue head for 3 days. (PO)
+6. **BR-06** When 3 days elapse since set-aside and the head has not collected, the system shall release the reservation and reserve the item for the next member in the queue. (PO)
+7. **BR-07** If a member tries to hold an item that is not lent out, then the system shall reject the hold with HTTP 409. (PO)
+8. **BR-08** If a member already has an active hold on an item, then the system shall reject a further hold from that member with HTTP 409. (PO)
+9. **BR-09** When a member cancels a hold, the system shall remove it from the queue. (PO)
+10. **BR-10** When the queue head collects a set-aside item within 3 days, the system shall lend the item to that member and remove their hold. (PO)
+11. **BR-11** When an item is set aside or a reservation advances to a member, the system shall notify that member. (PO)
+12. **BR-12** Where an item has a hold queue, the system shall expose each member's own queue position via the REST API for the web page. (PO)
+
+## 3. System use cases (technical interfaces)
+
+### SU-1 `POST /items/{itemId}/holds` — called by the member web page
+- **Input/validation:** itemId must exist (else 404); caller authenticated (else 401); JSON body valid (else 400); item state = LentOut (else 409, BR-07); no active hold by caller (else 409, BR-08).
+- **Processing:** create Hold{holdId, itemId, memberId, createdAt, status=Active} at queue tail (BR-02).
+- **Output/status:** 201 Created, body {holdId, position}, Location header. **Errors:** 400, 401, 404, 409.
+
+### SU-2 `GET /items/{itemId}/holds` — web page reads queue status
+- **Input/validation:** itemId exists (404). **Processing:** read-only. **Output:** 200 {queueLength, yourPosition, reservedUntil?}. (BR-12)
+
+### SU-3 `DELETE /holds/{holdId}` — member cancels a hold
+- **Processing:** if hold active and owned by caller, remove from queue (BR-09). **Output:** 204. **Errors:** 401, 403 not owner, 404 unknown, 409 already fulfilled.
+
+### SU-4 `POST /items/{itemId}/return` — librarian scans return
+- **Input/validation:** itemId exists (404) and is LentOut (else 409). **Processing:** mark returned; if queue non-empty → SetAside for head with expiresAt = now+3d and notify (BR-04/05/11), else Available. **Output:** 200 {state, reservedFor?, reservedUntil?}.
+
+### SU-5 `POST /items/{itemId}/pickup` — reserved head collects
+- **Input/validation:** item SetAside and caller is the reserved head (else 403/409). **Processing:** create loan to head, remove hold (BR-10). **Output:** 200 {loanId}.
+
+## 4. Activity diagrams (all flows, incl. error branches)
+
+```mermaid
+flowchart LR
+  A[Web page POST hold] --> B{Lent out?}
+  B -- no --> X1[409 BR-07]
+  B -- yes --> C{Duplicate hold?}
+  C -- yes --> X2[409 BR-08]
+  C -- no --> D[Append to tail, 201 BR-02] --> E[Show position]
+  F[DELETE hold] --> G{Active and owned?}
+  G -- yes --> H[Remove from queue, 204 BR-09]
+  G -- no --> X3[403/404/409]
+```
+
+```mermaid
+flowchart LR
+  A[Librarian scans return] --> B{Hold queue non-empty?}
+  B -- no --> C[Available on shelf]
+  B -- yes --> D[Set aside, reserve head 3d BR-04/05] --> E[Notify head BR-11]
+```
+
+```mermaid
+flowchart LR
+  A[3 days elapsed] --> B{Collected by head?}
+  B -- yes --> C[Loan to head, remove hold BR-10]
+  B -- no --> D[Release reservation BR-06] --> E{Next in queue?}
+  E -- yes --> F[Reserve next for 3d, notify BR-06/11]
+  E -- no --> G[Available on shelf]
+```
+
+## 5. Acceptance criteria (Gherkin; each scenario cites the rule it proves)
+- Scenario: hold on lent-out item succeeds — proves BR-02 (UC-1 main)
+  Given item T-1 is lent out, when the member POSTs /items/T-1/holds, then 201 is returned and the hold is last in the queue.
+- Scenario: hold on available item rejected — proves BR-07 (UC-1 ext 2a)
+  Given item T-2 is available, when the member POSTs /items/T-2/holds, then 409 is returned and no hold is created.
+- Scenario: duplicate hold rejected — proves BR-08 (UC-1 ext 2b)
+  Given the member already has an active hold on T-1, when they POST /items/T-1/holds again, then 409 is returned and the queue is unchanged.
+- Scenario: cancel removes hold — proves BR-09 (UC-1 ext 3a)
+  Given hold H-9 is active, when the member DELETEs /holds/H-9, then 204 is returned and H-9 is removed from the queue.
+- Scenario: return with queue sets item aside — proves BR-04, BR-05, BR-11 (UC-2 main)
+  Given T-1 is lent out and members A then B are in its hold queue, when the librarian POSTs /items/T-1/return, then T-1 is SetAside for A until now+3 days and A is notified.
+- Scenario: return with empty queue goes to shelf — proves BR-04 (UC-2 ext 2a)
+  Given T-3 is lent out with an empty hold queue, when the librarian POSTs /items/T-3/return, then T-3 becomes Available.
+- Scenario: head collects within window — proves BR-10 (UC-2 ext 3a)
+  Given T-1 is SetAside for A, when A POSTs /items/T-1/pickup within 3 days, then a loan to A is created and A's hold is removed.
+- Scenario: expiry advances to next member — proves BR-06, BR-11 (UC-3 main)
+  Given T-1 is SetAside for A and 3 days pass without pickup, when the timer fires, then T-1 is reserved for B for 3 days and B is notified.
+- Scenario: expiry with empty queue — proves BR-06 (UC-3 ext 2a)
+  Given T-1 is SetAside for A as the only hold and 3 days pass, when the timer fires, then T-1 becomes Available.
+- Scenario: holds accepted while item set aside — proves BR-03
+  Given T-1 is SetAside for A, when member C POSTs /items/T-1/holds, then 201 is returned and C is queued behind A.
+- Scenario: own queue position exposed on web page — proves BR-12
+  Given member B holds T-1 at position 2, when the web page GETs /items/T-1/holds, then 200 returns yourPosition = 2.
+
+## 6. Supplementary specification
+- **Entity model:** Item{id, state}; Hold{holdId, itemId, memberId, createdAt, status}; Loan{loanId, itemId, memberId, loanedAt, dueAt}.
+- **Item state machine:** Available → LentOut (loan created); LentOut → Available (return, queue empty); LentOut → SetAside(reservedFor, expiresAt) (return, queue non-empty; BR-04/05); SetAside → LentOut (head pickup within 3d; BR-10); SetAside → SetAside (expiry, next in queue; BR-06); SetAside → Available (expiry, queue empty; BR-06).
+- **Validation rules:** memberId must be an active member; timestamps are server-generated UTC; queue position is 1-based, head = position 1.

@@ -1,0 +1,74 @@
+# Backlog: Library Lending
+
+## Epic 1: Place holds (UC-1)
+
+**US-1.1 Find an item**
+- As a member, I can search the catalogue by title, author, or ISBN.
+- Search results show each item's availability.
+
+**US-1.2 Place a hold**
+- As a member, I can place a hold on an item that is currently lent out.
+- A member can hold an item only once at a time.
+- The hold shows my position in the queue.
+
+**US-1.3 Hold lifecycle**
+- When a held item is returned and made available (UC-3), the first member in the queue is notified.
+- A hold can be cancelled by the member.
+
+## Epic 2: Lend items at the counter (UC-2)
+
+**US-2.1 Check out an item**
+- As the counter staff, I can look up a member and scan an item to lend it.
+- The loan records the item, the member, and a due date.
+
+**US-2.2 Block lending for overdue members**
+- Lending is refused if the member has any item past its due date.
+- The refusal message names the overdue item(s) and their due date(s).
+- Lending is allowed again once no overdue items remain.
+
+**US-2.3 Hold priority at lending**
+- If the item has a hold, lending to a member other than the first in the queue is handled as a business rule (see open questions).
+
+## Epic 3: Return items and inspect (UC-3)
+
+**US-3.1 Check in an item**
+- As the counter staff, I can scan an item to return it.
+- The loan is closed and the return date is recorded.
+
+**US-3.2 Inspection decides availability**
+- After return, the item enters an "inspection pending" state, not "available".
+- The inspector records a result: pass or fail, with notes.
+- On pass, the item becomes available (or goes to the next hold in the queue).
+- On fail, the item is withdrawn from lending, and the reason is recorded.
+- An item cannot be lent while it is pending inspection or failed.
+
+## Epic 4: Due-date reminders (UC-4)
+
+**US-4.1 Send reminder e-mail**
+- Two days before the due date, the member receives an e-mail stating the title and due date.
+- Each loan produces at most one reminder.
+- Reminders are sent by a scheduled job (daily run).
+
+**US-4.2 Reminder failure handling**
+- If sending fails, the job retries on the next run and logs the failure.
+- A reminder is not sent for loans already returned.
+
+## Epic 5: Annual unlent report (UC-5)
+
+**US-5.1 Generate report**
+- Once a year, the board receives a list of items that were never lent.
+- "Never lent" means no loan record exists for the item, regardless of age.
+- The report includes item ID, title, acquisition date, and shelf location.
+
+**US-5.2 Schedule and access**
+- The report is generated automatically on a fixed annual date.
+- Board members can also view or export it on demand.
+
+## Open questions
+
+1. **Hold vs. walk-in:** Can counter staff lend an item to someone other than the first hold holder?
+2. **Hold expiry:** How long is a released hold kept before it moves to the next member?
+3. **Inspection SLA:** Is there a time limit for inspection before an item is considered lost?
+4. **Overdue threshold:** Does a grace period apply before lending is blocked?
+5. **Reminder channel:** Is e-mail the only channel, or should a fallback exist for members without an address?
+6. **Report date:** What is the fixed annual date for the board report?

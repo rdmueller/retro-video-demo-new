@@ -1,0 +1,11 @@
+First five increments:
+
+1. **Walking skeleton (deployable).** One server + one PostgreSQL database + member web app + counter tablet page + external email provider, all wired end-to-end. A hardcoded member reserves a hardcoded item in the web app; the reservation is stored in Postgres; a confirmation email goes out via the provider; the counter tablet (online) checks it out. Does almost nothing else.
+
+2. **Spike — tablet offline unknown (throwaway).** Timeboxed experiment on the real tablet: can it work fully offline and sync later? Try PWA/service worker + IndexedDB outbox + background sync. Capture the lesson (feasibility, conflict rules). Code is discarded; only the lesson carries forward.
+
+3. **Member reservations.** Seed the real 900 items and 400 members. Member logs in, sees live availability, reserves an available item or cancels. Server validates against Postgres, persists the reservation, and sends a confirmation email through the external provider.
+
+4. **Counter check-out / check-in (online).** Tablet lists reservations and due returns. Volunteer checks out a reserved item (creates a loan) or checks in a return (closes the loan) — written to Postgres, with a receipt/reminder email via the provider.
+
+5. **Offline counter.** Tablet keeps working with no internet: check-outs/check-ins land in a local outbox; on reconnect they sync to the server using the spike’s conflict rules, and queued emails are sent through the provider.

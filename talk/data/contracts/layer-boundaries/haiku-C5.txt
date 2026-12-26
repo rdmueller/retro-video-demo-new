@@ -1,0 +1,147 @@
+```java
+// api/LoanController.java
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LendItemUseCase lendItem;
+    public LoanController(LendItemUseCase lendItem) { this.lendItem = lendItem; }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@Valid @RequestBody CreateLoanRequest request) {
+        LoanResult result = lendItem.lend(new LendItemCommand(request.memberId(), request.itemId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanResponse.from(result));
+    }
+}
+
+// api/CreateLoanRequest.java
+public record CreateLoanRequest(@NotNull Long memberId, @NotNull Long itemId) {}
+
+// api/LoanResponse.java
+public record LoanResponse(Long id, Long memberId, Long itemId, Instant lentAt, String depositAuthCode) {
+    public static LoanResponse from(LoanResult r) {
+        return new LoanResponse(r.id(), r.memberId(), r.itemId(), r.lentAt(), r.depositAuthCode());
+    }
+}
+
+// application/port/in/LendItemUseCase.java
+public interface LendItemUseCase { LoanResult lend(LendItemCommand command); }
+
+// application/port/in/LendItemCommand.java
+public record LendItemCommand(Long memberId, Long itemId) {}
+
+// application/port/in/LoanResult.java
+public record LoanResult(Long id, Long memberId, Long itemId, Instant lentAt, String depositAuthCode) {
+    public static LoanResult from(Loan l) {
+        return new LoanResult(l.id(), l.memberId(), l.itemId(), l.lentAt(), l.depositAuthCode());
+    }
+}
+
+// domain/Money.java
+public record Money(long amountMinor, String currency) {}
+
+// domain/Member.java
+public record Member(Long id) {}
+
+// domain/Item.java
+public record Item(Long id, Money deposit) {}
+
+// domain/Loan.java
+public record Loan(Long id, Long memberId, Long itemId, Instant lentAt, String depositAuthCode) {
+    public static Loan open(Long memberId, Long itemId, Instant at) {
+        return new Loan(null, memberId, itemId, at, null);
+    }
+    public Loan withDepositAuthCode(String code) {
+        return new Loan(id, memberId, itemId, lentAt, code);
+    }
+}
+
+// application/port/out/MemberRepository.java
+public interface MemberRepository { Optional<Member> findById(Long id); }
+
+// application/port/out/ItemRepository.java
+public interface ItemRepository { Optional<Item> findById(Long id); }
+
+// application/port/out/LoanRepository.java
+public interface LoanRepository { Loan save(Loan loan); }
+
+// application/port/out/DepositGateway.java
+public interface DepositGateway { String reserve(DepositReservation reservation); }
+
+// application/port/out/DepositReservation.java
+public record DepositReservation(Long memberId, Money amount) {}
+
+// application/port/out/DepositRejectedException.java
+public class DepositRejectedException extends RuntimeException {
+    public DepositRejectedException(String status) { super("deposit rejected: " + status); }
+}
+
+// application/LoanService.java
+@Service
+public class LoanService implements LendItemUseCase {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    public LoanService(MemberRepository members, ItemRepository items,
+                       LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+
+    @Override
+    @Transactional // a rejected deposit rolls back the stored loan
+    public LoanResult lend(LendItemCommand command) {
+        Member member = members.findById(command.memberId())
+                .orElseThrow(() -> new NoSuchElementException("member " + command.memberId()));
+        Item item = items.findById(command.itemId())
+                .orElseThrow(() -> new NoSuchElementException("item " + command.itemId()));
+
+        Loan loan = loans.save(Loan.open(member.id(), item.id(), Instant.now()));
+        String authCode = deposits.reserve(new DepositReservation(member.id(), item.deposit()));
+        return LoanResult.from(loans.save(loan.withDepositAuthCode(authCode)));
+    }
+}
+
+// infrastructure/payment/PaymentProviderClient.java (anti-corruption layer)
+@Component
+public class PaymentProviderClient implements DepositGateway {
+    private final RestClient http;
+    public PaymentProviderClient(RestClient paymentRestClient) { this.http = paymentRestClient; }
+
+    @Override
+    public String reserve(DepositReservation reservation) {
+        ProviderReserveResponse response = http.post().uri("/reserve")
+                .body(toProvider(reservation)).retrieve().body(ProviderReserveResponse.class);
+        return toAuthCode(response);
+    }
+
+    // domain -> provider vocabulary
+    private static ProviderReserveRequest toProvider(DepositReservation r) {
+        return new ProviderReserveRequest(r.amount().amountMinor(), r.amount().currency(), "m-" + r.memberId());
+    }
+
+    // provider vocabulary -> domain outcome
+    private static String toAuthCode(ProviderReserveResponse r) {
+        if (!"OK".equals(r.st())) throw new DepositRejectedException(r.st());
+        return r.authCd();
+    }
+}
+
+// infrastructure/payment/ProviderReserveRequest.java
+public record ProviderReserveRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef) {}
+
+// infrastructure/payment/ProviderReserveResponse.java
+public record ProviderReserveResponse(
+        @JsonProperty("st") String st,
+        @JsonProperty("auth_cd") String authCd) {}
+```
+
+Notes on the design:
+- **Boundaries:** The controller exchanges only DTOs (`CreateLoanRequest`, `LoanResponse`) and the use case exchanges `LendItemCommand` and `LoanResult`. No entity crosses a layer boundary. Each seam has an explicit `from`/mapping method.
+- **Dependency direction:** `api` depends on `application`, and `infrastructure` implements the `application.port.out` interfaces. The application layer never imports provider types.
+- **Anti-corruption layer:** `PaymentProviderClient` is the only place that knows the provider's `amt`/`cur`/`cust_ref`/`st`/`auth_cd` names and the `"OK"` status. It also translates the provider's cust_ref format (`m-17`) and turns a non-OK status into a domain-level `DepositRejectedException`.
+- **Transactions:** The external call runs inside the transaction, so a rejected deposit rolls back the loan. If the provider call succeeds and the commit then fails, the deposit is orphaned, so a production version may need a compensating release or an outbox.
+- Imports, package declarations, and the `RestClient` bean are omitted, as requested.

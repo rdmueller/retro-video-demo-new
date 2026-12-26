@@ -1,0 +1,173 @@
+# Specification: Item Holds with Pickup Window
+
+**Status:** Draft · **Source:** Team request · **Format:** Cockburn use cases, EARS requirements, Gherkin scenarios
+
+## 1. Scope and Assumptions
+
+- **System:** Tool library lending system (back end plus REST API; the member web page is a client of that API).
+- **A1:** A hold can be placed only on an item that is currently on loan.
+- **A2:** The pickup window is 3 days from the moment the item is returned.
+- **A3:** Holds are ordered first-in, first-out by placement time.
+- **Open question Q1:** If a member's window expires unclaimed, are they removed from the queue or kept at the back? This spec assumes removal.
+- **Open question Q2:** Can a member hold an item they already hold, or hold it twice? This spec assumes no.
+
+## 2. Glossary
+
+- **Hold:** A member's place in the queue for an item that is on loan.
+- **Set aside:** The returned item is reserved for the head-of-queue member and cannot be checked out by anyone else.
+- **Pickup window:** The 3-day period during which the head-of-queue member may check out the set-aside item.
+
+## 3. Use Case UC-1: Place a Hold
+
+- **Primary actor:** Member
+- **Goal in context:** Get in line for an item that is currently lent out.
+- **Scope:** Tool library system
+- **Level:** User goal
+- **Preconditions:** Member is authenticated and in good standing. Item exists and is on loan.
+- **Trigger:** Member selects "Place hold" on the item page.
+
+**Main success scenario**
+1. Member requests a hold on the item.
+2. System verifies the item is on loan.
+3. System verifies the member has no existing active hold on that item.
+4. System appends the member to the end of the item's queue.
+5. System returns the member's queue position.
+
+**Extensions**
+- 2a. Item is available: System rejects the request and suggests direct checkout.
+- 3a. Member already holds the item: System rejects the request with the existing position.
+
+**Success guarantee:** The member's hold is recorded with a queue position.
+
+## 4. Use Case UC-2: Set Aside a Returned Item
+
+- **Primary actor:** Library system (triggered by return)
+- **Goal:** Give the returned item to the first waiting member.
+- **Scope:** Tool library system · **Level:** Subfunction
+
+**Main success scenario**
+1. Item is checked in.
+2. System finds the queue head for that item.
+3. System marks the item as set aside for that member, with an expiry of return time + 3 days.
+4. System notifies the member that the item is ready for pickup.
+
+**Extensions**
+- 2a. Queue is empty: System marks the item available. No set-aside state.
+
+## 5. Use Case UC-3: Pick Up a Set-Aside Item
+
+- **Primary actor:** Member (queue head)
+- **Goal:** Check out the item reserved for them.
+- **Preconditions:** Item is set aside for this member and the window has not expired.
+
+**Main success scenario**
+1. Member requests checkout.
+2. System verifies the member is the set-aside holder and the window is open.
+3. System completes the checkout and removes the member's hold.
+
+**Extensions**
+- 2a. Another member requests checkout: System rejects with "reserved."
+- 2b. Window has expired: System proceeds per UC-4.
+
+## 6. Use Case UC-4: Expire a Pickup Window
+
+- **Primary actor:** Scheduler (time-based)
+- **Goal:** Pass the item to the next member when the window lapses.
+
+**Main success scenario**
+1. Scheduler detects a set-aside window past its expiry.
+2. System removes the expired member from the queue (Q1).
+3. System selects the next queued member, if any.
+4. System sets the item aside for that member with a new 3-day window.
+5. System notifies both members.
+
+**Extensions**
+- 3a. Queue is empty: System marks the item available.
+
+## 7. EARS Requirements
+
+- **REQ-01** When a member requests a hold on an item that is on loan, the system shall add the member to the end of that item's queue.
+- **REQ-02** If a member requests a hold on an item that is not on loan, then the system shall reject the request with error `ITEM_NOT_ON_LOAN`.
+- **REQ-03** If a member already holds the item, then the system shall reject the request with error `DUPLICATE_HOLD`.
+- **REQ-04** When an item is checked in and its queue is non-empty, the system shall set the item aside for the head of the queue for 3 days.
+- **REQ-05** While an item is set aside, the system shall reject checkout requests from any member other than the set-aside holder.
+- **REQ-06** When the set-aside holder checks out the item within the window, the system shall remove that member's hold.
+- **REQ-07** When a set-aside window expires, the system shall remove the member from the queue and set the item aside for the next member for 3 days.
+- **REQ-08** When a set-aside window expires and the queue is empty, the system shall mark the item available.
+- **REQ-09** The system shall notify a member when an item is set aside for them and when their window is about to expire.
+- **REQ-10** The system shall allow a member to cancel their own hold at any time before checkout.
+
+## 8. Gherkin Scenarios
+
+```gherkin
+Feature: Item holds with a 3-day pickup window
+
+  Background:
+    Given the item "Circular saw" is on loan to "Anna"
+    And "Ben" and "Cara" are in the queue in that order
+
+  Scenario: Member places a hold on a lent-out item
+    Given "Dmitri" is a member in good standing
+    When "Dmitri" places a hold on "Circular saw"
+    Then "Dmitri" is at position 3 in the queue
+
+  Scenario: Hold rejected when item is available
+    Given the item "Ladder" is available
+    When "Dmitri" places a hold on "Ladder"
+    Then the request is rejected with "ITEM_NOT_ON_LOAN"
+
+  Scenario: Duplicate hold rejected
+    When "Ben" places a hold on "Circular saw"
+    Then the request is rejected with "DUPLICATE_HOLD"
+
+  Scenario: Returned item is set aside for the queue head
+    When "Anna" returns "Circular saw" at 09:00 on day 1
+    Then "Circular saw" is set aside for "Ben" until 09:00 on day 4
+    And "Ben" is notified of pickup
+
+  Scenario: Set-aside item blocks other members
+    Given "Circular saw" is set aside for "Ben"
+    When "Cara" requests checkout of "Circular saw"
+    Then the request is rejected as reserved
+
+  Scenario: Set-aside holder picks up within the window
+    Given "Circular saw" is set aside for "Ben"
+    When "Ben" checks out "Circular saw" on day 2
+    Then "Ben" holds "Circular saw" on loan
+    And "Ben" no longer has a hold on "Circular saw"
+
+  Scenario: Window expires and the next member receives the item
+    Given "Circular saw" is set aside for "Ben" until day 4
+    And "Ben" has not picked it up
+    When the clock passes day 4
+    Then "Ben" is removed from the queue
+    And "Circular saw" is set aside for "Cara" until day 7
+    And "Cara" is notified of pickup
+
+  Scenario: Window expires with an empty queue
+    Given "Circular saw" is set aside for "Cara"
+    And the queue has no other members
+    When "Cara"'s window expires without pickup
+    Then "Circular saw" becomes available
+
+  Scenario: Member cancels a hold
+    When "Cara" cancels her hold on "Circular saw"
+    Then "Cara" is removed from the queue
+```
+
+## 9. REST API
+
+| Method | Path | Purpose | Success | Errors |
+|---|---|---|---|---|
+| `POST` | `/items/{itemId}/holds` | Place hold (UC-1) | `201` with `position` | `409 ITEM_NOT_ON_LOAN`, `409 DUPLICATE_HOLD` |
+| `GET` | `/members/me/holds` | List own holds and set-aside status | `200` | `401` |
+| `DELETE` | `/holds/{holdId}` | Cancel own hold (REQ-10) | `204` | `403`, `404` |
+| `POST` | `/items/{itemId}/checkouts` | Check out item (UC-3) | `201` | `409 RESERVED_FOR_OTHER`, `410 WINDOW_EXPIRED` |
+
+Each hold resource includes `status` (`queued` | `set_aside`), `position`, and `pickupDeadline` (ISO 8601, UTC) when set aside.
+
+## 10. Non-Functional Requirements
+
+- **NFR-1:** Queue ordering and set-aside assignment must be atomic. Two concurrent check-ins must not set aside the same item twice.
+- **NFR-2:** Window expiry must be processed within 5 minutes of the deadline.
+- **NFR-3:** All timestamps are stored and returned in UTC.

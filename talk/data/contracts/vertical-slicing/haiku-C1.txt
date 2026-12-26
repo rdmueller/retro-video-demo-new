@@ -1,0 +1,45 @@
+# Plan: First Five Increments
+
+Conventions from AGENTS.md apply: a walking skeleton first, then thin vertical slices. The offline question is a technical unknown that blocks the offline slice, so it gets a timeboxed spike before that slice.
+
+**Increment 1: Walking skeleton**
+- Deployable server, one PostgreSQL database, and an empty deploy pipeline.
+- One web page, one API endpoint, and one table, all wired end to end.
+- Tablet entry point as a stub page served by the same app.
+- E-mail sent once through the provider's sandbox, to prove the external integration works.
+- Done when: a deployed URL shows one item read from and written to the database, and one test e-mail arrives.
+
+**Increment 2: Member reserves an item (online)**
+- Import the 900 items and 400 members from the existing list.
+- Member logs in (or is identified, if login is out of scope) and reserves an available item.
+- Reservation is enforced by a database constraint, so two members cannot reserve the same item.
+- Member sees the status of their reservations.
+- Done when: two concurrent reservation attempts for one item result in exactly one success.
+
+**Increment 3: Counter checks out and checks in (online only)**
+- Volunteer on the tablet browser looks up a member, checks out a reserved item, and checks in a returned item.
+- Each action runs in a transaction with row locking, so a double check-out fails cleanly.
+- Item state (available, reserved, out, returned) is visible on the web app.
+- Done when: a full loan cycle works on the tablet with the network up, and state is consistent after a refresh.
+
+**Spike: Offline tablet (timebox: 2–3 days, throwaway code)**
+- Question: can the tablet record check-outs and check-ins while offline and synchronise them later without losing or duplicating loans?
+- Test candidates: a PWA with a local store and a queue of actions, versus a native app with local storage.
+- Check: a queued action survives a browser or device restart, replays once with an idempotency key, and produces a visible conflict when two tablets act on the same item.
+- Output: a recommendation and the conflict rules. The code is discarded.
+
+**Increment 4: Counter keeps working offline**
+- Tablet check-out and check-in work with no network, using the approach chosen in the spike.
+- Actions are queued locally and synced to the server with idempotency keys.
+- Conflicts (for example, an item already checked out elsewhere) are shown to the volunteer for a decision, not silently overwritten.
+- Tablet shows sync status (pending, synced, conflict).
+- Done when: the network is cut mid-shift, five loans are recorded, the network returns, and all five appear once on the server.
+
+**Increment 5: Automatic e-mails for reservations and due dates**
+- When a reserved item is ready, or a loan is due or overdue, the member gets an e-mail.
+- Messages are written to an outbox table in the same transaction as the state change, then sent by a worker. Provider outages do not block the counter, and failed sends are retried.
+- Done when: a reservation triggers one e-mail, a provider failure is retried, and no e-mail is sent twice.
+
+**Open questions to resolve before Increment 4**
+- Can volunteers and members be identified without accounts, for example by membership number?
+- How long can the counter run offline (minutes or a full shift)? This decides how much local data the tablet must hold.

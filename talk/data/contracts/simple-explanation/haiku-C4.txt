@@ -1,0 +1,43 @@
+## What is a database index?
+
+Think of a **big textbook** with no index at the back. You want every page that mentions "volcanoes." You have to flip through all 800 pages, one by one. That's a **full table scan**. It works, but it's slow.
+
+A **database index** is like the index at the back of that book:
+
+```
+volcano ........ pages 12, 87, 301
+volcanoes ...... pages 45, 219
+weather ........ pages 3, 99, 412
+```
+
+The index is a separate, sorted list that points to where things are. Looking up "volcano" in the sorted list is fast, and then you jump straight to page 87.
+
+## Why an index makes things faster
+
+Without an index, the database reads every row to find a match. With one, it looks up the sorted list and jumps to the right rows. For reading data, that's usually a huge speedup.
+
+## Why an index can make things slower
+
+Indexes have costs. Here are the main ones:
+
+**1. Every change means updating the index too.**
+Imagine adding a new paragraph to the textbook. You now have to:
+- Write the paragraph in the book.
+- Find every keyword in it and add a new entry to the index.
+
+Each `INSERT`, `UPDATE`, or `DELETE` must update every index on that table. A table with 10 indexes means 10 extra jobs for each write.
+
+**2. Indexes take up space.**
+The index is a full copy of the sorted values plus pointers. Sometimes it's almost as big as the data itself. That means more disk to store and more memory to cache.
+
+**3. The database may ignore the index anyway.**
+If you search for something that matches most of the table, like "all pages with the word *the*", the index doesn't help. Flipping through the index and then jumping to nearly every page is slower than just reading the book front to back. In that case, the database's query planner often chooses a full scan on purpose.
+
+**4. Too many indexes confuse the planner.**
+More choices can mean more time spent deciding which index to use, and sometimes it picks a poor one.
+
+## The short version
+
+- **Index = a sorted shortcut.** It speeds up *finding* things.
+- **Cost = extra work on every write**, plus extra storage.
+- **Good rule:** Index the columns you search and filter on often. Don't index everything. Watch out on tables with heavy writes.

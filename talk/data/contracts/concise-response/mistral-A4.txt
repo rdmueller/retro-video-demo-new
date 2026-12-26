@@ -1,0 +1,52 @@
+For **900 tools** on a single server, store the photos on the **file system**, not in PostgreSQL. Keep only the file path (and metadata) in the database.
+
+Here is the reasoning and how to make it work with your backup setup:
+
+### Why the file system wins at this scale
+- **Performance**: Serving images through PostgreSQL (`bytea`/`BLOB`) forces every image request to hit the database. With files on disk, your web server (Nginx/Apache) or app can serve them directly without touching Postgres.
+- **Backup speed**: `pg_dump` with 900 photos (even at ~3–5 MB each = 3–5 GB) makes nightly backups slow and restores painful. File system backups (e.g., `rsync`) can be incremental—only changed/new photos are copied each night.
+- **Database health**: Large BLOBs bloat the database, slow down vacuuming, and make `pg_dump`/`pg_restore` cumbersome. Keep Postgres for structured data, not binary payloads.
+
+### The hybrid approach (recommended)
+```sql
+CREATE TABLE tools (
+    id          SERIAL PRIMARY KEY,
+    name        TEXT NOT NULL,
+    photo_path  TEXT,           -- e.g. '/var/www/photos/tool_123.jpg'
+    photo_size  BIGINT,
+    photo_mime  TEXT,
+    updated_at  TIMESTAMPTZ DEFAULT NOW()
+);
+```
+Store the actual JPEG/PNG files in a dedicated directory (e.g., `/srv/photos/tools/` or `/var/lib/tool-photos/`).
+
+### Backup strategy for your setup
+Since you have **one server + nightly backup**, you must back up **both** locations:
+
+1. **Database**: `pg_dump` (or `pg_basebackup`) for the metadata.
+2. **Files**: `rsync`, `tar`, or a snapshot (LVM/ZFS) of the photo directory.
+
+Example nightly cron script:
+```bash
+#!/bin/bash
+# Backup Postgres
+pg_dump -Fc mydb > /backups/db_$(date +%F).dump
+
+# Backup photos (incremental)
+rsync -a --delete /srv/photos/ /backups/photos/
+
+# Optional: keep 7 days of history
+find /backups -mtime +7 -delete
+```
+
+**Critical**: Verify your backup actually includes *both* paths. Test a restore of both the dump and the photo directory.
+
+### When you *could* use the database
+Only if the photos are tiny thumbnails (< 100 KB) and you need strict transactional consistency (e.g., the photo must be deleted atomically when the tool record is deleted). At 900 items, this is rarely necessary.
+
+### Practical tips
+- **Naming**: Use `tool_<id>.jpg` or a UUID so files are unique and debuggable.
+- **Permissions**: Ensure the web server user can read the photo directory but not necessarily write it.
+- **Growth**: If you later grow to tens of thousands of photos, look into object storage (S3-compatible) with the path stored in Postgres; for now, local disk is simpler and faster.
+
+**Bottom line**: Files on disk + path in PostgreSQL + a nightly backup that captures both.

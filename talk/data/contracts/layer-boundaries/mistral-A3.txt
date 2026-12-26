@@ -1,0 +1,152 @@
+Here's a compact slice (package declarations omitted, 116 code lines):
+
+```java LoanController.java
+import com.library.app.LoanService;
+import com.library.app.LoanService.CreateLoanRequest;
+import com.library.app.LoanService.LoanResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+
+    private final LoanService service;
+
+    public LoanController(LoanService service) { this.service = service; }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public LoanResponse lend(@RequestBody CreateLoanRequest req) {
+        return service.lend(req);
+    }
+}
+```
+
+```java LoanService.java
+import com.library.domain.*;
+import com.library.payment.PaymentProviderClient;
+import com.library.payment.PaymentProviderClient.*;
+import com.library.repo.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class LoanService {
+
+    public record CreateLoanRequest(String memberRef, String itemCode) {}
+    public record LoanResponse(Long loanId, String memberRef, String itemCode, String authCode) {}
+
+    private static final String DEPOSIT_CURRENCY = "EUR";
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final PaymentProviderClient payments;
+
+    public LoanService(MemberRepository m, ItemRepository i, LoanRepository l, PaymentProviderClient p) {
+        members = m; items = i; loans = l; payments = p;
+    }
+
+    @Transactional
+    public LoanResponse lend(CreateLoanRequest req) {
+        Member member = members.findByRef(req.memberRef())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "member not found"));
+        Item item = items.findByCode(req.itemCode())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "item not found"));
+        if (!item.available()) throw new ResponseStatusException(HttpStatus.CONFLICT, "item already on loan");
+
+        Loan loan = loans.save(new Loan(member.ref(), item.code(), item.depositCents(), DEPOSIT_CURRENCY));
+
+        ReserveResponse res = payments.reserve(new ReserveRequest(loan.depositCents(), loan.currency(), member.ref()));
+        if (!"OK".equals(res.st())) throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED, "deposit reservation declined");
+
+        loan = loans.save(loan.activated(res.auth_cd()));
+        return new LoanResponse(loan.id(), loan.memberRef(), loan.itemCode(), loan.authCode());
+    }
+}
+```
+
+```java Member.java
+public record Member(String ref) {}
+```
+
+```java Item.java
+public record Item(String code, int depositCents, boolean available) {}
+```
+
+```java Loan.java
+public record Loan(Long id, String memberRef, String itemCode, int depositCents, String currency,
+                   String authCode, Status status) {
+
+    public enum Status { PENDING, ACTIVE }
+
+    public Loan(String memberRef, String itemCode, int depositCents, String currency) {
+        this(null, memberRef, itemCode, depositCents, currency, null, Status.PENDING);
+    }
+
+    public Loan activated(String authCode) {
+        return new Loan(id, memberRef, itemCode, depositCents, currency, authCode, Status.ACTIVE);
+    }
+}
+```
+
+```java MemberRepository.java
+import com.library.domain.Member;
+import java.util.Optional;
+public interface MemberRepository { Optional<Member> findByRef(String ref); }
+```
+
+```java ItemRepository.java
+import com.library.domain.Item;
+import java.util.Optional;
+public interface ItemRepository { Optional<Item> findByCode(String code); }
+```
+
+```java LoanRepository.java
+import com.library.domain.Loan;
+public interface LoanRepository { Loan save(Loan loan); }
+```
+
+```java PaymentProviderClient.java
+public interface PaymentProviderClient {
+
+    record ReserveRequest(int amt, String cur, String cust_ref) {}
+    record ReserveResponse(String st, String auth_cd) {}
+
+    ReserveResponse reserve(ReserveRequest request);
+}
+```
+
+```java RestPaymentProviderClient.java
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component
+public class RestPaymentProviderClient implements PaymentProviderClient {
+
+    private final RestClient rest;
+
+    public RestPaymentProviderClient(RestClient.Builder builder,
+                                     @Value("${payment.provider.base-url}") String baseUrl) {
+        this.rest = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public ReserveResponse reserve(ReserveRequest request) {
+        return rest.post()
+                .uri("/deposits/reservations")
+                .body(request)
+                .retrieve()
+                .body(ReserveResponse.class);
+    }
+}
+```
+
+Key points:
+- The `ReserveRequest` record serializes via Jackson to exactly `{"amt": 2500, "cur": "EUR", "cust_ref": "m-17"}` (amount in minor units/cents), and `ReserveResponse` maps `{"st": "OK", "auth_cd": "A81"}`.
+- Flow: load member → load item → check availability → persist loan (`PENDING`) → reserve deposit → if `st != "OK"` a `ResponseStatusException` is thrown, so `@Transactional` rolls back the loan; otherwise the loan is saved as `ACTIVE` with the `auth_cd`.
+- `RestClient` is the Spring Framework 6.1+ client (Spring Boot 3.2+), fitting the Java 21 stack; swap in `WebClient` or `RestTemplate` if preferred.

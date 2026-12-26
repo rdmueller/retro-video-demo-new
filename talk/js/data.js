@@ -19,3 +19,21 @@ export const TEN = [
   { id: 'mistral', name: 'Mistral Large 4', maker: 'Mistral', service: 1, purpose: 0, both: 0 }, { id: 'mistral5', name: 'Mistral 5 Flash', maker: 'Mistral', service: 6, purpose: 0, both: 0 },
   { id: 'gemini', name: 'Gemini 4 Hydrogen', maker: 'Google', service: 0, purpose: 2, both: 0 }, { id: 'deepseek', name: 'DeepSeek V4.1 Flash', maker: 'DeepSeek', service: 6, purpose: 0, both: 0 }, { id: 'qwen', name: 'Qwen 4 Max', maker: 'Alibaba', service: 3, purpose: 3, both: 3 },
 ].map((m, i) => ({ ...m, first: [...FIRST.B].slice(i * 3, i * 3 + 3).filter((x) => x === '1').length }));
+
+// single contracts measured: id, words, criteria met in per cent without / with the names of the anchors only / with the contract, and met in all five runs of a model without / with it
+export const CONTRACTS = [
+  ['crosscutting-concepts', 86, 3, null, 100, 0, 100],
+  ['architecture-documentation', 94, 4, 61, 99, 0, 95],
+  ['specification', 159, 13, 49, 99, 8, 96],
+  ['explaining-teaching', 365, 19, 38, 100, 17, 100],
+  ['implement-next', 180, 8, 53, 80, 0, 75],
+  ['documentation-style', 56, 43, null, 100, 33, 100],
+  ['backlog-management', 42, 30, null, 83, 10, 62],
+  ['vertical-slicing', 87, 34, null, 82, 11, 78],
+  ['requirements-discovery', 191, 41, 33, 81, 28, 61],
+  ['simple-explanation', 28, 29, null, 59, 13, 53],
+  ['concise-response', 27, 67, 80, 91, 44, 83],
+  ['layer-boundaries', 36, 77, null, 100, 67, 100],
+  ['writing-style', 284, 62, null, 78, 33, 62],
+  ['code-quality', 23, 65, null, 59, 33, 33],
+];

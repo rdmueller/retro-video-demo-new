@@ -1,0 +1,108 @@
+# Architecture Documentation: Tool Library System
+
+## 1. Introduction and Goals
+- **Scope**: Lending system for 900 items to 400 members. Members reserve via web; volunteers check items in/out via tablet at the counter.
+- **Quality Goals**: Counter must remain fully operational during internet outages; system must be simple and cheap to operate (single server).
+
+## 2. Constraints
+- One server with one PostgreSQL database.
+- Counter tablet must work without internet connectivity.
+- E-mails sent via external provider.
+- Scale is fixed and small: ≤ 900 items, ≤ 400 members.
+
+## 3. Context and Scope (C4 Level 1)
+```
+[Member] ──HTTPS──▶ [Web App] ──┐
+                                  ├──▶ [Tool Library API] ──▶ [PostgreSQL]
+[Volunteer] ──HTTPS/Offline──▶ [Counter App] ──┘              │
+                                                             ▼
+                                                    [Email Provider]
+```
+- **External system**: Email provider (SMTP/API).
+- **Users**: Members (self-service), Volunteers (counter operations).
+
+## 4. Solution Strategy
+- **Monolith**: Single API server + PostgreSQL; sufficient for 400 members / 900 items.
+- **Offline-first counter**: Tablet app uses local SQLite with an outbox queue; syncs to server when online. Server is the source of truth (eventual consistency for offline actions).
+- **Simple sync**: Operations are replayed as events (CHECK_OUT, CHECK_IN) with client UUIDs.
+
+## 5. Building Block View (C4 Level 2 – Containers)
+| Container | Technology | Responsibility |
+|-----------|------------|----------------|
+| Web App | SPA (React/Vue) | Member login, item catalog, reservations |
+| Counter App | Tablet App (PWA/Native + SQLite) | Check-in/out, offline queue, sync |
+| API | REST (Node.js/Python/Java) | Business logic, auth, sync endpoint, email dispatch |
+| Database | PostgreSQL 16 | Items, members, loans, reservations, outbox table |
+| Mail | External API | Transactional e-mails |
+
+### Component View – Counter App (C4 Level 3)
+- **Local DB (SQLite)**: Cached items + loans + `pending_ops` queue.
+- **Sync Engine**: Detects connectivity; pushes `pending_ops` to `/api/sync`; pulls updates.
+- **UI**: Scan item, select member, confirm; shows sync status.
+
+## 6. Runtime View
+**A. Online check-out**: Tablet → API → PostgreSQL (transaction) → Email sent.
+**B. Offline check-out**:
+1. Internet down → Tablet writes to SQLite (`status: pending`).
+2. Volunteer sees immediate local confirmation.
+3. Connectivity restored → Sync Engine POSTs ops to `/api/sync`.
+4. API validates (e.g., item not already loaned) → commits to PostgreSQL or returns conflict.
+5. Tablet updates local state accordingly.
+
+## 7. Deployment View
+- **Server**: One Linux VM hosting API container + PostgreSQL container (Docker Compose).
+- **Counter**: 1–2 tablets (Android/iPad) with local storage; intermittent WAN link to server.
+- **Members**: Browsers via internet.
+
+## 8. Cross-cutting Concepts
+- **Offline Sync**: Outbox pattern. Each operation is an immutable event with UUID; server deduplicates.
+- **Conflict Handling**: Server-side check on sync; if item already loaned/reserved during offline window, sync fails and tablet prompts volunteer.
+- **Security**: TLS 1.3; JWT for members; device-bound tokens for volunteers.
+- **Backup**: Nightly PostgreSQL `pg_dump` to off-site storage.
+
+## 9. Architecture Decisions
+
+### ADR-001: Offline-First Counter (Nygard format)
+- **Status**: Accepted
+- **Context**: Counter location has unreliable internet; lending cannot stop. Data volume (900 items) fits comfortably on a tablet.
+- **Decision**: Use local SQLite on the tablet with a sync queue (outbox pattern). The server remains authoritative.
+- **Consequences**:
+  - **Positive**: 100% uptime at counter; no dependency on WAN.
+  - **Negative**: Added complexity in sync logic and conflict resolution; risk of divergence if tablet is offline for weeks.
+
+### Pugh Matrix: Sync Strategy
+| Criteria (weight) | Local SQLite + Queue | Cloud-Only | CRDTs |
+|---|---|---|---|
+| Offline availability (5) | 5 | 1 | 5 |
+| Implementation effort (3) | 4 | 5 | 2 |
+| Conflict simplicity (3) | 4 | 5 | 3 |
+| Data consistency (4) | 4 | 5 | 5 |
+| **Weighted score** | **4.47** | 3.13 | 4.00 |
+**Winner**: Local SQLite + Queue (best availability with acceptable complexity).
+
+## 10. Quality Requirements (Quality Attribute Scenarios)
+
+**QAS-1: Offline Resilience**
+- **Source**: Volunteer at counter.
+- **Stimulus**: Performs check-out while internet is down.
+- **Environment**: Normal operations, network partition.
+- **Artifact**: Counter App.
+- **Response**: Operation completes locally; queued for later sync.
+- **Response Measure**: Local response < 2 s; 100 % of offline ops eventually synced within 5 min of reconnect; zero data loss.
+
+**QAS-2: Reservation Performance**
+- **Source**: Member via web app.
+- **Stimulus**: Submits a reservation.
+- **Environment**: Peak load (100 concurrent members).
+- **Response**: Reservation persisted; confirmation e-mail dispatched.
+- **Response Measure**: p95 latency < 500 ms; e-mail delivered < 30 s.
+
+## 11. Risks & Technical Debt
+- **Offline conflicts**: Two volunteers check out same item while offline. *Mitigation*: Server-side validation on sync; tablet UI for manual resolution.
+- **Single point of failure**: One server. *Mitigation*: Daily backups + documented restore; acceptable at this scale.
+- **Tablet data loss**: Corrupted local SQLite. *Mitigation*: Auto-sync when online; backup local DB to server nightly.
+
+## 12. Glossary
+- **Item**: A borrowable tool (900 total).
+- **Loan**: Record that an item is checked out to a member.
+- **Outbox**: Local queue table storing pending operations on the tablet.

@@ -1,0 +1,13 @@
+**Store the photos on the file system and save their paths in PostgreSQL.**
+
+- **Smaller backups and faster dumps.** Binary blobs bloat `pg_dump` and slow restores. Files back up with the rest of the server.
+- **Simpler serving.** A web server can send files directly, with caching and no database load.
+- **Easier inspection.** You can view, move, or replace images without SQL.
+
+Practical steps:
+
+- Store a relative path, such as `tools/1234/photo-<uuid>.jpg`, in a column on the tool row. Don't store absolute paths.
+- Name files with a UUID or tool ID, not the user's original filename.
+- Back up the image directory and the database in the same nightly job. If they run at different times, a restore can leave records pointing at missing files or files with no record.
+
+Store photos in the database only if you need writes to commit atomically with the image data.

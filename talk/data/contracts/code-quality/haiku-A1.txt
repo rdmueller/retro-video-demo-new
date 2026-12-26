@@ -1,0 +1,89 @@
+I can't write files in this environment, so here is the complete file. Save it as `LendingDesk.java`.
+
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+
+/** Lending desk: borrow -> return -> inspection -> shelf (passed, deposit refunded) or workshop (failed). */
+public class LendingDesk {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String id) {}
+    public record Item(String id, BigDecimal deposit) {}
+    public record Loan(String id, String memberId, String itemId, BigDecimal deposit, boolean open) {}
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, ItemStatus> status = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>();              // loan id -> loan
+    private final Map<String, String> openLoanByItem = new HashMap<>();   // item id -> open loan id
+    private final Map<String, String> lastLoanByItem = new HashMap<>();   // item id -> most recently closed loan id
+    private final Map<String, BigDecimal> depositsHeld = new HashMap<>();  // loan id -> deposit still held
+    private final Map<String, BigDecimal> refunds = new HashMap<>();       // member id -> total refunded
+
+    public void addItem(Item item) {
+        items.put(item.id(), item);
+        status.put(item.id(), ItemStatus.ON_SHELF);
+    }
+
+    /** Opens a loan and takes the deposit. */
+    public Loan borrow(Member member, String itemId) {
+        Item item = requireItem(itemId, ItemStatus.ON_SHELF);
+        Loan loan = new Loan(UUID.randomUUID().toString(), member.id(), itemId, item.deposit(), true);
+        loans.put(loan.id(), loan);
+        openLoanByItem.put(itemId, loan.id());
+        depositsHeld.put(loan.id(), item.deposit());
+        status.put(itemId, ItemStatus.ON_LOAN);
+        return loan;
+    }
+
+    /** Closes the open loan and sends the item to inspection. */
+    public void returnItem(String itemId) {
+        requireItem(itemId, ItemStatus.ON_LOAN);
+        String loanId = openLoanByItem.remove(itemId);
+        Loan loan = loans.get(loanId);
+        loans.put(loanId, new Loan(loan.id(), loan.memberId(), loan.itemId(), loan.deposit(), false));
+        lastLoanByItem.put(itemId, loanId);
+        status.put(itemId, ItemStatus.IN_INSPECTION);
+    }
+
+    /** Warden's verdict: passed -> shelf and refund; failed -> workshop, deposit stays held. */
+    public void inspect(String itemId, boolean passed) {
+        requireItem(itemId, ItemStatus.IN_INSPECTION);
+        if (passed) {
+            Loan loan = loans.get(lastLoanByItem.get(itemId));
+            BigDecimal amount = depositsHeld.remove(loan.id());
+            refunds.merge(loan.memberId(), amount, BigDecimal::add);
+            status.put(itemId, ItemStatus.ON_SHELF);
+        } else {
+            status.put(itemId, ItemStatus.IN_WORKSHOP);
+        }
+    }
+
+    public ItemStatus statusOf(String itemId) {
+        return status.get(itemId);
+    }
+
+    public BigDecimal refundedTo(String memberId) {
+        return refunds.getOrDefault(memberId, BigDecimal.ZERO);
+    }
+
+    private Item requireItem(String itemId, ItemStatus expected) {
+        Item item = items.get(itemId);
+        if (item == null) {
+            throw new IllegalArgumentException("Unknown item: " + itemId);
+        }
+        if (status.get(itemId) != expected) {
+            throw new IllegalStateException(itemId + " is " + status.get(itemId) + ", expected " + expected);
+        }
+        return item;
+    }
+}
+```
+
+The spec doesn't say what happens to a failed item's deposit or how a workshop item returns to service, so I made two choices:
+
+- **Failed inspection:** the deposit stays held and is not refunded. Change the `else` branch if the deposit should be forfeited or refunded instead.
+- **Workshop:** there is no transition out of `IN_WORKSHOP`, since the spec doesn't define one. A repair step would need to be added.

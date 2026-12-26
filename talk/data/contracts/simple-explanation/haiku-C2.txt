@@ -1,0 +1,41 @@
+## What is a database index?
+
+Imagine a big cookbook with 1,000 recipes, and you want every recipe that uses **chicken**. Without help, you'd flip through every page and check each one. That's slow.
+
+An **index** is like the list at the back of a cookbook:
+
+```
+Apple ........ page 12, 87, 240
+Chicken ...... page 3, 19, 56, 101, 388
+Chocolate .... page 44, 91
+```
+
+Now you look up "Chicken," jump straight to the listed pages, and skip the rest. A database does the same thing. It keeps a sorted list of values from a column (like names or emails) that points to where each row lives.
+
+## Why it makes reads faster
+
+- **Without an index:** the database checks every row. This is called a *full table scan*.
+- **With an index:** it finds the value in the sorted list quickly, like finding a name in a phone book, then jumps to the matching rows.
+
+For a table with a million rows, that can mean checking a million rows versus checking about twenty.
+
+## Why it can make things slower
+
+The index is a second list that has to be kept up to date. Every time you change the data, the index changes too.
+
+Think of the cookbook again. If you add a new chicken recipe on page 500, you also have to update the back-of-book list. If you add a hundred recipes a minute, you spend more time updating the list than cooking.
+
+So indexes cause these costs:
+
+1. **Slower writes.** Each `INSERT`, `UPDATE`, or `DELETE` must also update every index on that table. More indexes means more work per write.
+2. **Extra storage.** The index takes up disk space, sometimes a lot.
+3. **Slower bulk loads.** Loading millions of rows is often faster if you create the index *after* loading the data.
+4. **Wasted effort on useless indexes.** An index on a column you rarely search by just costs writes and space. An index on a column with very few distinct values, like `is_active` being true or false, often doesn't help much, because the database still ends up reading about half the table.
+
+## The short version
+
+- An index is a sorted lookup list that helps the database **find** rows quickly.
+- Every index must also be **maintained** on each write.
+- So indexes trade **faster reads** for **slower writes and more storage**.
+
+Good practice: index the columns you frequently search, filter, or join on, and avoid piling on indexes you don't use.

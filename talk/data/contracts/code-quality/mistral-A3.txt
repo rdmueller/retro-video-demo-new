@@ -1,0 +1,101 @@
+```java
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Tool library: a member borrows an item, which opens a loan and takes a deposit.
+ * On return the loan closes and the item goes to inspection. The warden's verdict
+ * sends a passed item back to the shelf (deposit refunded) or a failed one to the workshop.
+ */
+public final class ToolLibrary {
+
+    public record Member(String id, String name) {}
+    public record Warden(String id, String name) {}
+    public record Item(String id, String name, BigDecimal deposit) {}
+    public enum Verdict { PASSED, FAILED }
+
+    public sealed interface ItemState permits OnShelf, OnLoan, InInspection, InWorkshop {}
+    public record OnShelf() implements ItemState {}
+    public record OnLoan(String loanId, String memberId) implements ItemState {}
+    public record InInspection(String loanId) implements ItemState {}
+    public record InWorkshop() implements ItemState {}
+
+    public record Loan(String id, String memberId, String itemId, Instant openedAt, Instant closedAt) {
+        Loan close(Instant at) { return new Loan(id, memberId, itemId, openedAt, at); }
+        public boolean isOpen() { return closedAt == null; }
+    }
+
+    public record Deposit(String loanId, BigDecimal amount, boolean refunded) {
+        Deposit refund() { return new Deposit(loanId, amount, true); }
+    }
+
+    public record Inspection(String loanId, String wardenId, Verdict verdict, Instant at) {}
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, ItemState> states = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>();
+    private final Map<String, Deposit> deposits = new HashMap<>();
+    private final Map<String, Inspection> inspections = new HashMap<>();
+    private long sequence;
+
+    public void addItem(Item item) {
+        items.put(item.id(), item);
+        states.put(item.id(), new OnShelf());
+    }
+
+    /** Opens a loan for the item and takes the deposit. */
+    public Loan borrow(Member member, String itemId) {
+        return switch (states.get(itemId)) {
+            case OnShelf() -> {
+                var loan = new Loan("loan-" + ++sequence, member.id(), itemId, Instant.now(), null);
+                loans.put(loan.id(), loan);
+                deposits.put(loan.id(), new Deposit(loan.id(), items.get(itemId).deposit(), false));
+                states.put(itemId, new OnLoan(loan.id(), member.id()));
+                yield loan;
+            }
+            case null, default -> throw new IllegalStateException("Item " + itemId + " is not on the shelf");
+        };
+    }
+
+    /** The item comes back: the loan is closed and the item goes into inspection. */
+    public Loan returnItem(String loanId) {
+        var closed = openLoan(loanId).close(Instant.now());
+        loans.put(loanId, closed);
+        states.put(closed.itemId(), new InInspection(loanId));
+        return closed;
+    }
+
+    /** The warden inspects: passed -> shelf + deposit refunded; failed -> workshop. */
+    public Inspection inspect(Warden warden, String loanId, Verdict verdict) {
+        var loan = loans.get(loanId);
+        if (loan == null || loan.isOpen() || !(states.get(loan.itemId()) instanceof InInspection))
+            throw new IllegalStateException("Loan " + loanId + " is not awaiting inspection");
+        var inspection = new Inspection(loanId, warden.id(), verdict, Instant.now());
+        inspections.put(loanId, inspection);
+        switch (verdict) {
+            case PASSED -> {
+                states.put(loan.itemId(), new OnShelf());
+                deposits.computeIfPresent(loanId, (id, d) -> d.refund());
+            }
+            case FAILED -> states.put(loan.itemId(), new InWorkshop());
+        }
+        return inspection;
+    }
+
+    public ItemState stateOf(String itemId) { return states.get(itemId); }
+    public Optional<Loan> loan(String loanId) { return Optional.ofNullable(loans.get(loanId)); }
+    public Optional<Deposit> depositOf(String loanId) { return Optional.ofNullable(deposits.get(loanId)); }
+    public Optional<Inspection> inspectionOf(String loanId) { return Optional.ofNullable(inspections.get(loanId)); }
+
+    private Loan openLoan(String loanId) {
+        var loan = loans.get(loanId);
+        if (loan == null || !loan.isOpen()) throw new IllegalStateException("No open loan " + loanId);
+        return loan;
+    }
+}
+```
+
+97 lines, one file, Java 21 features used: records, a sealed `ItemState` hierarchy with pattern-matching `switch` (including `case null, default`), and enum switch. The lifecycle is enforced by the state machine: `borrow` only works from `OnShelf`, `returnItem` only closes open loans, and `inspect` only works from `InInspection`, branching to `OnShelf` + refunded deposit on `PASSED` or `InWorkshop` on `FAILED`.

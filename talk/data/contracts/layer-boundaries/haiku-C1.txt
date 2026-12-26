@@ -1,0 +1,213 @@
+### `domain/` (inner layer, no framework or provider types)
+
+```java
+package com.library.domain;
+
+public record Money(long amountMinor, String currency) {}
+```
+
+```java
+package com.library.domain;
+
+import java.util.UUID;
+
+public record Member(UUID id, String paymentRef) {}
+```
+
+```java
+package com.library.domain;
+
+import java.util.UUID;
+
+public record Item(UUID id, Money deposit, boolean available) {}
+```
+
+```java
+package com.library.domain;
+
+import java.time.Instant;
+import java.util.UUID;
+
+public record Loan(UUID id, UUID memberId, UUID itemId, Money deposit, String depositAuthCode, Instant lentAt) {}
+```
+
+```java
+package com.library.domain;
+
+import java.util.*;
+
+public interface MemberRepository { Optional<Member> findById(UUID id); }
+```
+
+```java
+package com.library.domain;
+
+import java.util.*;
+
+public interface ItemRepository { Optional<Item> findById(UUID id); }
+```
+
+```java
+package com.library.domain;
+
+public interface LoanRepository { Loan save(Loan loan); }
+```
+
+```java
+package com.library.domain;
+
+/** Port for reserving a deposit. Returns the provider's authorization code. */
+public interface DepositReserver { String reserve(String customerRef, Money amount); }
+```
+
+```java
+package com.library.domain;
+
+public class DepositDeclinedException extends RuntimeException {
+    public DepositDeclinedException(String status) {
+        super("deposit declined: " + status);
+    }
+}
+```
+
+### `application/`
+
+```java
+package com.library.application;
+
+import com.library.domain.*;
+import java.time.Instant;
+import java.util.*;
+import org.springframework.stereotype.Service;
+
+@Service
+public class LoanService {
+    public record LendItemCommand(UUID memberId, UUID itemId) {}
+    public record LoanResult(UUID loanId, UUID memberId, UUID itemId, long depositAmountMinor, String depositCurrency, String depositAuthCode, Instant lentAt) {}
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositReserver deposits;
+
+    public LoanService(MemberRepository members, ItemRepository items,
+                       LoanRepository loans, DepositReserver deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+
+    public LoanResult lend(LendItemCommand cmd) {
+        Member member = members.findById(cmd.memberId())
+                .orElseThrow(() -> new NoSuchElementException("member " + cmd.memberId()));
+        Item item = items.findById(cmd.itemId())
+                .orElseThrow(() -> new NoSuchElementException("item " + cmd.itemId()));
+        if (!item.available()) throw new IllegalStateException("item " + item.id() + " not available");
+        String authCode = deposits.reserve(member.paymentRef(), item.deposit());
+        Loan loan = loans.save(new Loan(UUID.randomUUID(), member.id(), item.id(), item.deposit(), authCode, Instant.now()));
+        return new LoanResult(loan.id(), loan.memberId(), loan.itemId(),
+                loan.deposit().amountMinor(), loan.deposit().currency(), loan.depositAuthCode(), loan.lentAt());
+    }
+}
+```
+
+### `web/`
+
+```java
+package com.library.web;
+
+import java.util.UUID;
+
+public record LoanRequest(UUID memberId, UUID itemId) {}
+```
+
+```java
+package com.library.web;
+
+import com.library.application.LoanService.LoanResult;
+import java.time.Instant;
+import java.util.UUID;
+
+public record LoanResponse(UUID loanId, UUID memberId, UUID itemId,
+                           long depositAmountMinor, String depositCurrency,
+                           String depositAuthCode, Instant lentAt) {
+    public static LoanResponse from(LoanResult r) {
+        return new LoanResponse(r.loanId(), r.memberId(), r.itemId(), r.depositAmountMinor(),
+                r.depositCurrency(), r.depositAuthCode(), r.lentAt());
+    }
+}
+```
+
+```java
+package com.library.web;
+
+import com.library.application.LoanService;
+import com.library.application.LoanService.LendItemCommand;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LoanService loanService;
+
+    public LoanController(LoanService loanService) { this.loanService = loanService; }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@RequestBody LoanRequest request) {
+        var result = loanService.lend(new LendItemCommand(request.memberId(), request.itemId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(LoanResponse.from(result));
+    }
+}
+```
+
+### `infrastructure/payment/` (anti-corruption layer)
+
+```java
+package com.library.infrastructure.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+record ProviderReserveRequest(@JsonProperty("amt") long amt, @JsonProperty("cur") String cur,
+                              @JsonProperty("cust_ref") String custRef) {}
+```
+
+```java
+package com.library.infrastructure.payment;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+record ProviderReserveResponse(@JsonProperty("st") String st, @JsonProperty("auth_cd") String authCd) {}
+```
+
+```java
+package com.library.infrastructure.payment;
+
+import com.library.domain.*;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+@Component
+class PaymentProviderDepositReserver implements DepositReserver {
+    private final RestClient http;
+
+    PaymentProviderDepositReserver(RestClient paymentProviderClient) { this.http = paymentProviderClient; }
+
+    @Override
+    public String reserve(String customerRef, Money amount) {
+        var request = new ProviderReserveRequest(amount.amountMinor(), amount.currency(), customerRef);
+        ProviderReserveResponse response = http.post().uri("/reserve")
+                .body(request).retrieve().body(ProviderReserveResponse.class);
+        if (response == null || !"OK".equals(response.st())) {
+            throw new DepositDeclinedException(response == null ? "no response" : response.st());
+        }
+        return response.authCd();
+    }
+}
+```
+
+**Notes**
+
+- **Boundaries:** The controller exchanges only `LoanRequest` and `LoanResponse`. The service maps `Loan` to `LoanResult` before returning, so no entity leaves the domain.
+- **Dependency direction:** The domain declares the `DepositReserver` port. The payment adapter implements it, so the dependency points inward.
+- **ACL:** The provider's field names (`amt`, `cust_ref`, `auth_cd`), its status string, and its unit convention stay inside `infrastructure/payment`.
+- **Assumptions:** `amt` is in minor units (2500 = €25.00). The path `/reserve` is a placeholder. The `RestClient` bean, repository implementations, and error-to-HTTP mapping are omitted, as requested.
+- **Open issue:** The deposit is reserved before the loan is saved. If the save fails, the reservation is orphaned. A production version should compensate by releasing the hold, or use an outbox.

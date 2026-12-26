@@ -1,0 +1,49 @@
+**Specification: Hold Queue for Lent-Out Items**
+
+**1. Purpose**
+Members may place a hold on an item that is currently checked out. When the item is returned, it enters a `HELD` state reserved for the first member in the queue for 3 days. If unclaimed after 3 days, the reservation passes to the next member in the queue for another 3 days, and so on. If the queue empties, the item becomes `AVAILABLE`.
+
+**2. REST API**
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/items/{itemId}/holds` | Place a hold. Body: `{ "memberId": "uuid" }` |
+| `GET`  | `/api/items/{itemId}/holds` | List the hold queue (ordered) |
+| `DELETE` | `/api/holds/{holdId}` | Cancel a hold |
+
+**2.1 Place Hold – `POST /api/items/{itemId}/holds`**
+- `201 Created`: `{ "holdId": "uuid", "position": 1, "status": "QUEUED", "createdAt": "ISO-8601" }`
+- `404 Not Found`: item does not exist
+- `409 Conflict`: member already has an active hold on this item
+- `422 Unprocessable Entity`: item status is not `LOANED`
+
+**2.2 View Queue – `GET /api/items/{itemId}/holds`**
+- `200 OK`: `[{ "holdId", "memberId", "position", "status", "reservedUntil": "ISO-8601|null" }]`
+
+**2.3 Cancel Hold – `DELETE /api/holds/{holdId}`**
+- `204 No Content` on success; `404 Not Found` if hold does not exist.
+
+**3. Business Rules**
+- **R1.** Holds can only be created while the item is `LOANED`.
+- **R2.** One active hold per `(memberId, itemId)` pair.
+- **R3.** Queue order is FIFO by `createdAt`.
+- **R4.** On item return, the system sets item `status = HELD`, promotes the first `QUEUED` hold to `RESERVED` with `reservedUntil = now + 72h`, and notifies that member.
+- **R5.** A scheduler checks for `RESERVED` holds where `reservedUntil < now`: the hold becomes `EXPIRED`, and if another `QUEUED` hold exists it is promoted per R4; otherwise the item becomes `AVAILABLE`.
+- **R6.** When the reserved member collects the item, the hold becomes `FULFILLED`, a new loan is created, and the item returns to `LOANED`.
+- **R7.** Cancelling a `RESERVED` hold immediately triggers R5.
+
+**4. Data Model (Hold)**
+- `holdId` (PK), `itemId` (FK), `memberId` (FK)
+- `status`: `QUEUED | RESERVED | FULFILLED | EXPIRED | CANCELLED`
+- `createdAt`, `reservedUntil` (nullable)
+
+**5. Web Page Requirements**
+- Item page shows current status and the viewer’s queue position.
+- **Place Hold** button is enabled only when the item is `LOANED` and the member has no existing hold.
+- For a `RESERVED` item, display a countdown timer to `reservedUntil`.
+- **Cancel Hold** button is available for the member’s own active holds.
+
+**6. Notifications**
+- On `RESERVED`: “Item set aside for you for 3 days.”
+- 24 h before expiry: reminder.
+- On `EXPIRED`: “Your hold expired; item passed to the next member.”

@@ -1,0 +1,55 @@
+# First five increments
+
+**Assumption:** the server is hosted outside the library, so "internet down" means the tablet can't reach it. If the server is in the building on the local network, the offline problem changes completely, so confirm this first.
+
+## Increment 1: Walking skeleton
+**Value:** a member reserves one seeded item, and a volunteer sees it on the tablet.
+- Web app → server → PostgreSQL → tablet view.
+- A confirmation e-mail goes through the real provider, sent from an outbox table so a provider outage doesn't lose it.
+- Deployed to the real server with an automated deploy, database migrations, HTTPS and a restorable backup.
+- No login, search or dates. Use test data only and restrict access.
+
+## Spike: offline counter (before increment 2)
+**Question:** can the actual tablet check items out offline and synchronise later without losing or duplicating anything?
+- Proposed timebox: 3 days. The code is thrown away.
+- Try a web app with a service worker and local storage on the real device.
+- Cut the network, record loans, restart the tablet, reconnect, and interrupt the sync halfway.
+- Check that the app opens offline and that stored data survives.
+- **Pass:** every recorded action reaches the server exactly once.
+- **Fail:** decide between a native app, a local device at the counter (which breaks "one server"), or a paper fallback (which may not meet the requirement).
+
+## Increment 2: Check out, online or offline
+**Value:** a volunteer hands a tool to a member, even during an outage.
+- The tablet keeps a local copy of members, items and reservations.
+- Each action gets an ID on the tablet, so resending it is harmless.
+- The screen shows whether it is offline and how many actions are waiting.
+- The web app shows the item as on loan once synced, and the member gets a loan e-mail with the due date.
+- Volunteers log in, including a way to unlock the tablet offline.
+- Load the real members and items.
+
+## Increment 3: Check in
+**Value:** a volunteer takes a tool back, and it becomes available again.
+- Works offline with the same sync mechanism.
+- The return appears in the web app and triggers a receipt e-mail.
+- Handles a checkout and return of the same item within one outage, applied in order.
+
+## Increment 4: Reserve for a date, without conflicts
+**Value:** a member can rely on a reservation.
+- Members log in, find an item, pick dates and can cancel.
+- The database prevents overlapping reservations.
+- The tablet shows today's pickups from its local copy.
+- A conflict rule covers online reservations made while the counter is offline. Proposed: the physical handover wins, the affected member is e-mailed, and a volunteer sees the conflict.
+
+## Increment 5: Due and overdue reminders
+**Value:** tools come back on time.
+- A scheduled server job sends one reminder before the due date and one after.
+- Volunteers see the overdue list on the tablet, with the time of the last sync.
+- Late-synced returns may cause a wrong reminder, so the e-mail wording should allow for that.
+
+## Questions for the library
+1. Where will the server run?
+2. Who wins if a reserved item is handed to someone else during an outage?
+3. How long can an outage last? Hours and days call for different handling of stale data.
+4. Which tablet is it, and is it shared with other uses?
+5. Do items have labels that can be scanned? Until we know, plan on typing item numbers.
+6. May member data be stored on the tablet, and what happens if it is lost or stolen?

@@ -1,0 +1,146 @@
+# Spec: Item Hold Queue
+
+## Use Cases (Fully Dressed, user goal)
+
+**UC-1 Place a hold on a lent-out item**
+- Primary actor: Member (web page)
+- Trigger: Member clicks "Place hold" on an item that is on loan.
+- Main success scenario: (1) Page calls SUC-1. (2) System validates and queues the member (BR-2 to BR-5). (3) Page shows "You are #N in the queue."
+- Extensions: 2a item not on loan, 409 (BR-3). 2b member already holds it, 409 (BR-4). 2c member inactive, 403 (BR-5). 1a network drop, page retries with the same key (BR-13).
+- Postconditions: A Queued hold exists, or nothing changed.
+
+**UC-2 Return an item and set it aside**
+- Primary actor: Librarian (desk)
+- Trigger: A lent item is checked in.
+- Main success scenario: (1) System sets the item aside for the queue head for 3 days (BR-6). (2) Member collects it at the desk; system lends it and marks the hold Collected (BR-10).
+- Extensions: 1a queue empty, item goes to shelf (BR-9). 2a another member requests it, checkout refused (BR-7). 2b window ends, hand-off to next member (BR-8).
+- Postconditions: Item is lent, set aside, or on the shelf.
+
+## Rules (EARS)
+
+Source: *Brief* = from the request. *Assumption* = proposed, needs confirmation.
+
+- BR-1 The system shall keep one first-in-first-out hold queue per item. (Brief)
+- BR-2 When a member places a hold on an item on loan, the system shall append the member to the end of that item's queue. (Brief)
+- BR-3 If the item is not on loan, then the system shall reject the hold with 409 ITEM_NOT_ON_LOAN and create no hold. (Assumption)
+- BR-4 If the member already has a Queued or SetAside hold on the item, then the system shall reject the hold with 409 ALREADY_HELD. (Assumption)
+- BR-5 If the member is not active, then the system shall reject the hold with 403 MEMBER_INACTIVE. (Assumption)
+- BR-6 When an item on loan is checked in and its queue is not empty, the system shall set the item aside for the queue head for 72 hours from check-in. (Brief; 72 h as exact window is Assumption)
+- BR-7 While an item is set aside, the system shall lend it only to the set-aside member. (Brief)
+- BR-8 When a set-aside window ends without collection, the system shall mark that hold Expired, remove it from the queue, and set the item aside for the new head for 72 hours. (Brief)
+- BR-9 When an item becomes free (check-in or window end) and the queue is empty, the system shall make the item available on the shelf. (Assumption)
+- BR-10 When the set-aside member collects the item, the system shall lend it to that member and mark the hold Collected. (Brief)
+- BR-11 When a member cancels a Queued or SetAside hold, the system shall mark it Cancelled and remove it from the queue; if it was set aside, the system shall apply BR-8's hand-off from the cancellation time. (Assumption)
+- BR-12 The system shall evaluate set-aside windows in UTC and expire them within 1 minute of their end, without user action. (Assumption)
+- BR-13 If a hold request repeats an Idempotency-Key already used by the same member, then the system shall return the original response and create no second hold. (Assumption)
+
+## System Use Cases (REST)
+
+**SUC-1 `POST /items/{itemId}/holds`**
+- Input: path `itemId`; `Authorization` session header; `Idempotency-Key` header (required, max 64 chars); no body.
+- Processing: Lock the item's queue; apply BR-3, BR-4, BR-5, BR-2, BR-13 in one transaction.
+- Output: `201 Created`, `Location: /holds/{holdId}`, body `{holdId, itemId, status: "Queued", position}` where position is the 1-based queue index.
+- Errors: 400 MISSING_IDEMPOTENCY_KEY; 401 UNAUTHENTICATED; 403 MEMBER_INACTIVE; 404 ITEM_NOT_FOUND; 409 ITEM_NOT_ON_LOAN or ALREADY_HELD; 500 (no hold created).
+
+**SUC-2 `DELETE /holds/{holdId}`**
+- Input: path `holdId`; session header. Only the owner may cancel.
+- Processing: Apply BR-11.
+- Output: `204 No Content`.
+- Errors: 401; 404 HOLD_NOT_FOUND (also for other members' holds); 409 HOLD_NOT_ACTIVE (already Collected, Expired, or Cancelled); 500.
+
+**SUC-3 `GET /members/me/holds`**
+- Input: session header.
+- Output: `200` with `[{holdId, itemId, status, position, setAsideUntil?}]`; timestamps in UTC ISO 8601.
+- Errors: 401; 500.
+
+## Activity Diagrams
+
+Place hold (UC-1):
+```mermaid
+flowchart TD
+  A([Place hold request]) --> B{Member active?}
+  B -- no --> B1[403 MEMBER_INACTIVE]
+  B -- yes --> C{Item on loan?}
+  C -- no --> C1[409 ITEM_NOT_ON_LOAN]
+  C -- yes --> D{Already held by member?}
+  D -- yes --> D1[409 ALREADY_HELD]
+  D -- no --> E[Append to queue, 201 + position]
+```
+
+Return, collection, expiry (UC-2, BR-6 to BR-9):
+```mermaid
+flowchart TD
+  A([Check-in or window end]) --> B{Queue empty?}
+  B -- yes --> C[Item on shelf]
+  B -- no --> D[Head set aside for 72 h]
+  D --> E{Collected in window?}
+  E -- yes --> F[Lend to head, hold Collected]
+  E -- no --> G[Head Expired, removed]
+  G --> B
+```
+
+## Supplementary Specification
+
+- Hold: `{holdId, itemId, memberId, status, placedAt, setAsideUntil?}`. Queue order is `placedAt` ascending over non-terminal holds.
+- States: Queued → SetAside (BR-6, BR-8) → Collected (BR-10) or Expired (BR-8). Queued or SetAside → Cancelled (BR-11). Collected, Expired, and Cancelled are terminal.
+
+## Acceptance Criteria (Gherkin)
+
+```gherkin
+Scenario: Member joins the queue for a lent-out item (BR-2)
+  Given "T-100" is on loan to "M-1" and "M-3" is queued for it
+  When "M-2" places a hold on "T-100"
+  Then the response is 201 with position 2 and the queue is [M-3, M-2]
+
+Scenario: Hold rejected for an item not on loan (BR-3)
+  Given "T-200" is on the shelf
+  When "M-2" places a hold on "T-200"
+  Then the response is 409 ITEM_NOT_ON_LOAN and no hold exists
+
+Scenario: Duplicate hold rejected (BR-4)
+  Given "M-2" has a queued hold on "T-100"
+  When "M-2" places a hold on "T-100" again
+  Then the response is 409 ALREADY_HELD
+
+Scenario: Inactive member rejected (BR-5)
+  Given "M-9" is suspended
+  When "M-9" places a hold on "T-100"
+  Then the response is 403 MEMBER_INACTIVE
+
+Scenario: Returned item is set aside for the queue head (BR-6, BR-7)
+  Given "T-100" is on loan and the queue is [M-2, M-3]
+  When "T-100" is checked in at 2026-12-26T10:00Z
+  Then "M-2" holds it set aside until 2026-12-29T10:00Z
+  And checking "T-100" out to "M-3" is refused
+
+Scenario: Unclaimed item passes to the next member (BR-8, BR-12)
+  Given "T-100" is set aside for "M-2" and the queue is [M-2, M-3]
+  When the window ends at 2026-12-29T10:00Z with no collection
+  Then "M-2"'s hold is Expired and "T-100" is set aside for "M-3" until 2027-01-01T10:00Z
+
+Scenario: Unclaimed item with an empty queue goes to the shelf (BR-9)
+  Given "T-100" is set aside for "M-2" and the queue is [M-2]
+  When the window ends with no collection
+  Then "T-100" is on the shelf
+
+Scenario: Set-aside member collects the item (BR-10)
+  Given "T-100" is set aside for "M-2"
+  When "M-2" checks out "T-100"
+  Then "M-2" has "T-100" on loan and the hold is Collected
+
+Scenario: Cancelling a set-aside hold hands the item on (BR-11)
+  Given "T-100" is set aside for "M-2" and the queue is [M-2, M-3]
+  When "M-2" sends DELETE for their hold
+  Then the response is 204 and "T-100" is set aside for "M-3" for 72 hours from now
+
+Scenario: Retried request creates one hold (BR-13)
+  Given "M-2" placed a hold on "T-100" with Idempotency-Key "k1" and got 201
+  When "M-2" resends the same request with "k1"
+  Then the response is the original 201 and "M-2" appears once in the queue
+```
+
+## Open Questions
+
+- Is the window exactly 72 hours, or 3 calendar days in the library's time zone?
+- Should members be notified when their item is set aside? Notifications are not specified.
+- Hold limits per member and fees are not specified; none are assumed here.

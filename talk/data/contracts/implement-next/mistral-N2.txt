@@ -1,0 +1,97 @@
+### Code
+```java
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public final class LateFee {
+    private static final BigDecimal DAILY = new BigDecimal("0.50");
+    private static final BigDecimal CAP   = new BigDecimal("20.00");
+
+    private LateFee() {}
+
+    public static BigDecimal calculate(LocalDate dueDate, LocalDate returnDate) {
+        long days = ChronoUnit.DAYS.between(dueDate, returnDate);
+        if (days <= 0) return BigDecimal.ZERO;
+        return DAILY.multiply(BigDecimal.valueOf(days)).min(CAP);
+    }
+}
+```
+
+### Tests
+```java
+import net.jqwik.api.*;
+import net.jqwik.api.constraints.*;
+import org.junit.jupiter.api.Test;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import static org.assertj.core.api.Assertions.*;
+
+class LateFeeTest {
+
+    @Test
+    void onTimeCostsNothing() {
+        LocalDate due = LocalDate.of(2024, 1, 10);
+        assertThat(LateFee.calculate(due, due)).isZero();
+        assertThat(LateFee.calculate(due, due.minusDays(5))).isZero();
+    }
+
+    @Test
+    void oneDayLateCosts50Cents() {
+        LocalDate due = LocalDate.of(2024, 1, 10);
+        assertThat(LateFee.calculate(due, due.plusDays(1))).isEqualByComparingTo("0.50");
+    }
+
+    @Test
+    void feeIsCappedAt20Euros() {
+        LocalDate due = LocalDate.of(2024, 1, 1);
+        assertThat(LateFee.calculate(due, due.plusDays(40))).isEqualByComparingTo("20.00");
+        assertThat(LateFee.calculate(due, due.plusDays(365))).isEqualByComparingTo("20.00");
+    }
+
+    @Property
+    void feeNeverNegativeNorAboveCap(@ForAll LocalDate due, @ForAll LocalDate ret) {
+        BigDecimal fee = LateFee.calculate(due, ret);
+        assertThat(fee).isBetween(BigDecimal.ZERO, new BigDecimal("20.00"));
+    }
+
+    @Property
+    void feeMatchesDaysUpToCap(@ForAll @DateRange(min = "2000-01-01", max = "2099-01-01") LocalDate due,
+                               @ForAll @IntRange(min = -5, max = 100) int days) {
+        LocalDate ret = due.plusDays(days);
+        BigDecimal fee = LateFee.calculate(due, ret);
+        if (days <= 0) {
+            assertThat(fee).isZero();
+        } else if (days <= 40) {
+            assertThat(fee).isEqualByComparingTo(BigDecimal.valueOf(days).multiply(new BigDecimal("0.50")));
+        } else {
+            assertThat(fee).isEqualByComparingTo("20.00");
+        }
+    }
+}
+```
+
+### Commit messages
+```
+test(rental): add failing tests for UC-3 late fee (red)
+feat(rental): implement LateFee.calculate — 50ct per begun day, cap 20€ (green)
+test(rental): add jqwik properties for fee bounds and exactness (refactor)
+```
+
+### Pull request
+```
+## UC-3 — Take an item back: late fee
+
+Late fee = **€0.50 per begun day after the due date, capped at €20.00**.
+On-time (or early) returns cost €0.00.
+
+### Conventions
+- **TDD, Chicago School**: pure function, no collaborators to mock; red → green → refactor.
+- **Property-Based Testing (jqwik)**: fee ∈ [0, 20]; exact €0.50 steps for 1–40 days late; constant €20.00 beyond.
+- **Conventional Commits**: see commit list above.
+- **Definition of Done**: ✅ unit + property tests green; ✅ no existing files modified (blast radius: additive only, new `LateFee` class).
+- **Door**: Two-way — fee rules can be tuned later without migration.
+
+### Verify
+`./gradlew test` (or `./mvnw test`)
+```

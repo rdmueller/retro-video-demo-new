@@ -1,0 +1,41 @@
+# Why You Should Let an AI Agent Read Your Error Logs
+
+Most debugging follows the same loop: something breaks, you scroll through a wall of logs, you form a guess, you try a fix, and you repeat. An AI agent can shorten that loop, but only if you give it access to the evidence.
+
+## The Logs Already Contain the Answer
+
+Production logs usually hold everything needed to find a bug: the stack trace, the request that triggered it, the config values in play, and the sequence of events leading up to the failure. The problem is volume. A single incident can produce thousands of lines across several services, and the relevant ones are easy to miss when you're tired and under pressure.
+
+An agent can read all of it. It can filter by request ID, correlate timestamps across services, and notice that the failure started right after a deploy or a config change. It doesn't get bored, and it doesn't skip the boring lines.
+
+## Pattern Matching at Scale
+
+Humans are good at spotting one odd line. Agents are good at spotting patterns across many lines:
+
+- The same timeout appears every 90 seconds, which points to a retry loop or a cron job.
+- An error rate rises only for one region or one API version.
+- A warning from six hours earlier predicted today's crash.
+
+These patterns are often invisible in a quick grep, but they show up quickly when someone reads the full context.
+
+## Faster Hypotheses, Better Tests
+
+A good agent doesn't just summarize the error. It proposes hypotheses and checks them against the logs. For example, it might say: "The `ConnectionResetError` happens only when the pool size is below 10, and the pool was reduced in yesterday's deploy. Here's the commit." You can then verify that claim in a minute instead of spending an hour building the theory yourself.
+
+## Keep Humans in the Loop
+
+Letting an agent read logs doesn't mean letting it act without oversight. Treat its output as a strong lead, not a verdict. Ask it to cite the specific log lines behind each claim. Check that the lines support the conclusion. Review any proposed fix before it ships.
+
+Also consider what's in your logs. They may contain tokens, personal data, or internal URLs. Redact sensitive fields before sharing, and use access controls that limit what the agent can see to what the task requires.
+
+## A Practical Starting Point
+
+1. Export a bounded slice of logs around the incident, such as 15 minutes before and after the first error.
+2. Give the agent the error, the time window, and the services involved.
+3. Ask for ranked hypotheses, each with supporting log lines.
+4. Verify the top hypothesis with a targeted test or a reproduction.
+5. Write down what you learned so the next incident is faster.
+
+## The Bottom Line
+
+Logs are only useful if someone reads them carefully, and careful reading is expensive at 3 a.m. An AI agent gives you a fast, thorough first pass through the evidence. Let it read your logs, check its work, and spend your own attention on the decisions that matter.

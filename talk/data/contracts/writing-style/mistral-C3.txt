@@ -1,0 +1,37 @@
+Let an AI agent read your error logs
+
+Your error logs grow faster than you can read them. A production incident dumps thousands of lines, and the real cause hides three pages above the stack trace you're staring at. Reading logs line by line is like reading a novel by picking random chapters. An AI agent reads the whole book and points you to the page that matters.
+
+It reads the context, not just the exception
+
+A stack trace tells you where the code crashed, not why. The agent reads the surrounding lines — the request that came in, the retry that failed, the timeout from two minutes earlier — and assembles the timeline. Feed it the log file with a prompt like this:
+
+```
+Here are the last 2000 lines of our payment-service log.
+Find the root cause of the failed transactions at 14:32 UTC.
+Ignore the usual SSL handshake warnings.
+Return: the exact error, the first event that preceded it,
+and which service started the chain.
+```
+
+The result isn't a summary. It's a diagnosis with evidence: "Database pool exhausted at 14:30:12, triggered by the batch job that started at 14:29." That's the difference between grep and understanding.
+
+It spots patterns you miss at 3 a.m.
+
+Humans scan for what they expect to see. An agent doesn't get tired and doesn't assume. It notices that the same null pointer appears in three different microservices whenever a feature flag is on. It correlates timestamps across services even when your log aggregation is down. You get a hypothesis with supporting lines, not just a search result.
+
+You stay in control of the fix
+
+The agent doesn't deploy a patch. It reads, it reasons, it suggests. You review the diff, you run the tests, you decide. Think of it as a senior colleague who has read every log file you've ever written but never touches your keyboard. You keep the accountability while cutting the reading time from hours to minutes.
+
+Your logs contain secrets the agent shouldn't see
+
+Logs hold tokens, user emails, and internal IPs. Strip them before the agent reads the file, or run the agent locally. A quick filter keeps credentials out of the prompt:
+
+```
+sed -E 's/(token|password)=[^ ]+/\1=REDACTED/g' app.log
+```
+
+Pipe the cleaned output to your agent.
+
+Stop staring at the crash and let the agent read the log — you fix the cause. The bug was never in the line you were staring at; it was in the story the whole log told.

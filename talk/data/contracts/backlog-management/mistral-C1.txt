@@ -1,0 +1,42 @@
+# Library Lending System — Product Backlog
+
+## EPIC-1: Member Discovery & Holds [UC-1] — *MoSCoW: Must*
+**Issue #1** — EPIC: Enable members to search the catalog and reserve items
+- **US-1.1** [Must] As a *member*, I want to search items by title/author/ISBN so that I can find what I need.
+  - *AC*: Results show availability; filters by category/location.
+- **US-1.2** [Must] As a *member*, I want to place a hold on an available item so that it is reserved for me.
+  - *AC*: Hold created; item marked “held”; confirmation notification sent.
+  - *Depends on*: US-1.1
+
+## EPIC-2: Counter Operations [UC-2, UC-3] — *MoSCoW: Must*
+**Issue #2** — EPIC: Handle checkout, returns, and post-return inspection at the desk
+- **US-2.1** [Must] As *counter staff*, I want to check out a held item to a member so that the loan is recorded.
+  - *AC*: Loan created with due date; hold released; receipt printed.
+  - *Depends on*: US-1.2
+- **US-2.2** [Must] As *counter staff*, I want checkout blocked if the member has any overdue item so that policy is enforced automatically.
+  - *AC*: System validates member status; shows overdue items; refuses transaction.
+  - *Depends on*: US-2.1, overdue-calculation logic
+- **US-2.3** [Must] As *counter staff*, I want to record a return so that the loan is closed.
+  - *AC*: Return timestamp logged; loan status = “returned”.
+  - *Depends on*: US-2.1
+- **US-2.4** [Should] As *counter staff*, I want to trigger an inspection upon return so that condition is verified before relending.
+  - *AC*: Item status = “pending inspection”; inspection checklist created.
+  - *Depends on*: US-2.3
+- **US-2.5** [Must] As *counter staff*, I want to set the item as available or unavailable after inspection so that the catalog stays accurate.
+  - *AC*: Availability flag updated; damage notes attached if needed.
+  - *Depends on*: US-2.4
+
+## EPIC-3: Due-Date Reminders [UC-4] — *MoSCoW: Should*
+**Issue #3** — EPIC: Automated member notifications
+- **US-3.1** [Should] As a *member*, I want an email 2 days before the due date so that I can return the item on time.
+  - *AC*: Email dispatched at (due_date − 2 days); delivery logged; respects opt-out.
+  - *Depends on*: US-2.1 (due date), email service
+
+## EPIC-4: Board Reporting [UC-5] — *MoSCoW: Could*
+**Issue #4** — EPIC: Annual collection analytics
+- **US-4.1** [Could] As a *board member*, I want a yearly report of items never lent so that we can evaluate collection relevance.
+  - *AC*: Report runs annually; lists zero-loan items in past 12 months; exportable (CSV/PDF).
+  - *Depends on*: US-2.1, US-2.3 (historical loan data)
+
+---
+**Backlog Grooming**: Re-prioritize monthly; split US-2.2 if overdue rules grow complex; refine ACs with counter staff before each sprint. *Won’t (this release)*: self-service checkout kiosks, fines calculation.

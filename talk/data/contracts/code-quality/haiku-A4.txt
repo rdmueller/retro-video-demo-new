@@ -1,0 +1,90 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.UUID;
+
+/** In-memory tool library: borrow, return, and inspection workflow. */
+public final class ToolLibrary {
+
+    public enum Status { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Item(String id, BigDecimal deposit, Status status) {}
+
+    public record Loan(String id, String memberId, String itemId, BigDecimal deposit, boolean open) {}
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Map<String, Loan> loans = new HashMap<>();
+    private final Map<String, String> loanByItem = new HashMap<>();       // itemId -> loanId (open or awaiting inspection)
+    private final Map<String, BigDecimal> heldDeposits = new HashMap<>(); // loanId -> deposit still held
+    private final Map<String, BigDecimal> refunds = new HashMap<>();      // loanId -> deposit refunded
+
+    public void addItem(String itemId, BigDecimal deposit) {
+        if (items.putIfAbsent(itemId, new Item(itemId, deposit, Status.ON_SHELF)) != null) {
+            throw new IllegalArgumentException("Duplicate item: " + itemId);
+        }
+    }
+
+    /** A member borrows an item: opens a loan and takes the deposit. */
+    public Loan borrow(String memberId, String itemId) {
+        Item item = find(itemId);
+        if (item.status() != Status.ON_SHELF) {
+            throw new IllegalStateException(itemId + " is not on the shelf: " + item.status());
+        }
+        Loan loan = new Loan(UUID.randomUUID().toString(), memberId, itemId, item.deposit(), true);
+        loans.put(loan.id(), loan);
+        loanByItem.put(itemId, loan.id());
+        heldDeposits.put(loan.id(), item.deposit());
+        move(item, Status.ON_LOAN);
+        return loan;
+    }
+
+    /** The item comes back: the loan is closed and the item goes into inspection. */
+    public void giveBack(String itemId) {
+        Item item = find(itemId);
+        if (item.status() != Status.ON_LOAN) {
+            throw new IllegalStateException(itemId + " is not on loan: " + item.status());
+        }
+        Loan loan = loans.get(loanByItem.get(itemId));
+        loans.put(loan.id(), new Loan(loan.id(), loan.memberId(), loan.itemId(), loan.deposit(), false));
+        move(item, Status.IN_INSPECTION);
+    }
+
+    /** The warden inspects: a pass returns the item to the shelf and refunds the deposit; a fail sends it to the workshop. */
+    public void inspect(String itemId, boolean passed) {
+        Item item = find(itemId);
+        if (item.status() != Status.IN_INSPECTION) {
+            throw new IllegalStateException(itemId + " is not in inspection: " + item.status());
+        }
+        String loanId = loanByItem.get(itemId);
+        if (passed) {
+            refunds.put(loanId, heldDeposits.remove(loanId));
+            loanByItem.remove(itemId);
+            move(item, Status.ON_SHELF);
+        } else {
+            move(item, Status.IN_WORKSHOP);
+        }
+    }
+
+    public Status statusOf(String itemId) {
+        return find(itemId).status();
+    }
+
+    public BigDecimal refundedFor(String loanId) {
+        return refunds.getOrDefault(loanId, BigDecimal.ZERO);
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) {
+            throw new NoSuchElementException("Unknown item: " + itemId);
+        }
+        return item;
+    }
+
+    private void move(Item item, Status status) {
+        items.put(item.id(), new Item(item.id(), item.deposit(), status));
+    }
+}
+```

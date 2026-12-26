@@ -1,0 +1,148 @@
+# Feature Specification: Item Holds
+
+## 1. Scope and Assumptions
+
+- **System:** Tool Library lending system. A REST API serves a member web page.
+- **Hold:** A member's request to receive the next returned copy of a lent-out item.
+- **Set-aside window:** 3 days (72 hours) from the moment the item is checked in.
+- **A1:** Each item is one physical unit with one hold queue.
+- **A2:** "Collected" means staff check the item out to the holder.
+- **A3:** A member has at most one active hold per item.
+
+## 2. Actors
+
+- **Member** (primary): places, views, and cancels holds on the web page.
+- **Library staff** (secondary): checks items in and out.
+- **Scheduler:** expires set-aside reservations.
+
+## 3. Use Cases (Cockburn, Brief Form)
+
+**UC-1 Place a Hold on a Lent-Out Item**
+- *Primary actor:* Member. *Level:* User goal.
+- *Preconditions:* Member is logged in. Item is on loan.
+- *Success guarantee:* Member is appended to the item's queue and sees their position.
+- *Main scenario:*
+  1. Member opens the item page and selects "Place hold."
+  2. System validates the request (REQ-2, REQ-9).
+  3. System appends Member to the queue and returns the position.
+- *Extensions:*
+  - 2a. Item is not on loan: request rejected, member is told to borrow it directly.
+  - 2b. Member already holds this item: request rejected.
+
+**UC-2 Check In and Set Aside**
+- *Primary actor:* Library staff. *Level:* Subfunction.
+- *Main scenario:*
+  1. Staff checks in a returned item.
+  2. System sets the item aside for the head of the queue for 3 days.
+- *Extensions:*
+  - 2a. Queue is empty: item becomes available to all members.
+
+**UC-3 Collect or Expire a Set-Aside Item**
+- *Primary actor:* Library staff, Scheduler.
+- *Main scenario:* Staff checks the item out to the reserved member within 3 days. The hold is fulfilled and removed.
+- *Extensions:*
+  - 2a. 3 days pass with no checkout: the hold expires, and the item is set aside for the next member for a new 3-day window (REQ-6). If the queue is empty, the item becomes available to all.
+
+**UC-4 Cancel a Hold**
+- *Primary actor:* Member.
+- *Main scenario:* Member cancels a waiting hold, and it is removed from the queue.
+- *Extensions:*
+  - 2a. The hold was set aside: the item is offered to the next member immediately (REQ-8).
+
+## 4. Requirements (EARS)
+
+**Ubiquitous**
+- REQ-1: The system shall keep one hold queue per item, ordered by time of placement.
+- REQ-2: The system shall allow at most one active hold per member per item.
+
+**Event-driven**
+- REQ-3: When a member places a hold on a lent-out item, the system shall append the member to the queue and return their position.
+- REQ-4: When a returned item has a non-empty queue, the system shall set the item aside for the head of the queue with an expiry 72 hours after check-in.
+- REQ-5: When the reserved member checks out the set-aside item, the system shall remove that hold.
+- REQ-6: When a set-aside expiry is reached without checkout, the system shall remove that hold and, if the queue is non-empty, set the item aside for the next member with an expiry 72 hours from that moment. Otherwise, it shall make the item available to all.
+- REQ-7: When a returned item has an empty queue, the system shall make it available to all members.
+- REQ-8: When a member cancels a hold, the system shall remove it from the queue. If the hold was set aside, the system shall apply REQ-6 immediately.
+
+**Unwanted behavior**
+- REQ-9: If a hold is requested for an item that is not on loan, then the system shall reject it with error `ITEM_NOT_ON_LOAN`.
+- REQ-10: If a member other than the reserved member is checked out a set-aside item, then the system shall refuse the checkout and identify the reserved member to staff.
+
+**State-driven**
+- REQ-11: While an item is set aside, the system shall not offer it through holds to any member other than the reserved member.
+
+**Timing**
+- REQ-12: The system shall store all reservation timestamps in UTC and shall evaluate expiries at least once per minute.
+
+## 5. Acceptance Scenarios (Gherkin)
+
+```gherkin
+Feature: Item holds
+
+  Scenario: Place a hold on a lent-out item
+    Given the chainsaw is on loan to Ana
+    And Ben is logged in
+    When Ben places a hold on the chainsaw
+    Then Ben's queue position is 1
+
+  Scenario: Returned item is set aside for the first in queue
+    Given the chainsaw is on loan to Ana
+    And Ben is queued first and Cara second
+    When staff check in the chainsaw on day 1 at 10:00
+    Then the chainsaw is set aside for Ben until day 4 at 10:00
+    And Cara is still queued at position 1
+
+  Scenario: Reserved member collects in time
+    Given the chainsaw is set aside for Ben until day 4 at 10:00
+    When staff check out the chainsaw to Ben on day 2
+    Then Ben's hold is removed
+    And Cara is first in the queue
+
+  Scenario: Expired set-aside passes to the next member
+    Given the chainsaw is set aside for Ben until day 4 at 10:00
+    And Cara is queued after Ben
+    When day 4 at 10:00 passes without checkout
+    Then Ben's hold is removed
+    And the chainsaw is set aside for Cara until day 7 at 10:00
+
+  Scenario: Expired set-aside with empty queue becomes available
+    Given the chainsaw is set aside for Ben
+    And Ben is the only member in the queue
+    When the set-aside expires
+    Then the chainsaw is available to all members
+
+  Scenario: Cancelling a set-aside hold offers the item onward
+    Given the chainsaw is set aside for Ben
+    And Cara is queued after Ben
+    When Ben cancels his hold
+    Then the chainsaw is set aside for Cara for 3 days from now
+
+  Scenario: Hold on an item not on loan is rejected
+    Given the chainsaw is available on the shelf
+    When Ben places a hold on the chainsaw
+    Then the request is rejected with ITEM_NOT_ON_LOAN
+
+  Scenario: Non-reserved member cannot check out a set-aside item
+    Given the chainsaw is set aside for Ben
+    When staff try to check out the chainsaw to Cara
+    Then the checkout is refused
+    And staff are told Ben is the reserved member
+```
+
+## 6. REST API (Sketch)
+
+| Method | Path | Success | Errors |
+|---|---|---|---|
+| POST | `/api/items/{itemId}/holds` | 201 `{holdId, position}` | 409 `ITEM_NOT_ON_LOAN`, 409 `HOLD_ALREADY_EXISTS` |
+| GET | `/api/items/{itemId}/holds` | 200 queue with `status` (`WAITING` or `SET_ASIDE`) and `expiresAt` | 404 |
+| DELETE | `/api/holds/{holdId}` | 204 | 403 if not owner, 404 |
+| GET | `/api/members/me/holds` | 200 list of own holds | 401 |
+
+All endpoints require an authenticated member session. Members can act only on their own holds.
+
+## 7. Open Questions
+
+1. Can staff override a set-aside reservation (for example, when the member is unreachable)?
+2. Is there a maximum number of concurrent holds per member?
+3. Are the 3 days calendar days or 72 hours, and do library closing days count?
+4. How are members notified when an item is set aside for them?
+5. Does a member whose set-aside hold expires keep their place in the queue? This spec assumes they are removed (REQ-6).

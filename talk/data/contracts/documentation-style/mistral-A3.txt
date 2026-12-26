@@ -1,0 +1,36 @@
+# How a loan works
+
+Every item cycles through a fixed set of states. The counter, the reminder job, and the inspection bench are the only actors that trigger transitions.
+
+## States
+
+| State | Meaning |
+|---|---|
+| **Available** | On the shelf, ready to borrow. |
+| **On loan** | Checked out to a member; has a `due_date`. |
+| **Inspection** | Returned, waiting at the bench. |
+| **Workshop** | Failed inspection, awaiting repair. |
+
+## Transitions
+
+| Event | From → To | Side effects |
+|---|---|---|
+| Member borrows at counter | Available → On loan | Set `due_date` (e.g. +7 days). |
+| Reminder job runs | On loan → On loan | Send email when `due_date − now = 2 days`. |
+| Member returns item | On loan → Inspection | Stamp `returned_at`. |
+| Inspection passes | Inspection → Available | Back on the shelf. |
+| Inspection fails | Inspection → Workshop | Open repair ticket. |
+| Repair complete | Workshop → Available | Back on the shelf. |
+
+## State diagram
+
+```mermaid
+stateDiagram-v2
+    [*] --> Available
+    Available --> OnLoan : borrow at counter
+    OnLoan --> OnLoan : reminder (T-2 days)
+    OnLoan --> Inspection : return
+    Inspection --> Available : pass
+    Inspection --> Workshop : fail
+    Workshop --> Available : repaired
+```

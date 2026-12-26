@@ -1,0 +1,48 @@
+# First five increments
+
+The biggest risk is the counter without internet, so it gets tested first. Each increment ends with something a volunteer or member can try.
+
+**Ask before starting: where does the server stand?**
+- **In the library:** the counter can work over the local network during an outage, if the router and server keep running. Members need the server reachable from outside.
+- **Hosted elsewhere:** the tablet itself must work offline. The plan below assumes this, as the harder case.
+
+## 1. Lend and return one item, offline
+- Build: tablet web app that checks items out and in, server, database, volunteer login, deployment.
+- Offline test on the real tablet: cut the internet, record loans, close the browser, restart the tablet, reconnect.
+- Include: local storage of items and members, a queue of actions with unique IDs so that resending does no harm.
+- Done when: every offline action reaches the database exactly once.
+- **Decision at the end:** offline sync works, or we switch to a server in the library or a paper fallback with later entry. A native app is another option to test.
+
+## 2. Real counter operation
+- Build: import of the 900 items and 400 members, search, item labels and scanning if wanted, due dates, condition notes, correction of mistakes.
+- Also: backups with a tested restore, and a visible "offline, 3 actions not yet sent" status.
+- Privacy: the tablet holds only the member data the counter needs, behind a lock.
+- Done when: volunteers run a normal opening session on it, including a staged outage.
+
+## 3. Reservations by members
+- Build: member login, catalogue, availability, reserve and cancel, pickup list at the counter.
+- The database itself prevents overlapping reservations for the same item.
+- Conflict rule: a handover recorded offline has physically happened, so sync never rejects it. A clashing reservation is flagged for a volunteer to resolve.
+- The tablet shows how old its reservation data is.
+- Done when: a reservation made during a counter outage that clashes with an offline loan shows up as a conflict after reconnecting.
+
+## 4. E-mails
+- Build: reservation confirmation, pickup notice, due reminder, overdue notice, notice of a cancelled reservation.
+- The server writes each mail to an outbox table and sends it from there, with retries.
+- Reminders are checked against current data, and held back while the tablet has not synced, so returned items are not chased.
+- Done when: a provider outage delays mails but loses none, and failures are visible to an administrator.
+
+## 5. Running the library without the developer
+- Build: administration of items, members and roles, blocking damaged items, loan limits and periods, handling of overdue items and conflicts.
+- Also: monitoring, an update procedure that keeps unsent tablet actions, and a one-page outage guide for volunteers.
+- Done when: a volunteer handles a new member, a broken item and a sync conflict unaided.
+
+## Left out on purpose
+Payments, fees, waiting lists, statistics and more than one counter tablet. If any of these is required from the start, the order changes. A second tablet in particular makes offline conflicts harder.
+
+## Questions for the library
+1. Where can the server stand, and who looks after it?
+2. How long do outages last? Minutes and days call for different safeguards.
+3. Which tablet and browser will be used?
+4. May a volunteer lend an item that someone else has reserved?
+5. Is there an existing list of items and members, even on paper or in a spreadsheet?

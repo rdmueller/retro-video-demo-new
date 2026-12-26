@@ -1,0 +1,156 @@
+I couldn't run anything here, so **the code and tests are not compiled or run**. I saw no existing code, so `Loans` is a port I made up. Adapt it to your repository.
+
+**Assumption:** due and return dates are calendar dates. The due date is free, and each later date counts as a begun day. If loans are due at a time of day, this needs to change.
+
+```java
+// src/main/java/library/LateFee.java
+package library;
+
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+
+public final class LateFee {
+    private static final int CENTS_PER_DAY = 50;
+    private static final int MAX_CENTS = 2_000;
+
+    private LateFee() {}
+
+    public static int cents(LocalDate due, LocalDate returned) {
+        long daysLate = Math.max(0, ChronoUnit.DAYS.between(due, returned));
+        return (int) Math.min(daysLate * CENTS_PER_DAY, MAX_CENTS);
+    }
+}
+```
+```java
+// src/main/java/library/Loans.java
+package library;
+
+import java.time.LocalDate;
+import java.util.Optional;
+
+public interface Loans {
+    Optional<LocalDate> dueDateOf(String itemId);
+    void recordReturn(String itemId, LocalDate returnedOn, int feeCents);
+}
+```
+```java
+// src/main/java/library/TakeItemBack.java
+package library;
+
+import java.time.Clock;
+import java.time.LocalDate;
+
+public final class TakeItemBack {
+    private final Loans loans;
+    private final Clock clock; // its zone decides when a day begins
+
+    public TakeItemBack(Loans loans, Clock clock) {
+        this.loans = loans;
+        this.clock = clock;
+    }
+
+    public int takeBack(String itemId) {
+        LocalDate due = loans.dueDateOf(itemId)
+            .orElseThrow(() -> new IllegalArgumentException("No open loan: " + itemId));
+        LocalDate today = LocalDate.now(clock);
+        int fee = LateFee.cents(due, today);
+        loans.recordReturn(itemId, today, fee);
+        return fee;
+    }
+}
+```
+```java
+// src/test/java/library/LateFeeTest.java  (Chicago style and properties)
+package library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import java.time.LocalDate;
+import net.jqwik.api.*;
+import net.jqwik.api.constraints.IntRange;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class LateFeeTest {
+    static final LocalDate DUE = LocalDate.of(2026, 12, 31);
+
+    @ParameterizedTest
+    @CsvSource({"-3,0", "0,0", "1,50", "2,100", "39,1950", "40,2000", "41,2000"})
+    void feeByDaysAfterDueDate(int days, int expected) {
+        assertEquals(expected, LateFee.cents(DUE, DUE.plusDays(days)));
+    }
+
+    @Property
+    boolean staysWithinBounds(@ForAll @IntRange(min = -100_000, max = 100_000) int days) {
+        int fee = LateFee.cents(DUE, DUE.plusDays(days));
+        return fee >= 0 && fee <= 2_000 && fee % 50 == 0;
+    }
+
+    @Property
+    boolean neverDropsWithALaterReturn(@ForAll @IntRange(min = -1_000, max = 1_000) int days) {
+        return LateFee.cents(DUE, DUE.plusDays(days)) <= LateFee.cents(DUE, DUE.plusDays(days + 1));
+    }
+}
+```
+```java
+// src/test/java/library/TakeItemBackTest.java  (London style)
+package library;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.time.*;
+import java.util.Optional;
+import org.junit.jupiter.api.Test;
+
+class TakeItemBackTest {
+    final Loans loans = mock(Loans.class);
+    final Clock clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC);
+    final TakeItemBack takeItemBack = new TakeItemBack(loans, clock);
+
+    @Test
+    void recordsTheReturnWithItsFee() {
+        when(loans.dueDateOf("book-1")).thenReturn(Optional.of(LocalDate.of(2026, 12, 31)));
+        assertEquals(100, takeItemBack.takeBack("book-1"));
+        verify(loans).recordReturn("book-1", LocalDate.of(2027, 1, 2), 100);
+    }
+
+    @Test
+    void rejectsAnItemWithoutAnOpenLoan() {
+        when(loans.dueDateOf("book-2")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> takeItemBack.takeBack("book-2"));
+        verify(loans, never()).recordReturn(any(), any(), anyInt());
+    }
+}
+```
+
+**Commit messages** (first: `LateFee` and its test; second: the rest)
+```text
+feat(fees): calculate late fee from due and return date
+
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+```text
+feat(returns): charge late fee when an item is taken back
+
+Refs #17
+Co-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>
+```
+
+**Pull request**
+```markdown
+feat(returns): late fee when an item comes back (UC-3, #17)
+
+50 cents per calendar day after the due date, at most 20 euros, returned as integer cents.
+
+**Please confirm:** "day that has begun" means calendar date, in the time zone of the `Clock`.
+
+**Doors:** the code is a two-way door. Fees already recorded or collected are harder to undo.
+**Blast radius:** every return through `TakeItemBack`; a wrong fee affects borrowers.
+
+**Open before done**
+- [ ] Compile and run the tests (not done yet; needs junit-jupiter, jqwik, mockito-core)
+- [ ] Connect `Loans` to real persistence
+- [ ] Check against the team's Definition of Done
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+
+```

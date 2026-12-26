@@ -1,0 +1,113 @@
+```java
+// ToolLibrary.java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+
+public final class ToolLibrary {
+
+    public enum ItemStatus { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String name) {}
+
+    public record Warden(String name) {}
+
+    public record Deposit(BigDecimal amount) {
+        public Deposit {
+            if (amount.signum() <= 0) throw new IllegalArgumentException("Deposit must be positive");
+        }
+    }
+
+    /** Moves the money of a deposit. */
+    public interface Cashier {
+        void take(Member member, Deposit deposit);
+        void refund(Member member, Deposit deposit);
+    }
+
+    public static final class Item {
+        private final String name;
+        private final Deposit deposit;
+        private ItemStatus status = ItemStatus.ON_SHELF;
+
+        public Item(String name, Deposit deposit) {
+            this.name = Objects.requireNonNull(name);
+            this.deposit = Objects.requireNonNull(deposit);
+        }
+
+        public String name() { return name; }
+        public Deposit deposit() { return deposit; }
+        public ItemStatus status() { return status; }
+
+        private void require(ItemStatus expected) {
+            if (status != expected) {
+                throw new IllegalStateException(name + " is " + status + ", expected " + expected);
+            }
+        }
+    }
+
+    public static final class Loan {
+        private final Member member;
+        private final Item item;
+        private boolean open = true;
+
+        private Loan(Member member, Item item) {
+            this.member = member;
+            this.item = item;
+        }
+
+        public Member member() { return member; }
+        public Item item() { return item; }
+        public boolean isOpen() { return open; }
+    }
+
+    private final Cashier cashier;
+    /** The latest loan of each item that is on loan or in inspection. */
+    private final Map<Item, Loan> loans = new HashMap<>();
+
+    public ToolLibrary(Cashier cashier) {
+        this.cashier = Objects.requireNonNull(cashier);
+    }
+
+    public Loan borrow(Member member, Item item) {
+        Objects.requireNonNull(member);
+        item.require(ItemStatus.ON_SHELF);
+        cashier.take(member, item.deposit());
+        var loan = new Loan(member, item);
+        loans.put(item, loan);
+        item.status = ItemStatus.ON_LOAN;
+        return loan;
+    }
+
+    public void returnItem(Item item) {
+        item.require(ItemStatus.ON_LOAN);
+        loans.get(item).open = false;
+        item.status = ItemStatus.IN_INSPECTION;
+    }
+
+    public void passInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        item.require(ItemStatus.IN_INSPECTION);
+        cashier.refund(loans.get(item).member(), item.deposit());
+        loans.remove(item);
+        item.status = ItemStatus.ON_SHELF;
+    }
+
+    public void failInspection(Warden warden, Item item) {
+        Objects.requireNonNull(warden);
+        item.require(ItemStatus.IN_INSPECTION);
+        loans.remove(item);
+        item.status = ItemStatus.IN_WORKSHOP;
+    }
+}
+```
+
+I haven't compiled or run this, since I have no tools for that here.
+
+**Open point in the specification:** it doesn't say what happens to the deposit when an item fails inspection. The code does not refund it, and the library no longer tracks it after `failInspection`. If the deposit is kept, partly refunded or decided later, the specification should say so and name that step, so the code can use the same term.
+
+Other choices I made:
+- **Deposit amount:** each item has its own.
+- **Money:** `Cashier` is a term I added for whatever actually takes and refunds it.
+- **Warden:** the inspection methods require one, but don't check who is allowed to act as warden.
+- **Scope:** there is no way back from the workshop because none is specified. The class is also not thread-safe.

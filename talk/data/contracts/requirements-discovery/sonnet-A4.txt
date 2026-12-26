@@ -1,0 +1,49 @@
+# Tool library app: first draft of requirements
+
+This is a starting point built on my assumptions, so please correct it.
+
+**Check first:** software for lending libraries already exists (e.g. myTurn, Lend Engine). With 400 members and 900 items, trying one against this list may be cheaper than building and maintaining your own.
+
+## Goal (assumed)
+Members can see what is available, reserve it and return it on time, with less manual work for volunteers.
+
+## Members: must have
+- M1: Search and browse the catalogue, with photo, description and availability
+- M2: Reserve an item for a pickup date
+- M3: See own loans, reservations and due dates
+- M4: Get reminders before the due date and when overdue
+- M5: Renew a loan if nobody else has reserved the item
+- M6: Report damage or missing parts
+
+## Staff/volunteers: must have
+- S1: Check items out and in quickly (e.g. by scanning a label)
+- S2: Manage items, including "in repair" and "retired"
+- S3: Manage members and membership status
+- S4: See overdue loans and today's pickups
+
+## Later (proposed)
+- Online payment of fees and deposits
+- Waiting lists
+- Usage manuals and safety notes per item
+- Statistics (popular and unused items)
+
+## Quality requirements
+- Works on any phone; I suggest a web app rather than app store apps
+- Personal data is protected, and members can have it exported or deleted (GDPR if you're in the EU)
+- No item can be double-booked
+- A volunteer can learn checkout in about 10 minutes
+
+## Questions for you
+Start with these, short answers are fine:
+
+1. **What hurts most today?** For example late returns, not knowing what's in stock, or queues at the counter.
+2. **How do you track loans now?** Paper, spreadsheet or software? Is the item data usable for import?
+3. **Lending rules:** How long is a loan? How many items at once? Are there late fees or deposits?
+4. **Reservations:** How far ahead can members book? What happens if they don't show up?
+5. **Restrictions:** Do some tools (e.g. chainsaws) need an introduction or a minimum age?
+6. **Pickup:** One location with fixed opening hours, or several locations or self-service?
+7. **Money and people:** What is your budget, and who will maintain the app in a year?
+8. **Country and languages:** Where are you, and which languages do members need?
+
+## Next step
+Answer what you can, and mark anything in the lists that is wrong or missing. I'll then revise the draft and add acceptance criteria for the must-haves.

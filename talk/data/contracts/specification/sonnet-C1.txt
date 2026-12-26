@@ -1,0 +1,113 @@
+# Specification: Holds in the Tool Library
+
+**Sources:** `T` = task statement. `A1`–`A8` = my assumptions, **to be confirmed** (see Open points).
+
+## 1. Persona Use Cases (User Goal)
+**UC-1 Place a hold**
+- **Primary Actor:** Member. **Trigger:** The member wants an item that is not available.
+- **Main Success Scenario:** 1. Member opens the item page. 2. Member requests a hold. 3. System adds the hold to the queue. 4. System shows the queue position.
+- **Extensions:** 1a not signed in: system asks for sign-in. 2a unknown item, 2b item available, 2c member already has a hold, 2d member is the borrower: system rejects and shows why.
+- **Postconditions:** Success: one new hold is at the end of the queue. Failure: nothing changes.
+
+**UC-2 Collect a held item**
+- **Primary Actor:** Member first in the queue. **Trigger:** The item is returned.
+- **Main Success Scenario:** 1. System sets the item aside for the member. 2. System notifies the member. 3. Member borrows the item at the desk. 4. System closes the hold.
+- **Extensions:** 1a queue empty: item becomes available. 3a deadline passes: hold expires, next member or available. 3b another member tries to borrow: system refuses.
+- **Postconditions:** Success: item is on loan to the member, hold is fulfilled. Expiry: hold is expired, queue has moved on.
+
+## 2. Business Rules (EARS)
+- **BR-1** When a member requests a hold on an item that is on loan or set aside, the system shall add the hold to the end of that item's queue. [T, A1]
+- **BR-2** If the item is available, then the system shall reject the hold request. [T]
+- **BR-3** If the member already has an open (waiting or ready) hold on the item, then the system shall reject the request. [A2]
+- **BR-4** If the member is the item's current borrower, then the system shall reject the request. [A2]
+- **BR-5** When an item with waiting holds is returned, the system shall set it aside for the first member in the queue. [T]
+- **BR-6** When an item without waiting holds is returned, the system shall mark it available. [A3]
+- **BR-7** While an item is set aside, the system shall refuse to lend it to any other member. [T]
+- **BR-8** When the pickup deadline passes without collection, the system shall expire the hold and set the item aside for the next member. [T, A4]
+- **BR-9** When the pickup deadline passes and no further hold is waiting, the system shall expire the hold and mark the item available. [A3]
+- **BR-10** The system shall set the pickup deadline to 23:59:59 library time on the third calendar day after the day the item is set aside. [T, A5]
+- **BR-11** When an item is set aside, the system shall notify that member by email. [A6]
+- **BR-12** When a member borrows the item set aside for them, the system shall mark the hold fulfilled. [A3]
+- **BR-13** If a request is not authenticated, then the system shall reject it. [A7]
+- **BR-14** If a request or event names an unknown item, then the system shall reject it. [A7]
+- **BR-15** If a return is reported for an item that is not on loan, then the system shall change nothing. [A8]
+
+## 3. System Use Cases
+| Interface | Input / validation | Processing | Output | Errors |
+|---|---|---|---|---|
+| SUC-1 `POST /items/{itemId}/holds` | session, itemId; member taken from session | BR-1–4, atomic per item | `201 {holdId, position}` | `401`; `404 UNKNOWN_ITEM`; `409 ITEM_AVAILABLE`, `DUPLICATE_HOLD`, `ALREADY_BORROWER` |
+| SUC-2 `GET /items/{itemId}/holds/me` | session, itemId | read own open hold | `200 {holdId, status, position, pickupUntil}`; position only if waiting, pickupUntil only if ready | `401`; `404 UNKNOWN_ITEM`, `NO_HOLD` |
+| SUC-3 event `ItemReturned` | `{itemId, returnedAt}` | BR-5, 6, 10, 11 | item and hold updated | unknown item: dead-letter; not on loan: ignore |
+| SUC-4 command `LendItem` (desk) | `{itemId, memberId}` | BR-7, 12 | loan created | `UNKNOWN_ITEM`, `HELD_FOR_OTHER` |
+| SUC-5 job `ExpireHolds` (at least every 5 min) | ready holds past deadline | BR-8–11, idempotent | holds and items updated | failed item is retried next run |
+
+## 4. Activity Diagrams
+```mermaid
+flowchart TD
+  P[POST hold] --> PA{signed in?}; PA -- no --> P401[401]; PA -- yes --> PI{item known?}; PI -- no --> P404[404]; PI -- yes --> PC{available, duplicate or borrower?}; PC -- yes --> P409[409]; PC -- no --> P201[append, 201]
+  G[GET own hold] --> GA{signed in?}; GA -- no --> G401[401]; GA -- yes --> GH{item and hold found?}; GH -- no --> G404[404]; GH -- yes --> G200[200]
+  R[ItemReturned] --> RK{item known?}; RK -- no --> RD[dead-letter]; RK -- yes --> RL{on loan?}; RL -- no --> RI[ignore]; RL -- yes --> Q{waiting hold?}
+  E[ExpireHolds] --> ED{deadline passed?}; ED -- no --> EN[no change]; ED -- yes --> EX[expire hold] --> Q
+  Q -- yes --> S[set aside, set deadline, notify]; Q -- no --> AV[item available]
+  L[LendItem] --> LK{item known?}; LK -- no --> LU[UNKNOWN_ITEM]; LK -- yes --> LO{set aside for another?}; LO -- yes --> LR[HELD_FOR_OTHER]; LO -- no --> LN[create loan, fulfil own ready hold if any]
+```
+
+## 5. Entity Model and States
+- **Item** `(id, status)` 1 — * **Hold** `(id, itemId, memberId, createdAt, status, pickupUntil?)` * — 1 **Member** `(id, email)`
+- **Item states:** Available → OnLoan → SetAside or Available (return); SetAside → OnLoan (collect), SetAside (next member), Available (queue empty)
+- **Hold states:** Waiting → Ready → Fulfilled or Expired. Queue order is acceptance order.
+
+## 6. Acceptance Criteria
+```gherkin
+Feature: Holds
+  Scenario: Place a hold [BR-1; UC-1 main]
+    Given a drill on loan with 1 waiting hold
+    When Ben requests a hold
+    Then the response is 201 with position 2
+  Scenario Outline: Rejected request [BR-2, 3, 4, 13, 14; UC-1 1a, 2a-2d]
+    Given <situation>
+    When Ben requests a hold
+    Then the response is <result> and no hold is created
+    Examples:
+      | situation                  | result               |
+      | Ben is not signed in       | 401                  |
+      | the item does not exist    | 404 UNKNOWN_ITEM     |
+      | the item is available      | 409 ITEM_AVAILABLE   |
+      | Ben already has a hold     | 409 DUPLICATE_HOLD   |
+      | Ben has borrowed the item  | 409 ALREADY_BORROWER |
+  Scenario: Return with a queue [BR-5, 10, 11; UC-2 main]
+    Given Ana is first and Ben second in the queue
+    When the item is returned on 1 March
+    Then it is set aside for Ana until 4 March 23:59:59 and Ana is emailed
+  Scenario: Return without a queue [BR-6; UC-2 1a]
+    Given an item on loan with no holds
+    When it is returned
+    Then it is available
+  Scenario: Collect [BR-12; UC-2 main]
+    Given the item is set aside for Ana
+    When Ana borrows it
+    Then her hold is fulfilled
+  Scenario: Someone else tries to borrow [BR-7; UC-2 3b]
+    Given the item is set aside for Ana
+    When Ben tries to borrow it
+    Then the desk gets HELD_FOR_OTHER
+  Scenario Outline: Deadline passes [BR-8, 9; UC-2 3a]
+    Given the item is set aside for Ana and <queue>
+    When Ana's deadline passes
+    Then her hold is expired and the item is <outcome>
+    Examples:
+      | queue          | outcome           |
+      | Ben is waiting | set aside for Ben |
+      | nobody waits   | available         |
+  Scenario: Repeated return event [BR-15]
+    Given the item is set aside for Ana
+    When ItemReturned arrives again
+    Then nothing changes
+```
+
+## 7. Open points
+- **A1** Members can also queue while an item is set aside. **A2** One open hold per member and item; none for the borrower.
+- **A3** Normal lifecycle: empty queue means available, collection closes the hold. **A4** An expired member leaves the queue.
+- **A5** Three *calendar* days, including days the library is closed. **A6** Email is the notification channel.
+- **A7** Standard API protection. **A8** Return events may be delivered twice.
+- **Not covered:** cancelling a hold, queue length limits, damaged or lost items. Should cancelling be in scope?

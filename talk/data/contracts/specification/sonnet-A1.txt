@@ -1,0 +1,102 @@
+# Specification: Holds on lent tools
+
+## 1. Scope
+A member can reserve a tool that is out on loan. On return it is set aside for the first member in the queue for three days, then passes to the next.
+
+Out of scope: reserving for a future date, holds on a tool category, fees and fines.
+
+**Assumptions** (please confirm):
+- Each item is one physical tool. Identical tools are separate items with separate queues.
+- Login, the loan system and email sending already exist.
+- Staff record returns and checkouts.
+
+## 2. Rules
+1. A hold can be placed on an item that is on loan or set aside for someone else. An available item with no queue is simply borrowed.
+2. A member cannot hold an item they currently have, or have two active holds on one item.
+3. The queue is first come, first served, ordered by creation time, then hold ID.
+4. A member whose borrowing is suspended cannot place a hold.
+5. On return, the first eligible waiting hold becomes `ready`. Ineligible members' holds are cancelled, and they are notified.
+6. **Pickup window:** the hold expires at 23:59:59, library local time, on the third calendar day after the day it became `ready`. A return on Monday can be collected through Thursday.
+7. When a `ready` hold expires or is cancelled, the next eligible hold becomes `ready` with a new full window. With no one waiting, the item becomes available.
+8. Only the member with the `ready` hold can check the item out.
+9. A loan cannot be renewed while the item has a waiting hold.
+10. If staff mark an item lost or withdrawn, all its active holds are cancelled and the members notified. An item under repair keeps its queue. A `ready` hold goes back to the front as `waiting` until the item is repaired.
+
+## 3. States
+| From | Event | To |
+|---|---|---|
+| (none) | member places hold | `waiting` |
+| `waiting` | item returned or repaired, first in queue | `ready` |
+| `ready` | member checks out | `collected` |
+| `ready` | window ends | `expired` |
+| `ready` | item goes to repair | `waiting` |
+| `waiting`, `ready` | member or system cancels | `cancelled` |
+
+`waiting` and `ready` are active. The other states are final.
+
+## 4. Data
+`Hold`: `id`, `itemId`, `memberId`, `status`, `createdAt`, `readyAt?`, `expiresAt?`, `closedAt?`, `cancelReason?`
+
+Timestamps are stored in UTC. The database enforces at most one `ready` hold per item and one active hold per member and item.
+
+## 5. REST API
+JSON over HTTPS. The member is taken from the session, never from the request. State-changing requests need CSRF protection.
+
+| Method and path | Purpose | Success |
+|---|---|---|
+| `POST /items/{itemId}/holds` | Place a hold, empty body | `201` with the hold |
+| `GET /me/holds` | List own active holds | `200` |
+| `DELETE /holds/{holdId}` | Cancel own hold | `204`, also if already cancelled |
+| `GET /items/{itemId}/hold-summary` | State for the item page | `200` |
+
+Hold:
+```json
+{"id":"h_81","itemId":"i_12","itemName":"Hammer drill","status":"ready",
+ "position":1,"createdAt":"2027-01-02T10:15:00Z","expiresAt":"2027-01-07T22:59:59Z"}
+```
+`position` counts active holds, starting at 1. `expiresAt` is null unless `ready`.
+
+Summary: `{"queueLength":2,"myHold":null,"canPlaceHold":true,"reason":null}`. Other members' identities are never exposed.
+
+Errors use `{"code":"...","message":"..."}`:
+
+| Status | Code | When |
+|---|---|---|
+| 401 | `not_authenticated` | no valid session |
+| 403 | `borrowing_suspended` | member is suspended |
+| 404 | `not_found` | unknown item or hold, or another member's hold |
+| 409 | `already_held` | active hold exists |
+| 409 | `already_borrowed` | member has the item |
+| 409 | `item_available` | item can be borrowed now |
+| 409 | `item_unavailable` | item is lost or withdrawn |
+| 409 | `hold_closed` | cancelling a collected or expired hold |
+
+## 6. Web page
+- **Item page:** shows queue length and a "Place hold" button, or the member's position and "Cancel hold". If holding is not allowed, it shows the reason.
+- **My holds:** item, status, position and, for `ready` holds, "Collect by <date>".
+- Cancelling asks for confirmation. Buttons are disabled while a request is running.
+- After any action or `409`, the page reloads the current state.
+- Controls work by keyboard, and status is conveyed in text, not only color.
+
+## 7. Processing and notifications
+- Returns, checkouts, cancellations and expiry each update item and holds in one transaction, locking the item. Concurrent requests must not produce two `ready` holds.
+- An expiry job runs at least every 15 minutes and is safe to rerun. Checkout also checks `expiresAt`, so a late job cannot let an expired hold be collected.
+- If the job was down, the next member's window starts when the job actually promotes them.
+- Email is sent when a hold becomes `ready` (with the collect-by date), expires, is cancelled by the system, or returns to `waiting`.
+- Email is queued with the state change and retried on failure. A failed email does not undo the change.
+- The staff return screen says "Set aside for hold" with the member's name.
+
+## 8. Acceptance criteria
+1. A and B hold a lent drill. On return, A is `ready`, B is `waiting` at position 2, and only A is emailed about readiness.
+2. A does not collect. After the deadline A is `expired` and B is `ready` with a new three-day window.
+3. A cancels while `ready`: B becomes `ready` immediately.
+4. B tries to check out A's set-aside drill and is refused.
+5. Two simultaneous `POST`s by one member create one hold. The other gets `409 already_held`.
+6. A window spanning a daylight saving change still ends at 23:59:59 local time.
+7. The borrower cannot renew while someone is waiting.
+
+## 9. Open questions
+- Should days when the library is closed count toward the three? This draft counts them, which can shorten the real chance to collect.
+- Is there a limit on active holds per member? This draft has none.
+- Should members who repeatedly let holds expire be restricted?
+- Is email enough, or is SMS needed?

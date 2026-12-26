@@ -1,0 +1,76 @@
+# Backlog: item lending
+
+Items marked **(A)** are my assumptions, not part of the specification. Q-numbers refer to the open questions at the end.
+
+## Order
+
+| # | Story | Source | Depends on |
+|---|---|---|---|
+| 1 | B-1 Items and members exist | enabler (A) | none |
+| 2 | B-2 Hand out an item | UC-2 | B-1 |
+| 3 | B-3 Take back and inspect | UC-3 | B-2 |
+| 4 | B-4 Find an item | UC-1 | B-1 |
+| 5 | B-5 Place a hold | UC-1 | B-3, B-4 |
+| 6 | B-6 Due-date reminder | UC-4 | B-2 |
+| 7 | B-7 Never-lent report | UC-5 | B-2 |
+
+B-1 to B-3 give a working lending cycle. B-2 should start recording loans early, because B-7 can only report on recorded history.
+
+## Stories
+
+### B-1 Items and members exist (A)
+As counter staff, I want items and members on record, so that loans can refer to them.
+- Each item has an identifier, a name and a status.
+- Each member has an identifier and an e-mail address.
+- How records are created or imported is open (Q1).
+
+### B-2 Hand out an item (UC-2)
+As counter staff, I want to hand an item to a member, so that the loan is recorded.
+- Given an available item and a member with no overdue item, when I hand it out, then a loan with a due date is recorded (Q2).
+- Given a member with an overdue item, when I try, then it is refused and no loan is recorded.
+- Given an item that is not available, when I try, then it is refused (A).
+
+### B-3 Take back and inspect (UC-3)
+As counter staff, I want to take an item back and record the inspection, so that only fit items are lent again.
+- Given a lent item, when I take it back, then the loan is closed.
+- Until the inspection is recorded, the item is not available (A).
+- Given a passed inspection, then the item is available.
+- Given a failed inspection, then the item is not available (Q3).
+
+### B-4 Find an item (UC-1)
+As a member, I want to find an item, so that I can place a hold on it.
+- Given a search term, matching items are listed with their availability (A: search by name).
+- Given no match, the member is told so.
+
+### B-5 Place a hold (UC-1)
+As a member, I want to place a hold on an item, so that it is kept for me.
+- Given an item I found, when I place a hold, then the hold is recorded under my name.
+- Given an item held for another member, when the counter tries to hand it to me, then it is refused (A).
+- Given a hold by the member collecting the item, when it is handed out, then the hold is closed (A).
+- Which items can be held, and for how long, is open (Q4).
+
+### B-6 Due-date reminder (UC-4)
+As a member, I want an e-mail two days before the due date, so that I can return the item in time.
+- Given an open loan due in two days, when the daily run happens (A), then the member gets one e-mail naming the item and due date.
+- Given an item already returned, no e-mail is sent.
+- Running the job twice does not send a second e-mail (A).
+- A failed delivery is recorded (A).
+
+### B-7 Never-lent report (UC-5)
+As the board, I want a yearly list of items that were never lent, so that we know which items are not used.
+- Given the recorded loans, the report lists every item with no loan in the chosen scope (Q5).
+- Items with at least one loan in that scope are left out.
+- The board can get the report once a year (Q6).
+
+## Open questions
+
+| Q | Question | Blocks |
+|---|---|---|
+| Q1 | Do item and member data already exist somewhere? How do members sign in? | B-1, B-5 |
+| Q2 | How long is a loan? Fixed, or different per item? Can it be extended? | B-2, B-6 |
+| Q3 | What happens to an item that fails inspection: repair, retire, or both? | B-3 |
+| Q4 | Can a member hold a lent item? Is there a queue? When does a hold expire? Can a member with an overdue item place one? | B-5 |
+| Q5 | "Never lent" since records began, or not lent in the past year? What about newly added items? | B-7 |
+| Q6 | Is the report produced automatically on a set date, or on request? | B-7 |
+
+**Ask first:** Q2 and Q4 affect the most behaviour. Q5 changes what the board's report means.

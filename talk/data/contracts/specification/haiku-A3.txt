@@ -1,0 +1,113 @@
+# Specification: Item Holds with Pickup Window
+
+## 1. Overview
+
+Members of a tool library can place a hold on an item that is currently lent out. When the item is returned, it is set aside for the first member in the hold queue for three days. If that member does not borrow it within the window, the hold passes to the next member in the queue. Members place and manage holds through a web page that calls the REST API described here.
+
+## 2. Terms
+
+- **Item**: a lendable tool, identified by `itemId`.
+- **Loan**: an active checkout of an item by one member.
+- **Hold**: a member's place in the queue for an item. Holds are ordered by `placedAt`, oldest first.
+- **Set-aside**: the state in which a returned item is reserved for the head-of-queue member for a fixed window.
+- **Pickup window**: 3 days (72 hours) from the moment the item is set aside for a member.
+
+## 3. States
+
+An item has one of these states:
+
+| State | Meaning |
+|---|---|
+| `AVAILABLE` | On the shelf, no set-aside. Anyone may borrow it. |
+| `ON_LOAN` | Checked out to a member. |
+| `SET_ASIDE` | Returned and reserved for `reservedFor` until `pickupDeadline`. |
+
+A hold has one of these states:
+
+| State | Meaning |
+|---|---|
+| `QUEUED` | Waiting in line. |
+| `READY` | Head of queue; the item is set aside for this member. |
+| `FULFILLED` | Member borrowed the item during their window. |
+| `EXPIRED` | Pickup window ended without a loan. |
+| `CANCELLED` | Member removed the hold. |
+
+## 4. Business Rules
+
+1. A member may place a hold only on an item in state `ON_LOAN` or `SET_ASIDE`. Placing a hold on an `AVAILABLE` item returns `409 item_available`.
+2. A member may hold an item at most once at a time. A duplicate active hold returns `409 already_queued`.
+3. A member may not hold an item they currently have on loan. Returns `409 already_on_loan`.
+4. When an item is returned:
+   - If the queue is empty, the item becomes `AVAILABLE`.
+   - Otherwise, the head `QUEUED` hold becomes `READY`, the item becomes `SET_ASIDE`, and `pickupDeadline = returnedAt + 72h` (UTC).
+5. While an item is `SET_ASIDE`, only the `reservedFor` member may start a loan of it. Other members get `409 set_aside`.
+6. When the `reservedFor` member borrows the item before `pickupDeadline`, their hold becomes `FULFILLED` and the item becomes `ON_LOAN`.
+7. When `pickupDeadline` passes without a loan:
+   - The `READY` hold becomes `EXPIRED`. The member leaves the queue for this item and may place a new hold, which goes to the back of the queue.
+   - The next `QUEUED` hold becomes `READY` with a new 72-hour window starting at the expiry time.
+   - If no `QUEUED` holds remain, the item becomes `AVAILABLE`.
+8. A member may cancel their own `QUEUED` or `READY` hold. Cancelling a `READY` hold ends the set-aside immediately and promotes the next member under rule 7 (with the window starting at cancellation time).
+9. Holds are not transferable between members or items.
+
+## 5. Expiry Processing
+
+- Expiry is enforced in two places so that no request sees a stale state:
+  - A scheduled job runs every 5 minutes and processes all `SET_ASIDE` items with `pickupDeadline <= now`.
+  - Any read or write of an item first checks for an overdue `SET_ASIDE` and applies rule 7 before responding.
+- Expiry processing is idempotent. Running it twice for the same deadline has no further effect.
+- All timestamps are stored and returned in UTC, ISO 8601 with `Z` suffix.
+
+## 6. REST API
+
+All requests and responses are JSON. Members are authenticated by a bearer token; staff endpoints require the `staff` role.
+
+| Method | Path | Who | Purpose |
+|---|---|---|---|
+| GET | `/items/{itemId}` | any | Item state, `reservedFor`, `pickupDeadline`. |
+| POST | `/items/{itemId}/holds` | member | Place a hold. Body: none (member taken from token). |
+| GET | `/items/{itemId}/holds` | any | Queue in order, with each hold's state. |
+| DELETE | `/holds/{holdId}` | owning member | Cancel a hold (rule 8). |
+| GET | `/members/me/holds` | member | Caller's active and recent holds. |
+| POST | `/items/{itemId}/returns` | staff | Record a return; triggers rule 4. |
+| POST | `/items/{itemId}/loans` | staff | Record a loan; enforces rules 3 and 5. |
+
+**Response for `POST /items/{itemId}/holds` (201):**
+
+```json
+{
+  "holdId": "h_8f2c",
+  "itemId": "i_1a9d",
+  "memberId": "m_42",
+  "state": "QUEUED",
+  "position": 3,
+  "placedAt": "2026-12-26T09:14:00Z"
+}
+```
+
+**Error shape:** `{ "error": "<code>", "message": "<human-readable text>" }`.
+
+Error codes: `item_available`, `already_queued`, `already_on_loan`, `set_aside`, `hold_not_found`, `not_hold_owner`, `hold_not_cancellable`, `unauthenticated`, `forbidden`.
+
+## 7. Web Page Requirements
+
+- The item page shows the item state and, if the item is out, the member's queue position (or a "Place hold" button).
+- If `state` is `SET_ASIDE` and the viewer is `reservedFor`, the page shows "Reserved for you until {pickupDeadline in local time}".
+- The page refreshes item state at least every 60 seconds and after any hold action.
+- A cancelled or expired hold removes the "Place hold" state without a page reload when the next refresh runs.
+
+## 8. Assumptions and Open Questions
+
+- **Assumed:** An expired member is not automatically re-queued. They must place a new hold.
+- **Assumed:** Members cannot decline a set-aside item early. Cancelling a `READY` hold (rule 8) is the only way to pass it on.
+- **Open:** Should a member with overdue loans be blocked from placing holds? Not specified; excluded from this spec.
+- **Open:** Is there a maximum queue length? Not specified; no limit assumed.
+
+## 9. Acceptance Criteria
+
+1. Returning an item with two queued holds sets it `SET_ASIDE` for the first holder with `pickupDeadline` exactly 72 hours after return.
+2. A non-reserved member attempting to loan the item during set-aside receives `409 set_aside`.
+3. After the deadline passes with no loan, the first holder's hold is `EXPIRED` and the second holder is `READY` with a new 72-hour window.
+4. Borrowing by the reserved member before the deadline sets their hold to `FULFILLED` and the item to `ON_LOAN`.
+5. Cancelling a `READY` hold immediately promotes the next queued member.
+6. Two concurrent hold requests from the same member produce one `201` and one `409 already_queued`.
+7. A `GET` on an item whose deadline has just passed returns the post-expiry state, not the stale one.

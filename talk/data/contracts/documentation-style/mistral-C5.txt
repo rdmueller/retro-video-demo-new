@@ -1,0 +1,57 @@
+Here's the page as an AsciiDoc file with an inline PlantUML state diagram, following your Docs-as-Code conventions (47 lines, under the 60-line limit):
+
+```adoc
+= How a Loan Works
+
+A member borrows an item at the counter and returns it there.
+Every item moves through the states below.
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+state "On shelf" as OnShelf
+state "In inspection" as InInspection
+state "In workshop" as InWorkshop
+
+[*] --> OnShelf : registered
+OnShelf --> Borrowed : borrowed at the counter
+Borrowed --> Borrowed : reminder sent 2 days before the due date
+Borrowed --> Returned : returned at the counter
+Returned --> InInspection : goes to inspection
+InInspection --> OnShelf : passes
+InInspection --> InWorkshop : fails
+InWorkshop --> OnShelf : repaired
+@enduml
+----
+
+== The states
+
+[cols="1,3", options="header"]
+|===
+| State | Meaning
+
+| On shelf | Available at the counter.
+| Borrowed | With a member. The due date is set at checkout.
+| Returned | Back at the counter, waiting for inspection.
+| In inspection | Staff checks the item.
+| In workshop | Failed inspection; the item needs repair.
+|===
+
+== Reminders
+
+Two days before the due date, the system sends the member a reminder.
+The item stays in state *Borrowed* until it is returned.
+
+== Rules for developers
+
+* Change the state only through the counter actions above.
+* Inspection decides between *On shelf* and *In workshop*.
+* Never skip *In inspection* when an item comes back.
+```
+
+Notes:
+
+- The PlantUML block uses the `[plantuml, item-states, svg]` syntax, so docToolchain renders it as a diagram on build.
+- The reminder appears as a self-loop on *Borrowed*, since the item keeps its state until returned.
+- I added the *repaired* transition from *In workshop* back to *On shelf* so the lifecycle has no dead end — drop it if the workshop flow is handled elsewhere.

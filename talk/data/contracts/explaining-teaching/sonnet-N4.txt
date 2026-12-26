@@ -1,0 +1,38 @@
+An index makes reads faster by keeping a second, sorted copy of some of your data. **Every write then has to keep that copy correct too.**
+
+## Why should you care?
+
+A table that answers queries quickly with five indexes may struggle to absorb a bulk import. Each index is a trade: you pay on writes to save on reads.
+
+## What is going on?
+
+Picture a library where new books go on the next free shelf space. Adding a book is easy. Finding one by author means walking past every shelf.
+
+So you add a card catalogue sorted by author. Finding is now fast, but each new book means shelving it *and* filing a card in the right place. With catalogues for author, title and subject, one new book means four pieces of work.
+
+## How does it play out in a database?
+
+Most indexes are B-trees: sorted entries stored in fixed-size pages. An `INSERT` has to do the following:
+
+1. Write the row to the table.
+2. For **each** index, walk the tree to find where the new entry belongs.
+3. Insert the entry there. If the page is full, **split** it into two and update the parent page.
+4. Record these changes in the write-ahead log, so they survive a crash.
+
+The extra cost comes from:
+
+- **More pages to modify**, and eventually to flush to disk.
+- **Random access:** new rows may be appended close together, but their index entries can land all over the tree. Pages that aren't cached must be read before they can be changed.
+- **Contention:** concurrent writers may queue for the same index page.
+
+`DELETE` also creates index maintenance, though some databases defer the cleanup. `UPDATE` depends on which columns change and on the engine. In PostgreSQL, for example, an update to non-indexed columns can often skip the indexes (a "HOT update") if the table page has room.
+
+## What if...?
+
+- **The `UPDATE` or `DELETE` has a `WHERE` clause?** An index can make it *faster* overall, because finding the rows saves more time than maintaining the index costs.
+- **You're loading millions of rows?** It is often quicker to drop secondary indexes and rebuild them afterwards. Weigh this against queries running meanwhile, and keep the unique indexes that protect your data.
+- **An index is never used?** You pay for it on writes and get nothing back, unless it enforces a constraint.
+
+## Check your understanding
+
+A table has indexes on `email` and on `created_at`, where `email` values arrive in no particular order and `created_at` always increases. Which index would you expect to cause more scattered page writes, and why?

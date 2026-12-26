@@ -1,0 +1,41 @@
+# Tool Library App: Draft Requirements
+
+**Context:** ~400 members, ~900 items, one tool library.
+
+## Goals
+- Members can find, reserve, and borrow tools without staff help.
+- Staff can track inventory, loans, and overdue items with less manual work.
+
+## Member Features
+1. **Accounts:** sign up, log in, reset password, view membership status.
+2. **Catalog:** browse and search the 900 items by name, category, and tags. Show availability and condition.
+3. **Reservations:** reserve an available item for a pickup date. Show a waitlist when it's out.
+4. **Loan history:** view current and past loans, due dates, and fees.
+5. **Notifications:** email or push reminders for pickup, due dates, overdue items, and waitlist openings.
+6. **Feedback:** report a damaged or missing item, or request a new tool.
+
+## Staff/Admin Features
+1. **Item management:** add, edit, retire items. Store photos, purchase date, value, and manuals.
+2. **Check-out/check-in:** record loans and returns, with condition notes.
+3. **Member management:** approve memberships, set roles, suspend accounts, manage fees.
+4. **Reports:** utilization per item, overdue list, maintenance due, membership counts.
+
+## Non-Functional Requirements
+- **Access:** mobile-friendly web app; native apps optional.
+- **Privacy:** members' personal data protected; GDPR-compliant if applicable.
+- **Scale:** comfortably handles 400 users and 900 items. Not a high-traffic system.
+- **Reliability:** bookings must not double-book an item.
+- **Accessibility:** WCAG 2.1 AA target.
+- **Budget and hosting:** to be decided.
+
+## Open Questions
+1. Is borrowing free, or do members pay a deposit or fee per loan?
+2. Do you need online payments, or is payment handled in person?
+3. Are items grouped into categories, or does each item have a unique ID or barcode to scan?
+4. Should loans have fixed durations, and how many items can a member hold at once?
+5. Is there a volunteer or shift system to track?
+6. Do you have an existing system (spreadsheet, another tool) to migrate from?
+7. What languages does the app need?
+8. Who will maintain the app after launch?
+
+Once you answer these, I can turn this into a prioritized spec (MVP vs. later) and suggest a tech stack.

@@ -1,0 +1,135 @@
+# Specification: Holds on lent items
+
+Sources: **T** = task statement, **A** = my assumption, to be confirmed.
+
+## 1. Persona Use Cases (User Goal)
+**UC-1 Place a hold.** Primary actor: Member. Trigger: the member wants an item that is lent out.
+Main success: 1. Member opens the item page and chooses "Place hold". 2. System checks that a hold is allowed. 3. System adds the member to the end of the queue. 4. Page shows the member's queue position.
+Extensions: 1a not signed in; 2a item unknown; 2b item available; 2c member already holds it; 2d member is the borrower. In each case no hold is created and the page says why.
+Postcondition: the member has exactly one active hold on the item.
+
+**UC-2 Borrow a held item.** Primary actor: Member. Trigger: the member is told the item is set aside.
+Main success: 1. Member asks to borrow it. 2. System confirms it is set aside for this member. 3. Lending system records the loan. 4. System closes the hold.
+Extensions: 1a deadline passed: hold expires, loan refused. 2a set aside for someone else: loan refused.
+Postcondition: the item is lent to the member and their hold is Fulfilled.
+
+## 2. Rules
+- **BR-1** When a signed-in member requests a hold on an item that is lent out or set aside, the system shall append it to that item's queue. (T; "set aside": A)
+- **BR-2** If the item is available, then the system shall reject the hold. (T)
+- **BR-3** If the member is the borrower or already has an active hold on the item, then the system shall reject the hold. (A)
+- **BR-4** If the requester is not signed in, then the system shall reject the hold. (T: members)
+- **BR-5** The system shall order each queue by the time it accepted the hold. (A)
+- **BR-6** When an item with waiting holds is returned, the system shall set it aside for the first member in the queue. (T)
+- **BR-7** When an item is set aside, the system shall set the deadline to 23:59:59 library time on the third calendar day after that day. (T: three days; exact cutoff: A)
+- **BR-8** When the deadline passes without a loan, the system shall expire that hold and set the item aside for the next member. (T; removal from queue: A)
+- **BR-9** If no hold is waiting when an item is returned or a hold expires, then the system shall mark the item available. (A)
+- **BR-10** While an item is set aside, the system shall refuse loans to anyone but the member it is set aside for. (T)
+- **BR-11** When an item is set aside, the system shall notify that member of the deadline. (A)
+- **BR-12** When the member an item is set aside for borrows it, the system shall mark the hold Fulfilled. (A)
+- **BR-13** If a return is reported for an item that is not lent, then the system shall ignore it. (A)
+
+## 3. System Use Cases
+| Interface | Input / validation | Processing | Output / errors |
+|---|---|---|---|
+| **SUC-1** `POST /items/{itemId}/holds` | session; no body | BR-1 to BR-5 | `201 {holdId, position}`; `401 NOT_SIGNED_IN`; `404 ITEM_UNKNOWN`; `409 ITEM_AVAILABLE`, `ALREADY_HELD`, `ALREADY_BORROWER` (problem+json) |
+| **SUC-2** event `ItemReturned` | itemId, returnedAt | BR-6, 7, 9, 11, 13 | item SetAside or Available; unknown item is logged |
+| **SUC-3** timer, at least every minute | deadlines earlier than now | BR-8, 9, 11 | hold Expired; safe to run twice |
+| **SUC-4** loan check from lending system | itemId, memberId | apply due expiry, then BR-10, 12 | `allowed`, or `refused: SET_ASIDE_FOR_OTHER` |
+
+## 4. Activity Diagrams
+```mermaid
+flowchart TD
+  subgraph Place_hold
+    A[Request] --> B{Signed in and item known?}
+    B -- no --> X[401 or 404]
+    B -- yes --> C{Lent or set aside, not borrower, no active hold?}
+    C -- no --> Y[409]
+    C -- yes --> D[Append to queue, 201]
+  end
+  subgraph Return_and_expiry
+    R[Item returned] --> L{Item lent?}
+    L -- no --> I[Ignore]
+    L -- yes --> Q{Waiting hold?}
+    E[Deadline passed] --> F[Expire hold] --> Q
+    Q -- no --> V[Available]
+    Q -- yes --> S[Set aside, set deadline, notify]
+  end
+  subgraph Borrow
+    G[Loan check] --> H{Deadline passed?}
+    H -- yes --> F
+    H -- no --> J{Set aside for this member?}
+    J -- no --> K[Refuse]
+    J -- yes --> M[Allow, hold Fulfilled]
+  end
+```
+
+## 5. Entity Model and States
+**Item** (id, state) 1 to many **Hold** (id, itemId, memberId, createdAt, state, deadline?).
+Hold: Waiting → Ready → Fulfilled or Expired. Item: Lent → SetAside or Available; SetAside → Lent, SetAside (next member) or Available; Available → Lent.
+
+## 6. Acceptance Criteria
+```gherkin
+Feature: Holds
+  Background:
+    Given drill D1 is lent to Cem
+
+  @BR-1 @BR-5
+  Scenario: Queue in order of acceptance
+    Given Ann has a hold on D1
+    When Ben places a hold on D1
+    Then Ben is at position 2
+
+  @BR-2 @BR-3 @BR-4
+  Scenario Outline: Rejected hold (UC-1 1a, 2b, 2c, 2d)
+    Given <situation>
+    When <who> places a hold on D1
+    Then the response is <status> <code> and no hold is created
+    Examples:
+      | situation            | who       | status | code             |
+      | nobody is signed in  | a visitor | 401    | NOT_SIGNED_IN    |
+      | D1 is available      | Ann       | 409    | ITEM_AVAILABLE   |
+      | Ann already holds D1 | Ann       | 409    | ALREADY_HELD     |
+      | D1 is still lent     | Cem       | 409    | ALREADY_BORROWER |
+
+  @BR-1
+  Scenario: Unknown item (UC-1 2a)
+    When Ann places a hold on unknown item Z9
+    Then the response is 404 ITEM_UNKNOWN
+
+  @BR-6 @BR-7 @BR-11
+  Scenario: Return sets the item aside
+    Given Ann has a hold on D1
+    When D1 is returned on 1 March at 10:00
+    Then D1 is set aside for Ann until 4 March 23:59:59
+    And Ann is notified of that deadline
+
+  @BR-8
+  Scenario: Late borrower loses the item (UC-2 1a)
+    Given D1 is set aside for Ann until 4 March and Ben is waiting
+    When Ann asks to borrow D1 on 5 March
+    Then Ann's hold is Expired and the loan is refused
+    And D1 is set aside for Ben until 8 March
+
+  @BR-10
+  Scenario: Someone else cannot borrow (UC-2 2a)
+    Given D1 is set aside for Ann
+    When Ben asks to borrow D1
+    Then the loan is refused with SET_ASIDE_FOR_OTHER
+
+  @BR-12
+  Scenario: Collection
+    Given D1 is set aside for Ann
+    When Ann borrows D1
+    Then her hold is Fulfilled
+
+  @BR-9 @BR-13
+  Scenario: Return without holds, reported twice
+    When D1 is returned
+    And the same return is reported again
+    Then D1 is available
+```
+
+## 7. Open Questions
+1. Should closed days extend the three days?
+2. Can members cancel a hold? This spec has no cancellation.
+3. Which notification channel should BR-11 use?

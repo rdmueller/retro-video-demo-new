@@ -1,0 +1,90 @@
+## 8 Crosscutting Concepts
+
+Items marked *(assumed)* are proposals that the team still has to confirm.
+
+**Business rules used in this chapter** *(assumed)*
+
+- **BR-001:** An item has at most one open loan.
+- **BR-002:** Reservations for the same item do not overlap.
+- **BR-003:** An item reserved by one member is not lent to another for an overlapping period.
+- **BR-004:** A handover recorded at the counter is never discarded, even if it conflicts with server data.
+
+### 8.1 Threat Model (STRIDE)
+
+| ID | Category | Threat |
+|---|---|---|
+| T-001 | Spoofing | An attacker takes over a member account. |
+| T-002 | Spoofing | An unauthorised person uses the counter tablet. |
+| T-003 | Tampering | Offline transactions are altered or replayed before or during synchronisation. |
+| T-004 | Repudiation | A member or volunteer disputes a check-out, check-in or item condition. |
+| T-005 | Information disclosure | Member data is read from a lost or stolen tablet. |
+| T-006 | Information disclosure | A member reads another member's data or reservations. |
+| T-007 | Denial of service | Automated requests block login or reservation. |
+| T-008 | Elevation of privilege | A member calls counter or administration functions. |
+| T-009 | Spoofing | Phishing e-mails appear to come from the library. |
+
+### 8.2 Security
+
+| Mitigation | Closes |
+|---|---|
+| Salted, slow password hashing (Argon2id), rate-limited login, single-use expiring reset links | T-001, T-007 |
+| Personal volunteer login, registered tablets, auto-lock, offline unlock by PIN with limited attempts | T-002 |
+| TLS; server authenticates the device, validates every synchronised transaction and accepts each transaction ID once | T-003 |
+| Append-only audit trail with volunteer, device, time and item condition | T-004 |
+| Tablet caches only the data needed at the counter; device encryption, remote wipe, revocable device token | T-002, T-005 |
+| Server-side role and ownership checks on every request | T-006, T-008 |
+| Request rate limits per account and IP address | T-007 |
+| SPF, DKIM and DMARC for the sending domain | T-009 |
+
+Residual risk: a revoked device or member stays unknown to an offline tablet until it reconnects. A wipe also takes effect only then.
+
+### 8.3 Test
+
+| Level | Scope | Traces to |
+|---|---|---|
+| Unit (many) | Reservation periods, loan states, conflict detection | BR-001 to BR-004 |
+| Integration (some) | Database constraints, concurrent reservations, synchronisation, e-mail adapter | UC-1, UC-2, UC-3, BR-001, BR-002, BR-004 |
+| End-to-end (few) | Reserve in the web app; check out and check in on the tablet, online and offline | UC-1, UC-2, UC-3, BR-003 |
+
+- Each test names the UC or BR it verifies.
+- Offline tests cover restart without network, connection loss during synchronisation and duplicate delivery.
+- Authorisation tests cover T-006 and T-008.
+
+### 8.4 Observability
+
+- **Logs:** structured, with a correlation ID that follows a transaction from tablet to server. No passwords, tokens or e-mail addresses.
+- **Metrics:** request errors and latency, age of the oldest unsent e-mail, time since each tablet's last synchronisation, open conflicts.
+- **Traces:** web request or synchronisation through to database and e-mail dispatch.
+- **Audit trail:** reservations, loans, returns, conflict resolutions and role changes. It is stored separately from technical logs.
+- **Alerts:** server unreachable (checked from outside), failed backup, e-mail backlog. With one server, alerting must not depend on that server.
+
+### 8.5 Error Handling
+
+| Failure | Retry | Circuit breaker | Fallback | Recovery |
+|---|---|---|---|---|
+| Internet or server unreachable at counter | Exponential backoff with jitter | Stop attempts, probe periodically | Work offline (8.7) | Synchronise in recorded order |
+| E-mail provider fails | Backoff, limited attempts | Open after repeated failures | Keep message in outbox | Send later; report permanent failures |
+| Database unavailable | Only for safe or idempotent operations | Fail fast | Web app shows "try again later"; counter works offline | Restart, or restore from backup |
+
+- A failed e-mail never rolls back a reservation or loan.
+- Validation errors are not retried. They are shown to the user in plain language.
+
+### 8.6 Persistence
+
+- PostgreSQL is the authoritative record. Schema changes are versioned migrations.
+- Constraints enforce BR-001 (partial unique index) and BR-002 (exclusion constraint), so concurrent requests cannot both succeed.
+- Offline handovers that contradict a reservation or loan are stored as conflicts, so that BR-004 holds without weakening these constraints.
+- E-mails are written to an outbox table in the same database transaction as the change that causes them.
+- Backups are encrypted, kept off the server and restore-tested. Accepted data loss and restore time are still to be decided.
+
+### 8.7 Offline Operation and Synchronisation
+
+- The tablet app is installable and starts without a network *(assumed: progressive web app)*.
+- It holds a local copy of items, open loans, upcoming reservations and member names with membership numbers.
+- UC-2 and UC-3 are first saved locally with a unique transaction ID, then sent to the server. This is the same path online and offline.
+- The screen shows the offline state, the age of the local data and the number of unsent transactions.
+- The server applies each transaction once. A transaction leaves the tablet's queue only after the server confirms it.
+- On conflict, the recorded handover stands (BR-004). A volunteer resolves the affected reservation, and the member is notified.
+- While the counter is offline, members can still reserve online. Such conflicts are therefore expected, not exceptional.
+- *(assumed)* One tablet is in use. With several, two offline tablets could not see each other's transactions.
+- UC-1 is not available offline.

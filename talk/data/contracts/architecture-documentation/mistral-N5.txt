@@ -1,0 +1,139 @@
+# Tool Library System — Architecture Documentation
+
+## 1. Introduction and Goals
+**Problem**: Lend 900 items to 400 members via web reservations and counter check‑in/out.
+**Quality Goals**: (1) Counter works fully offline, (2) Simple operations on one server, (3) Reliable email notifications.
+**Stakeholders**: Members (web), Volunteers (tablet), Admins.
+
+## 2. Constraints
+- Single server with single PostgreSQL database
+- External email provider only (no local SMTP)
+- Counter tablet must function without internet
+- Volunteer‑run: minimal operational complexity
+
+## 3. Context and Scope (C4 Level 1)
+```
++-----------+     HTTPS      +-------------------+      +----------------+
+|  Member   | -------------> |  Web Application  | ---> |  PostgreSQL    |
+|  (Browser)|                |  (Reservations)   |      |  (Single DB)   |
++-----------+                +---------+---------+      +----------------+
+                                       |
++-----------+     Offline/Online      | HTTPS (when online)
+| Volunteer | ------------------------+
+|  (Tablet) | <---------------------+
+|  PWA      |
++-----------+
+         |
+         | HTTPS (async)
+         v
++----------------+
+| Email Provider |
+|  (External)    |
++----------------+
+```
+
+## 4. Solution Strategy
+- **Offline‑first architecture** for counter: local database + sync queue ensures availability without internet
+- **Monolithic single‑server deployment**: sufficient for 400 users, minimizes ops overhead
+- **Eventual consistency**: tablet syncs with server when connectivity returns; conflicts resolved via admin queue
+
+## 5. Building Block View (C4 Level 2 — Containers)
+
+**Server (Single Host)**
+- **Web SPA**: React/Vue app for member reservations (served by Nginx)
+- **API Service**: REST endpoints for reservations, loans, sync; business logic
+- **Sync Service**: Processes offline queues from tablets, conflict detection
+- **PostgreSQL**: Tables for items, members, loans, reservations, outbox (emails)
+- **Email Worker**: Reads outbox, sends via external provider API
+
+**Client Devices**
+- **Member Browser**: Web SPA
+- **Counter Tablet**: PWA with local SQLite database + outbox table; sync client
+
+## 6. Runtime View: Offline Check‑Out
+1. Volunteer scans item QR on tablet (no internet)
+2. Tablet writes to local `outbox`, marks item “locally checked out”, shows success (optimistic UI)
+3. Internet restored → tablet pushes outbox to `/sync` endpoint
+4. Server validates (item not reserved?), commits to PostgreSQL, inserts loan
+5. Email worker sends confirmation via external provider
+6. Conflict (item reserved meanwhile) → create `conflict` record for admin resolution
+
+## 7. Deployment View
+- **Host**: Single Linux VM (4 vCPU / 8 GB RAM sufficient for 400 users)
+- **Stack**: Docker Compose — Nginx (reverse proxy), App container, PostgreSQL container
+- **Tablet**: Any modern browser; PWA installed to home screen; offline via Service Worker
+- **Backup**: Nightly `pg_dump` to external storage
+
+## 8. Cross‑Cutting Concepts
+- **Security**: HTTPS everywhere, session cookies (web), device token (tablets); OWASP top‑10 reviewed
+- **Logging**: Structured logs to stdout (Docker), audit trail for all loans
+- **Offline Sync**: Lightweight JSON‑over‑REST with idempotency keys
+
+## 9. Quality Attribute Scenarios
+
+**QAS‑1: Offline Availability**
+- **Source**: Counter volunteer
+- **Stimulus**: Internet connection lost during check‑out
+- **Environment**: Normal operation, tablet offline
+- **Artifact**: Tablet PWA
+- **Response**: Check‑out recorded locally, user sees success
+- **Response Measure**: 100 % of counter operations succeed offline; sync completes within 5 min of reconnection
+
+**QAS‑2: Performance under load**
+- **Source**: 400 members
+- **Stimulus**: 50 concurrent reservation requests
+- **Environment**: Peak hour, single server
+- **Artifact**: Web API + PostgreSQL
+- **Response**: Requests processed
+- **Response Measure**: 95th percentile response time < 2 s; zero failed requests
+
+**QAS‑3: Data consistency**
+- **Source**: System (sync process)
+- **Stimulus**: Offline check‑out conflicts with existing online reservation
+- **Environment**: Post‑sync validation
+- **Artifact**: Sync Service
+- **Response**: Conflict detected and queued; item not double‑issued
+- **Response Measure**: 0 lost updates; 100 % of conflicts flagged for manual resolution within 1 h
+
+## 10. Architectural Decisions (ADR — Nygard)
+
+**ADR‑001: Offline‑first counter application**
+- **Status**: Accepted
+- **Context**: Counter must operate without internet (unreliable venue connectivity)
+- **Decision**: Tablet uses local SQLite (WASM) with outbox pattern; optimistic UI; sync when online
+- **Consequences**: + Full offline capability; + Immediate feedback; − Requires conflict resolution; − Data duplication
+
+**ADR‑002: Single‑server monolith**
+- **Status**: Accepted
+- **Context**: 400 members, 900 items, volunteer‑run, limited budget
+- **Decision**: Monolithic app + single PostgreSQL on one server
+- **Consequences**: + Simple ops, low cost; + Sufficient performance; − Single point of failure; − Vertical scaling only
+
+**ADR‑003: Email via external provider with outbox**
+- **Status**: Accepted
+- **Context**: External email API may be slow/unavailable; must not block loans
+- **Decision**: Persist emails in DB outbox; background worker sends asynchronously
+- **Consequences**: + Resilient, non‑blocking delivery; + Retry capability; − Extra worker process
+
+**ADR‑004: Conflict resolution strategy**
+- **Status**: Accepted
+- **Context**: Offline writes may conflict with concurrent online reservations
+- **Decision**: Last‑write‑wins for item metadata; strict conflict queue for loan status (admin resolves)
+- **Consequences**: + Simple implementation; + No silent data loss; − Occasional manual admin work
+
+## 11. Pugh Matrix: Tablet Local Storage
+
+| Criterion | Weight | SQLite (WASM) | LocalStorage | IndexedDB |
+|-----------|:------:|:-------------:|:------------:|:---------:|
+| SQL query capability | 3 | 3 | 1 | 2 |
+| ACID transactions | 3 | 3 | 1 | 2 |
+| Capacity (>1 MB) | 2 | 3 | 2 | 3 |
+| Sync implementation ease | 2 | 2 | 1 | 2 |
+| **Weighted Score** | | **24** | **11** | **18** |
+
+**Decision**: SQLite in WebAssembly within PWA.
+
+## 12. Risks and Technical Debt
+- **R1**: Server failure stops web reservations (counter still works offline). *Mitigation*: Monitoring, automated backups, documented restore procedure.
+- **R2**: Sync conflicts need manual admin resolution. *Mitigation*: Low probability with 900 items; admin conflict queue UI.
+- **R3**: Tablet loss/theft. *Mitigation*: Shared counter devices, no PII beyond current loan; data syncs to server.

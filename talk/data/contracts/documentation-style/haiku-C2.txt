@@ -1,0 +1,50 @@
+I can't write files in this environment, so here is the page. Save it as `docs/how-a-loan-works.adoc` so `dtcw` picks it up.
+
+```asciidoc
+= How a Loan Works
+:toc:
+
+This page describes a loan from the item's point of view and from the member's point of view. It is written for the developers of the tool library.
+
+== Overview
+
+A member borrows an item at the counter. When the item comes back, it goes to inspection. An item that passes returns to the shelf. An item that fails goes to the workshop. The system sends the member a reminder two days before the due date.
+
+== States of an item
+
+Every item is in exactly one state at a time.
+
+[plantuml, item-states, svg]
+----
+@startuml
+[*] --> Available
+Available --> Borrowed : checkout at counter
+Borrowed --> Inspection : item returned
+Inspection --> Available : inspection passed
+Inspection --> Workshop : inspection failed
+@enduml
+----
+
+[cols="1,3"]
+|===
+| State | Meaning
+| Available | On the shelf. A member may borrow it.
+| Borrowed | Out on loan. Has a due date.
+| Inspection | Returned. Waiting for a pass or fail decision.
+| Workshop | Failed inspection. Needs repair.
+|===
+
+== Steps
+
+. *Checkout.* Staff record the loan at the counter. The item moves from Available to Borrowed and receives a due date.
+. *Return.* Staff record the return. The item moves from Borrowed to Inspection.
+. *Inspection.* Staff check the item and record the result.
+** Passed: the item moves to Available.
+** Failed: the item moves to Workshop.
+. *Reminder.* Two days before the due date, the system sends the member a reminder. A reminder does not change the item's state.
+
+== Open questions
+
+* The specification does not say how an item leaves the Workshop. Until it does, treat Workshop as a terminal state in code and tests.
+* The specification does not say what happens to a late return. Clarify this before implementing overdue handling.
+```

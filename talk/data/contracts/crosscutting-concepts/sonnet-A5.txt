@@ -1,0 +1,95 @@
+## 8 Crosscutting Concepts
+
+These rules apply to UC-1 (reserve), UC-2 (check out) and UC-3 (check in). They are a proposed design: values such as time limits still need the library's confirmation (see 8.9).
+
+### 8.1 Domain model
+
+| Term | Meaning |
+|---|---|
+| Item | One physical, labelled object. Two identical drills are two items. |
+| Member | A person entitled to borrow. |
+| Reservation | A member's claim on an item for a date range, made online. |
+| Loan | The fact that a member has an item, from check-out to check-in. |
+| Counter event | An immutable record of a check-out or check-in, created on the tablet. |
+
+A reservation is a plan and can be refused. A counter event is something that has already happened and is never refused for breaking a business rule.
+
+### 8.2 Data ownership and consistency
+
+- The PostgreSQL database is the system of record. The tablet holds a partial copy and a queue of events not yet confirmed.
+- Business rules are enforced on the server. The tablet repeats some of them to warn volunteers early.
+- An exclusion constraint prevents overlapping active reservations for the same item, including under concurrent requests.
+- An item's availability is derived from reservations and loans. It is not stored as a separately edited flag.
+- Loan periods are calendar dates in the library's time zone. Timestamps are stored in UTC.
+
+### 8.3 Offline operation
+
+The counter works **offline first**: UC-2 and UC-3 always write to the tablet first and synchronize afterwards, with or without a connection. There is no separate offline mode to switch to or to test by itself. UC-1 requires a connection.
+
+- The tablet app can start without a network.
+- It keeps a local snapshot of items, members, open loans and upcoming reservations.
+- Each event carries a unique ID, device ID, sequence number, device time and the volunteer's ID.
+- An event is saved durably on the tablet before the screen reports success.
+- Events are sent in sequence order. The server stores each ID only once, so resending is safe.
+- An event leaves the queue only after the server confirms it.
+- The screen always shows the age of the snapshot and the number of unsent events.
+- A failed login, expired session or app update must never delete unsent events.
+- The server keeps accepting event formats from older app versions that may still be queued.
+
+### 8.4 Conflicts
+
+Members can keep reserving online while the counter is offline, so both sides can disagree.
+
+| Situation | Handling |
+|---|---|
+| Item checked out, but reserved by another member for an overlapping period | Loan is recorded. Reservation is flagged and a volunteer contacts the member. |
+| Item checked out while the server shows it on loan | Both events are kept. The case goes to a review list. |
+| Check-in without a known loan | Item is recorded as returned. The case goes to the review list. |
+| Item or member unknown on the tablet | Volunteer records the label or member number. It is resolved after synchronization. |
+| Member blocked since the last snapshot | Loan is recorded and flagged. |
+
+Nothing is resolved by "last write wins". To reduce conflicts, online reservations start no earlier than the next day.
+
+### 8.5 Identity, access and privacy
+
+| Role | May do |
+|---|---|
+| Member | Search items; create, view and cancel own reservations |
+| Volunteer | Check out, check in, work through the review list |
+| Administrator | Manage items, members, volunteers and devices |
+
+- Members and administrators sign in to the server.
+- A tablet is registered once as a counter device. Volunteers identify themselves on it with a PIN, which also works offline.
+- A lost tablet is revoked on the server. This stops synchronization but cannot erase an offline device, so the tablet needs a screen lock and encrypted storage.
+- The tablet stores only what the counter needs: member number, name, blocked status, loans and reservations. No addresses or e-mail addresses.
+- All network traffic uses TLS.
+- Loan history is personal data. It is linked to a member only for as long as the retention period allows.
+
+### 8.6 Notifications
+
+- A change and its e-mail request are written in the same database transaction (outbox pattern).
+- A background job on the server sends requests to the provider and retries failures. A provider outage does not block any use case.
+- A retry can produce a duplicate e-mail. This is accepted.
+- Events synchronized late do not trigger messages that are no longer useful, such as a pickup reminder for an item already collected.
+
+### 8.7 Errors, logging and audit
+
+- Users see what happened and what to do next, not technical details.
+- Temporary failures (network, provider) are retried with increasing delays.
+- An event the server cannot process is set aside on the server, stays visible to an administrator and does not block later events.
+- Counter events are the audit trail: who did what, when, on which device. Corrections are new records; history is not overwritten.
+- Server time of receipt is stored next to device time, because tablet clocks can be wrong.
+- Logs contain IDs, not names or e-mail addresses.
+
+### 8.8 Operation and testing
+
+- The database is backed up daily to a location off the server, and restoring is tested regularly.
+- Until events are synchronized, the tablet is their only copy. Volunteers synchronize before the end of a shift where possible.
+- Automated tests cover offline check-out and check-in, repeated delivery, out-of-date snapshots and every row in 8.4.
+
+### 8.9 Open points
+
+- Is next-day reservation (8.4) acceptable to members?
+- How long is loan history kept?
+- Is there more than one tablet? Offline tablets do not see each other's events.
+- How long may the counter stay offline before the snapshot is too old to rely on?

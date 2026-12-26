@@ -1,0 +1,148 @@
+# Library Lending System: Architecture
+
+## 1. Purpose and Scope
+
+A tool library lends about 900 items to about 400 members. Members reserve items in a web app. Volunteers check items out and in at the counter on a tablet. The system runs on one server with one PostgreSQL database. Transactional e-mails go through an external provider.
+
+Two requirements shape the design:
+- **The counter keeps working when the internet is down.** Check-out and check-in must never depend on a live internet connection.
+- **Simplicity.** The volume is small, so the design avoids distributed components.
+
+## 2. Context
+
+```
+ Member browser ──HTTPS──┐
+                         ▼
+                 ┌──────────────────┐        ┌──────────────────┐
+                 │  Lending server  │──SQL──▶│   PostgreSQL     │
+                 │  (web app, API,  │        └──────────────────┘
+                 │   mail worker)   │
+                 └──────────────────┘
+                    ▲            │ HTTPS (mail API)
+                    │ LAN        ▼
+ Counter tablet ────┘     External e-mail provider
+ (offline-capable client)
+```
+
+## 3. Containers
+
+| Container | Responsibility | Technology (suggested) |
+|---|---|---|
+| **Member web app** | Browse catalog, reserve items, view own loans | Server-rendered web app |
+| **Counter client** | Check out / check in items, look up members, work offline | Progressive web app with local storage (IndexedDB) and a sync outbox |
+| **API server** | Business rules, authentication, reservations, loans, sync endpoints | Single application process |
+| **Mail worker** | Sends queued e-mails, retries on failure | Same codebase, separate process or background thread |
+| **PostgreSQL** | System of record | Single instance with nightly backups |
+
+The web app, counter client, and API are all served by the one server. The mail worker runs on the same host and reads from the database.
+
+## 4. Key Flows
+
+**Reservation (online, member web app)**
+1. Member reserves an available item.
+2. API inserts a `reservation` row inside a transaction. The transaction checks that the item has no conflicting active reservation or loan.
+3. API writes an `outbox_email` row in the same transaction ("reservation confirmed").
+4. Member sees confirmation. The e-mail is sent later by the mail worker.
+
+**Check-out (counter, online or offline)**
+1. Volunteer scans the member's card and the item's barcode.
+2. The counter client validates against its local copy: item is on the shelf, member is in good standing, and any reservation is honored.
+3. Client writes a `checkout` event to the local outbox with a client-generated UUID and timestamp, and updates its local view immediately.
+4. If online, the outbox is flushed to the server right away. If not, the event waits.
+
+**Check-in (counter)**
+Same as check-out, with a `checkin` event. Check-in is always accepted, even if the item is late. Lateness is recorded as a fact, not a block.
+
+**Reminder e-mail**
+A scheduled job on the server inserts `outbox_email` rows for loans due soon or overdue. The mail worker delivers them.
+
+## 5. Offline Operation at the Counter
+
+The counter must not stop when connectivity drops. The design has three parts.
+
+**a) Local snapshot.** When online, the counter client downloads a snapshot of the data it needs: the item catalog, active loans, active reservations, and member standing for members with current activity. It stores this in IndexedDB and refreshes it periodically and at the start of each shift.
+
+**b) Durable outbox.** Every check-out or check-in is written to local storage before the volunteer sees a confirmation. Each event carries a client UUID, so the server can accept it more than once without duplicating it.
+
+**c) Idempotent sync.** When connectivity returns, the client posts its outbox in order to `POST /sync/events`. The server applies each event in one transaction keyed by the UUID. Repeated events are ignored. The client removes an event only after the server confirms it.
+
+**Conflicts.** The only realistic conflict is two tablets, or a tablet and the web app, acting on the same item while offline. The server applies events in arrival order and, when an event no longer fits the current state (for example, a check-out for an item already out), records it as a **flagged exception** rather than dropping it. A staff screen lists exceptions for resolution. No event is silently lost.
+
+**Limits while offline.**
+- New member reservations made on the web app are not visible to the counter until the next sync. Reservations already in the snapshot are honored.
+- Newly registered members cannot check out until the snapshot includes them.
+- E-mails for offline events are sent after sync.
+
+**Network placement.** The counter reaches the server over the local network, not over the public internet. A WAN outage therefore does not interrupt counter-to-server traffic. If the server itself is unreachable, the outbox covers the gap. *This assumes the server is on-site or on the same LAN as the counter. If it is hosted in a remote cloud, the counter still works offline, but sync waits until the server is reachable. See Open Questions.*
+
+## 6. Data Model (core tables)
+
+- `member` (id, name, card_code, standing, updated_at)
+- `item` (id, barcode, name, category, status, updated_at)
+- `reservation` (id, member_id, item_id, status, created_at)
+- `loan` (id, member_id, item_id, checked_out_at, due_at, checked_in_at)
+- `counter_event` (client_uuid PK, device_id, type, member_id, item_id, occurred_at, received_at, result)
+- `exception` (id, event_id, reason, resolved_at, resolved_by)
+- `outbox_email` (id, recipient, template, payload, status, attempts, next_attempt_at)
+
+Constraints: a partial unique index on `loan(item_id) WHERE checked_in_at IS NULL` ensures no item is out twice. Reservations use a similar partial index for active statuses.
+
+## 7. Consistency and Concurrency
+
+- Item state changes happen only in database transactions. The unique constraints above are the final guard against double lending.
+- Online writes use `SELECT ... FOR UPDATE` on the item row where needed.
+- The counter never writes directly to tables. It sends events, and the server converts them into state changes.
+
+## 8. E-mail
+
+- E-mails are never sent in the request path. Business transactions write to `outbox_email` in the same transaction as the change they describe.
+- The mail worker claims rows in batches, sends through the provider's HTTPS API, and marks them sent. Failures retry with exponential backoff, up to a limit, after which the row is flagged for staff.
+- If the provider is down, mail queues up. Lending continues normally.
+- Provider webhooks (bounces, complaints) update member contact status if the provider supports them.
+
+## 9. Deployment and Operations
+
+- **Hosting:** one server (VM or small machine) running the API, web app, and mail worker, plus PostgreSQL. Put a reverse proxy with TLS in front of the web app.
+- **Backups:** nightly `pg_dump` to separate storage, with a restore test once per quarter. Keep the counter outbox on the tablet until the server confirms it, so a server restore does not lose counter activity from the same day, within the recovery window.
+- **Updates:** deploy in a short window outside opening hours. The counter client keeps working during deploys because the outbox absorbs the downtime.
+- **Monitoring:** health check endpoint, disk and database alerts, mail queue depth, and count of open exceptions.
+- **Tablets:** one per counter, enrolled in a device-management tool. The client has a visible sync status indicator (synced / pending N / offline).
+
+## 10. Failure Modes
+
+| Failure | Effect | Handling |
+|---|---|---|
+| Internet down | Mail and web reservations from outside stop | Counter works from local data; mail queues |
+| Server down or restarting | Counter cannot sync | Outbox holds events; flushes on recovery |
+| Tablet lost or broken | Unsynced events on that device lost | Keep events on-device only briefly; staff reconcile from paper log until sync; enforce regular sync |
+| Database down | No writes | Counter queues events; web app shows maintenance page |
+| Mail provider down | Delayed e-mails | Outbox retries |
+| Two tablets act on same item offline | Conflicting events | Server flags exception for staff |
+| Duplicate event delivery | Double check-out risk | UUID idempotency |
+
+## 11. Capacity
+
+- 900 items and 400 members. Expected traffic is a few hundred transactions per day and low concurrent use.
+- One application process and one PostgreSQL instance are well within capacity. Scaling beyond this is not needed.
+- Snapshot size is small (well under a few MB), so full refresh on each sync is acceptable.
+
+## 12. Security
+
+- Members authenticate with passwords or magic links in the web app. Counter tablets authenticate as devices with per-device credentials that can be revoked.
+- Volunteers log in on the counter client with individual accounts. Every event records who did it.
+- All traffic uses TLS, including the LAN path where practical.
+- Member personal data is limited to what lending requires. Card codes are stored hashed or tokenized if the hardware allows.
+
+## 13. Open Questions and Assumptions
+
+1. **Where is the server hosted?** This design assumes on-site or LAN-reachable. A remote cloud host changes only the sync timing, not the counter's offline behavior, but affects the "internet down" experience for members.
+2. **How many counter tablets operate at once?** Ideally one. More than one raises conflict frequency.
+3. **Should offline check-outs require a supervisor code** for members with unresolved overdue items?
+4. **Is there an existing card or barcode scheme** for members and items?
+
+## 14. Decision Summary
+
+- Single server and single PostgreSQL instance: volume does not justify more.
+- Offline-first counter with a durable outbox and idempotent sync: meets the counter requirement without distributed data.
+- Conflicts become flagged exceptions, not rejections: no lending activity is silently lost.
+- Transactional outbox for e-mail: mail provider outages never block lending.

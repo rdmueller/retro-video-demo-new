@@ -1,0 +1,53 @@
+# First five increments
+
+**Assumption:** the server is hosted outside the library, so "internet down" means the tablet cannot reach it. Please confirm this, because a server inside the library would change the plan.
+
+## Spike (before increment 1): can the tablet work offline and sync?
+- **Timebox:** 3 days, on the actual tablet and browser. The code is thrown away.
+- **Try:** open the app with no network, record check-outs, restart the tablet, reconnect, sync.
+- **Also check:** a repeated sync creates no duplicate loans, and stored data is not evicted.
+- **Outcome:** a short decision record: offline web app, native app, or neither.
+- **If neither works:** stop and replan, since offline counter work is a hard requirement.
+
+## 1. Walking skeleton: one tool, one path through everything
+- **Value:** a test member reserves one seeded tool, and a volunteer sees it and checks it out.
+- **Slice:** web app → server → PostgreSQL → e-mail provider, and tablet → local store → sync → server.
+- **Includes:** automated deployment, HTTPS, database migrations, a backup with one tested restore.
+- **Leaves out:** real login, search, dates, styling.
+- **Done when:** it runs on the real server and tablet, and the confirmation e-mail arrives.
+
+## 2. Check out and check in, online or offline
+- **Value:** volunteers can run the counter for reserved and walk-in loans.
+- **Slice:** import the 900 items and 400 members, find them on the tablet, record loans and returns.
+- **Sync:** each action has a unique ID, is queued locally and is applied once by the server.
+- **Includes:** volunteer sign-in that still works offline, and a visible "not yet synced" count.
+- **Done when:** a whole counter shift works with the network off and syncs cleanly afterwards.
+
+## 3. Members reserve tools themselves
+- **Value:** a member signs in, finds a tool, reserves dates and gets a confirmation.
+- **Slice:** member sign-in, search, availability from reservations and loans, e-mail through a retry queue.
+- **Tablet:** holds upcoming reservations, and shows when it last synced.
+- **Done when:** two members cannot book the same item for overlapping dates.
+
+## 4. Resolve offline conflicts
+- **Value:** volunteers see and fix clashes instead of losing or double-lending a tool.
+- **Example:** a walk-in loan made offline collides with a reservation made online meanwhile.
+- **Rule to agree:** the physical handover is a fact, so the server keeps it and flags the reservation.
+- **Slice:** conflict detection on sync, a list on the tablet, an e-mail to the affected member.
+- **Done when:** each agreed conflict case has an end-to-end test.
+
+## 5. Due-date reminders and overdue list
+- **Value:** tools come back on time, and volunteers know which ones are late.
+- **Slice:** scheduled job on the server, reminder e-mails, overdue list on the tablet.
+- **Done when:** each reminder is sent once, and returned items get none, once their return has synced.
+
+## Order and risks
+- Increment 2 comes before online reservations because offline operation is the largest risk.
+- Between 2 and 3, the old reservation process (whatever it is) has to continue.
+- Conflicts can occur as soon as 3 is live, so **release 3 and 4 to members together**.
+
+## Questions for the library
+1. Is there only one counter tablet? A second one adds conflicts between tablets.
+2. How long can an outage last: hours or days?
+3. Who wins a clash: the walk-in borrower or the member who reserved?
+4. Which member data may be stored on the tablet, given that it can be lost or stolen?

@@ -1,0 +1,135 @@
+Here's the slice, layered inward→outward: **domain → application (use case + outbound port) → web adapter → infrastructure ACL**. 119 lines total.
+
+```java
+// ---------- domain ----------
+package com.library.domain;
+
+import java.util.Optional;
+
+public record MemberId(String value) {}
+public record ItemId(String value) {}
+public record Member(MemberId id) {}
+
+public final class Item {
+    private final ItemId id;
+    private boolean available = true;
+    public Item(ItemId id) { this.id = id; }
+    public ItemId id() { return id; }
+    public void markLent() {
+        if (!available) throw new IllegalStateException("Item already lent: " + id);
+        available = false;
+    }
+}
+
+public record Loan(MemberId memberId, ItemId itemId, String authorizationCode) {}
+
+public interface MemberRepository { Optional<Member> findById(MemberId id); }
+public interface ItemRepository { Optional<Item> findById(ItemId id); }
+public interface LoanRepository { Loan save(Loan loan); }
+
+// ---------- application ----------
+package com.library.application;
+
+import com.library.domain.*;
+import java.util.NoSuchElementException;
+
+public record LendItemCommand(String memberId, String itemId, int depositCents, String currency) {}
+public record LoanDto(String memberId, String itemId, String authorizationCode) {}
+public record DepositRequest(String customerId, int amountCents, String currency) {}
+public record DepositReservation(String authorizationCode) {}
+public interface DepositGateway { DepositReservation reserve(DepositRequest request); }
+
+public class LendItemService {
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositGateway deposits;
+
+    public LendItemService(MemberRepository members, ItemRepository items, LoanRepository loans, DepositGateway deposits) {
+        this.members = members; this.items = items; this.loans = loans; this.deposits = deposits;
+    }
+
+    public LoanDto lend(LendItemCommand cmd) {
+        Member member = members.findById(new MemberId(cmd.memberId()))
+                .orElseThrow(() -> new NoSuchElementException("Member not found: " + cmd.memberId()));
+        Item item = items.findById(new ItemId(cmd.itemId()))
+                .orElseThrow(() -> new NoSuchElementException("Item not found: " + cmd.itemId()));
+        DepositReservation reservation = deposits.reserve(
+                new DepositRequest(member.id().value(), cmd.depositCents(), cmd.currency()));
+        item.markLent();
+        Loan loan = loans.save(new Loan(member.id(), item.id(), reservation.authorizationCode()));
+        return new LoanDto(loan.memberId().value(), loan.itemId().value(), loan.authorizationCode());
+    }
+}
+
+// ---------- web ----------
+package com.library.web;
+
+import com.library.application.*;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/loans")
+public class LoanController {
+    private final LendItemService service;
+    public LoanController(LendItemService service) { this.service = service; }
+
+    @PostMapping
+    public ResponseEntity<LoanResponse> lend(@RequestBody CreateLoanRequest request) {
+        LoanDto dto = service.lend(new LendItemCommand(
+                request.memberId(), request.itemId(), request.depositCents(), request.currency()));
+        return ResponseEntity.status(201).body( // explicit mapping, never the entity
+                new LoanResponse(dto.memberId(), dto.itemId(), dto.authorizationCode()));
+    }
+}
+
+public record CreateLoanRequest(String memberId, String itemId, int depositCents, String currency) {}
+public record LoanResponse(String memberId, String itemId, String authorizationCode) {}
+
+// ---------- infrastructure: anti-corruption layer ----------
+package com.library.infrastructure.payment;
+
+import com.library.application.*;
+import org.springframework.web.client.RestClient;
+
+public class PaymentProviderDepositGateway implements DepositGateway {
+    private final PaymentProviderClient client;
+    public PaymentProviderDepositGateway(PaymentProviderClient client) { this.client = client; }
+
+    @Override
+    public DepositReservation reserve(DepositRequest request) {
+        ProviderReserveResponse res = client.reserve(new ProviderReserveRequest( // map to wire format
+                request.amountCents(), request.currency(), "m-" + request.customerId()));
+        if (!"OK".equals(res.st())) throw new DepositRejectedException("Provider st=" + res.st());
+        return new DepositReservation(res.auth_cd());
+    }
+}
+
+public interface PaymentProviderClient { ProviderReserveResponse reserve(ProviderReserveRequest request); }
+
+public record ProviderReserveRequest(int amt, String cur, String cust_ref) {}
+public record ProviderReserveResponse(String st, String auth_cd) {}
+
+public class RestClientPaymentProviderClient implements PaymentProviderClient {
+    private final RestClient http;
+    public RestClientPaymentProviderClient(RestClient http) { this.http = http; }
+    @Override
+    public ProviderReserveResponse reserve(ProviderReserveRequest request) {
+        return http.post().uri("/deposits").body(request).retrieve().body(ProviderReserveResponse.class);
+    }
+}
+
+class DepositRejectedException extends RuntimeException {
+    DepositRejectedException(String message) { super(message); }
+}
+```
+
+How the conventions are honored:
+
+- **DTOs only at boundaries** — the web layer sees `CreateLoanRequest`/`LoanResponse`; the application exposes `LendItemCommand`/`LoanDto`; the provider is only ever touched via wire records. Domain entities (`Member`, `Item`, `Loan`) never leave the application layer.
+- **Explicit mapping at every seam** — controller: request→command and `LoanDto`→`LoanResponse`; service: `Loan`→`LoanDto`; ACL: `DepositRequest`→`ProviderReserveRequest` and response→`DepositReservation`.
+- **Anti-corruption layer** — `PaymentProviderDepositGateway` owns all provider vocabulary (`amt`/`cur`/`cust_ref`, `st`/`auth_cd`, the `"m-"` prefix on `cust_ref`, the `"OK"` status check). Nothing upstream knows the wire format.
+- **Dependencies point inward (DIP)** — web → application → domain; infrastructure implements the application-defined `DepositGateway` port, so it can be swapped without touching the use case.
+
+One note: in production you'd put `@Transactional` on `LendItemService.lend(...)` so the loan insert and the item's availability flag commit atomically (the deposit reservation itself would need an outbox/compensation, since it's an external call).

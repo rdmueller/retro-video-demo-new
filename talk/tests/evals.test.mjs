@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { TEN, FIRST } from '../js/data.js';
+import { TEN, FIRST, CONTRACTS } from '../js/data.js';
 import { MODELS } from '../evals/models.mjs';
 import { strip, testFirst } from '../evals/score.mjs';
 
@@ -13,3 +13,11 @@ test('the ten models are the ones that were asked', () => assert.deepEqual(TEN.m
 test('test first: counted again from the answers', () => { for (const p of ['A', 'B', 'C']) assert.equal(TEN.flatMap((m) => RUNS.map((r) => Number(testFirst(strip(read('answers', `${m.id}-${p}${r}.txt`)))))).join(''), FIRST[p] ?? '0'.repeat(30), p); });
 test('the lending desk: without your rule never, with it always, after a service not always', () => { for (const m of TEN) { assert.equal(yes(m.id, 'L', 'inspection'), 0, m.name); assert.equal(yes(m.id, 'RB', 'inspection'), 6, m.name); assert.equal(yes(m.id, 'RB', 'service'), m.service, m.name); } });
 test('the missing rule: never found without the purpose, always with it', () => { for (const m of TEN) { assert.equal(yes(m.id, 'N', 'training'), 0, m.name); assert.equal(yes(m.id, 'Q', 'training'), 3, m.name); assert.equal(yes(m.id, 'P', 'training'), m.purpose, m.name); assert.equal(yes(m.id, 'B', 'training'), m.both, m.name); } });
+test('single contracts: the table is the stored score, and the averages in the text are its averages', () => {
+  const S = JSON.parse(read('contracts', 'scores.json')), pc = (v) => Math.round(v * 100), avg = (l) => pc(l.reduce((a, b) => a + b, 0) / l.length), all = (l, c, k) => avg(l.map((x) => x.conditions[c][k]));
+  assert.deepEqual(CONTRACTS.map(([id]) => id).sort(), Object.keys(S).sort());
+  for (const [id, words, a, names, c, stableA, stableC] of CONTRACTS) { const { A, N, C } = S[id].conditions; assert.deepEqual([words, a, names, c, stableA, stableC], [S[id].words, pc(A.met), N ? pc(N.met) : null, pc(C.met), pc(A.stableYes), pc(C.stableYes)], id); }
+  const X = Object.values(S), six = X.filter((x) => x.conditions.N);
+  assert.deepEqual([all(X, 'A', 'met'), all(X, 'C', 'met'), all(X, 'A', 'stableYes'), all(X, 'C', 'stableYes'), all(X, 'A', 'text'), all(X, 'C', 'text')], [35, 86, 21, 78, 10, 10]);
+  assert.deepEqual([six.length, all(six, 'A', 'met'), all(six, 'N', 'met'), all(six, 'C', 'met')], [6, 25, 52, 92]);
+});

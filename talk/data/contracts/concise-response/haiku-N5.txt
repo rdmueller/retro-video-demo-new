@@ -1,0 +1,17 @@
+**Bottom line: store the photos in the file system and keep only their paths in PostgreSQL.**
+
+With 900 tools, the photos are a few gigabytes at most. The database can hold them, but files are simpler and cheaper to run here:
+
+- **Smaller backups.** Your nightly `pg_dump` stays small and fast. Photos in the database make every dump larger and slower to restore.
+- **Simpler serving.** A web server such as nginx can send files directly, without loading them through the application and the database.
+- **Easy to inspect and move.** You can browse, copy, or resize the files without database tools.
+
+Keeping photos in the database makes sense mainly when you need them to change together with the rest of the data in one transaction, or when you run several servers that all need the same files. You have neither.
+
+To make the file approach safe:
+
+1. **Store a row per photo** in the database with the file path, a checksum, the size, and the tool ID. The database then records which photos exist.
+2. **Name files by ID, not by original name** (for example, `photos/0412/8731.jpg`). This avoids collisions and broken paths.
+3. **Back up the photo directory as well as the database.** A nightly database backup alone does not protect the photos. Use `rsync` or a similar tool, or take both backups at the same time.
+4. **Accept the gap.** Photos uploaded after the last nightly backup are lost if the disk fails before the next one. If that matters, back up the photo directory more often, for example hourly with `rsync`.
+5. **Write the file before committing the row,** and delete the file only after the row is deleted. If a write fails, you then get an orphan file rather than a row that points to nothing. A periodic check can find and clean up orphans.

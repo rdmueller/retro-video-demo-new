@@ -1,0 +1,202 @@
+```java
+// ===== api/CreateLoanRequest.java =====
+package com.library.loan.api;
+
+public record CreateLoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}
+
+// ===== api/LoanResponse.java =====
+package com.library.loan.api;
+
+public record LoanResponse(String loanId, String memberId, String itemId, String depositAuthCode) {}
+
+// ===== api/LoanController.java =====
+package com.library.loan.api;
+
+@RestController
+@RequestMapping("/loans")
+class LoanController {
+
+    private final LendItemUseCase lendItem;
+
+    LoanController(LendItemUseCase lendItem) {
+        this.lendItem = lendItem;
+    }
+
+    @PostMapping
+    ResponseEntity<LoanResponse> create(@Valid @RequestBody CreateLoanRequest request) {
+        LoanSummary summary = lendItem.lend(new LendItemCommand(request.memberId(), request.itemId()));
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(summary));
+    }
+
+    private static LoanResponse toResponse(LoanSummary s) {
+        return new LoanResponse(s.loanId(), s.memberId(), s.itemId(), s.depositAuthCode());
+    }
+}
+
+// ===== application/LendItemUseCase.java =====
+package com.library.loan.application;
+
+public interface LendItemUseCase {
+    LoanSummary lend(LendItemCommand command);
+}
+
+// ===== application/LendItemCommand.java =====
+package com.library.loan.application;
+
+public record LendItemCommand(String memberId, String itemId) {}
+
+// ===== application/LoanSummary.java =====
+package com.library.loan.application;
+
+public record LoanSummary(String loanId, String memberId, String itemId, String depositAuthCode) {}
+
+// ===== application/LendItemService.java =====
+package com.library.loan.application;
+
+@Service
+class LendItemService implements LendItemUseCase {
+
+    private final MemberRepository members;
+    private final ItemRepository items;
+    private final LoanRepository loans;
+    private final DepositReservationPort deposits;
+    private final Clock clock;
+
+    LendItemService(MemberRepository members, ItemRepository items, LoanRepository loans,
+                    DepositReservationPort deposits, Clock clock) {
+        this.members = members;
+        this.items = items;
+        this.loans = loans;
+        this.deposits = deposits;
+        this.clock = clock;
+    }
+
+    @Override
+    @Transactional
+    public LoanSummary lend(LendItemCommand command) {
+        Member member = members.findById(command.memberId())
+                .filter(Member::active)
+                .orElseThrow(() -> new IllegalStateException("member not eligible"));
+        Item item = items.findById(command.itemId())
+                .filter(Item::available)
+                .orElseThrow(() -> new IllegalStateException("item not available"));
+
+        DepositReservation hold = deposits.reserve(member.id(), item.deposit());
+        Loan loan = loans.save(Loan.lend(member.id(), item.id(), hold.authCode(), clock.instant()));
+
+        return new LoanSummary(loan.id(), loan.memberId(), loan.itemId(), loan.depositAuthCode());
+    }
+}
+
+// ===== domain/Member.java =====
+package com.library.loan.domain;
+
+public record Member(String id, boolean active) {}
+
+// ===== domain/Item.java =====
+package com.library.loan.domain;
+
+public record Item(String id, Money deposit, boolean available) {}
+
+// ===== domain/Money.java =====
+package com.library.loan.domain;
+
+public record Money(long amountMinor, String currency) {}
+
+// ===== domain/Loan.java =====
+package com.library.loan.domain;
+
+public record Loan(String id, String memberId, String itemId, String depositAuthCode, Instant lentAt) {
+
+    public static Loan lend(String memberId, String itemId, String authCode, Instant now) {
+        return new Loan(UUID.randomUUID().toString(), memberId, itemId, authCode, now);
+    }
+}
+
+// ===== domain/DepositReservationPort.java =====
+package com.library.loan.domain;
+
+public interface DepositReservationPort {
+    DepositReservation reserve(String memberId, Money amount);
+}
+
+// ===== domain/DepositReservation.java =====
+package com.library.loan.domain;
+
+public record DepositReservation(String authCode) {}
+
+// ===== domain/MemberRepository.java, ItemRepository.java, LoanRepository.java =====
+package com.library.loan.domain;
+
+public interface MemberRepository {
+    Optional<Member> findById(String id);
+}
+
+public interface ItemRepository {
+    Optional<Item> findById(String id);
+}
+
+public interface LoanRepository {
+    Loan save(Loan loan);
+}
+
+// ===== infrastructure/payment/ProviderHoldRequest.java =====
+package com.library.loan.infrastructure.payment;
+
+record ProviderHoldRequest(
+        @JsonProperty("amt") long amt,
+        @JsonProperty("cur") String cur,
+        @JsonProperty("cust_ref") String custRef) {}
+
+// ===== infrastructure/payment/ProviderHoldResponse.java =====
+package com.library.loan.infrastructure.payment;
+
+record ProviderHoldResponse(@JsonProperty("st") String st, @JsonProperty("auth_cd") String authCd) {}
+
+// ===== infrastructure/payment/PaymentProviderAdapter.java (anti-corruption layer) =====
+package com.library.loan.infrastructure.payment;
+
+@Component
+class PaymentProviderAdapter implements DepositReservationPort {
+
+    private final RestClient http;
+
+    PaymentProviderAdapter(RestClient.Builder builder, @Value("${payment.base-url}") String baseUrl) {
+        this.http = builder.baseUrl(baseUrl).build();
+    }
+
+    @Override
+    public DepositReservation reserve(String memberId, Money amount) {
+        // Translate domain values into the provider's vocabulary.
+        var request = new ProviderHoldRequest(amount.amountMinor(), amount.currency(), "m-" + memberId);
+
+        ProviderHoldResponse reply = http.post()
+                .uri("/deposits")  // endpoint path is assumed
+                .body(request)
+                .retrieve()
+                .body(ProviderHoldResponse.class);
+
+        // Translate the provider's reply back into domain terms.
+        if (reply == null || !"OK".equals(reply.st())) {
+            throw new DepositRejectedException("provider rejected deposit for member " + memberId);
+        }
+        return new DepositReservation(reply.authCd());
+    }
+}
+
+// ===== domain/DepositRejectedException.java =====
+package com.library.loan.domain;
+
+public class DepositRejectedException extends RuntimeException {
+    public DepositRejectedException(String message) {
+        super(message);
+    }
+}
+```
+
+Notes:
+- Imports are omitted to keep within the line limit.
+- Controllers see only request/response records. The application layer works with commands and summaries, and the domain entities never leave the service.
+- The domain defines `DepositReservationPort`, and the infrastructure adapter implements it. Dependencies therefore point inward.
+- The provider's wire format (`amt`, `cust_ref`, `auth_cd`, `st`) is confined to the ACL classes. The `/deposits` path and the `"m-" + memberId` rule are assumptions to verify against the provider's documentation.
+- The provider call happens before the loan is saved, so a failed reservation never leaves a loan without a deposit. If the save fails after a successful reservation, the hold is orphaned. Handling that would require a compensating release call or a pending-state loan, which is beyond this excerpt.

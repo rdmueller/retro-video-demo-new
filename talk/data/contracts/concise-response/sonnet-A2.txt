@@ -1,0 +1,23 @@
+**Store them in PostgreSQL**, in a `bytea` column. At this scale, simplicity matters more than performance.
+
+- **One backup covers everything.** `pg_dump` captures tool records and photos in the same consistent snapshot. With files, you have to back up both and keep them in step, or a restore can leave records without photos or photos without records.
+- **Changes are transactional.** Deleting or replacing a tool's photo can't leave orphaned files behind.
+- **The size is small.** Assuming one photo per tool, 900 photos at 3 MB each is about 2.7 GB. Resized to about 300 KB, it's under 300 MB.
+
+A separate table keeps the image data out of your ordinary tool queries:
+
+```sql
+CREATE TABLE tool_photo (
+    tool_id    bigint PRIMARY KEY REFERENCES tool(id) ON DELETE CASCADE,
+    mime_type  text   NOT NULL,
+    image      bytea  NOT NULL
+);
+```
+
+Adjust `tool(id)` to match your schema, and change the primary key if a tool can have several photos.
+
+- **Resize on upload.** Something like 1600 px on the longest side is usually plenty for identifying a tool. Keep originals elsewhere if you need them for damage claims or similar.
+- **Cache in the browser.** Send `Cache-Control` or `ETag` headers so list views don't reload the same images from the database every time.
+- **Check the backup.** Make sure it uses `pg_dump` or another PostgreSQL-aware method, not a plain copy of the running data directory. Keep a copy off the server, and try a restore once.
+
+**The file system would be the better choice** if you expect many gigabytes of photos or videos, or if keeping many full nightly dumps gets too expensive, since unchanged photos are copied again each night.

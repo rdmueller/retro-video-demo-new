@@ -1,0 +1,104 @@
+```java
+import java.math.BigDecimal;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+
+/** Items go ON_SHELF -> ON_LOAN -> IN_INSPECTION -> ON_SHELF or IN_WORKSHOP. */
+public final class ToolLibrary {
+
+    public enum ItemState { ON_SHELF, ON_LOAN, IN_INSPECTION, IN_WORKSHOP }
+
+    public record Member(String id) {}
+    public record Warden(String id) {}
+    public record Loan(UUID id, String itemId, Member member, BigDecimal deposit, boolean open) {}
+
+    /** Payment port. Both methods throw if the money does not move. */
+    public interface Deposits {
+        void take(UUID loanId, Member member, BigDecimal amount);
+        void refund(UUID loanId, Member member, BigDecimal amount);
+    }
+
+    private static final class Item {
+        final BigDecimal deposit;
+        ItemState state = ItemState.ON_SHELF;
+        Loan loan; // latest loan, null while on the shelf
+
+        Item(BigDecimal deposit) { this.deposit = deposit; }
+    }
+
+    private final Map<String, Item> items = new HashMap<>();
+    private final Deposits deposits;
+
+    public ToolLibrary(Deposits deposits) {
+        this.deposits = Objects.requireNonNull(deposits);
+    }
+
+    public synchronized void addItem(String itemId, BigDecimal deposit) {
+        Objects.requireNonNull(itemId);
+        if (deposit.signum() <= 0) throw new IllegalArgumentException("Deposit must be positive");
+        if (items.putIfAbsent(itemId, new Item(deposit)) != null)
+            throw new IllegalArgumentException("Item already exists: " + itemId);
+    }
+
+    public synchronized Loan borrow(Member member, String itemId) {
+        Objects.requireNonNull(member);
+        Item item = require(itemId, ItemState.ON_SHELF);
+        Loan loan = new Loan(UUID.randomUUID(), itemId, member, item.deposit, true);
+        deposits.take(loan.id(), member, loan.deposit()); // if this throws, nothing changes
+        item.loan = loan;
+        item.state = ItemState.ON_LOAN;
+        return loan;
+    }
+
+    public synchronized Loan returnItem(String itemId) {
+        Item item = require(itemId, ItemState.ON_LOAN);
+        Loan open = item.loan;
+        item.loan = new Loan(open.id(), itemId, open.member(), open.deposit(), false);
+        item.state = ItemState.IN_INSPECTION;
+        return item.loan;
+    }
+
+    public synchronized void passInspection(Warden warden, String itemId) {
+        Objects.requireNonNull(warden);
+        Item item = require(itemId, ItemState.IN_INSPECTION);
+        Loan loan = item.loan;
+        deposits.refund(loan.id(), loan.member(), loan.deposit()); // if this throws, retry later
+        item.loan = null;
+        item.state = ItemState.ON_SHELF;
+    }
+
+    public synchronized void failInspection(Warden warden, String itemId) {
+        Objects.requireNonNull(warden);
+        require(itemId, ItemState.IN_INSPECTION).state = ItemState.IN_WORKSHOP;
+        // The deposit stays held: the specification does not say what happens to it.
+    }
+
+    public synchronized ItemState stateOf(String itemId) {
+        return find(itemId).state;
+    }
+
+    private Item find(String itemId) {
+        Item item = items.get(itemId);
+        if (item == null) throw new IllegalArgumentException("Unknown item: " + itemId);
+        return item;
+    }
+
+    private Item require(String itemId, ItemState expected) {
+        Item item = find(itemId);
+        if (item.state != expected)
+            throw new IllegalStateException(itemId + " is " + item.state + ", not " + expected);
+        return item;
+    }
+}
+```
+
+I haven't compiled or run this.
+
+**Decision for you:** what happens to the deposit when an item fails inspection? Your specification only says the item goes to the workshop, so the code neither refunds nor forfeits it. The loan stays attached to the item, but there is no method yet to settle the deposit. The options include a full refund, keeping it, or deducting the repair cost.
+
+Other choices I made:
+- **Leaving the workshop:** the specification gives no way back, so a failed item stays there.
+- **Warden check:** passing or failing requires a `Warden` value, but verifying that the caller really is the warden is left to your authentication layer.
+- **Storage:** everything is held in memory.

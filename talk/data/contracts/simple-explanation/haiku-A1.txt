@@ -1,0 +1,24 @@
+A **database index** is a separate data structure that lets the database find rows matching a condition without scanning the whole table. It works like a book's index: instead of reading every page to find "B-tree," you look it up in a sorted list that points to the page numbers.
+
+Most indexes are B-trees, which keep values sorted and allow lookups in roughly logarithmic time. For a table with a million rows, that's about 20 steps instead of a million row reads.
+
+**Why indexes help**
+- Queries with `WHERE`, `JOIN`, `ORDER BY`, or `GROUP BY` on indexed columns can skip most of the table.
+- Unique indexes enforce constraints, such as no duplicate email addresses.
+
+**Why indexes can make things slower**
+1. **Writes get more expensive.** Every `INSERT`, `UPDATE`, or `DELETE` must also update each index on the table. Ten indexes mean ten extra structures to maintain.
+2. **Storage cost.** Indexes take disk space and memory, and they compete with table data for the buffer cache.
+3. **The planner may ignore them.** If a query returns a large share of the table, a sequential scan can be faster than many random index lookups. Each index hit may require a separate jump to the table's data pages.
+4. **Bad index design doesn't help.** An index on a low-selectivity column, like a boolean with 50/50 values, rarely narrows results enough to matter.
+5. **Index-unfriendly expressions.** Wrapping a column in a function (`WHERE LOWER(email) = ...`) can prevent use of a plain index on `email`.
+6. **Stale statistics.** After large data changes, the planner may pick a poor plan until statistics are refreshed (e.g., `ANALYZE` in PostgreSQL).
+7. **Lock and maintenance overhead.** Building or rebuilding indexes on large tables takes time and resources, and can block writes depending on the database.
+
+**Practical guidance**
+- Index columns that appear frequently in `WHERE`, `JOIN`, and `ORDER BY` clauses, especially on high-traffic queries.
+- Measure with `EXPLAIN` (or `EXPLAIN ANALYZE`) before and after adding an index.
+- Remove unused indexes; many databases can report them.
+- Use composite indexes in the column order your queries filter by.
+
+In short, an index trades write speed and storage for faster reads. It helps when reads dominate and the query is selective, and it hurts when the table is write-heavy or the index isn't used.

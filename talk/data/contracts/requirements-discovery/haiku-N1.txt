@@ -1,0 +1,57 @@
+# PRD Draft: Tool Library Member App (v0.1)
+
+**Problem:** 400 members borrow from 900 items. Presumably, members can't easily see what's available, reserve items, or track loans without staff involvement. *(Socratic check: is that the real pain? See Q1.)*
+
+## Impact Map
+- **Goal:** Fewer staff interruptions; more items borrowed
+- **Actors → Impacts:**
+  - Members → find and reserve items without asking staff
+  - Staff → spend less time on availability questions and overdue follow-ups
+  - Board/Admin → see usage and item demand
+- **Deliverables (candidate):** Catalog search, availability, reservations, loan status, notifications
+
+## Users (MECE: each member is exactly one role)
+1. **Member:** borrows and returns items
+2. **Staff/Volunteer:** checks items in and out, manages the catalog
+3. **Admin:** manages membership, fees, and reports
+
+## User Story Map
+| Backbone | Must (MVP) | Later |
+|---|---|---|
+| Discover | Search/filter catalog; see availability | Recommendations; wishlist |
+| Borrow | Reserve item; see due date | Self-checkout; renew online |
+| Account | Log in; view current loans and history | Pay fees online |
+| Notify | Email on reservation ready and on due/overdue | SMS; push notifications |
+| Manage (staff) | Check in/out; add/edit items | Bulk import; barcode scanning |
+| Report (admin) | Active loans; overdue list | Usage trends; item demand |
+
+## Functional Requirements (MVP)
+- **FR1** Members authenticate with email and password (or magic link).
+- **FR2** Catalog shows each item's name, category, condition, and status (available / on loan / reserved).
+- **FR3** Members reserve an available item; reservations expire after N hours. *(N: TBD)*
+- **FR4** Staff record checkout and return; status updates immediately.
+- **FR5** The system sends due-date reminders and overdue notices.
+- **FR6** Admins export loan and overdue reports as CSV.
+
+## Non-Functional Requirements
+- **NFR1** Scale: 400 members, 900 items, ~50 concurrent users at peak (estimate).
+- **NFR2** Availability shown must be no more than 1 minute stale.
+- **NFR3** Mobile-friendly web app; no native app for MVP.
+- **NFR4** Member personal data stays private and is not shown to other members.
+- **NFR5** GDPR-compliant data handling if members are in the EU. *(Confirm.)*
+
+## Out of Scope (v1)
+Payments, multi-branch inventory, and public (non-member) access.
+
+## Socratic Questions for You
+1. **Q1:** What causes the most friction today: finding items, knowing availability, or tracking returns?
+2. **Q2:** Is borrowing free, or do fees or deposits apply? This changes whether payments are needed.
+3. **Q3:** Do staff use a current system (spreadsheet, another tool) we must migrate from?
+4. **Q4:** How many items can one member hold at once, and for how long?
+5. **Q5:** Should reservations be possible for items currently on loan (a waitlist)?
+6. **Q6:** Who is accountable if an item is lost or damaged?
+
+## Next Steps
+1. Answer Q1–Q6 and confirm or reject the MECE roles.
+2. Prioritize the MVP story map with MoSCoW.
+3. Write user stories with acceptance criteria for "Must" items.

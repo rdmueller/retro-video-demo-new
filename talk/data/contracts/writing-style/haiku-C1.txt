@@ -1,0 +1,35 @@
+# Let Your AI Agent Read the Error Logs
+
+When a production service fails at 2 a.m., you open the logs and start scrolling. Most of the lines are noise: health checks, retries, debug output from a library you forgot you installed. The line that matters sits somewhere in the middle, and you usually find it only after you already know what you're looking for. An agent can start reading without knowing the answer in advance.
+
+## Your agent reads the whole log, not just the first screen
+
+You read logs in chunks and guess where to look. An agent can take the whole file, or the last ten thousand lines, and search for patterns you never wrote down. Give it a direct instruction:
+
+```text
+Read logs/api-2026-12-25.log. Find the first ERROR
+that has no successful retry afterward. Quote the line,
+the 20 lines before it, and the request ID. Give line numbers.
+```
+
+The answer is short and checkable. You don't have to parse a wall of text to find the relevant part.
+
+## Require evidence, not conclusions
+
+An agent that says "the database timed out" has made a claim. An agent that quotes `ERROR pool: connection timeout after 30000ms (host=db-3)`, along with the three retries before it, has shown you what happened. Ask for the second kind of answer. When the agent cites the log, you can check the citation in seconds. When it only summarizes, you have to take its word for it.
+
+## Let the agent suggest the next check, then verify it
+
+Logs often describe a symptom without explaining its cause. The agent can help by naming what to look at next: a deploy timestamp that lines up with the first error, a config key that changed, a host that appears only in failing requests. Treat each suggestion as a hypothesis and test it against the logs.
+
+Here is what that looks like in practice. The agent reports a deploy at 01:52 and the first timeout at 01:53. Your next step is to read the diff of that deploy. Restarting the database comes later, if at all.
+
+## Keep the agent read-only until you trust its diagnosis
+
+Give the agent access to the log files and to read-only query tools. Withhold commands that restart services, change configuration, or delete data. You can grant write access later, once the agent has been right about a few incidents and you have seen how it reasons.
+
+This takes a few minutes to set up and prevents the most common failure: a plausible diagnosis followed by an action that makes the outage worse.
+
+## Conclusion
+
+Let your agent read the logs first, and let it show you the lines it based its answer on. You make the decision about what to change. The agent does the scrolling, and you do the judgment.

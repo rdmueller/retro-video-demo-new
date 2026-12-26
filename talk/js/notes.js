@@ -219,14 +219,14 @@ export const NOTES = {
     cut: 'Read out only the first rule.',
   }),
   manual: n(4.5, 1.5, {
-    say: ['Hier treffen sich Teil eins und Teil zwei: Der Contract besteht aus Ankern.', 'Deine Faustregel: Bekanntes nennen, Eigenes ausschreiben.', 'Der Katalog hat 24 Contracts zum Auswählen und Kopieren.'],
+    say: ['Hier treffen sich Teil eins und Teil zwei: Der Contract besteht aus Ankern.', 'Deine Faustregel: Bekanntes nennen, Eigenes ausschreiben.', 'Der Katalog hat 24 Contracts zum Auswählen und Kopieren.', 'Gemessen an sechs davon: ohne alles sind 25 Prozent der Kriterien erfüllt, mit den Namen allein 52, mit dem ganzen Text 92.'],
     eg: 'Spec-Contract in einem Satz: Use Cases nach Cockburn, Regeln in EARS, Beispiele in Gherkin. Drei Namen, und niemand muss mehr eine Vorlage pflegen.',
     ask: 'Zwei Minuten zu zweit: Was gehört bei euch in eine Spec? Schreibt es unabhängig voneinander auf und vergleicht.',
     you: 'Wann haben zwei Leute in deinem Team „Architektur“ gesagt und Verschiedenes gemeint?',
     next: { gherkin: 'Ein Beispiel zu jeder Regel. Warum ist das so wichtig?' },
     cut: 'Keine Paararbeit. Spart zwei Minuten.',
   }, {
-    say: ['This is where part one and part two meet: the contract is made of anchors.', 'Your rule of thumb: name what is known, spell out what is yours.', 'The catalogue has 24 contracts to pick and copy.'],
+    say: ['This is where part one and part two meet: the contract is made of anchors.', 'Your rule of thumb: name what is known, spell out what is yours.', 'The catalogue has 24 contracts to pick and copy.', 'Measured on six of them: with nothing, 25 per cent of the criteria are met, with the names alone 52, with the whole text 92.'],
     eg: 'The spec contract in one sentence: use cases according to Cockburn, rules in EARS, examples in Gherkin. Three names, and nobody has to maintain a template any more.',
     ask: 'Two minutes in pairs: what belongs in a spec in your team? Write it down separately, then compare.',
     you: 'When did two people in your team say “architecture” and mean different things?',
@@ -249,14 +249,14 @@ export const NOTES = {
     cut: 'Read out the example and leave out the rest.',
   }),
   file: n(2.5, 1, {
-    say: ['Studie: arXiv 2602.11988. Von Menschen geschriebene Dateien schnitten besser ab als erzeugte.', 'Faustregel: Entscheidungen hinein, Offensichtliches heraus.', 'Eine Datei liegt zum Mitnehmen bereit.'],
+    say: ['Studie: arXiv 2602.11988. Von Menschen geschriebene Dateien schnitten besser ab als erzeugte.', 'Faustregel: Entscheidungen hinein, Offensichtliches heraus.', 'Gemessen: Die Regel „SOLID, DRY, KISS“ änderte am Code nichts Messbares.', 'Eine Datei liegt zum Mitnehmen bereit.'],
     eg: 'Drei Zeilen sagen, was fertig heißt: Tests grün, jeder Befund behoben oder beantwortet, die Doku sagt, was der Code tut.',
     ask: 'Wer hat so eine Datei im Projekt? Und wer hat sie selbst geschrieben?',
     you: `Advent of Code, Tag 1: Der Sprecher verstummte mitten im Film. Seitdem steht in der Datei, dass ein Browser-Test den Ton in jedem Abschnitt beweisen muss. (${blog('aoc-software-factory', 'Blog, 12. Dezember')})`,
     next: { map: 'Das war ein kleiner Verein. Und ein ganzes System?', case: 'Spielen wir das einmal ganz durch, von der Frage bis zum grünen Test.', shannon: 'Alles steht in der Datei. Hält es sich daran?' },
     cut: 'Die Studie weglassen. Die Faustregel bleibt.',
   }, {
-    say: ['Study: arXiv 2602.11988. Files written by humans did better than generated ones.', 'Rule of thumb: decisions in, the obvious out.', 'There is a file to take home.'],
+    say: ['Study: arXiv 2602.11988. Files written by humans did better than generated ones.', 'Rule of thumb: decisions in, the obvious out.', 'Measured: the rule “SOLID, DRY, KISS” changed nothing in the code that we could measure.', 'There is a file to take home.'],
     eg: 'Three lines say what done means: tests green, every finding fixed or answered, the docs say what the code does.',
     ask: 'Who has a file like this in the project? And who wrote it themselves?',
     you: `Advent of Code, day 1: the narrator fell silent in the middle of the film. Since then the file says that a browser test has to prove the sound in every segment. (${blog('aoc-software-factory', 'blog, 12 December')})`,

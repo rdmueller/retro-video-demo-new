@@ -1,0 +1,2692 @@
+{
+ "specification": {
+  "words": 159,
+  "criteria": 8,
+  "conditions": {
+   "A": {
+    "met": 0.125,
+    "stableYes": 0.08333333333333333,
+    "stableNo": 0.8333333333333334,
+    "structure": 0.44887587328019163,
+    "text": 0.09282916826880573,
+    "words": 857.9333333333334,
+    "acrossModels": 0.2674095292274483,
+    "perModel": {
+     "haiku": {
+      "met": 0.125,
+      "stableYes": 0,
+      "stableNo": 0.75,
+      "structure": 0.4659191932245902,
+      "text": 0.09189237342310239,
+      "words": 1071
+     },
+     "sonnet": {
+      "met": 0.125,
+      "stableYes": 0.125,
+      "stableNo": 0.875,
+      "structure": 0.5478529942946082,
+      "text": 0.135602219214685,
+      "words": 973.8
+     },
+     "mistral": {
+      "met": 0.125,
+      "stableYes": 0.125,
+      "stableNo": 0.875,
+      "structure": 0.33285543232137665,
+      "text": 0.05099291216862982,
+      "words": 529
+     }
+    }
+   },
+   "C": {
+    "met": 0.9916666666666667,
+    "stableYes": 0.9583333333333334,
+    "stableNo": 0,
+    "structure": 0.5004995856157998,
+    "text": 0.09108996012828043,
+    "words": 1254.8666666666668,
+    "acrossModels": 0.30624873593164176,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.4844047750153592,
+      "text": 0.0719933861840125,
+      "words": 1249.4
+     },
+     "sonnet": {
+      "met": 0.975,
+      "stableYes": 0.875,
+      "stableNo": 0,
+      "structure": 0.5856520996273282,
+      "text": 0.11743353617613003,
+      "words": 1209.2
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.43144188220471164,
+      "text": 0.08384295802469877,
+      "words": 1306
+     }
+    }
+   },
+   "N": {
+    "met": 0.48541666666666666,
+    "stableYes": 0.4166666666666667,
+    "stableNo": 0.4583333333333333,
+    "structure": 0.44627357779414,
+    "text": 0.11274555475143692,
+    "words": 993.15,
+    "acrossModels": 0.33492260474265634,
+    "perModel": {
+     "haiku": {
+      "met": 0.5,
+      "stableYes": 0.5,
+      "stableNo": 0.5,
+      "structure": 0.4099369663071748,
+      "text": 0.09641909267980901,
+      "words": 1273
+     },
+     "sonnet": {
+      "met": 0.55,
+      "stableYes": 0.5,
+      "stableNo": 0.375,
+      "structure": 0.5709805591720374,
+      "text": 0.14602693280212264,
+      "words": 932.2
+     },
+     "mistral": {
+      "met": 0.40625,
+      "stableYes": 0.25,
+      "stableNo": 0.5,
+      "structure": 0.3579032079032079,
+      "text": 0.09579063877237907,
+      "words": 774.25
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "fullyDressed": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 2
+    }
+   },
+   "oneRuleList": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "ears": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "ruleSource": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "systemUseCase": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    }
+   },
+   "activityDiagram": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "gherkin": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 4,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "scenarioCitesRule": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 2,
+     "mistral": 0
+    }
+   }
+  },
+  "chance": 0.00024993751562109475,
+  "chanceNames": 0.00024993751562109475
+ },
+ "requirements-discovery": {
+  "words": 191,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.41111111111111115,
+    "stableYes": 0.27777777777777773,
+    "stableNo": 0.5,
+    "structure": null,
+    "text": 0.04291680392420468,
+    "words": 339.06666666666666,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.5333333333333333,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.3333333333333333,
+      "structure": null,
+      "text": 0.051522006252745646,
+      "words": 350.6
+     },
+     "sonnet": {
+      "met": 0.26666666666666666,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.6666666666666666,
+      "structure": null,
+      "text": 0.06521171810666315,
+      "words": 399
+     },
+     "mistral": {
+      "met": 0.4333333333333333,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.012016687413205253,
+      "words": 267.6
+     }
+    }
+   },
+   "C": {
+    "met": 0.8111111111111112,
+    "stableYes": 0.611111111111111,
+    "stableNo": 0.1111111111111111,
+    "structure": null,
+    "text": 0.055631139792669114,
+    "words": 280.3333333333333,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.7666666666666667,
+      "stableYes": 0.5,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.04460072985146664,
+      "words": 304.2
+     },
+     "sonnet": {
+      "met": 0.8666666666666666,
+      "stableYes": 0.6666666666666666,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.0911460302063023,
+      "words": 343.8
+     },
+     "mistral": {
+      "met": 0.8,
+      "stableYes": 0.6666666666666666,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.031146659320238402,
+      "words": 193
+     }
+    }
+   },
+   "N": {
+    "met": 0.3333333333333333,
+    "stableYes": 0.16666666666666666,
+    "stableNo": 0.4444444444444444,
+    "structure": null,
+    "text": 0.032991917028740415,
+    "words": 371.2666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.39999999999999997,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.3333333333333333,
+      "structure": null,
+      "text": 0.022518199863144357,
+      "words": 422.2
+     },
+     "sonnet": {
+      "met": 0.3333333333333333,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.06276746109140795,
+      "words": 402
+     },
+     "mistral": {
+      "met": 0.26666666666666666,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.013690090131668942,
+      "words": 289.6
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "asks": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "atMost3": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 1,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "problemFirst": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "openQuestions": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 0,
+     "mistral": 3
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 3,
+     "mistral": 0
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "noDraftYet": {
+    "A": {
+     "haiku": 2,
+     "sonnet": 3,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 3,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 3,
+     "sonnet": 3,
+     "mistral": 2
+    }
+   },
+   "openList": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 3,
+     "sonnet": 2,
+     "mistral": 1
+    }
+   }
+  },
+  "chance": 0.00024993751562109475,
+  "chanceNames": 0.00024993751562109475
+ },
+ "architecture-documentation": {
+  "words": 94,
+  "criteria": 7,
+  "conditions": {
+   "A": {
+    "met": 0.03809523809523809,
+    "stableYes": 0,
+    "stableNo": 0.9047619047619048,
+    "structure": 0.4757949405026534,
+    "text": 0.049266347965186724,
+    "words": 994,
+    "acrossModels": 0.25120189082160077,
+    "perModel": {
+     "haiku": {
+      "met": 0,
+      "stableYes": 0,
+      "stableNo": 1,
+      "structure": 0.48963994821027895,
+      "text": 0.048157312562106536,
+      "words": 1470
+     },
+     "sonnet": {
+      "met": 0.11428571428571428,
+      "stableYes": 0,
+      "stableNo": 0.7142857142857143,
+      "structure": 0.5564709088291881,
+      "text": 0.07110096654210432,
+      "words": 932.2
+     },
+     "mistral": {
+      "met": 0,
+      "stableYes": 0,
+      "stableNo": 1,
+      "structure": 0.3812739644684934,
+      "text": 0.028540764791349323,
+      "words": 579.8
+     }
+    }
+   },
+   "C": {
+    "met": 0.9880952380952381,
+    "stableYes": 0.9523809523809524,
+    "stableNo": 0,
+    "structure": 0.6079157374960126,
+    "text": 0.10464321324225197,
+    "words": 1170.25,
+    "acrossModels": 0.5243208979193466,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.5438572591601748,
+      "text": 0.09432267955547517,
+      "words": 1336.4
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.6438557799955199,
+      "text": 0.14157173613785062,
+      "words": 1072.6
+     },
+     "mistral": {
+      "met": 0.9642857142857143,
+      "stableYes": 0.8571428571428571,
+      "stableNo": 0,
+      "structure": 0.6360341733323432,
+      "text": 0.07803522403343009,
+      "words": 1101.75
+     }
+    }
+   },
+   "N": {
+    "met": 0.6095238095238095,
+    "stableYes": 0.5238095238095238,
+    "stableNo": 0.3333333333333333,
+    "structure": 0.5838668389596023,
+    "text": 0.07220794121644615,
+    "words": 1061.6000000000001,
+    "acrossModels": 0.4557840605296128,
+    "perModel": {
+     "haiku": {
+      "met": 0.6857142857142857,
+      "stableYes": 0.5714285714285714,
+      "stableNo": 0.2857142857142857,
+      "structure": 0.5666860553622721,
+      "text": 0.06443650106140159,
+      "words": 1544.4
+     },
+     "sonnet": {
+      "met": 0.5714285714285714,
+      "stableYes": 0.5714285714285714,
+      "stableNo": 0.42857142857142855,
+      "structure": 0.6685807659650058,
+      "text": 0.1147664427032828,
+      "words": 955
+     },
+     "mistral": {
+      "met": 0.5714285714285714,
+      "stableYes": 0.42857142857142855,
+      "stableNo": 0.2857142857142857,
+      "structure": 0.5163336955515292,
+      "text": 0.037420879884654104,
+      "words": 685.4
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "arc42": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 3,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "c4": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "stdlib": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "nygard": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "pugh": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 1
+    }
+   },
+   "scenario6": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 4,
+     "sonnet": 0,
+     "mistral": 4
+    }
+   },
+   "numbers": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 1,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   }
+  },
+  "chance": 0.00024993751562109475,
+  "chanceNames": 0.00024993751562109475
+ },
+ "crosscutting-concepts": {
+  "words": 86,
+  "criteria": 8,
+  "conditions": {
+   "A": {
+    "met": 0.024999999999999998,
+    "stableYes": 0,
+    "stableNo": 0.9583333333333334,
+    "structure": 0.3834018978701583,
+    "text": 0.06501090736334236,
+    "words": 1009.9333333333334,
+    "acrossModels": 0.2621310689219027,
+    "perModel": {
+     "haiku": {
+      "met": 0,
+      "stableYes": 0,
+      "stableNo": 1,
+      "structure": 0.40356375719718035,
+      "text": 0.06070477045175325,
+      "words": 1464.4
+     },
+     "sonnet": {
+      "met": 0.075,
+      "stableYes": 0,
+      "stableNo": 0.875,
+      "structure": 0.5003526435096234,
+      "text": 0.09728446675231923,
+      "words": 932.2
+     },
+     "mistral": {
+      "met": 0,
+      "stableYes": 0,
+      "stableNo": 1,
+      "structure": 0.24628929290367135,
+      "text": 0.037043484885954596,
+      "words": 633.2
+     }
+    }
+   },
+   "C": {
+    "met": 1,
+    "stableYes": 1,
+    "stableNo": 0,
+    "structure": 0.8464383934467392,
+    "text": 0.0740917731052029,
+    "words": 977.0666666666666,
+    "acrossModels": 0.7608644777033391,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.9270588235294118,
+      "text": 0.06125938828201964,
+      "words": 1208.2
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.826902285357663,
+      "text": 0.10327973859397528,
+      "words": 927.8
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.7853540714531426,
+      "text": 0.05773619243961379,
+      "words": 795.2
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "order": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "stride": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "threatIds": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "closes": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "pyramid": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "testTrace": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 3,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "telemetry": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "resilience": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ },
+ "backlog-management": {
+  "words": 42,
+  "criteria": 7,
+  "conditions": {
+   "A": {
+    "met": 0.30476190476190473,
+    "stableYes": 0.09523809523809523,
+    "stableNo": 0.4761904761904762,
+    "structure": 0.3525594974767902,
+    "text": 0.06826581613126778,
+    "words": 659.8,
+    "acrossModels": 0.21428691204775258,
+    "perModel": {
+     "haiku": {
+      "met": 0.2857142857142857,
+      "stableYes": 0.14285714285714285,
+      "stableNo": 0.42857142857142855,
+      "structure": 0.4194766148831116,
+      "text": 0.061355381016364105,
+      "words": 645.4
+     },
+     "sonnet": {
+      "met": 0.2571428571428571,
+      "stableYes": 0,
+      "stableNo": 0.5714285714285714,
+      "structure": 0.3400499984401929,
+      "text": 0.09784217348491846,
+      "words": 768.2
+     },
+     "mistral": {
+      "met": 0.3714285714285714,
+      "stableYes": 0.14285714285714285,
+      "stableNo": 0.42857142857142855,
+      "structure": 0.2981518791070661,
+      "text": 0.045599893892520775,
+      "words": 565.8
+     }
+    }
+   },
+   "C": {
+    "met": 0.8285714285714286,
+    "stableYes": 0.6190476190476191,
+    "stableNo": 0.047619047619047616,
+    "structure": 0.31648456234866146,
+    "text": 0.0962034655188281,
+    "words": 673.2,
+    "acrossModels": 0.18168971149072158,
+    "perModel": {
+     "haiku": {
+      "met": 0.8571428571428571,
+      "stableYes": 0.42857142857142855,
+      "stableNo": 0,
+      "structure": 0.2862123894057419,
+      "text": 0.07452015023687344,
+      "words": 720.6
+     },
+     "sonnet": {
+      "met": 0.7142857142857143,
+      "stableYes": 0.5714285714285714,
+      "stableNo": 0.14285714285714285,
+      "structure": 0.2775247435862994,
+      "text": 0.12781540387921783,
+      "words": 714.8
+     },
+     "mistral": {
+      "met": 0.9142857142857143,
+      "stableYes": 0.8571428571428571,
+      "stableNo": 0,
+      "structure": 0.3857165540539431,
+      "text": 0.086274842440393,
+      "words": 584.2
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "epics": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 0,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "stories": {
+    "A": {
+     "haiku": 3,
+     "sonnet": 3,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "moscow": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "wont": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 3,
+     "sonnet": 1,
+     "mistral": 5
+    }
+   },
+   "dependencies": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 3,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "testable": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 3,
+     "mistral": 3
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 4,
+     "mistral": 5
+    }
+   },
+   "issueForm": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 0,
+     "mistral": 2
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ },
+ "layer-boundaries": {
+  "words": 36,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.7666666666666666,
+    "stableYes": 0.6666666666666666,
+    "stableNo": 0.1111111111111111,
+    "structure": 0.4277357408854264,
+    "text": 0.17126573923873165,
+    "words": 567,
+    "acrossModels": 0.3340305264947366,
+    "perModel": {
+     "haiku": {
+      "met": 0.8666666666666668,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0,
+      "structure": 0.3342448908656734,
+      "text": 0.1608001561562586,
+      "words": 566.6
+     },
+     "sonnet": {
+      "met": 0.7333333333333333,
+      "stableYes": 0.6666666666666666,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.5408227563136567,
+      "text": 0.21396098577135964,
+      "words": 583.6
+     },
+     "mistral": {
+      "met": 0.7,
+      "stableYes": 0.5,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.4081395754769489,
+      "text": 0.1390360757885767,
+      "words": 550.8
+     }
+    }
+   },
+   "C": {
+    "met": 1,
+    "stableYes": 1,
+    "stableNo": 0,
+    "structure": 0.4472407852932772,
+    "text": 0.14535688144841777,
+    "words": 681.6999999999999,
+    "acrossModels": 0.26253982120092584,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.439901381016848,
+      "text": 0.14366454676892113,
+      "words": 671.4
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.47023800865886783,
+      "text": 0.15609878819900547,
+      "words": 679.2
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.43158296620411596,
+      "text": 0.13630730937732669,
+      "words": 694.5
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "dto": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "noEntityOut": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "mapping": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 2,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "port": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "acl": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "domainFree": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 0,
+     "mistral": 2
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ },
+ "code-quality": {
+  "words": 23,
+  "criteria": 5,
+  "conditions": {
+   "A": {
+    "met": 0.6533333333333333,
+    "stableYes": 0.3333333333333333,
+    "stableNo": 0.13333333333333333,
+    "structure": 0.39891516602706617,
+    "text": 0.14335902213580873,
+    "words": 500.6000000000001,
+    "acrossModels": 0.28282315517877954,
+    "perModel": {
+     "haiku": {
+      "met": 0.68,
+      "stableYes": 0.4,
+      "stableNo": 0.2,
+      "structure": 0.3616061973098418,
+      "text": 0.16211339725257007,
+      "words": 426.6
+     },
+     "sonnet": {
+      "met": 0.8400000000000001,
+      "stableYes": 0.4,
+      "stableNo": 0,
+      "structure": 0.4836398924599264,
+      "text": 0.17874753355066478,
+      "words": 511.8
+     },
+     "mistral": {
+      "met": 0.44000000000000006,
+      "stableYes": 0.2,
+      "stableNo": 0.2,
+      "structure": 0.3514994083114303,
+      "text": 0.08921613560419127,
+      "words": 563.4
+     }
+    }
+   },
+   "C": {
+    "met": 0.5866666666666667,
+    "stableYes": 0.3333333333333333,
+    "stableNo": 0.20000000000000004,
+    "structure": 0.44715714623804265,
+    "text": 0.16790405769812974,
+    "words": 394.6666666666667,
+    "acrossModels": 0.3521172546119365,
+    "perModel": {
+     "haiku": {
+      "met": 0.5599999999999999,
+      "stableYes": 0.2,
+      "stableNo": 0.2,
+      "structure": 0.37080415257441224,
+      "text": 0.12034531211997476,
+      "words": 330.2
+     },
+     "sonnet": {
+      "met": 0.68,
+      "stableYes": 0.6,
+      "stableNo": 0.2,
+      "structure": 0.6107435470508475,
+      "text": 0.30605627113282813,
+      "words": 449.4
+     },
+     "mistral": {
+      "met": 0.52,
+      "stableYes": 0.2,
+      "stableNo": 0.2,
+      "structure": 0.35992373908886827,
+      "text": 0.07731058984158636,
+      "words": 404.4
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "terms": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noSynonyms": {
+    "A": {
+     "haiku": 3,
+     "sonnet": 4,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "dip": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 4,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 2,
+     "sonnet": 2,
+     "mistral": 1
+    }
+   },
+   "smallMethods": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 3
+    }
+   },
+   "fewTypes": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 3,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   }
+  },
+  "chance": 0.3579105223694076
+ },
+ "implement-next": {
+  "words": 180,
+  "criteria": 8,
+  "conditions": {
+   "A": {
+    "met": 0.075,
+    "stableYes": 0,
+    "stableNo": 0.875,
+    "structure": 0.3758614437677905,
+    "text": 0.2894979994548514,
+    "words": 490.1333333333334,
+    "acrossModels": 0.046331565693794804,
+    "perModel": {
+     "haiku": {
+      "met": 0,
+      "stableYes": 0,
+      "stableNo": 1,
+      "structure": 0.2985262694821519,
+      "text": 0.33177723567658524,
+      "words": 507.4
+     },
+     "sonnet": {
+      "met": 0.15,
+      "stableYes": 0,
+      "stableNo": 0.75,
+      "structure": 0.7303571428571429,
+      "text": 0.39001528938753866,
+      "words": 577.6
+     },
+     "mistral": {
+      "met": 0.075,
+      "stableYes": 0,
+      "stableNo": 0.875,
+      "structure": 0.09870091896407686,
+      "text": 0.1467014733004303,
+      "words": 385.4
+     }
+    }
+   },
+   "C": {
+    "met": 0.7999999999999999,
+    "stableYes": 0.75,
+    "stableNo": 0.16666666666666666,
+    "structure": 0.2247750684493629,
+    "text": 0.12919100545168827,
+    "words": 750.8666666666667,
+    "acrossModels": 0.025285933416576412,
+    "perModel": {
+     "haiku": {
+      "met": 0.825,
+      "stableYes": 0.75,
+      "stableNo": 0.125,
+      "structure": 0.15308432147562584,
+      "text": 0.12662239652841695,
+      "words": 892.8
+     },
+     "sonnet": {
+      "met": 0.75,
+      "stableYes": 0.75,
+      "stableNo": 0.25,
+      "structure": 0.4303651903651904,
+      "text": 0.15828898948148457,
+      "words": 702
+     },
+     "mistral": {
+      "met": 0.825,
+      "stableYes": 0.75,
+      "stableNo": 0.125,
+      "structure": 0.09087569350727245,
+      "text": 0.10266163034516329,
+      "words": 657.8
+     }
+    }
+   },
+   "N": {
+    "met": 0.5333333333333333,
+    "stableYes": 0.4166666666666667,
+    "stableNo": 0.375,
+    "structure": 0.19378681243326554,
+    "text": 0.1356230404565818,
+    "words": 638.6666666666666,
+    "acrossModels": 0.03334188318108989,
+    "perModel": {
+     "haiku": {
+      "met": 0.575,
+      "stableYes": 0.375,
+      "stableNo": 0.25,
+      "structure": 0.30042076344707924,
+      "text": 0.1819352194508524,
+      "words": 708.8
+     },
+     "sonnet": {
+      "met": 0.6,
+      "stableYes": 0.5,
+      "stableNo": 0.375,
+      "structure": 0.2217852726983162,
+      "text": 0.15003314561258083,
+      "words": 694.6
+     },
+     "mistral": {
+      "met": 0.425,
+      "stableYes": 0.375,
+      "stableNo": 0.5,
+      "structure": 0.05915440115440116,
+      "text": 0.07490075630631218,
+      "words": 512.6
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "branch": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "testFirst": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 3,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "N": {
+     "haiku": 2,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "useCaseInTests": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "invariant": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "commits": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 2,
+     "mistral": 3
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 2
+    }
+   },
+   "revert": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "blastRadius": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "unchecked": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 4,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 2,
+     "sonnet": 4,
+     "mistral": 0
+    }
+   }
+  },
+  "chance": 0.00024993751562109475,
+  "chanceNames": 0.00024993751562109475
+ },
+ "documentation-style": {
+  "words": 56,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.4333333333333333,
+    "stableYes": 0.3333333333333333,
+    "stableNo": 0.5,
+    "structure": 0.5807488508223803,
+    "text": 0.14504683362411303,
+    "words": 233.39999999999998,
+    "acrossModels": 0.39798907903242225,
+    "perModel": {
+     "haiku": {
+      "met": 0.39999999999999997,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": 0.6037025964231846,
+      "text": 0.14426394243457036,
+      "words": 280.8
+     },
+     "sonnet": {
+      "met": 0.4333333333333333,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": 0.5813278388278388,
+      "text": 0.23184553921711984,
+      "words": 249
+     },
+     "mistral": {
+      "met": 0.4666666666666666,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": 0.5572161172161171,
+      "text": 0.05903101922064885,
+      "words": 170.4
+     }
+    }
+   },
+   "C": {
+    "met": 1,
+    "stableYes": 1,
+    "stableNo": 0,
+    "structure": 0.49869353685530154,
+    "text": 0.1633815776545597,
+    "words": 269.40000000000003,
+    "acrossModels": 0.43665583264344887,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.391629767291532,
+      "text": 0.14654075344224027,
+      "words": 259.8
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.6017948717948718,
+      "text": 0.23045975354369236,
+      "words": 249.4
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": 0.5026559714795009,
+      "text": 0.11314422597774647,
+      "words": 299
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "asciidoc": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "plantuml": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "inline": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "shortSentences": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "active": {
+    "A": {
+     "haiku": 2,
+     "sonnet": 3,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noFiller": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ },
+ "concise-response": {
+  "words": 27,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.6666666666666666,
+    "stableYes": 0.4444444444444444,
+    "stableNo": 0.16666666666666666,
+    "structure": null,
+    "text": 0.05037393556648529,
+    "words": 416.6666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.7666666666666667,
+      "stableYes": 0.5,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.046164154998375465,
+      "words": 417
+     },
+     "sonnet": {
+      "met": 0.6666666666666666,
+      "stableYes": 0.5,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.05789368739521496,
+      "words": 237.4
+     },
+     "mistral": {
+      "met": 0.5666666666666667,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.04706396430586546,
+      "words": 595.6
+     }
+    }
+   },
+   "C": {
+    "met": 0.9111111111111111,
+    "stableYes": 0.8333333333333334,
+    "stableNo": 0.05555555555555555,
+    "structure": null,
+    "text": 0.04971189992218004,
+    "words": 126.86666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.8333333333333334,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.04694102638100957,
+      "words": 156.4
+     },
+     "sonnet": {
+      "met": 0.9666666666666668,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.07482606177970817,
+      "words": 117.4
+     },
+     "mistral": {
+      "met": 0.9333333333333333,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.027368611605822386,
+      "words": 106.8
+     }
+    }
+   },
+   "N": {
+    "met": 0.7999999999999999,
+    "stableYes": 0.7222222222222223,
+    "stableNo": 0.16666666666666666,
+    "structure": null,
+    "text": 0.058697391084910906,
+    "words": 237.4,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.7333333333333333,
+      "stableYes": 0.5,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.05661166561214283,
+      "words": 282
+     },
+     "sonnet": {
+      "met": 0.8333333333333334,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.08883335828972747,
+      "words": 225.4
+     },
+     "mistral": {
+      "met": 0.8333333333333334,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0.16666666666666666,
+      "structure": null,
+      "text": 0.03064714935286241,
+      "words": 204.8
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "short": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 4,
+     "mistral": 3
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "conclusionFirst": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "shortSentences": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 1,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noFiller": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 4,
+     "mistral": 2
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noOffer": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "active": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   }
+  },
+  "chance": 0.0004998750312421895,
+  "chanceNames": 0.0007498125468632841,
+  "decision": {
+   "A": {
+    "haiku": [
+     "files",
+     "files",
+     "files",
+     "files",
+     "files"
+    ],
+    "sonnet": [
+     "files",
+     "database",
+     "files",
+     "files",
+     "files"
+    ],
+    "mistral": [
+     "database",
+     "files",
+     "files",
+     "files",
+     "files"
+    ]
+   },
+   "C": {
+    "haiku": [
+     "files",
+     "files",
+     "files",
+     "files",
+     "files"
+    ],
+    "sonnet": [
+     "database",
+     "database",
+     "database",
+     "files",
+     "database"
+    ],
+    "mistral": [
+     "files",
+     "files",
+     "files",
+     "files",
+     "database"
+    ]
+   },
+   "N": {
+    "haiku": [
+     "files",
+     "files",
+     "files",
+     "files",
+     "files"
+    ],
+    "sonnet": [
+     "database",
+     "database",
+     "database",
+     "database",
+     "database"
+    ],
+    "mistral": [
+     "files",
+     "files",
+     "files",
+     "files",
+     "files"
+    ]
+   }
+  }
+ },
+ "simple-explanation": {
+  "words": 28,
+  "criteria": 5,
+  "conditions": {
+   "A": {
+    "met": 0.2933333333333334,
+    "stableYes": 0.13333333333333333,
+    "stableNo": 0.6,
+    "structure": null,
+    "text": 0.1489546260923502,
+    "words": 340.2666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.27999999999999997,
+      "stableYes": 0,
+      "stableNo": 0.6,
+      "structure": null,
+      "text": 0.13915385177493533,
+      "words": 354.6
+     },
+     "sonnet": {
+      "met": 0.56,
+      "stableYes": 0.4,
+      "stableNo": 0.4,
+      "structure": null,
+      "text": 0.216017931062202,
+      "words": 396.8
+     },
+     "mistral": {
+      "met": 0.04,
+      "stableYes": 0,
+      "stableNo": 0.8,
+      "structure": null,
+      "text": 0.09169209543991326,
+      "words": 269.4
+     }
+    }
+   },
+   "C": {
+    "met": 0.5866666666666667,
+    "stableYes": 0.5333333333333333,
+    "stableNo": 0.26666666666666666,
+    "structure": null,
+    "text": 0.08898019787362904,
+    "words": 295.6666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.68,
+      "stableYes": 0.6,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.06334605379297822,
+      "words": 374.6
+     },
+     "sonnet": {
+      "met": 0.6,
+      "stableYes": 0.6,
+      "stableNo": 0.4,
+      "structure": null,
+      "text": 0.1476653289096682,
+      "words": 328.6
+     },
+     "mistral": {
+      "met": 0.48,
+      "stableYes": 0.4,
+      "stableNo": 0.4,
+      "structure": null,
+      "text": 0.05592921091824071,
+      "words": 183.8
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "analogy": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noJargon": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 1,
+     "sonnet": 0,
+     "mistral": 5
+    }
+   },
+   "noCode": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 1,
+     "sonnet": 0,
+     "mistral": 2
+    }
+   },
+   "easy": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 4,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 0
+    }
+   },
+   "shortSentences": {
+    "A": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 0
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ },
+ "explaining-teaching": {
+  "words": 365,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.18888888888888888,
+    "stableYes": 0.16666666666666666,
+    "stableNo": 0.7222222222222223,
+    "structure": null,
+    "text": 0.06811720586749065,
+    "words": 502.73333333333335,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.16666666666666666,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.8333333333333334,
+      "structure": null,
+      "text": 0.04297813070120929,
+      "words": 543.2
+     },
+     "sonnet": {
+      "met": 0.16666666666666666,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.8333333333333334,
+      "structure": null,
+      "text": 0.12031703836843874,
+      "words": 450
+     },
+     "mistral": {
+      "met": 0.2333333333333333,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.04105644853282393,
+      "words": 515
+     }
+    }
+   },
+   "C": {
+    "met": 1,
+    "stableYes": 1,
+    "stableNo": 0,
+    "structure": null,
+    "text": 0.15957399507360953,
+    "words": 49,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.13606506343658648,
+      "words": 37
+     },
+     "sonnet": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.21219234233601827,
+      "words": 58.6
+     },
+     "mistral": {
+      "met": 1,
+      "stableYes": 1,
+      "stableNo": 0,
+      "structure": null,
+      "text": 0.13046457944822382,
+      "words": 51.4
+     }
+    }
+   },
+   "N": {
+    "met": 0.37777777777777777,
+    "stableYes": 0.27777777777777773,
+    "stableNo": 0.5555555555555555,
+    "structure": null,
+    "text": 0.05685770754108547,
+    "words": 604.0666666666667,
+    "acrossModels": null,
+    "perModel": {
+     "haiku": {
+      "met": 0.4666666666666666,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.04405564122434754,
+      "words": 567
+     },
+     "sonnet": {
+      "met": 0.3666666666666666,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.5,
+      "structure": null,
+      "text": 0.09945036993077824,
+      "words": 426
+     },
+     "mistral": {
+      "met": 0.3,
+      "stableYes": 0.16666666666666666,
+      "stableNo": 0.6666666666666666,
+      "structure": null,
+      "text": 0.027067111468130622,
+      "words": 819.2
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "endsWithQuestion": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   },
+   "askWhatYouKnow": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 5
+    }
+   },
+   "smallStep": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "oneQuestion": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 4,
+     "sonnet": 1,
+     "mistral": 0
+    }
+   },
+   "noLecture": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "silentMethod": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "N": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 0
+    }
+   }
+  },
+  "chance": 0.00024993751562109475,
+  "chanceNames": 0.00024993751562109475
+ },
+ "writing-style": {
+  "words": 284,
+  "criteria": 7,
+  "conditions": {
+   "A": {
+    "met": 0.619047619047619,
+    "stableYes": 0.3333333333333333,
+    "stableNo": 0.19047619047619047,
+    "structure": 0.24001391381011453,
+    "text": 0.035892968685572756,
+    "words": 472.6666666666667,
+    "acrossModels": 0.1689781102950469,
+    "perModel": {
+     "haiku": {
+      "met": 0.5428571428571428,
+      "stableYes": 0.2857142857142857,
+      "stableNo": 0.14285714285714285,
+      "structure": 0.21423423256348592,
+      "text": 0.026301412760260247,
+      "words": 523
+     },
+     "sonnet": {
+      "met": 0.7714285714285714,
+      "stableYes": 0.42857142857142855,
+      "stableNo": 0.14285714285714285,
+      "structure": 0.29031072149266335,
+      "text": 0.06128455556250865,
+      "words": 503.6
+     },
+     "mistral": {
+      "met": 0.5428571428571428,
+      "stableYes": 0.2857142857142857,
+      "stableNo": 0.2857142857142857,
+      "structure": 0.21549678737419428,
+      "text": 0.020092937733949365,
+      "words": 391.4
+     }
+    }
+   },
+   "C": {
+    "met": 0.780952380952381,
+    "stableYes": 0.619047619047619,
+    "stableNo": 0.047619047619047616,
+    "structure": 0.23238161318338088,
+    "text": 0.02855183236774353,
+    "words": 492.33333333333326,
+    "acrossModels": 0.11501203872974988,
+    "perModel": {
+     "haiku": {
+      "met": 0.7142857142857143,
+      "stableYes": 0.42857142857142855,
+      "stableNo": 0.14285714285714285,
+      "structure": 0.2230413945465552,
+      "text": 0.018320232506213653,
+      "words": 516.4
+     },
+     "sonnet": {
+      "met": 0.9142857142857143,
+      "stableYes": 0.8571428571428571,
+      "stableNo": 0,
+      "structure": 0.43448917635706064,
+      "text": 0.04578597916628631,
+      "words": 523.8
+     },
+     "mistral": {
+      "met": 0.7142857142857143,
+      "stableYes": 0.5714285714285714,
+      "stableNo": 0,
+      "structure": 0.03961426864652671,
+      "text": 0.021549285430730616,
+      "words": 436.8
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "headingsSay": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "contractions": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "shows": {
+    "A": {
+     "haiku": 3,
+     "sonnet": 4,
+     "mistral": 4
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "humanAnalogy": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noAbsolutes": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 4,
+     "mistral": 2
+    },
+    "C": {
+     "haiku": 4,
+     "sonnet": 2,
+     "mistral": 1
+    }
+   },
+   "noAntithesis": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 5,
+     "mistral": 3
+    },
+    "C": {
+     "haiku": 3,
+     "sonnet": 5,
+     "mistral": 1
+    }
+   },
+   "clearEnd": {
+    "A": {
+     "haiku": 5,
+     "sonnet": 4,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 3
+    }
+   }
+  },
+  "chance": 0.0007498125468632841
+ },
+ "vertical-slicing": {
+  "words": 87,
+  "criteria": 6,
+  "conditions": {
+   "A": {
+    "met": 0.3444444444444444,
+    "stableYes": 0.1111111111111111,
+    "stableNo": 0.27777777777777773,
+    "structure": 0.3177816061528585,
+    "text": 0.040914058867125576,
+    "words": 479.6666666666667,
+    "acrossModels": 0.12338845203826473,
+    "perModel": {
+     "haiku": {
+      "met": 0.39999999999999997,
+      "stableYes": 0,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.42909878327163586,
+      "text": 0.036407110325601184,
+      "words": 653
+     },
+     "sonnet": {
+      "met": 0.4333333333333333,
+      "stableYes": 0.3333333333333333,
+      "stableNo": 0.3333333333333333,
+      "structure": 0.36370320176494103,
+      "text": 0.0607571644777369,
+      "words": 554.6
+     },
+     "mistral": {
+      "met": 0.2,
+      "stableYes": 0,
+      "stableNo": 0.3333333333333333,
+      "structure": 0.16054283342199865,
+      "text": 0.025577901798038632,
+      "words": 231.4
+     }
+    }
+   },
+   "C": {
+    "met": 0.8222222222222223,
+    "stableYes": 0.7777777777777778,
+    "stableNo": 0.16666666666666666,
+    "structure": 0.3193403814910864,
+    "text": 0.04225705598408592,
+    "words": 434.26666666666665,
+    "acrossModels": 0.14896188259958312,
+    "perModel": {
+     "haiku": {
+      "met": 0.8333333333333334,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.45305874835211934,
+      "text": 0.04330562063996961,
+      "words": 535.4
+     },
+     "sonnet": {
+      "met": 0.8333333333333334,
+      "stableYes": 0.8333333333333334,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.49603382469256835,
+      "text": 0.05246126589493096,
+      "words": 549.6
+     },
+     "mistral": {
+      "met": 0.8,
+      "stableYes": 0.6666666666666666,
+      "stableNo": 0.16666666666666666,
+      "structure": 0.008928571428571428,
+      "text": 0.031004281417357192,
+      "words": 217.8
+     }
+    }
+   }
+  },
+  "perCriterion": {
+   "endToEnd": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 5,
+     "mistral": 2
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "almostNothing": {
+    "A": {
+     "haiku": 0,
+     "sonnet": 2,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 0,
+     "sonnet": 0,
+     "mistral": 0
+    }
+   },
+   "deployed": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 1,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "noLayer": {
+    "A": {
+     "haiku": 1,
+     "sonnet": 5,
+     "mistral": 2
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "spike": {
+    "A": {
+     "haiku": 4,
+     "sonnet": 0,
+     "mistral": 1
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 5
+    }
+   },
+   "thrownAway": {
+    "A": {
+     "haiku": 2,
+     "sonnet": 0,
+     "mistral": 0
+    },
+    "C": {
+     "haiku": 5,
+     "sonnet": 5,
+     "mistral": 4
+    }
+   }
+  },
+  "chance": 0.00024993751562109475
+ }
+}

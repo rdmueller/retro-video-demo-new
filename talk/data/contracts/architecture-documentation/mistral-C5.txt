@@ -1,0 +1,139 @@
+# Tool Library — Architecture Documentation (arc42)
+
+## 1. Introduction and Goals
+### 1.1 Requirements Overview
+- Lend 900 items to 400 members.
+- Members reserve items in a web app.
+- Counter volunteers check items in/out on a tablet.
+- The counter must keep working when the internet is down.
+- E-mails (confirmations, due reminders) go out via an external provider.
+
+### 1.2 Quality Goals
+| ID | Quality goal | Scenario |
+|----|--------------|----------|
+| Q1 | Counter works offline | QAS-1 (§10) |
+| Q2 | No double lending, fast reservations | QAS-2 (§10) |
+
+### 1.3 Stakeholders
+Members, counter volunteers, library administrators, external e-mail provider.
+
+## 2. Constraints
+- One server with one PostgreSQL database; no additional infrastructure.
+- E-mail only via the external provider (no own SMTP).
+- The counter tablet may have no internet connectivity.
+
+## 3. Context and Scope
+```plantuml
+@startuml
+!include <C4/C4_Context>
+title System Context — Tool Library
+Person(member, "Member", "Reserves items")
+Person(volunteer, "Counter Volunteer", "Checks items in/out")
+System(library, "Tool Library System", "Reservations, lending, notifications")
+System_Ext(mail, "E-mail Provider", "Delivers notifications")
+Rel(member, library, "Reserves items", "HTTPS")
+Rel(volunteer, library, "Check in/out", "HTTPS, may be offline")
+Rel(library, mail, "Send notifications", "SMTP/API")
+@enduml
+```
+
+## 4. Solution Strategy
+- One API server in front of one PostgreSQL DB serves a member web app and a counter tablet app.
+- The tablet app is offline-first: writes go to a local queue and sync to the server when online; the server is the single source of truth.
+- Unique DB constraints prevent double lending; e-mail is sent asynchronously via an outbox to the external provider.
+
+## 5. Building Block View
+```plantuml
+@startuml
+!include <C4/C4_Container>
+title Containers
+Person(member, "Member", "")
+Person(volunteer, "Counter Volunteer", "")
+System_Boundary(sys, "Tool Library System") {
+  Container(web, "Web App", "SPA, static files", "Member reservations")
+  Container(tablet, "Counter Tablet App", "PWA + local SQLite queue", "Check in/out, offline-capable")
+  Container(api, "API Server", "REST API", "Business logic, validation")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, outbox")
+}
+System_Ext(mail, "E-mail Provider", "")
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, tablet, "Uses", "HTTPS / offline")
+Rel(web, api, "Calls", "JSON/HTTPS")
+Rel(tablet, api, "Syncs when online", "JSON/HTTPS")
+Rel(api, db, "Reads/writes", "SQL")
+Rel(api, mail, "Sends via outbox", "SMTP/API")
+@enduml
+```
+- API components: ReservationService, LoanService, SyncService (idempotent batch apply), OutboxDispatcher (e-mail).
+
+## 6. Runtime View
+- Reserve: web → API → insert reservation; unique constraint on (item, active window) → 201 or 409.
+- Check-out online: tablet → API → transactional loan insert → outbox row → e-mail via provider.
+- Check-out offline: tablet → local queue (client UUID per operation) → confirmation shown; on reconnect, batch sync → API applies idempotently, server wins on conflict.
+
+## 7. Deployment View
+```plantuml
+@startuml
+!include <C4/C4_Deployment>
+title Deployment
+Deployment_Node(server, "Library Server", "Linux") {
+  Deployment_Node(app, "App process", "Runtime") {
+    Container(api, "API Server", "", "")
+  }
+  ContainerDb(db, "PostgreSQL", "PostgreSQL", "")
+}
+Deployment_Node(tablet, "Counter Tablet", "Android/iOS") {
+  Container(tab, "Tablet App + local queue", "", "")
+}
+Rel(tab, api, "Sync when online", "HTTPS")
+@enduml
+```
+- The web app is served as static files by the API server: one server, one database.
+
+## 8. Cross-cutting Concepts
+- Offline queue & sync: client-generated UUIDs, idempotent operations, server-side conflict resolution.
+- Integrity: exclusion constraints in PostgreSQL; the server is the sole authority.
+- Outbox pattern: mail requests persisted transactionally, sent by a dispatcher to the external provider.
+- All input is validated server-side; the tablet is never trusted.
+
+## 9. Architecture Decisions
+### ADR-1: Offline-first counter tablet
+- Status: accepted. Context: the counter must work without internet (§2). Decision: local SQLite queue on the tablet + sync (option B).
+- Pugh matrix (3-point scale −1 / 0 / +1; baseline = A, server-only):
+
+| Criterion | A: Server-only | B: Local queue + sync | C: CRDT sync |
+|---|---|---|---|
+| Works offline | −1 | +1 | +1 |
+| Implementation simplicity | +1 | 0 | −1 |
+| Consistency / conflict safety | +1 | +1 | −1 |
+| **Total** | **+1** | **+2** | **−1** |
+
+- Consequences: the queue can grow while offline; conflicts are resolved server-side (server wins, client informed). Wired to risks R1, R2 (§11).
+
+### ADR-2: E-mail via outbox, not direct send
+- Status: accepted. Context: the external provider may fail or be slow; user requests must not fail because of it. Decision: persist mail requests in an `outbox` table in the same transaction; a dispatcher sends them and retries.
+- Pugh matrix (3-point −1/0/+1, baseline A = direct send in request path): request latency A −1 / B +1; reliability vs. provider outage A −1 / B +1; complexity A +1 / B 0 → **B wins (+2 vs. −1)**.
+- Consequences: delivery delayed up to the dispatcher interval (≤ 60 s); outbox rows need cleanup.
+
+## 10. Quality Requirements (six-part scenarios)
+**QAS-1 — Counter works offline (Q1)**
+- Source: counter volunteer.
+- Stimulus: scans an item for check-out while the internet is down.
+- Artifact: counter tablet app + local queue.
+- Environment: normal counter operation, no connectivity.
+- Response: the check-out is recorded locally and confirmed to the volunteer.
+- Response Measure: 100% of counter operations succeed offline; 100% of queued operations sync within 5 minutes of reconnect.
+
+**QAS-2 — No double lending (Q2)**
+- Source: two actors (member + volunteer, or two volunteers).
+- Stimulus: simultaneous reservation/check-out of the same item, including after offline sync.
+- Artifact: LoanService + PostgreSQL exclusion constraint.
+- Environment: normal operation and post-sync reconciliation.
+- Response: exactly one operation succeeds; the other receives a conflict (409).
+- Response Measure: 0 duplicate active loans across 100% of conflict tests and production monitoring; p95 reservation latency < 500 ms at 50 concurrent members.
+
+## 11. Risks and Technical Debt
+- R1 (from ADR-1): lost/stolen tablet exposes queued loan data. Mitigation: device encryption, remote wipe, no member PII stored on the tablet. Residual: low.
+- R2 (from ADR-1): a long-offline queue causes sync conflicts. Mitigation: server wins, volunteer re-verifies in the tablet UI. Residual: accepted.
+- TD1: no UI yet for post-sync conflict resolution (manual re-check); planned before launch.
+- TD2: single server is a single point of failure; accepted given 400 members and the one-server constraint (§2); revisit if membership grows.

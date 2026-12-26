@@ -1,0 +1,124 @@
+The domain and application layers know nothing about HTTP, JSON or the provider's field names. The payment adapter is the anti-corruption layer.
+
+```java
+// Imports omitted. Each top-level type goes in its own file.
+
+// ---- domain (no framework dependencies) ----
+package library.domain;
+
+public record Money(long cents, Currency currency) {}
+public record Member(String id) {}
+public record Item(String id, Money deposit) {}
+
+public record Loan(UUID id, String memberId, String itemId, Status status, String depositAuth) {
+    public enum Status { PENDING, ACTIVE, REJECTED }
+    public static Loan pending(Member m, Item i) {
+        return new Loan(UUID.randomUUID(), m.id(), i.id(), Status.PENDING, null);
+    }
+    public Loan activate(String auth) { return new Loan(id, memberId, itemId, Status.ACTIVE, auth); }
+    public Loan reject() { return new Loan(id, memberId, itemId, Status.REJECTED, null); }
+}
+
+public interface Members { Optional<Member> findById(String id); }
+public interface Items { Optional<Item> findById(String id); }
+public interface Loans {
+    /** Atomically stores the loan unless the item has a PENDING or ACTIVE one. */
+    boolean saveIfItemFree(Loan loan);
+    void update(Loan loan);
+}
+public interface Deposits {
+    /** Returns the authorization code, or empty if declined. */
+    Optional<String> reserve(Member member, Money amount);
+}
+
+// ---- application ----
+package library.application;
+
+public interface LendItem {
+    record Command(String memberId, String itemId) {}
+    enum Failure { MEMBER_NOT_FOUND, ITEM_NOT_FOUND, ITEM_UNAVAILABLE, DEPOSIT_DECLINED }
+    sealed interface Result {}
+    record Lent(UUID loanId) implements Result {}
+    record Refused(Failure reason) implements Result {}
+    Result lend(Command command);
+}
+
+@Service
+class LendItemService implements LendItem {  // constructor injection via Lombok
+    private final Members members; private final Items items;
+    private final Loans loans; private final Deposits deposits;
+
+    // Deliberately not @Transactional: no DB transaction stays open during the payment call.
+    public Result lend(Command command) {
+        var member = members.findById(command.memberId()).orElse(null);
+        if (member == null) return new Refused(Failure.MEMBER_NOT_FOUND);
+        var item = items.findById(command.itemId()).orElse(null);
+        if (item == null) return new Refused(Failure.ITEM_NOT_FOUND);
+        var loan = Loan.pending(member, item);
+        if (!loans.saveIfItemFree(loan)) return new Refused(Failure.ITEM_UNAVAILABLE);
+        var auth = deposits.reserve(member, item.deposit()); // on exception, stays PENDING
+        loans.update(auth.map(loan::activate).orElseGet(loan::reject));
+        return auth.isPresent() ? new Lent(loan.id()) : new Refused(Failure.DEPOSIT_DECLINED);
+    }
+}
+
+// ---- web adapter ----
+package library.adapter.web;
+
+record LoanRequest(@NotBlank String memberId, @NotBlank String itemId) {}
+record LoanResponse(UUID loanId) {}
+
+@RestController
+@RequiredArgsConstructor
+class LoanController {
+    private final LendItem lendItem;
+
+    @PostMapping("/loans")
+    ResponseEntity<?> create(@Valid @RequestBody LoanRequest request) {
+        var result = lendItem.lend(new LendItem.Command(request.memberId(), request.itemId()));
+        return switch (result) {
+            case LendItem.Lent lent ->
+                ResponseEntity.status(HttpStatus.CREATED).body(new LoanResponse(lent.loanId()));
+            case LendItem.Refused refused -> ResponseEntity.of(ProblemDetail.forStatusAndDetail(
+                status(refused.reason()), refused.reason().name())).build();
+        };
+    }
+    private static HttpStatus status(LendItem.Failure failure) {
+        return switch (failure) {
+            case MEMBER_NOT_FOUND, ITEM_NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case ITEM_UNAVAILABLE -> HttpStatus.CONFLICT;
+            case DEPOSIT_DECLINED -> HttpStatus.PAYMENT_REQUIRED;
+        };
+    }
+}
+
+// ---- payment adapter (anti-corruption layer) ----
+package library.adapter.payment;
+
+record ReserveRequest(long amt, String cur, @JsonProperty("cust_ref") String custRef) {}
+record ReserveReply(String st, @JsonProperty("auth_cd") String authCd) {}
+
+@Component
+@RequiredArgsConstructor
+class PaymentProviderDeposits implements Deposits {
+    private final RestClient paymentClient;
+
+    public Optional<String> reserve(Member member, Money amount) {
+        var request = new ReserveRequest(
+            amount.cents(), amount.currency().getCurrencyCode(), member.id());
+        var reply = paymentClient.post().uri("/reservations").body(request)
+            .retrieve().body(ReserveReply.class);
+        if (reply == null || reply.st() == null) throw new IllegalStateException("No status");
+        return "OK".equals(reply.st()) ? Optional.of(reply.authCd()) : Optional.empty();
+    }
+}
+```
+
+**Assumptions to check against the provider's documentation:**
+- The path `/reservations` is a placeholder.
+- `amt` is in cents.
+- Any `st` other than `OK` means declined. If the provider also has a "pending" status, it needs its own handling.
+
+**Still needed before production:**
+- **Persistence adapter:** implement `Members`, `Items` and `Loans`, with explicit mapping between JPA entities and domain records. `saveIfItemFree` needs a database guarantee, such as a partial unique index on `item_id` for open loans.
+- **Stuck loans:** a timeout, or a crash after the payment call, leaves the loan `PENDING` and blocks the item. The deposit may already be reserved, so you need reconciliation. The sample request has no loan reference or idempotency key, so ask the provider whether it supports one.

@@ -1,0 +1,14 @@
+**Increment 1 — Walking skeleton (deployable)**
+Seed PostgreSQL with items/members. Member reserves one item via web → API → DB → confirmation e‑mail via external provider → reservation appears in the counter list. Wires web, server, database, e‑mail and tablet; online only.
+
+**Increment 2 — Spike (timeboxed, discarded)**
+Test the actual tablet offline: Service Worker + IndexedDB + background sync queue. Confirm it can cache data and sync when connectivity returns. Keep only the lesson, not the code.
+
+**Increment 3 — Check‑out slice**
+Counter tablet lists pending reservations → volunteer marks item checked out → DB updated → member notified by e‑mail. Thin vertical slice through all layers.
+
+**Increment 4 — Offline‑first counter**
+Apply the spike pattern: counter caches reservations locally and queues check‑outs when the internet is down, syncing to the server when back online.
+
+**Increment 5 — Check‑in slice**
+Volunteer marks item returned → availability restored → reservation closed → member notified; works offline via the same local queue and sync.

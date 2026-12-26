@@ -1,0 +1,8 @@
+Store photos on the file system. Keep file paths in PostgreSQL.
+
+Reasons:
+- BLOBs bloat database backups and WAL logs.
+- Web servers serve files directly faster than database queries.
+- 900 photos are trivial for a filesystem.
+
+Action: Ensure your nightly backup includes both the database dump and the photo directory.

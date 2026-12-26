@@ -1,0 +1,53 @@
+```asciidoc
+= How a loan works
+
+This page shows developers how an item moves through the tool library.
+
+== The loan
+
+. A member borrows an item at the counter. The item is now on loan.
+. Two days before the due date, a reminder goes out.
+. When the item comes back, it goes into inspection.
+. If the item passes, it returns to the shelf. If it fails, it goes to the workshop.
+
+== States of an item
+
+[plantuml, item-states, svg]
+----
+@startuml
+hide empty description
+
+state "On shelf" as Shelf
+state "On loan" as Loan
+state "In inspection" as Inspection
+state "In workshop" as Workshop
+
+[*] --> Shelf
+Shelf --> Loan : member borrows at counter
+Loan --> Inspection : item comes back
+Inspection --> Shelf : passes
+Inspection --> Workshop : fails
+@enduml
+----
+
+[cols="1,3",options="header"]
+|===
+|State |Meaning
+|On shelf |The item is in the library, ready to borrow.
+|On loan |A member has the item.
+|In inspection |The item is back and awaits the verdict.
+|In workshop |The item failed inspection.
+|===
+
+== The reminder
+
+The reminder depends on the due date. It does not change the item's state, so the diagram omits it.
+```
+
+Your description leaves these points open, so the page does not cover them. Please check them:
+
+- **After the workshop:** Does a repaired item go back to inspection or straight to the shelf? Can it be retired? The diagram shows no way out of the workshop until you decide.
+- **Overdue items:** What happens if the due date passes?
+- **Reminder:** Who receives it (presumably the borrower), and by what channel?
+
+I assumed that new items start on the shelf.

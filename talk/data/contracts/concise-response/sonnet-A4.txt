@@ -1,0 +1,19 @@
+**Store the photos in the file system and keep only the path and metadata in PostgreSQL**, unless keeping backups simple and consistent matters more to you than anything else.
+
+At your scale, either works. Assuming one photo per tool at 2–5 MB, 900 tools come to about 2–5 GB. PostgreSQL handles that without trouble.
+
+**File system (my pick)**
+- The database dump stays small, so it is quick to back up and restore.
+- The web server can serve the images directly, with caching.
+- Nightly backups can copy only new or changed files, if your tool supports that.
+
+The catch is that your nightly backup must include **both** the database and the photo folder. To keep them consistent:
+- Give each upload a new, unique filename and never overwrite one.
+- Write the file first, then the database row.
+- Don't delete files immediately; clean up orphans later.
+- Dump the database first, then copy the photos, so every path in the dump has a matching file.
+
+**Database (`bytea` column)**
+This makes sense if you want one thing to back up and restore, with rows and photos always in step. The price is that every full `pg_dump` contains all the photos again, so if you keep 30 nightly dumps of 3 GB, that is about 90 GB. If you go this way, put the photos in a separate table so ordinary queries on tools don't pull them in.
+
+Either way, resize photos on upload (about 2000 px on the long side is usually plenty for identifying a tool), which can cut storage considerably. Also make sure the backup goes **off the server**, and try a restore once to confirm that you get both the records and the pictures back.

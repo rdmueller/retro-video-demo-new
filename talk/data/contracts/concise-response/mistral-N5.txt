@@ -1,0 +1,15 @@
+**Store the photos on the file system. Keep only the path and metadata in PostgreSQL.**
+
+For 900 tools on one server, the file system is the simpler, safer choice. Put each image under something like `/var/lib/tool-photos/<tool_id>/photo.jpg`, and store `tool_photos` columns in PostgreSQL such as `relative_path`, `bytes`, `sha256`, `width`, `height`, and `mime_type`.
+
+Why this wins:
+
+- **Backups stay small and fast.** A nightly `pg_dump` stays quick because it carries text and numbers, not image bytes. You back up the photo directory separately with `rsync` or a snapshot.
+- **PostgreSQL stays fast.** Large values force rows into TOAST storage, which makes backups, vacuuming, queries, and restores heavier without buying you anything at this scale.
+- **Serving files is easier.** A web server or app can read a file directly. Reading every image through PostgreSQL adds a database round trip for no benefit.
+- **Recovery is granular.** If one photo corrupts, restore one file. If the database corrupts, you do not want to re-extract thousands of images from a giant dump.
+- **900 photos is small.** Even at 2 MB each, that is about 1.8 GB. Either approach can hold it, so choose the one that is easier to operate.
+
+One caution: keep the database row and the file from drifting apart. Write the photo to a temporary name, then atomically rename it into place, and insert or update the database row only after the file exists. Include both the database and the photo directory in the same nightly job, ideally from a snapshot so the two are consistent.
+
+Exception: if you truly need the photo and its database row to commit or roll back together, store the image in PostgreSQL as `bytea` or a large object. For 900 tools on one server, that guarantee is rarely worth the backup and performance cost.

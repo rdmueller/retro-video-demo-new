@@ -1,0 +1,65 @@
+# Plan: first five increments
+
+**Biggest risk:** the counter must work offline, and we don't know whether the tablet can. Spike this right after increment 1, before building any counter feature.
+
+## Increment 1: Walking skeleton
+**Value:** a volunteer can see that a reservation made on the web reached the counter.
+- Web app: one button reserves one hard-coded item for one hard-coded member.
+- Server and PostgreSQL: store the reservation.
+- E-mail: send one confirmation through the real provider.
+- Tablet: list reservations in the browser (online only).
+- Deploy to the real server with HTTPS, automated deployment, one end-to-end test and a database backup.
+
+**Done when:** a click on a phone produces a database row, an e-mail and a line on the real tablet.
+
+## Spike: offline tablet (throwaway, timebox 3 days)
+**Question:** can the actual tablet record a check-out offline and synchronise it later?
+- Try a web app with a service worker and IndexedDB.
+- Test airplane mode, browser restart, tablet reboot and a full day offline.
+- Retry a sync halfway through and check that nothing is lost or duplicated.
+- Check that the browser does not evict the stored data.
+
+**Outcome:** a short decision record. Discard the code.
+**If it fails:** evaluate a native app, then a small local machine at the counter. The latter changes the "one server" constraint, so it needs your approval. Re-plan increments 2 to 5 afterwards.
+
+## Increment 2: Check out, even offline
+**Value:** volunteers can lend a tool with or without internet.
+- Import the real items and members, and keep a copy on the tablet.
+- Find a member and an item, then check out.
+- Queue the action locally, sync it on reconnect, and show "not yet synced".
+- Volunteer sign-in that still works offline.
+
+**Done when:** a check-out made in airplane mode appears on the server exactly once.
+
+## Increment 3: Check in, even offline
+**Value:** the loan cycle is complete, so the counter can be used for real.
+- Return an item and show who has what.
+- Sync actions in the order they happened.
+- Let a volunteer correct a wrong check-out or return.
+
+**Done when:** a real opening session runs on the tablet, including a period offline.
+
+## Increment 4: Members reserve online
+**Value:** members can secure a tool from home.
+- Member sign-in by e-mail link.
+- Search items, see availability, reserve and cancel.
+- The database prevents double reservations.
+- Confirmation e-mail, retried if the provider is down.
+
+**Done when:** a member reserves a real item without help.
+
+## Increment 5: Pick up a reservation
+**Value:** reserved tools are there for the right person.
+- The tablet shows today's reservations, including when offline (as of the last sync).
+- Warn before lending an item reserved by someone else.
+- Handle conflicts: a reservation made online while the counter offline lent the same item.
+- Flag the conflict to a volunteer and e-mail the affected member.
+
+**Done when:** that conflict, provoked on purpose, is visible and gets resolved.
+
+## To decide before increment 2
+- **Conflict rule:** I suggest the physical hand-over wins, because the tool has already left the building.
+- **Offline duration:** how long must the counter cope? I assumed one opening day.
+- **Reservation period:** by day or by opening session?
+
+**Deliberately later:** due-date reminders, fines, damage reports, statistics and item administration.

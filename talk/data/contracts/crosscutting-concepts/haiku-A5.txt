@@ -1,0 +1,110 @@
+# 8. Cross-cutting Concepts
+
+This chapter describes concepts that apply across the whole system. Use-case-specific behavior is described in the use case chapters: UC-1 Reserve an item, UC-2 Check out, UC-3 Check in.
+
+## 8.1 Domain Model
+
+| Concept | Meaning |
+|---|---|
+| **Item** | A physical lendable object. About 900 exist. Has a status: `available`, `reserved`, `on loan`, or `withdrawn`. |
+| **Member** | A library member who may reserve and borrow. About 400 exist. |
+| **Reservation** | A member's request for an item. At most one active reservation per item. Expires after a set number of days if not picked up. |
+| **Loan** | A physical handover of an item to a member, with a due date. At most one open loan per item. |
+| **Volunteer** | A staff account that operates the counter. Has the role `counter`. |
+| **Counter device** | The tablet used at the counter. Acts on behalf of a signed-in volunteer. |
+
+Invariant: an item is in at most one of these states at a time: reserved for one member, or on loan to one member. Every rule in UC-1 to UC-3 relies on this invariant.
+
+## 8.2 Consistency of Item State
+
+- All item state changes run in a database transaction.
+- Before changing an item, the transaction locks its row (`SELECT ... FOR UPDATE`). Two concurrent requests for the same item are serialized.
+- The database enforces the invariant with constraints, not only application code:
+  - A partial unique index on `reservation(item_id) WHERE status = 'active'`.
+  - A partial unique index on `loan(item_id) WHERE returned_at IS NULL`.
+- A request that would violate the invariant fails with a clear conflict error (for example, "already reserved"). It never silently overwrites.
+
+## 8.3 Offline Operation at the Counter
+
+The counter must keep working without internet. The server is treated as possibly unreachable from the counter, so the tablet is designed to be **local-first**.
+
+- **Read cache:** The tablet keeps a local copy of the item catalog, the active reservations, and the open loans. It refreshes this copy whenever it is online.
+- **Local store:** The tablet app stores the cache and its outbox in local persistent storage (for example, IndexedDB).
+- **Outbox:** Check-out and check-in actions made offline are written to the outbox first. Each entry gets a client-generated UUID, the device time, and the volunteer ID.
+- **Idempotency:** The server accepts each outbox entry at most once. Replaying an entry with the same UUID returns the original result. This makes retries safe.
+- **Sync:** When connectivity returns, the tablet sends the outbox entries in the order they were created. The server applies them using the rules in 8.2.
+- **Conflicts:** If an offline action conflicts with a change made elsewhere (for example, a reservation was made online for an item the counter checked out offline), the server keeps the counter's physical fact as a loan, marks the reservation as `needs review`, and writes a conflict record. A librarian resolves these records later. No action is dropped silently.
+- **Offline limits:** Reservations (UC-1) are not possible offline. They are made in the web app, which requires connectivity.
+- **Offline sign-in:** The tablet keeps a device credential that lets a volunteer who signed in online continue offline for up to a configurable period (proposed: 12 hours). After that, a volunteer must sign in again online.
+- **Visible state:** The tablet always shows whether it is online, and how many outbox entries are waiting to sync.
+
+## 8.4 Authentication and Authorization
+
+- **Members** sign in to the web app with e-mail and password. Password reset and sign-in links are sent by e-mail.
+- **Volunteers** have staff accounts. Only accounts with the role `counter` or `admin` can use the counter screens.
+- **Sessions** are server-side sessions with an idle timeout (proposed: 8 hours for the counter device, 30 minutes for the web app).
+- **Authorization** is checked on the server for every request. The tablet UI hides actions, but the UI is never the only check.
+- Members can see and change only their own reservations and loans.
+- Passwords are stored as salted hashes using a modern algorithm (for example, Argon2id or bcrypt).
+
+## 8.5 Notifications via E-mail
+
+- E-mails are sent through an external provider (for example, a transactional e-mail API).
+- Sending is **asynchronous**. A request that needs an e-mail writes a row to an `outbox_email` table in the same transaction as the business change. A background worker sends it.
+- This means a provider outage never blocks reservations, check-outs, or check-ins.
+- The worker retries failed sends with exponential backoff, up to a limit. After the limit, the message is marked `failed` and visible to administrators.
+- Each e-mail row has a unique ID that is passed to the provider as an idempotency key, so retries do not produce duplicate e-mails.
+- E-mail addresses are personal data. They are sent only to the provider and are not logged in full.
+
+Messages and triggers:
+
+| Trigger | Recipient | Source |
+|---|---|---|
+| Reservation ready for pickup | Member | UC-1 |
+| Pickup reminder before expiry | Member | UC-1 |
+| Due date reminder | Member | UC-2 |
+| Overdue notice | Member | UC-3 |
+| Password reset / sign-in link | Member | 8.4 |
+
+## 8.6 Time and Dates
+
+- All timestamps are stored in UTC as `timestamptz` in PostgreSQL.
+- Due dates and reservation expiry are stored as calendar dates in the library's local time zone and shown that way in the UI.
+- The server's clock is authoritative for the order of events that reach the server.
+- The tablet records its own device time for offline actions. The server stores both the device time and the time it received the action. Device time is used only for display and audit, never for expiry decisions, because the tablet clock may be wrong.
+
+## 8.7 Error Handling and User Feedback
+
+- The API returns errors in one format: an error code, a human-readable message, and, where relevant, the conflicting resource ID.
+- Business conflicts (already reserved, already on loan) use HTTP 409. Validation errors use HTTP 422. Authorization errors use 401 or 403.
+- The web app shows conflict messages in plain language. The counter screen uses large, short messages and a sound on error, because volunteers are often working at a busy desk.
+- Unexpected server errors return a generic message and a request ID. The full details go to the log only.
+
+## 8.8 Logging, Audit, and Monitoring
+
+- **Audit trail:** Every change to item status, reservation, or loan writes an audit row with the actor (member or volunteer), the device if applicable, the action, and both timestamps. Audit rows are not edited or deleted by the application.
+- **Application logs:** Structured JSON logs with request ID, user ID, and level. Personal data such as full e-mail addresses is masked.
+- **Health checks:** The server exposes a health endpoint that checks database connectivity and the e-mail outbox backlog.
+- **Alerts:** Notify administrators when the outbox backlog grows, the database is unreachable, or a counter device has unsynced entries older than a set time.
+
+## 8.9 Data Protection and Backup
+
+- Personal data (names, e-mail addresses, loan history) is stored only in PostgreSQL on the server.
+- The tablet cache holds only the data needed for counter work: item IDs, titles, member names, and loan status. It is cleared on sign-out.
+- Database backups are taken daily and kept for 30 days. A restore is tested at least once a year.
+- Backups are encrypted at rest.
+- Members can request deletion of their account. Loan history needed for accounting is anonymized rather than deleted.
+
+## 8.10 Deployment and Operations
+
+- The system runs as one application server and one PostgreSQL database. At roughly 900 items and 400 members, load is small enough that no caching layer, message broker, or horizontal scaling is needed.
+- The e-mail worker runs as a separate process on the same server.
+- Configuration (provider credentials, time zone, expiry periods, session timeouts) comes from environment variables, not code.
+- Database schema changes are applied through versioned migrations.
+- The counter tablet app is served from the same server and is installable as a web app, so it can run offline after its first load.
+
+## 8.11 Testing Concepts
+
+- Business rules for the item-state invariant are tested against a real PostgreSQL instance, including concurrent reservation attempts.
+- Offline behavior is tested by replaying outbox entries, including duplicates, out-of-order delivery, and conflicting changes.
+- E-mail sending is tested against a provider sandbox. Retries and idempotency are covered by tests.

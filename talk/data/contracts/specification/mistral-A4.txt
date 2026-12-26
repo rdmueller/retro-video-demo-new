@@ -1,0 +1,112 @@
+# Tool Library Hold Queue Specification
+
+## 1. Overview
+Members may place a hold on an item that is currently lent out. When the item is returned, it is reserved for the first member in the hold queue for exactly 72 hours (3 days). If unclaimed after that window, the reservation advances to the next member in the queue.
+
+## 2. REST API
+
+All endpoints require a valid member JWT in the `Authorization: Bearer` header unless noted otherwise.
+
+### POST /api/v1/items/{itemId}/holds
+Place a hold on a lent-out item.
+**Request body:**
+```json
+{ "memberId": "m123" }
+```
+**Responses:**
+- `201 Created`: `{ "holdId": "h456", "position": 3, "status": "QUEUED", "createdAt": "2024-01-10T09:00:00Z" }`
+- `404 Not Found`: Item does not exist.
+- `409 Conflict`: Item is not `LOANED`, or member already holds a position on this item.
+- `422 Unprocessable Entity`: Queue full (max 10 holds per item).
+
+### GET /api/v1/items/{itemId}/holds
+Retrieve the current hold queue for an item.
+**Response:**
+- `200 OK`:
+```json
+{
+  "itemId": "i789",
+  "queue": [
+    { "holdId": "h456", "memberId": "m123", "position": 1, "status": "RESERVED", "reservedUntil": "2024-01-15T10:00:00Z" },
+    { "holdId": "h457", "memberId": "m124", "position": 2, "status": "QUEUED" }
+  ]
+}
+```
+
+### GET /api/v1/members/me/holds
+List the caller's active holds across all items.
+**Response:**
+- `200 OK`:
+```json
+{
+  "holds": [
+    { "holdId": "h456", "itemId": "i789", "itemName": "Circular Saw", "position": 1, "status": "RESERVED", "reservedUntil": "2024-01-15T10:00:00Z" }
+  ]
+}
+```
+
+### DELETE /api/v1/holds/{holdId}
+Cancel a hold. Allowed only when status is `QUEUED` or `RESERVED`.
+**Responses:**
+- `204 No Content`
+- `404 Not Found`
+- `409 Conflict`: Hold already `FULFILLED`, `EXPIRED`, or `CANCELLED`.
+
+### POST /api/v1/internal/items/{itemId}/return *(Internal)*
+Triggered by the check-in workflow when an item is returned.
+**Responses:**
+- `200 OK`: `{ "action": "RESERVED", "holdId": "h456", "reservedUntil": "2024-01-15T10:00:00Z" }`
+- `200 OK`: `{ "action": "AVAILABLE" }` (no holds in queue)
+
+## 3. Hold Lifecycle (State Machine)
+
+```
+QUEUED → RESERVED → FULFILLED
+              ↘ EXPIRED → (next QUEUED hold becomes RESERVED) | (item becomes AVAILABLE)
+QUEUED/RESERVED → CANCELLED
+```
+
+- **QUEUED**: Waiting in FIFO order based on `createdAt`.
+- **RESERVED**: Item returned and shelved for the member. `reservedUntil = returnTime + 72h`.
+- **FULFILLED**: Member checked out the item (hold converts to a new loan record).
+- **EXPIRED**: 72-hour window elapsed without pickup. System auto-advances queue.
+- **CANCELLED**: Member withdrew the hold.
+
+## 4. Business Rules
+
+1. A member may occupy only one position per item.
+2. Holds are permitted only when item status is `LOANED`.
+3. On return, if the queue is non-empty, the first hold becomes `RESERVED` and item status changes to `RESERVED` (blocked from general checkout).
+4. Reservation window is fixed at **72 hours**.
+5. On `EXPIRED`, if another hold exists, it immediately becomes `RESERVED` with a fresh 72-hour clock; otherwise the item becomes `AVAILABLE`.
+6. A `RESERVED` item may be checked out only by the member holding the reservation.
+7. Cancelling a `QUEUED` hold shifts subsequent positions down by one.
+
+## 5. Data Model
+
+**Hold**
+| Field | Type | Notes |
+|-------|------|-------|
+| `holdId` | UUID (PK) | |
+| `itemId` | UUID (FK) | |
+| `memberId` | UUID (FK) | |
+| `status` | enum | `QUEUED`, `RESERVED`, `FULFILLED`, `EXPIRED`, `CANCELLED` |
+| `createdAt` | timestamp | Determines queue order |
+| `reservedUntil` | timestamp | Null unless `RESERVED` |
+| `position` | int | Computed, 1-based |
+
+**Item** (relevant)
+- `itemId` (PK)
+- `status` (enum): `AVAILABLE` | `LOANED` | `RESERVED`
+
+## 6. Error Handling & Idempotency
+
+- `POST` endpoints accept an `Idempotency-Key` header to prevent duplicate holds.
+- `409 Conflict` for duplicate active hold or invalid state transition.
+- `422 Unprocessable Entity` for business rule violations (e.g., holding an available item, queue limit reached).
+
+## 7. Notifications
+
+- Instant notification (email + in-app) when a hold enters `RESERVED`, including the pickup deadline (`reservedUntil`).
+- Reminder 24 hours before expiry.
+- Notification when status becomes `EXPIRED` or when queue position changes due to cancellations ahead.

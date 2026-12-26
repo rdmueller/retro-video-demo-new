@@ -1,0 +1,31 @@
+A database index slows down writes because **every write operation must update not just the table, but every index on that table**. An index is a separate data structure (usually a B-tree) that stores sorted copies of your column values plus pointers to the actual rows. Maintaining this structure adds work to every `INSERT`, `UPDATE`, and `DELETE`.
+
+Here is the breakdown:
+
+### 1. Write Amplification (The Math)
+If a table has **N indexes**, a single row write becomes **N+1 physical writes**:
+- **1 write** to the actual table (the clustered/heap data)
+- **N writes** to each secondary index to insert, update, or delete the corresponding entry
+
+For example, if you have 5 indexes on a table, inserting one row requires 6 separate disk operations instead of 1. In high-throughput systems, this multiplies your I/O and CPU cost dramatically.
+
+### 2. B-Tree Maintenance Overhead
+Indexes are typically B-trees (or variants). To keep them balanced and sorted:
+- **Inserts in the middle** of a key range may cause **page splits**—where a full index page is split into two, and the parent pointer must also be updated, cascading up the tree.
+- **Deletes** may require **page merges** to keep the tree dense and prevent wasted space.
+- These operations involve reading pages from disk, modifying them in memory, and writing them back—consuming buffer pool space and I/O bandwidth that could have been used for the actual data write.
+
+### 3. Locking and Contention
+Index maintenance requires locks at the index level. If two transactions try to insert keys near each other in the same index page, they may block each other. In extreme cases, this creates hot spots (e.g., a monotonically increasing `id` causing all inserts to hit the rightmost leaf page), serializing writes that could otherwise run in parallel on the main table.
+
+### 4. Memory Pressure
+Every index must be kept in the buffer pool (RAM) to be effective. More indexes mean less cache available for the actual table data and query execution, potentially causing more disk reads even for write operations that need to check for duplicates or foreign key constraints.
+
+### The Trade-off
+This is why indexes represent a classic **read vs. write trade-off**:
+- **Reads (SELECT)** get faster because the database can seek directly to the row via the index instead of scanning the entire table.
+- **Writes** get slower because the database must perform the extra work to keep every index consistent with the data.
+
+**When it matters most:** In write-heavy workloads (logging, time-series data, high-frequency transactions), excessive indexing can become the bottleneck. In read-heavy analytics workloads, the write cost is often acceptable because the read performance gains outweigh the insert penalty.
+
+**Mitigation strategies:** Databases offer ways to reduce this cost—such as **bulk loading** (building indexes after data load), **delayed index maintenance**, or **covering indexes** (which can sometimes avoid touching the main table for certain operations)—but the fundamental overhead remains: every index is another structure that must be kept in sync with every change.

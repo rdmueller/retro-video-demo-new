@@ -1,0 +1,9 @@
+**Store them in PostgreSQL**, in a `bytea` column. At 900 tools, one consistent backup matters more than file system efficiency.
+
+- **Backup:** `pg_dump` captures records and photos together. No orphaned files or missing photos after a restore.
+- **Size:** Assuming one photo per tool, 3 MB originals total about 2.7 GB. Resized to 300 KB, they total about 270 MB.
+- **Setup:** Resize on upload. Keep photos in a separate table (`tool_photo`) so normal tool queries stay lean.
+
+Choose the file system if you keep many large originals per tool or your nightly backup is incremental and dump size becomes a burden. Then back up the files and database together.
+
+Either way, copy backups off the server and test a restore.

@@ -1,0 +1,197 @@
+> **Note:** I couldn't load the arc42-documentation skill in this session, so this draft uses only the shared vocabulary from AGENTS.md. The skill's procedures (arc42 with-help scaffolding, cross-section traceability, Chapter 11 structure, ADR-to-risk-ID wiring, and 1.2-vs-10 quality-goal marking) are not applied. Check the draft against the skill before it is published.
+
+# Architecture Documentation: Tool Lending Library
+
+## 1. Introduction and Goals
+
+### 1.1 Requirements Overview
+- Members (400) browse a catalogue of 900 items and reserve them in a web app.
+- Volunteers check items out and in at the counter on a tablet.
+- The system sends e-mails (confirmations, reminders, overdue notices) through an external provider.
+- The counter keeps working when the internet is down.
+
+### 1.2 Quality Goals
+1. **Counter availability**: check-in and check-out work during internet outages.
+2. **Reservation integrity**: no item is reserved or lent twice.
+3. **Operational simplicity**: one server and one database, run by volunteers.
+
+### 1.3 Stakeholders
+- Members: reserve items, receive e-mails.
+- Counter volunteers: operate the tablet.
+- Library board: owns the system and budget.
+- Maintainers: operate the server and deploy changes.
+
+## 2. Constraints
+- One application server and one PostgreSQL database.
+- E-mail is sent only through an external provider.
+- The counter tablet is the only counter device; its network may be absent.
+
+## 3. Context and Scope
+
+```plantuml
+@startuml
+!include <C4/C4_Context>
+Person(member, "Member", "Browses and reserves items")
+Person(volunteer, "Volunteer", "Checks items in and out")
+System(library, "Library System", "Catalogue, reservations, loans")
+System_Ext(email, "E-mail Provider", "Delivers transactional e-mail")
+Rel(member, library, "Reserves items", "HTTPS")
+Rel(volunteer, library, "Checks items in/out", "HTTPS, tablet")
+Rel(library, email, "Sends e-mail", "HTTPS API")
+@enduml
+```
+
+## 4. Solution Strategy
+- **Local-first counter** (ADR-001): the tablet app works offline and queues transactions for sync.
+- **Server is authoritative** (ADR-002): reservation and loan state is decided in PostgreSQL inside transactions.
+- **Transactional outbox** (ADR-003): e-mails are written in the same transaction as the business change and sent asynchronously.
+
+## 5. Building Blocks
+
+```plantuml
+@startuml
+!include <C4/C4_Container>
+Person(member, "Member")
+Person(volunteer, "Volunteer")
+System_Ext(email, "E-mail Provider")
+System_Boundary(lib, "Library System") {
+  Container(web, "Web App", "SPA", "Catalogue and reservations")
+  Container(counter, "Counter App", "PWA on tablet", "Check-in/out, offline queue")
+  Container(api, "API Server", "Application server", "Business rules, outbox worker")
+  ContainerDb(db, "Database", "PostgreSQL", "Items, members, loans, reservations, outbox")
+}
+Rel(member, web, "Uses", "HTTPS")
+Rel(volunteer, counter, "Uses", "HTTPS")
+Rel(web, api, "JSON over HTTPS")
+Rel(counter, api, "JSON over HTTPS, when online")
+Rel(api, db, "SQL")
+Rel(api, email, "Sends via", "HTTPS API")
+@enduml
+```
+
+## 6. Runtime View
+
+**Offline check-out**
+1. Volunteer scans item and member card on the tablet.
+2. Counter app validates against its local copy of reservations and loans.
+3. Loan is stored locally with a client-generated UUID and queued.
+4. When connectivity returns, the queue is posted to the API; the server applies each UUID at most once.
+
+**Reservation under contention**
+1. Two members reserve the same item at the same moment.
+2. The first transaction locks the item row and commits.
+3. The second sees the item unavailable and gets a rejection.
+
+## 7. Deployment
+- One virtual or physical server runs the API server and the outbox worker.
+- PostgreSQL runs on the same host; nightly encrypted backups go off-host.
+- The counter tablet runs the PWA from the server and caches it for offline use.
+
+## 8. Crosscutting Concepts
+- **Idempotency**: every write carries a client UUID; repeats are no-ops.
+- **Authentication**: members log in with e-mail and password; volunteers use a counter-specific login.
+- **Logging**: structured logs on the server; no member personal data in logs.
+- **Time**: the server timestamps all transactions; the tablet stores its offline time and the server records the sync time.
+
+## 9. Architecture Decisions
+
+### ADR-001: Counter works offline through a local-first PWA
+
+**Status:** Accepted
+
+**Context:** Quality goal 1 requires check-in and check-out during outages. The tablet has no guaranteed connection.
+
+**Decision:** The counter is a PWA with a local store and a sync queue.
+
+**Pugh matrix** (reference: Option B, all scores 0; + better, 0 same, − worse)
+
+| Criterion | A: Local-first PWA (chosen) | B: Online-only web (reference) | C: Paper log |
+|---|---|---|---|
+| Works offline (must-have) | + | 0 | 0 |
+| Record consistency | 0 | 0 | − |
+| Build and staffing effort | − | 0 | − |
+| **Net** | **0** | **0** | **−2** |
+
+Option B fails the must-have gate, so it is excluded. Option A is the highest-scoring option that passes. Option C loses records and makes volunteers re-enter transactions.
+
+**Consequences:** Offline conflicts must be reconciled on sync (see R-1).
+
+### ADR-002: Server-side row locking decides reservation conflicts
+
+**Status:** Accepted
+
+**Decision:** Reservations and loans run in PostgreSQL transactions with `SELECT ... FOR UPDATE` on the item row and a unique constraint on active loans per item.
+
+**Pugh matrix** (reference: optimistic version column, all scores 0)
+
+| Criterion | A: Row lock and constraints (chosen) | B: Version column (reference) | C: Event sourcing |
+|---|---|---|---|
+| Prevents double booking | + | 0 | 0 |
+| Operational simplicity | 0 | 0 | − |
+| Fit with single PostgreSQL | 0 | 0 | − |
+| **Net** | **+2** | **0** | **−2** |
+
+**Consequences:** Lock contention is negligible at 900 items and 400 members.
+
+### ADR-003: E-mail uses a transactional outbox
+
+**Status:** Accepted
+
+**Decision:** E-mails are rows in an `outbox` table written in the same transaction as the business change. A worker on the server sends them and retries with backoff.
+
+**Pugh matrix** (reference: direct send in request, all scores 0)
+
+| Criterion | A: Outbox (chosen) | B: Direct send (reference) | C: Message broker |
+|---|---|---|---|
+| No lost e-mails on provider outage | + | 0 | + |
+| Operational simplicity | 0 | 0 | − |
+| Fit with single server and database | 0 | 0 | − |
+| **Net** | **+2** | **0** | **0** |
+
+**Consequences:** E-mails may arrive a few minutes after the triggering event.
+
+## 10. Quality Requirements
+
+Quality goals from 1.2 are the basis for these scenarios.
+
+**QAS-1: Offline check-out (goal 1)**
+- **Source:** Counter volunteer
+- **Stimulus:** Checks out an item while the internet is down
+- **Artifact:** Counter app and local store
+- **Environment:** Tablet offline for up to 72 hours
+- **Response:** Records the loan locally, queues it, and confirms to the volunteer
+- **Response Measure:** 100% of check-outs during a 72-hour outage are accepted, each completing within 2 seconds, and 100% of queued transactions sync within 5 minutes of reconnection.
+
+**QAS-2: Concurrent reservation (goal 2)**
+- **Source:** Two members
+- **Stimulus:** Reserve the same available item at the same moment
+- **Artifact:** Reservation logic and database
+- **Environment:** Normal operation
+- **Response:** One reservation succeeds; the other is rejected with "unavailable"
+- **Response Measure:** 0 double bookings in 10,000 simulated concurrent attempts.
+
+**QAS-3: E-mail provider outage (goal 3)**
+- **Source:** Outbox worker
+- **Stimulus:** Provider returns errors for one hour
+- **Artifact:** Outbox table and worker
+- **Environment:** Normal operation
+- **Response:** Messages stay queued and retry with backoff
+- **Response Measure:** 0 e-mails lost; all pending e-mails sent within 15 minutes of provider recovery.
+
+## 11. Risks and Technical Debt
+
+**Risks**
+- **R-1: Offline sync conflict.** Two tablets or a tablet and the web app change the same item while offline. Related to ADR-001. Mitigation: server rejects stale transactions; volunteers review rejections.
+- **R-2: Single point of failure.** One server means downtime during failure. Mitigation: documented restore procedure; accepted for this scale.
+- **R-3: Tablet loss.** Unsynced loans may sit on a lost device. Mitigation: encrypted local storage; sync on every shift end.
+
+**Technical debt**
+- **TD-1:** Restore from backup has not been tested end to end.
+- **TD-2:** No automated load test for QAS-2 at full scale.
+
+## 12. Glossary
+- **Counter app:** The tablet PWA used by volunteers.
+- **Loan:** An item checked out to a member.
+- **Reservation:** A member's claim on an item for a future date.
+- **Outbox:** Database table of e-mails waiting to be sent.
+- **Pugh matrix:** Comparison of options against criteria, scored + / 0 / − relative to a reference option.
