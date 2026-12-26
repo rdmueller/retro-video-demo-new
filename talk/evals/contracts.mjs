@@ -3,7 +3,7 @@
 //   node talk/evals/contracts.mjs run   [--only a,b] [--models haiku,sonnet,mistral] [--runs 5] [--side 5]      ask and store; answers that exist are kept
 //   node talk/evals/contracts.mjs judge                    Sonnet 5.6 decides the few criteria no rule can decide, three answers per call, without knowing the condition
 //   node talk/evals/contracts.mjs score [--detail]         effect and consistency per contract, stored in data/contracts/scores.json
-// The texts come from the Semantic Anchors repository: CONTRACTS=/path/to/contracts.json
+// The texts are in data/contracts/prompts.json. To take newer ones from the Semantic Anchors repository: CONTRACTS=/path/to/website/public/data/contracts.json
 import fs from 'node:fs';
 import path from 'node:path';
 import { MODELS, ask, pool } from './models.mjs';
@@ -11,7 +11,6 @@ import { TASKS, NAMES, structure, unwrap, cutOff } from './contracts-tasks.mjs';
 
 const [cmd, ...rest] = process.argv.slice(2), opt = (k, d) => { const i = rest.indexOf(`--${k}`); return i < 0 ? d : rest[i + 1]; };
 const OUT = path.join(import.meta.dirname, '..', 'data', 'contracts'), RUNS = Number(opt('runs', 5)), models = opt('models', 'haiku,sonnet,mistral').split(','), only = opt('only', Object.keys(TASKS).join()).split(',');
-const SOURCE = process.env.CONTRACTS || '/home/user/llm-coding/semantic-anchors/website/public/data/contracts.json';
 const read = (f) => JSON.parse(fs.readFileSync(f, 'utf8')), write = (f, x) => fs.writeFileSync(f, `${JSON.stringify(x, null, 1)}\n`), log = (x) => fs.appendFileSync(path.join(OUT, 'calls.jsonl'), `${JSON.stringify(x)}\n`);
 // the CLI asks Claude to add its own signature to commits and pull requests: take the link to the session out again
 const clean = (t) => t.replace(/^.*https:\/\/claude\.ai\/code\/session_\w+.*\n?/gm, '').trim();
@@ -21,10 +20,12 @@ function dice(seed) { let s = seed; return () => { s = (s * 1664525 + 1013904223
 const shuffle = (l, r) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 function prompts() {
-  const texts = Object.fromEntries(read(SOURCE).map((c) => [c.id, c])), head = 'Conventions of our team (from AGENTS.md):\n\n';
+  const kept = path.join(OUT, 'prompts.json'); if (!process.env.CONTRACTS) return read(kept);
+  const texts = Object.fromEntries(read(process.env.CONTRACTS).map((c) => [c.id, c])), head = 'Conventions of our team (from AGENTS.md):\n\n';
   return Object.fromEntries(Object.entries(TASKS).map(([id, { task }]) => [id, { A: `Task: ${task}`, C: `${head}## ${texts[id].title}\n\n${texts[id].template}\n\n---\n\nTask: ${task}`, ...(NAMES[id] && { N: `${head}We work with: ${NAMES[id]}.\n\n---\n\nTask: ${task}` }) }]));
 }
-const answers = () => Object.keys(TASKS).flatMap((c) => (fs.existsSync(path.join(OUT, c)) ? fs.readdirSync(path.join(OUT, c)) : []).filter((f) => /^\w+-[ACN]\d+\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([ACN])(\d+)/.exec(f); return { id: `${c}/${f}`, c, m, p, r: Number(r), text: fs.readFileSync(path.join(OUT, c, f), 'utf8') }; }));
+// an answer that was cut off at the token limit says nothing about the contract: it is kept as a file but not counted
+const answers = () => Object.keys(TASKS).flatMap((c) => (fs.existsSync(path.join(OUT, c)) ? fs.readdirSync(path.join(OUT, c)) : []).filter((f) => /^\w+-[ACN]\d+\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([ACN])(\d+)/.exec(f); return { id: `${c}/${f}`, c, m, p, r: Number(r), text: fs.readFileSync(path.join(OUT, c, f), 'utf8') }; })).filter((x) => !cutOff(x.text));
 
 if (cmd === 'run') {
   const P = prompts(); fs.mkdirSync(OUT, { recursive: true }); if (!fs.existsSync(path.join(OUT, 'prompts.json'))) write(path.join(OUT, 'prompts.json'), P);
@@ -55,9 +56,9 @@ if (cmd === 'score') {
   const jaccard = (a, b) => { const u = new Set([...a, ...b]).size; return u ? [...a].filter((v) => b.has(v)).length / u : NaN; }, pairs = (l) => l.flatMap((a, i) => l.slice(i + 1).map((b) => [a, b])), overlap = (l, k) => avg(pairs(l).map(([a, b]) => jaccard(a[k], b[k])).filter((v) => !Number.isNaN(v)));
   // chance that a difference like this comes up when the condition does not matter: shuffle the conditions within each model
   function chance(c, p, q) { const r = dice(3), g = models.map((m) => X.filter((x) => x.c === c && x.m === m && (x.p === p || x.p === q))), d = (gs) => avg(gs.map((l) => { const h = l.filter((x) => x.p === q).length; return avg(l.slice(0, h).map((x) => x.score)) - avg(l.slice(h).map((x) => x.score)); })), real = d(g.map((l) => [...l.filter((x) => x.p === q), ...l.filter((x) => x.p === p)])); let hit = 0; for (let i = 0; i < 4000; i++) if (Math.abs(d(g.map((l) => shuffle(l, r)))) >= Math.abs(real) - 1e-9) hit++; return (hit + 1) / 4001; }
-  const texts = Object.fromEntries(read(SOURCE).map((c) => [c.id, c])), S = {};
+  const P = prompts(), text = (c) => P[c].C.split('\n\n---\n\nTask: ')[0].replace(/^[\s\S]*?\n## .*\n\n/, ''), S = {};
   for (const c of Object.keys(TASKS)) {
-    const ks = Object.keys(TASKS[c].criteria); S[c] = { words: texts[c].template.split(/\s+/).filter(Boolean).length, criteria: ks.length, conditions: {}, perCriterion: {} };
+    const ks = Object.keys(TASKS[c].criteria); S[c] = { words: text(c).split(/\s+/).filter(Boolean).length, criteria: ks.length, conditions: {}, perCriterion: {} };
     for (const p of conditions(c)) {
       const cell = (m) => X.filter((x) => x.c === c && x.p === p && x.m === m), per = {}; if (!X.some((x) => x.c === c && x.p === p)) continue;
       for (const m of models) { const l = cell(m), y = ks.map((k) => l.filter((x) => x.met[k]).length); per[m] = { met: avg(l.map((x) => x.score)), stableYes: y.filter((v) => v === l.length).length / ks.length, stableNo: y.filter((v) => v === 0).length / ks.length, structure: TASKS[c].kind === 'talk' ? null : overlap(l, 'parts'), text: overlap(l, 'grams'), words: avg(l.map((x) => x.words)) }; }

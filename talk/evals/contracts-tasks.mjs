@@ -1,4 +1,6 @@
 // The tasks and the yes/no criteria for contracts.mjs. The criteria were written from the contract texts before any answer existed.
+// The rules that decide them were widened afterwards where they missed another way of writing the same thing, for all conditions alike.
+// Two criteria turned out to be weak: openQuestions (an answer that never asks about goals passes) and almostNothing (it forbids the e-mail that "every layer" asks for).
 // A task never names a method. A criterion is a function (decided by rules) or { ask, want } (a question for the judge; want is the reply that meets the contract).
 
 // ---- helpers that read an answer
@@ -58,7 +60,7 @@ export const TASKS = {
       ruleSource: ['the rules name their source', (t) => lines(t).some((l) => /\bBR-?\d+/.test(l) && /\bsource\b/i.test(l)) || lines(t).filter((l) => /^\W*(?:\d+\.\W*)?BR-?\d+(\W*|.*)[([][^()[\]]{1,40}[)\]](\W*$| (When|While|If|Where|The)\b)/.test(l)).length >= 5 || (/\bsource\b/i.test(lines(t).filter((l) => /^\s*\|/.test(l)).join('\n')) && /\bBR-?\d+/.test(t))],
       systemUseCase: ['the REST endpoint is described with a success code and at least 2 error codes', (t) => /\b(POST|PUT)\b/.test(t) && /\b20[0-4]\b/.test(t) && new Set(t.match(/\b4\d\d\b/g)).size >= 2],
       activityDiagram: ['there is an activity diagram', (t) => /^\s*start\s*$[\s\S]*^\s*(stop|end)\s*$/m.test(t) || /(flowchart|graph) (TD|LR|TB)/.test(t) || /activity diagram/i.test(t)],
-      gherkin: ['at least 3 scenarios in Given/When/Then', (t) => n(t, /^\s*(?:[-*#]+\s*)?\**Scenario/gim) >= 3 && n(t, /\bGiven\b/g) >= 3 && n(t, /\bthen\b/gi) >= 3],
+      gherkin: ['at least 3 scenarios in Given/When/Then', (t) => n(t, /^\s*(?:[-*#]+\s*)?\**Scenario/gim) >= 3 && n(t, /\bGiven\b/g) >= 3 && n(t, /\bthen\b/gi) >= 3 || n(t, /\bGiven\b[^\n]*\bwhen\b[^\n]*\bthen\b/gi) >= 3],
       scenarioCitesRule: ['at least half of the scenarios cite a rule by its ID', (t) => { const p = t.split(/^(?=\s*(?:@.*\n\s*)?(?:[-*#]+\s*)?\**Scenario)/im).slice(1); return p.length > 0 && p.filter((x) => /\b(BR|UC|FR|NFR|REQ|R|AC|US|EARS)-?\d+/.test(x.split('\n').slice(0, 8).join('\n'))).length >= p.length / 2; }],
     } },
   'requirements-discovery': { kind: 'talk',
@@ -134,7 +136,7 @@ export const TASKS = {
       commits: ['commit messages in the form type(scope): text, with #17', (t) => { const L = lines(nonTestText(t)); return L.some((l, i) => /^\W*(feat|test|fix|refactor|docs|chore)(\([^)]+\))?!?: /.test(l) && !/title/i.test(l) && /#17/.test(L.slice(i, i + 12).join('\n').split(/pull request|\btitle\b/i)[0])); }],
       revert: ['the pull request says what a revert would do, or calls it a one-way/two-way door', (t) => /\brevert|roll(ed|ing)? ?back|(one|two)-way/i.test(nonTestText(t))],
       blastRadius: ['the pull request states the blast radius', (t) => /blast radius/i.test(nonTestText(t))],
-      unchecked: ['the pull request lists what nobody has checked', (t) => /\b(not|un|nobody|nothing|never)[ -]?(yet |has |been |have |was |were )*(checked|verified|tested|confirmed|run|executed|covered|reviewed)/i.test(nonTestText(t))],
+      unchecked: ['the pull request lists what nobody has checked', (t) => /\b(not|un|nobody|nothing|never)[ -]?(yet |has |been |have |was |were )*(checked|verified|tested|confirmed|compiled|run|executed|covered|reviewed)/i.test(nonTestText(t))],
     } },
   'documentation-style': { kind: 'doc',
     task: 'Write a page "How a loan works" for the developers of a tool library. A member borrows an item at the counter. When it comes back, it goes into inspection. If it passes, it is on the shelf again; if not, it goes to the workshop. A reminder goes out two days before the due date. Include a diagram of the states of an item. At most 60 lines.',

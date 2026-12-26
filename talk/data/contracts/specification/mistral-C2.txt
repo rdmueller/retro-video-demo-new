@@ -1,0 +1,116 @@
+# Tool-library holds — feature specification
+
+## 1. Persona use cases (Cockburn fully dressed, user-goal level)
+### UC-1 Place a hold on a lent-out item
+- Primary actor: Member. Trigger: member presses "Place hold" on the web page of an item shown as lent out.
+- Main success scenario:
+  1. Web page calls POST /api/v1/items/{itemId}/holds (BR-02, BR-04).
+  2. System validates: item exists and status = LentOut (BR-02); member has no active hold on it (BR-03).
+  3. System appends a Queued hold with the next position and returns it (BR-01, BR-04).
+  4. Web page shows "Hold placed — queue position N".
+- Extensions:
+  - 2a. Item not LentOut → 409 ITEM_NOT_LENT_OUT (BR-02).
+  - 2b. Member already queued → 409 DUPLICATE_HOLD (BR-03).
+- Postconditions: hold persisted with position; member sees the position on the page.
+### UC-2 Return of an item that has holds (set-aside lifecycle)
+- Primary actor: Librarian via loan service; trigger: ItemReturned event.
+- Main success scenario:
+  1. System closes the loan (BR-05).
+  2. Queue non-empty → set item aside for first queued member, start 3-day timer, notify (BR-05, BR-06, BR-10).
+  3. Member picks it up within 3 days → staff loans it to that member only; hold Fulfilled (BR-06).
+- Extensions:
+  - 1a. Queue empty on return → item Available (BR-09).
+  - 2a. 3 days elapse with no pickup → expire; next member gets a fresh 3-day set-aside, or Available if queue empty (BR-07, BR-08, BR-09).
+- Postconditions: item SetAside(holder, expiry) with timer running, or Available; queue advanced on expiry.
+
+## 2. Rules (BR-IDs, EARS grammar; source in brackets)
+- BR-01 [library policy] The system shall maintain one FIFO hold queue per item (entries: member, position, status).
+- BR-02 [product owner] If an item's status is not LentOut, then the system shall reject a hold request for it with 409 ITEM_NOT_LENT_OUT.
+- BR-03 [product owner] If the member already has an active hold on the item, then the system shall reject the request with 409 DUPLICATE_HOLD.
+- BR-04 [loan service] When a valid hold request is received, the system shall append the member to the item's queue with the next position and return 201.
+- BR-05 [loan service] When an item is returned, the system shall close the loan; if the hold queue is non-empty it shall set the item aside for the first queued member.
+- BR-06 [library policy] While an item is SetAside, the system shall reserve it for the designated member only and shall not lend it to anyone else.
+- BR-07 [library policy] If 3 days elapse after an item is set aside without pickup, then the system shall expire that reservation.
+- BR-08 [library policy] When a reservation expires and the queue still has members, the system shall set the item aside for the next member and restart the 3-day timer.
+- BR-09 [library policy] If a reservation expires and the queue is empty, then the system shall mark the item Available.
+- BR-10 [product owner] When an item is set aside for a member, the system shall notify that member.
+
+## 3. System use cases (technical interfaces)
+### SUC-A REST endpoint used by the web page to place a hold
+- Interface: POST /api/v1/items/{itemId}/holds (auth = member JWT; member id from token). Page reads: GET /api/v1/items/{itemId}, GET /api/v1/items/{itemId}/holds.
+- Input/validation: itemId valid UUID (else 400); item exists (else 404); status = LentOut (BR-02); no active hold by member (BR-03); member active (else 403).
+- Processing: create Hold{status=QUEUED, position=max+1}, persist, emit HoldPlaced.
+- Success: 201 Created, body {holdId, itemId, memberId, position, status:"QUEUED"}, Location: /api/v1/items/{itemId}/holds/{holdId}.
+- Errors: 400 malformed id; 401 unauthenticated; 403 suspended member; 404 unknown item; 409 ITEM_NOT_LENT_OUT / DUPLICATE_HOLD.
+### SUC-B Event ItemReturned{itemId, returnedAt} (from loan service; at-least-once, idempotent)
+- Processing: close loan; if queue non-empty set aside for first member with reservedUntil = returnedAt + 3 days and notify (BR-05, BR-10); else Available (BR-09). On failure: retry, then dead-letter.
+### SUC-C Timer event HoldReservationExpired{itemId, holdId}
+- Trigger: scheduler fires at reservedUntil. Processing: if hold still Reserved and now >= reservedUntil, expire (BR-07), then apply BR-08 or BR-09. Idempotent by holdId.
+
+## 4. Activity diagrams (all flows)
+AD-1 Place hold (happy + rejects):
+```mermaid
+flowchart TD
+  A[Web page: Place hold] --> B{status = LentOut?}
+  B -- no --> R1[409 ITEM_NOT_LENT_OUT]
+  B -- yes --> C{duplicate hold?}
+  C -- yes --> R2[409 DUPLICATE_HOLD]
+  C -- no --> D[Append Queued hold, position N] --> E[201 + position; HoldPlaced]
+```
+AD-2 Return → set-aside → pickup / expiry loop:
+```mermaid
+flowchart TD
+  A[ItemReturned] --> B{queue empty?}
+  B -- yes --> V[status = Available]
+  B -- no --> S[SetAside first member; 3d timer; notify]
+  S --> P{Pickup attempt}
+  P -- designated member within 3d --> L[Create loan; hold Fulfilled; LentOut]
+  P -- other member --> X[Reject: reserved for holder]
+  S --> T{3d timer fires?}
+  T -- yes, no pickup --> N{next in queue?}
+  N -- yes --> S2[SetAside next member; restart 3d]
+  N -- no --> V
+```
+
+## 5. Acceptance criteria (Gherkin; each scenario cites the rule it proves)
+Feature: Holds on lent-out items
+Scenario: Place hold on a lent-out item — proves BR-01, BR-04
+  Given item IT-1 has status LentOut and member M-1 has no hold on IT-1
+  When M-1 calls POST /api/v1/items/IT-1/holds
+  Then the response is 201 and position is 1
+Scenario: Reject hold when item not lent out — proves BR-02
+  Given item IT-2 has status Available
+  When M-1 calls POST /api/v1/items/IT-2/holds
+  Then the response is 409 with code ITEM_NOT_LENT_OUT
+Scenario: Reject duplicate hold — proves BR-03
+  Given M-1 already has an active hold on lent-out item IT-1
+  When M-1 calls POST /api/v1/items/IT-1/holds again
+  Then the response is 409 with code DUPLICATE_HOLD
+Scenario: Return with queue sets item aside for 3 days — proves BR-05, BR-10
+  Given IT-1 is LentOut and M-1 is first in its hold queue
+  When ItemReturned{itemId: IT-1} is processed
+  Then IT-1 is SetAside for M-1 with reservedUntil = returnedAt + 3 days and M-1 is notified
+Scenario: Return with empty queue makes item available — proves BR-09
+  Given IT-3 is LentOut with an empty hold queue
+  When ItemReturned{itemId: IT-3} is processed
+  Then IT-3 has status Available
+Scenario: Reservation expiry passes item to next member — proves BR-07, BR-08
+  Given IT-1 is SetAside for M-1 and M-2 is next in queue
+  When HoldReservationExpired for M-1's hold fires after 3 days
+  Then IT-1 is SetAside for M-2 with a fresh 3-day timer
+
+## 6. Supplementary specification
+Entity model:
+- Item: id, status in {Available, LentOut, SetAside}, holdQueue (ordered Holds), reservedFor, reservedUntil.
+- Hold: id, itemId, memberId, position, status in {Queued, Reserved, Fulfilled, Expired}. Loan: id, itemId, memberId, dueDate.
+Item state machine:
+```mermaid
+stateDiagram-v2
+  [*] --> Available
+  Available --> LentOut: loan created
+  LentOut --> Available: returned, queue empty (BR-09)
+  LentOut --> SetAside: returned, queue non-empty (BR-05)
+  SetAside --> LentOut: picked up by designated holder (BR-06)
+  SetAside --> SetAside: 3d expiry, next in queue (BR-08)
+  SetAside --> Available: 3d expiry, queue empty (BR-09)
+```
