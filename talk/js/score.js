@@ -19,7 +19,7 @@ const BED = {
   still: { bar: 4.8, step: 1, g: 0.85, cut: 480, set: GM, walk: [0], up: 0 },
 };
 // cues with a sound of their own, or with silence on purpose; every other cue plucks the thread
-const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], race: ['go', 'all'], three: ['storm'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], ab: ['strA', 'strB'], spread: ['rc', 'rb'], name: ['press', 'cerc', 'india'], light: ['motor', 'off'], lib: ['t1', 't2', 't3', 't4', 'back', 'shelf', 'nobody', 'book'], rules: ['insp'], gherkin: ['test'], shannon: ['y1', 'y2', 'princ'], found: ['r1', 'r2', 'r3'], learn: ['r4', 'line', 'r5'], road: ['flash', 'stuck', 'often', 'never'], wrong: ['take', 'never', 'nobody', 'miss'], purpose: ['n', 'n0', 'sent', 'y', 'dir'], close: ['k', 'dead', 'live', 'bye', 'end'] };
+const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], race: ['go', 'all'], three: ['storm'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], ab: ['strA', 'strB'], spread: ['rc', 'rb'], name: ['press', 'cerc', 'india'], light: ['motor', 'off'], lib: ['t1', 't2', 't3', 't4', 'back', 'shelf', 'nobody', 'book'], rules: ['insp'], gherkin: ['test'], fit: ['a', 'n', 'c'], shannon: ['y1', 'y2', 'princ'], found: ['r1', 'r2', 'r3'], learn: ['r4', 'line', 'r5'], road: ['flash', 'stuck', 'often', 'never'], wrong: ['take', 'never', 'nobody', 'miss'], purpose: ['n', 'n0', 'sent', 'y', 'dir'], close: ['k', 'dead', 'live', 'bye', 'end'] };
 
 export function score(tl) {
   const out = [], S = Object.fromEntries(tl.scenes.map((s) => [s.id, s])), at = (id, c) => S[id].start + S[id].cues[c], r = rand(4), chords = [];
@@ -70,7 +70,7 @@ export function score(tl) {
   bed('work', S.lib.start + 0.3, at('lib', 'shelf'), { g: 0.8 }); ['t1', 't2', 't3', 't4'].forEach((k, i) => thump(at('lib', k) + 0.25, 0.1, i * 0.2 - 0.3)); bell(at('lib', 'back') + 0.1, 86, 0.03); bell(at('lib', 'back') + 0.32, 81, 0.03); thump(at('lib', 'shelf') + 0.9, 0.16); bed('still', at('lib', 'nobody'), S.lib.end); for (let i = 0; i < 7; i++) hiss([[at('lib', 'book') + 0.2 + i * 0.09, 0], [at('lib', 'book') + 0.22 + i * 0.09, 0.07], [at('lib', 'book') + 0.28 + i * 0.09, 0]], { f0: 2600 + i * 160, q: 0.8, pan: i * 0.12 - 0.36, seed: 11 + i });
   bed('work', S.rules.start + 0.3, S.rules.end, { g: 0.85 }); [0, 0.16].forEach((d, i) => thump(at('rules', 'insp') + 0.5 + d, 0.16 - i * 0.05));
   bed('day', S.manual.start + 0.3, S.manual.end); bed('work', S.gherkin.start + 0.3, S.gherkin.end, { g: 0.82 }); knock(at('gherkin', 'test') + 0.4, false);
-  bed('day', S.file.start + 0.3, at('file', 'q'));
+  bed('day', S.file.start + 0.3, S.file.end); bed('still', S.fit.start + 0.3, at('fit', 'we')); bed('day', at('fit', 'we'), at('fit', 'q')); [['a', 1], ['n', 9], ['c', 15]].forEach(([k, n]) => { for (let i = 0; i < n; i++) pluck(at('fit', k) + 0.2 + i * 0.07, [57, 60, 62, 65, 69][i % 5] + 12 * Math.floor(i / 5), 0.09, { bus: 'fx', stop: 0.12, pan: i / 7 - 1 }); });
 
   // ---------------------------------------------------------------- noise: the channel gets into the music, and every check takes some of it away
   const fig = at('shannon', 'fig'), princ = at('shannon', 'princ'); bed('still', S.shannon.start + 0.3, S.shannon.end); for (let i = 0; i < 45; i++) pluck(at('shannon', 'y1') + 0.1 + i * 0.026, [62, 65, 69][i % 3], 0.06, { bus: 'fx', stop: 0.08, pan: (i % 10) / 9 - 0.5 }); for (let i = 0; i < 15; i++) pluck(at('shannon', 'y2') + 0.1 + i * 0.05, 41 + (i % 2), 0.13, { bus: 'fx', stop: 0.05, dark: 0.25, pan: (i % 5) / 4 - 0.5 });

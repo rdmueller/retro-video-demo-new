@@ -184,15 +184,15 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 
 One page, two ways to use it:
 
-- **Film.** Seventeen minutes in German, sixteen in English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
+- **Film.** Eighteen minutes in German, seventeen in English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
 - **Stage.** The same scenes, but each one waits for a click, the speaker talks, and the machine talks back. There are four versions:
 
 | Version | Link | Scenes | Plan | Slot |
 |---|---|---|---|---|
-| Long, for JavaLand | `?stage=long` | 31 | 95 min | 100 min |
-| Long, with the clock | `?stage=long-clock` | 31 | 95 min | 100 min |
-| Short, for JCON | `?stage=short` | 24 | 39.5 min | 45 min |
-| Short, with the clock | `?stage=short-clock` | 23 | 39.5 min | 45 min |
+| Long, for JavaLand | `?stage=long` | 32 | 93 min | 100 min |
+| Long, with the clock | `?stage=long-clock` | 32 | 93.5 min | 100 min |
+| Short, for JCON | `?stage=short` | 24 | 40 min | 45 min |
+| Short, with the clock | `?stage=short-clock` | 24 | 40 min | 45 min |
 
 `&lang=en` starts in English. The versions with the clock play one small program through, from the first question to the green test, including the crash demo. The start page has a switch for it. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed. Where a title would give the answer away, it asks first.
 
@@ -219,7 +219,7 @@ The slide has a small sign for you next to its number: a dot means keep going, f
 
 **The crash demo** belongs to the versions with the clock. It is a small Java program, `crash-demo.jar`, linked from the guide and from *To take home*. It runs two clocks that the same model wrote, one without a spec and one with it, each in a process of its own. The space bar starts both, kills them (`kill -9`) and launches them again: one is back at 45:00, the other goes on. The slide plays a recorded run, in case Java fails on stage. `sh talk/crash/build.sh` builds the file. It is in the repository, with its sources inside, and a test checks that they are up to date.
 
-**The speaker's guide** has an example, a question for the room, a bridge, a place for a story of your own and something to drop for each scene. The plan has time for some of the questions and stories, the others are marked as spares. The stage shows the guide with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
+**The speaker's guide** has an example, a question for the room, a bridge, a story of the speaker's own or an idea for one, and something to drop for each scene. The plan has time for some of the questions and stories, the others are marked as spares. The stage shows the guide with `N` and `P`, the page [Speaker's guide](https://rdmueller.github.io/retro-video-demo-new/talk/guide.html) in one piece, with a checklist for the demo.
 
 Circles are handles: drag them to move the noise or the initial error.
 

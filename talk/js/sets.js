@@ -33,9 +33,9 @@ export function wordsOf(p, id, lang, name) {
 
 const film = SCRIPT.map((s) => s.id), after = (list, id, ...more) => { const i = list.indexOf(id); return [...list.slice(0, i + 1), ...more, ...list.slice(i + 1)]; }, without = (list, ...ids) => list.filter((id) => !ids.includes(id));
 // Each deep dive stands next to the scene that raises its question. Nothing stands between the climax (wrong) and its answer (purpose).
-let long = after(film, 'name', 'own'); long = after(long, 'light', 'motor'); long = after(long, 'file', 'map', 'legacy'); long = after(long, 'shannon', 'chan'); long = after(long, 'layers', 'wheel', 'radar'); long = after(long, 'road', 'radius');
-const short = after(film, 'name', 'own');
-export const SETS = { film, long, short, 'long-clock': after(without(long, 'motor', 'map', 'legacy', 'chan', 'wheel', 'radius'), 'file', 'case', 'ask', 'uc', 'crash', 'run', 'replay'), 'short-clock': after(without(short, 'own', 'name', 'gherkin', 'learn', 'spread'), 'file', 'case', 'ask', 'crash', 'run') };
+let long = after(film, 'name', 'own'); long = after(long, 'light', 'motor'); long = after(long, 'fit', 'map', 'legacy'); long = after(long, 'shannon', 'chan'); long = after(long, 'layers', 'wheel', 'radar'); long = after(long, 'road', 'radius');
+const short = without(after(film, 'name', 'own'), 'name');          // the live demo shows what `name` tells
+export const SETS = { film, long, short, 'long-clock': after(without(long, 'motor', 'map', 'legacy', 'chan', 'wheel', 'radius'), 'fit', 'case', 'ask', 'uc', 'crash', 'run', 'replay'), 'short-clock': after(without(short, 'own', 'gherkin', 'learn', 'spread'), 'fit', 'case', 'ask', 'crash', 'run') };
 export const SLOT = { long: 100, short: 45, 'long-clock': 100, 'short-clock': 45 };           // minutes on stage; what the plan leaves is for questions
 export const version = (name) => ({ javaland: 'long', jcon: 'short' }[name] || (SETS[name] ? name : 'long'));   // the first links carried the names of the conferences
 export const withClock = (name, on) => name.replace('-clock', '') + (on ? '-clock' : '');       // the same talk with or without the clock as a worked example
