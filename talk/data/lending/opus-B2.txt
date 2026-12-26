@@ -1,0 +1,221 @@
+import java.math.BigDecimal;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A single physical thing that is lent to members.
+ *
+ * Safety rule: passInspection() is the only way to AVAILABLE, and
+ * AVAILABLE is the only state from which an item can be handed out.
+ *
+ *   IN_INSPECTION --pass, service not due--> AVAILABLE
+ *   IN_INSPECTION --pass, service due------> SERVICE_REQUIRED
+ *   IN_INSPECTION --fail-------------------> SERVICE_REQUIRED
+ *   AVAILABLE ------hand out---------------> ON_LOAN
+ *   AVAILABLE ------concern reported-------> IN_INSPECTION
+ *   ON_LOAN --------take back--------------> IN_INSPECTION
+ *   SERVICE_REQUIRED --start service-------> IN_SERVICE
+ *   IN_SERVICE -----complete service-------> IN_INSPECTION
+ *
+ * Not thread-safe; callers must serialise access to an item.
+ */
+public final class Item {
+
+    public enum State { AVAILABLE, ON_LOAN, IN_INSPECTION, SERVICE_REQUIRED, IN_SERVICE }
+
+    /** The service interval is counted in loans, never in days. */
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            requireText(name, "name");
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+            }
+        }
+    }
+
+    public record Member(String id) {
+        public Member {
+            requireText(id, "id");
+        }
+    }
+
+    public record Warden(String id) {
+        public Warden {
+            requireText(id, "id");
+        }
+    }
+
+    /** Money held for a member. It is not revenue and is never reduced here. */
+    public record Deposit(Member owner, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(owner, "owner");
+            Objects.requireNonNull(amount, "amount");
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final LinkedHashSet<Member> holds = new LinkedHashSet<>();
+
+    private State state = State.IN_INSPECTION; // a new item must be inspected, too
+    private int loansSinceService = 0;
+    private Member borrower;       // set only while ON_LOAN
+    private Deposit heldDeposit;   // kept from handing out until a clean inspection
+    private String openConcern;    // what the warden or the service needs to look at
+    private Warden lastInspectedBy;
+
+    public Item(String id, Category category) {
+        this.id = requireText(id, "id");
+        this.category = Objects.requireNonNull(category, "category");
+    }
+
+    // --- Counter ---
+
+    /** If there are holds, only the first member in the queue can receive the item. */
+    public void handOut(Member member, BigDecimal depositAmount) {
+        Objects.requireNonNull(member, "member");
+        requireState(State.AVAILABLE);
+        if (!holds.isEmpty() && !holds.getFirst().equals(member)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+        Deposit deposit = new Deposit(member, depositAmount);
+
+        holds.remove(member);
+        borrower = member;
+        heldDeposit = deposit;
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    /** Neither makes the item available nor releases the deposit. */
+    public void takeBack() {
+        requireState(State.ON_LOAN);
+        borrower = null;
+        state = State.IN_INSPECTION;
+    }
+
+    /** As takeBack(), passing on a problem the member mentioned at the counter. */
+    public void takeBack(String reportedProblem) {
+        requireState(State.ON_LOAN);
+        String problem = requireText(reportedProblem, "reportedProblem");
+        takeBack();
+        openConcern = problem;
+    }
+
+    /** Takes an item off the shelf when anyone doubts that it is safe. */
+    public void reportConcern(String concern) {
+        requireState(State.AVAILABLE);
+        openConcern = requireText(concern, "concern");
+        state = State.IN_INSPECTION;
+    }
+
+    // --- Warden ---
+
+    /**
+     * Clean inspection. If service is due through use, the item goes to
+     * service instead of the shelf; the member's deposit is released anyway.
+     *
+     * @return the deposit to pay back in full, if one was held
+     */
+    public Optional<Deposit> passInspection(Warden warden) {
+        Objects.requireNonNull(warden, "warden");
+        requireState(State.IN_INSPECTION);
+
+        Optional<Deposit> refund = Optional.ofNullable(heldDeposit);
+        heldDeposit = null;
+        openConcern = null;
+        lastInspectedBy = warden;
+        state = isServiceDue() ? State.SERVICE_REQUIRED : State.AVAILABLE;
+        return refund;
+    }
+
+    /** The deposit stays held, undiminished, until a later inspection is clean. */
+    public void failInspection(Warden warden, String defect) {
+        Objects.requireNonNull(warden, "warden");
+        requireState(State.IN_INSPECTION);
+        openConcern = requireText(defect, "defect");
+        lastInspectedBy = warden;
+        state = State.SERVICE_REQUIRED;
+    }
+
+    // --- Service ---
+
+    public void startService() {
+        requireState(State.SERVICE_REQUIRED);
+        state = State.IN_SERVICE;
+    }
+
+    /**
+     * Call only after a full service, including repair of any open defect:
+     * this restarts the loan count. The warden still has to inspect the item.
+     */
+    public void completeService() {
+        requireState(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    // --- Holds: a place in the queue, with no date attached ---
+
+    /** @return the member's position in the queue, starting at 1 */
+    public int placeHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (!holds.add(member)) {
+            throw new IllegalStateException("Member already has a hold on item " + id);
+        }
+        return holds.size();
+    }
+
+    /** Everyone behind the member moves up. */
+    public void cancelHold(Member member) {
+        Objects.requireNonNull(member, "member");
+        if (!holds.remove(member)) {
+            throw new IllegalStateException("Member has no hold on item " + id);
+        }
+    }
+
+    // --- Queries ---
+
+    public String id() { return id; }
+
+    public Category category() { return category; }
+
+    public State state() { return state; }
+
+    public int loansSinceService() { return loansSinceService; }
+
+    public Optional<Member> borrower() { return Optional.ofNullable(borrower); }
+
+    public Optional<Deposit> heldDeposit() { return Optional.ofNullable(heldDeposit); }
+
+    public Optional<String> openConcern() { return Optional.ofNullable(openConcern); }
+
+    public Optional<Warden> lastInspectedBy() { return Optional.ofNullable(lastInspectedBy); }
+
+    public List<Member> holds() { return List.copyOf(holds); }
+
+    // --- Guards ---
+
+    private void requireState(State required) {
+        if (state != required) {
+            throw new IllegalStateException(
+                    "Item " + id + " is " + state + ", but must be " + required);
+        }
+    }
+
+    private static String requireText(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value;
+    }
+}

@@ -1,0 +1,274 @@
+I can't write files or run the build in this session, so the code below is untested. I wrote the status boundaries against the spec: yellow when 5 minutes or less remain, red when the time is up.
+
+**`src/main/java/talk/clock/StageClock.java`**
+
+```java
+package talk.clock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+/**
+ * Tracks the remaining time of a talk and reports a traffic-light status.
+ * GREEN: more than the warning threshold remains (or not yet started).
+ * YELLOW: at most the warning threshold remains, but time is not up.
+ * RED: no time remains.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    private final Clock clock;
+    private final Duration length;
+    private final Duration warningThreshold;
+    private volatile Instant startedAt; // read by the display thread, written by the speaker's thread
+
+    public StageClock(Clock clock) {
+        this(clock, TALK_LENGTH, WARNING_THRESHOLD);
+    }
+
+    StageClock(Clock clock, Duration length, Duration warningThreshold) {
+        if (clock == null || length == null || warningThreshold == null) {
+            throw new IllegalArgumentException("arguments must not be null");
+        }
+        if (!length.isPositive()) {
+            throw new IllegalArgumentException("length must be positive");
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(length) > 0) {
+            throw new IllegalArgumentException("warning threshold must be within [0, length]");
+        }
+        this.clock = clock;
+        this.length = length;
+        this.warningThreshold = warningThreshold;
+    }
+
+    public synchronized void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("clock already started");
+        }
+        startedAt = clock.instant();
+    }
+
+    public boolean isStarted() {
+        return startedAt != null;
+    }
+
+    public Duration elapsed() {
+        Instant start = startedAt;
+        if (start == null) {
+            return Duration.ZERO;
+        }
+        Duration elapsed = Duration.between(start, clock.instant());
+        return elapsed.isNegative() ? Duration.ZERO : elapsed;
+    }
+
+    public Duration remaining() {
+        Duration remaining = length.minus(elapsed());
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Status status() {
+        if (startedAt == null) {
+            return Status.GREEN;
+        }
+        Duration remaining = remaining();
+        if (!remaining.isPositive()) {
+            return Status.RED;
+        }
+        return remaining.compareTo(warningThreshold) <= 0 ? Status.YELLOW : Status.GREEN;
+    }
+}
+```
+
+**`src/test/java/talk/clock/StageClockTest.java`**
+
+```java
+package talk.clock;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import talk.clock.StageClock.Status;
+
+class StageClockTest {
+
+    private static final Instant T0 = Instant.parse("2026-01-01T10:00:00Z");
+
+    private MutableClock clock;
+    private StageClock stage;
+
+    @BeforeEach
+    void setUp() {
+        clock = new MutableClock(T0);
+        stage = new StageClock(clock);
+    }
+
+    @Test
+    void notStartedIsGreenWithFullTime() {
+        assertFalse(stage.isStarted());
+        assertEquals(Status.GREEN, stage.status());
+        assertEquals(Duration.ofMinutes(45), stage.remaining());
+        assertEquals(Duration.ZERO, stage.elapsed());
+    }
+
+    @Test
+    void defaultsToFortyFiveMinutesWithFiveMinuteWarning() {
+        assertEquals(Duration.ofMinutes(45), StageClock.TALK_LENGTH);
+        assertEquals(Duration.ofMinutes(5), StageClock.WARNING_THRESHOLD);
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(39).plusSeconds(59));
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @Test
+    void turnsYellowExactlyFiveMinutesBeforeEnd() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(40));
+        assertEquals(Duration.ofMinutes(5), stage.remaining());
+        assertEquals(Status.YELLOW, stage.status());
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(44).plusSeconds(59));
+        assertEquals(Status.YELLOW, stage.status());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(45));
+        assertEquals(Duration.ZERO, stage.remaining());
+        assertEquals(Status.RED, stage.status());
+    }
+
+    @Test
+    void remainsRedAfterOverrunAndRemainingDoesNotGoNegative() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(50));
+        assertEquals(Status.RED, stage.status());
+        assertEquals(Duration.ZERO, stage.remaining());
+        assertEquals(Duration.ofMinutes(50), stage.elapsed());
+    }
+
+    @Test
+    void startingTwiceIsRejected() {
+        stage.start();
+        assertThrows(IllegalStateException.class, stage::start);
+    }
+
+    @Test
+    void clockMovingBackwardsIsClampedToZeroElapsed() {
+        stage.start();
+        clock.advance(Duration.ofMinutes(-10));
+        assertEquals(Duration.ZERO, stage.elapsed());
+        assertEquals(Duration.ofMinutes(45), stage.remaining());
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0,     GREEN",
+        "39,    GREEN",
+        "40,    YELLOW",
+        "44,    YELLOW",
+        "45,    RED",
+        "60,    RED"
+    })
+    void statusByElapsedMinutes(long elapsedMinutes, Status expected) {
+        stage.start();
+        clock.advance(Duration.ofMinutes(elapsedMinutes));
+        assertEquals(expected, stage.status());
+    }
+
+    @Test
+    void rejectsInvalidConstructorArguments() {
+        assertThrows(IllegalArgumentException.class,
+            () -> new StageClock(clock, Duration.ZERO, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class,
+            () -> new StageClock(clock, Duration.ofMinutes(45), Duration.ofMinutes(-1)));
+        assertThrows(IllegalArgumentException.class,
+            () -> new StageClock(clock, Duration.ofMinutes(45), Duration.ofMinutes(46)));
+        assertThrows(IllegalArgumentException.class,
+            () -> new StageClock(null));
+    }
+
+    @ExtendWith(MockitoExtension.class)
+    static class WithMockedClockTest {
+
+        @Mock
+        Clock mockClock;
+
+        @Test
+        void readsClockOnStartAndUsesItForStatus() {
+            when(mockClock.instant()).thenReturn(T0, T0.plus(Duration.ofMinutes(41)));
+
+            StageClock stage = new StageClock(mockClock);
+            stage.start();
+
+            assertEquals(Status.YELLOW, stage.status());
+            verify(mockClock, atLeast(2)).instant();
+        }
+    }
+
+    /** Clock whose instant is advanced manually. */
+    static final class MutableClock extends Clock {
+        private Instant now;
+
+        MutableClock(Instant start) {
+            this.now = start;
+        }
+
+        void advance(Duration d) {
+            now = now.plus(d);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}
+```
+
+**Build dependencies (Maven or Gradle):** `org.junit.jupiter:junit-jupiter` (includes the params module), and `org.mockito:mockito-junit-jupiter` (pulls in `mockito-core`). Use Java 21 as the release level.
+
+**Choices I made:**
+- Time comes from an injected `java.time.Clock`, so tests control time without sleeping.
+- Status boundaries are inclusive at the threshold: exactly 5 minutes left is YELLOW, and exactly 0 left is RED.
+- Before `start()`, the clock is GREEN with the full 45 minutes.
+- `start()` is synchronized and `startedAt` is volatile, so a display thread can read the status safely.
+- The `MutableClock` test helper lives inside the test class. Move it to its own file if other tests need it.
+
+Once you compile and run `mvn test` or `gradle test`, let me know if anything fails and I'll fix it.

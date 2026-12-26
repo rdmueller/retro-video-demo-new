@@ -1,0 +1,116 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum Type {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,      // on the shelf, can be handed out
+        ON_LOAN,        // handed out to a member
+        NEEDS_SERVICE,  // taken back damaged, or flagged; cannot be lent
+        IN_SERVICE      // being serviced; cannot be lent
+    }
+
+    private final String id;
+    private final Type type;
+    private State state = State.AVAILABLE;
+    private String borrower;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, Type type) {
+        this.id = Objects.requireNonNull(id);
+        this.type = Objects.requireNonNull(type);
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Type type() {
+        return type;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public List<String> holds() {
+        return List.copyOf(holds);
+    }
+
+    // ---- Holds (members) ----
+
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException("Member already has this item on loan");
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member already holds this item");
+        }
+        holds.addLast(memberId);
+    }
+
+    public void cancelHold(String memberId) {
+        holds.remove(memberId);
+    }
+
+    // ---- Counter: hand out ----
+
+    public void checkOut(String memberId) {
+        Objects.requireNonNull(memberId);
+        requireState(State.AVAILABLE);
+        if (!holds.isEmpty() && !holds.peekFirst().equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+        holds.remove(memberId);
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    // ---- Counter: take back ----
+
+    public void checkIn(boolean damaged) {
+        requireState(State.ON_LOAN);
+        borrower = null;
+        state = damaged ? State.NEEDS_SERVICE : State.AVAILABLE;
+    }
+
+    // ---- Service ----
+
+    public void flagForService() {
+        requireState(State.AVAILABLE);
+        state = State.NEEDS_SERVICE;
+    }
+
+    public void startService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    public void finishService() {
+        requireState(State.IN_SERVICE);
+        state = State.AVAILABLE;
+    }
+
+    // ---- Helpers ----
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected state " + expected + " but item " + id + " is " + state);
+        }
+    }
+}
+```

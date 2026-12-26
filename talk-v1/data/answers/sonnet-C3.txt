@@ -1,0 +1,138 @@
+Here is a small clock class with its tests. I haven't compiled or run either, since I'm answering without tools.
+
+**StageClock.java**
+
+```java
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** Time left and color, taken at the same instant. */
+    public record Reading(Duration remaining, Color color) {}
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final LongSupplier nanoTime;
+    private Long startedAt; // null until the talk starts
+
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime);
+    }
+
+    public synchronized void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("The talk has already started");
+        }
+        startedAt = nanoTime.getAsLong();
+    }
+
+    public synchronized Reading read() {
+        Duration remaining = remaining();
+        return new Reading(remaining, colorFor(remaining));
+    }
+
+    private Duration remaining() {
+        if (startedAt == null) {
+            return TALK_LENGTH;
+        }
+        Duration left = TALK_LENGTH.minusNanos(nanoTime.getAsLong() - startedAt);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        return remaining.compareTo(WARNING_THRESHOLD) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+**StageClockTest.java**
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private long now = 123_456_789L; // arbitrary: nanoTime has no defined origin
+    private final StageClock clock = new StageClock(() -> now);
+
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT0S,             PT45M,          GREEN",
+        "PT39M59.999999999S, PT5M0.000000001S, GREEN",
+        "PT40M,            PT5M,           YELLOW",
+        "PT44M59.999999999S, PT0.000000001S, YELLOW",
+        "PT45M,            PT0S,           RED",
+        "PT1H,             PT0S,           RED"
+    })
+    void showsTimeLeftAndColor(Duration elapsed, Duration remaining, StageClock.Color color) {
+        clock.start();
+
+        advance(elapsed);
+
+        assertEquals(new StageClock.Reading(remaining, color), clock.read());
+    }
+
+    @Test
+    void doesNotCountDownBeforeTheTalkStarts() {
+        advance(Duration.ofHours(1));
+
+        assertEquals(fullTalk(), clock.read());
+    }
+
+    @Test
+    void countsFromTheMomentOfStarting() {
+        advance(Duration.ofMinutes(10));
+
+        clock.start();
+
+        assertEquals(fullTalk(), clock.read());
+    }
+
+    @Test
+    void rejectsASecondStartAndKeepsCounting() {
+        clock.start();
+        advance(Duration.ofMinutes(10));
+
+        assertThrows(IllegalStateException.class, clock::start);
+        assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+    }
+
+    private void advance(Duration duration) {
+        now += duration.toNanos();
+    }
+
+    private static StageClock.Reading fullTalk() {
+        return new StageClock.Reading(Duration.ofMinutes(45), StageClock.Color.GREEN);
+    }
+}
+```
+
+**Decisions I made where the description didn't say**
+
+- The clock turns yellow at exactly 5:00 left and red at exactly 0:00.
+- After time is up it stays at zero. If the speaker should see how far they have overrun, remove the clamp and treat negative values as red.
+- The talk begins with an explicit `start()`. A second call is rejected, so an accidental click can't reset the countdown. There is no pause or reset.
+
+**Design notes**
+
+- `System.nanoTime` is used because it isn't affected if the computer's wall clock is corrected during the talk.
+- The tests control time with a one-line lambda, so they need no sleeping and no Mockito.
+- For the display: round the remaining time *up* to whole seconds. Otherwise it shows 0:00 during the last second while the color is still yellow.

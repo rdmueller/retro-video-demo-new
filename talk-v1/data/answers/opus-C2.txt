@@ -1,0 +1,169 @@
+The clock takes its time source through the constructor, so the tests control time and never sleep. I haven't compiled or run any of this.
+
+FILE: src/main/java/stageclock/Signal.java
+
+    package stageclock;
+
+    public enum Signal {
+        GREEN, YELLOW, RED
+    }
+
+FILE: src/main/java/stageclock/Reading.java
+
+    package stageclock;
+
+    import java.time.Duration;
+
+    /** What the speaker sees at one moment. */
+    public record Reading(Duration timeLeft, Signal signal) {
+    }
+
+FILE: src/main/java/stageclock/StageClock.java
+
+    package stageclock;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    /** Counts down a 45-minute talk. Not thread-safe. */
+    public final class StageClock {
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+        private final InstantSource timeSource;
+        private Instant startedAt;
+
+        public StageClock(InstantSource timeSource) {
+            this.timeSource = Objects.requireNonNull(timeSource, "timeSource");
+        }
+
+        /** @throws IllegalStateException if the talk has already started */
+        public void start() {
+            if (startedAt != null) {
+                throw new IllegalStateException("The talk has already started");
+            }
+            startedAt = timeSource.instant();
+        }
+
+        /** Time left and signal, both taken from the same instant. */
+        public Reading read() {
+            Duration timeLeft = timeLeft();
+            return new Reading(timeLeft, signalFor(timeLeft));
+        }
+
+        private Duration timeLeft() {
+            if (startedAt == null) {
+                return TALK_LENGTH;
+            }
+            Duration elapsed = Duration.between(startedAt, timeSource.instant());
+            Duration left = TALK_LENGTH.minus(elapsed);
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        private static Signal signalFor(Duration timeLeft) {
+            if (timeLeft.isZero()) {
+                return Signal.RED;
+            }
+            return timeLeft.compareTo(WARNING_THRESHOLD) <= 0
+                    ? Signal.YELLOW
+                    : Signal.GREEN;
+        }
+    }
+
+FILE: src/test/java/stageclock/StageClockTest.java
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    class StageClockTest {
+
+        private final FakeTime time = new FakeTime();
+        private final StageClock clock = new StageClock(time);
+
+        @Test
+        void showsFullTalkLengthUntilStarted() {
+            time.advance(Duration.ofMinutes(10));
+
+            assertEquals(new Reading(Duration.ofMinutes(45), Signal.GREEN), clock.read());
+        }
+
+        @Test
+        void countsFromTheMomentTheTalkStarts() {
+            time.advance(Duration.ofMinutes(10));
+            clock.start();
+            time.advance(Duration.ofMinutes(1));
+
+            assertEquals(Duration.ofMinutes(44), clock.read().timeLeft());
+        }
+
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT0S,         PT45M,    GREEN",
+            "PT20M,        PT25M,    GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,     YELLOW",
+            "PT44M59.999S, PT0.001S, YELLOW",
+            "PT45M,        PT0S,     RED",
+            "PT50M,        PT0S,     RED"
+        })
+        void showsTimeLeftAndSignal(Duration elapsed, Duration timeLeft, Signal signal) {
+            clock.start();
+
+            time.advance(elapsed);
+
+            assertEquals(new Reading(timeLeft, signal), clock.read());
+        }
+
+        @Test
+        void rejectsSecondStartAndKeepsCounting() {
+            clock.start();
+            time.advance(Duration.ofMinutes(10));
+
+            assertThrows(IllegalStateException.class, clock::start);
+
+            assertEquals(Duration.ofMinutes(35), clock.read().timeLeft());
+        }
+
+        /** Time that moves only when a test says so. */
+        private static final class FakeTime implements InstantSource {
+
+            private Instant now = Instant.parse("2025-01-01T09:00:00Z");
+
+            @Override
+            public Instant instant() {
+                return now;
+            }
+
+            void advance(Duration duration) {
+                now = now.plus(duration);
+            }
+        }
+    }
+
+In production, create it with new StageClock(InstantSource.system()). The display calls read() on each refresh.
+
+Decisions the spec left open:
+- Before the start, the clock shows 45 minutes and green.
+- After the time is up, it stays at zero and red. If the speaker should see the overrun, remove the clamp and make the red check "zero or negative".
+- A second start() throws an exception, so an accidental double press cannot reset a running talk. There is no pause or reset.
+
+Notes on the tests:
+- The parameterized cases sit on both sides of each colour change, because that is where a wrong comparison would show up.
+- I left Mockito out. The only dependency is a time source, and a small fake that can be advanced reads more clearly than stubbed return values.
+- Expected values are written out rather than taken from the production constants, so an accidental change to 45 or 5 minutes fails a test.
+
+For the display:
+- Round partial seconds up. Rounding down would show 00:00 while the signal is still yellow.
+- The system time source follows the machine's wall clock, so a manual or network time correction during the talk would shift the countdown. If that matters, pass in an InstantSource based on System.nanoTime(); StageClock itself does not need to change.

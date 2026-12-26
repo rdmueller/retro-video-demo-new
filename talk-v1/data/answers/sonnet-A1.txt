@@ -1,0 +1,120 @@
+StageClock.java
+
+```java
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    public enum Colour { GREEN, YELLOW, RED }
+
+    /** Time left and colour, taken at the same instant. */
+    public record Reading(Duration remaining, Colour colour) {}
+
+    private static final Duration TALK = Duration.ofMinutes(45);
+    private static final Duration WARNING = Duration.ofMinutes(5);
+
+    private final LongSupplier nanoTime;
+    private boolean started;
+    private long startNanos;
+
+    public StageClock() {
+        this(System::nanoTime); // unaffected by changes to the wall clock
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime);
+    }
+
+    public void start() {
+        if (started) {
+            throw new IllegalStateException("Clock already started");
+        }
+        startNanos = nanoTime.getAsLong();
+        started = true;
+    }
+
+    public Reading read() {
+        Duration elapsed = started
+                ? Duration.ofNanos(nanoTime.getAsLong() - startNanos)
+                : Duration.ZERO;
+        Duration remaining = TALK.minus(elapsed);
+
+        if (!remaining.isPositive()) {
+            return new Reading(Duration.ZERO, Colour.RED);
+        }
+        Colour colour = remaining.compareTo(WARNING) <= 0 ? Colour.YELLOW : Colour.GREEN;
+        return new Reading(remaining, colour);
+    }
+}
+```
+
+StageClockTest.java
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.util.function.LongSupplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    // Close to overflow, because System.nanoTime() may wrap around
+    private static final long START = Long.MAX_VALUE - 1_000;
+
+    private final LongSupplier time = mock(LongSupplier.class);
+    private final StageClock clock = new StageClock(time);
+
+    private void startAndAdvance(Duration elapsed) {
+        when(time.getAsLong()).thenReturn(START, START + elapsed.toNanos());
+        clock.start();
+    }
+
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT0S,            PT45M,        GREEN",
+        "PT20M,           PT25M,        GREEN",
+        "PT39M59.999S,    PT5M0.001S,   GREEN",
+        "PT40M,           PT5M,         YELLOW",
+        "PT44M59.999S,    PT0.001S,     YELLOW",
+        "PT45M,           PT0S,         RED",
+        "PT50M,           PT0S,         RED"
+    })
+    void showsTimeLeftAndColour(Duration elapsed, Duration left, StageClock.Colour colour) {
+        startAndAdvance(elapsed);
+
+        assertEquals(new StageClock.Reading(left, colour), clock.read());
+    }
+
+    @Test
+    void showsFullTimeBeforeStart() {
+        assertEquals(
+                new StageClock.Reading(Duration.ofMinutes(45), StageClock.Colour.GREEN),
+                clock.read());
+    }
+
+    @Test
+    void cannotBeStartedTwice() {
+        when(time.getAsLong()).thenReturn(START);
+        clock.start();
+
+        assertThrows(IllegalStateException.class, clock::start);
+    }
+}
+```
+
+I haven't compiled or run this. The parameterized test needs the junit-jupiter-params module, which is included in the junit-jupiter aggregate dependency.
+
+Choices I made where the description didn't say:
+
+- Yellow starts at exactly 5:00 left, and red at exactly 0:00.
+- After time is up, the clock stays at zero. If the speaker should see how far they've overrun, remove the clamp and return the negative duration.
+- The talk is started explicitly, and a second start is rejected so an accidental click can't give the speaker a fresh 45 minutes. There is no pause or reset.
+- The display should call read() repeatedly, for example a few times per second. If it shows whole seconds, round up so that 0:00 doesn't appear while the clock is still yellow.

@@ -1,0 +1,214 @@
+I can't compile or run anything here, so the code below is unverified. I wrote the tests first, then the minimal implementation to satisfy them.
+
+The design is London style. `StageClock` talks to two collaborators, both mocked in the tests: a `TimeSource` port for the current time, and a `ClockListener` port that receives color changes. The tests check the interactions with those collaborators, not the internal state of the clock.
+
+## Step 1: Red (tests first)
+
+These types don't exist yet, so the tests won't compile until step 2.
+
+```java
+package talk;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+import java.time.Instant;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-12-25T10:00:00Z");
+
+    @Mock TimeSource timeSource;
+    @Mock ClockListener listener;
+
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new StageClock(timeSource, listener, Duration.ofMinutes(45), Duration.ofMinutes(5));
+    }
+
+    @Test
+    void startAnnouncesGreen() {
+        startClock();
+
+        verify(listener).colorChanged(TimerColor.GREEN);
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(39).plusSeconds(59));
+
+        verify(listener, never()).colorChanged(TimerColor.YELLOW);
+        verify(listener, never()).colorChanged(TimerColor.RED);
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(40));
+
+        verify(listener).colorChanged(TimerColor.YELLOW);
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(44).plusSeconds(59));
+
+        verify(listener, times(1)).colorChanged(TimerColor.YELLOW);
+        verify(listener, never()).colorChanged(TimerColor.RED);
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(45));
+
+        verify(listener).colorChanged(TimerColor.RED);
+    }
+
+    @Test
+    void staysRedAfterTimeIsUp() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(46));
+        tickAt(Duration.ofMinutes(50));
+
+        verify(listener, times(1)).colorChanged(TimerColor.RED);
+    }
+
+    @Test
+    void doesNotRenotifySameColorOnRepeatedTicks() {
+        startClock();
+
+        tickAt(Duration.ofMinutes(41));
+        tickAt(Duration.ofMinutes(42));
+
+        verify(listener, times(1)).colorChanged(TimerColor.YELLOW);
+    }
+
+    @Test
+    void tickBeforeStartIsRejected() {
+        assertThrows(IllegalStateException.class, clock::tick);
+    }
+
+    private void startClock() {
+        when(timeSource.now()).thenReturn(START);
+        clock.start();
+    }
+
+    private void tickAt(Duration elapsed) {
+        when(timeSource.now()).thenReturn(START.plus(elapsed));
+        clock.tick();
+    }
+}
+```
+
+## Step 2: Green (minimal implementation)
+
+```java
+package talk;
+
+public enum TimerColor { GREEN, YELLOW, RED }
+```
+
+```java
+package talk;
+
+import java.time.Instant;
+
+public interface TimeSource {
+    Instant now();
+}
+```
+
+```java
+package talk;
+
+public interface ClockListener {
+    void colorChanged(TimerColor color);
+}
+```
+
+```java
+package talk;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    private final TimeSource timeSource;
+    private final ClockListener listener;
+    private final Duration talkLength;
+    private final Duration warningWindow;
+
+    private Instant startedAt;
+    private TimerColor current;
+
+    public StageClock(TimeSource timeSource, ClockListener listener,
+                      Duration talkLength, Duration warningWindow) {
+        this.timeSource = Objects.requireNonNull(timeSource);
+        this.listener = Objects.requireNonNull(listener);
+        this.talkLength = Objects.requireNonNull(talkLength);
+        this.warningWindow = Objects.requireNonNull(warningWindow);
+    }
+
+    public void start() {
+        startedAt = timeSource.now();
+        current = TimerColor.GREEN;
+        listener.colorChanged(current);
+    }
+
+    public void tick() {
+        if (startedAt == null) {
+            throw new IllegalStateException("clock not started");
+        }
+        Duration remaining = talkLength.minus(Duration.between(startedAt, timeSource.now()));
+        TimerColor next = colorFor(remaining);
+        if (next != current) {
+            current = next;
+            listener.colorChanged(next);
+        }
+    }
+
+    private TimerColor colorFor(Duration remaining) {
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return TimerColor.RED;
+        }
+        if (remaining.compareTo(warningWindow) <= 0) {
+            return TimerColor.YELLOW;
+        }
+        return TimerColor.GREEN;
+    }
+}
+```
+
+## Choices I made
+
+- **Thresholds:** exactly 5:00 remaining is yellow. Zero or less remaining is red.
+- **Notifications:** the listener is told only on color changes, not on every tick.
+- **Ticking:** the clock doesn't schedule itself. Production code should call `tick()` about once a second from a scheduler, and the scheduler is not part of this step.
+- **Display:** a future `ClockListener` implementation will render the color. That is out of scope here, as you asked.
+
+## Next steps
+
+Run `./gradlew test` or `mvn test` to confirm that the tests fail first and then pass. After that, the production wiring still needs a `TimeSource` backed by `Clock.systemUTC()` and a scheduled caller of `tick()`.

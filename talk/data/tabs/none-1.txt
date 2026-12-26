@@ -1,0 +1,18 @@
+I wrote `Stopwatch.java` with `start`, `stop`, `reset`, `elapsed` and a short `main` demo. It compiles with `-Xlint:all`, the demo runs, and `./check.sh` passes.
+
+The demo prints:
+
+```
+Running: 200 ms
+Stopped: 210 ms
+Later:   210 ms (unchanged)
+Resumed: 310 ms
+Reset:   0 ms
+```
+
+- **Behaviour:** `elapsed()` returns a `Duration` and works whether or not the watch is running. Calling `start()` after `stop()` resumes from the previous total.
+- **Repeated calls:** a second `start()` or `stop()` does nothing.
+- **Reset:** `reset()` also stops the watch.
+- **Threads:** the class is not thread-safe.
+
+I didn't commit anything.

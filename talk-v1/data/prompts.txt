@@ -1,0 +1,218 @@
+===== A =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21, JUnit 5, Mockito are available.
+Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.
+
+Implement this and add tests.
+
+===== B =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21, JUnit 5, Mockito are available.
+Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.
+
+Implement this. TDD, London School.
+
+===== C =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21, JUnit 5, Mockito are available.
+Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.
+
+Implement this. Write good tests that follow best practices.
+
+===== D =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21, JUnit 5, Mockito are available.
+Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.
+
+= Stage Clock: Specification
+
+The clock shows a speaker how much of a 45-minute talk is left.
+
+Ready:: No talk is running. The clock waits for the start.
+Running:: The talk has started and has been neither reset nor quit. This includes the overrun.
+Saved start:: The moment the talk started, kept on disk.
+
+== UC-1: Keep a Talk on Time
+
+Primary actor:: Speaker
+Scope:: Stage clock
+Level:: User goal
+Stakeholders and interests::
+* Speaker: sees the time left at a glance and cannot stop the clock by accident.
+* Audience and organizer: the talk ends on time.
+Preconditions:: The clock is launched and ready. The computer's screen saver and sleep mode are off.
+Minimal guarantee:: A crash does not lose the start of the talk, unless the clock has shown `NOT SAVED`.
+Success guarantee:: The speaker saw the correct time left, or the overrun, throughout the talk.
+Trigger:: The speaker begins the talk.
+
+=== Main Success Scenario
+
+. The speaker presses `Space`.
+. The clock saves the start and counts down from `45:00` on green.
+. The clock turns yellow when five minutes are left.
+. The speaker finishes the talk and holds `Esc`.
+. The clock deletes the saved start and quits.
+
+=== Extensions
+
+2a. The start cannot be saved::
+The clock runs anyway and shows `NOT SAVED`. Continue at step 3.
+2-4a. The speaker holds `R`::
+The clock deletes the saved start and is ready again. Return to step 1.
+2-4b. The program or computer crashes::
+. The speaker launches the clock again.
+. The clock goes on from the saved start. The use case continues at the step that matches the time left.
+.. The saved start is unusable: the clock is ready. Return to step 1.
+4a. The time is up before the speaker finishes::
+The clock turns red and counts the overrun. Continue at step 4.
+
+== Business Rules
+
+BR-1:: While ready, the clock shall show `45:00` on green.
+BR-2:: When the speaker presses `Space` while the clock is ready, the clock shall save the start and begin running.
+BR-3:: While running, the clock shall show 45 minutes minus the whole seconds elapsed since the start, as `MM:SS`, updated every second.
+BR-4:: While running, the clock shall ignore `Space`.
+BR-5:: While running with more than `05:00` left, the clock shall have a green background.
+BR-6:: While running with `05:00` to `00:01` left, the clock shall have a yellow background.
+BR-7:: While running with `00:00` or less left, the clock shall have a red background and show the overrun as `-MM:SS`, without limit, from one second past the end. Minutes take more than two digits if needed.
+BR-8:: When the speaker has held `R` for two seconds while the clock is running, the clock shall delete the saved start and become ready.
+BR-9:: When the speaker has held `Esc` for two seconds, the clock shall delete any saved start and quit.
+BR-10:: If `R` or `Esc` is released before two seconds have passed, then the clock shall ignore it.
+BR-11:: When launched with a saved start, the clock shall go on running from it without a key press. Time during the outage counts as talk time.
+BR-12:: If the saved start is unreadable or lies in the future, then the clock shall be ready.
+BR-13:: If the start cannot be saved, then the clock shall run anyway and show `NOT SAVED` below the digits until reset or quit.
+BR-14:: The clock shall fill the external monitor if one is connected at launch, otherwise the main screen.
+BR-15:: The clock shall show the digits as large as the screen allows, with a contrast of at least 4.5:1 to the background.
+BR-16:: The clock shall make no sound.
+
+== Acceptance Criteria
+
+[source,gherkin]
+----
+Feature: Keep a talk on time
+
+  Scenario: BR-1 Ready clock
+    Given there is no saved start
+    When the clock is launched
+    Then it shows "45:00" on green
+    And it still shows "45:00" 10 seconds later
+
+  Scenario: BR-2 Start
+    Given the clock is ready
+    When the speaker presses Space
+    Then the start is saved
+    And the clock is running
+
+  Scenario Outline: BR-3, BR-5, BR-6, BR-7 Time and color
+    Given the clock is running
+    When <elapsed> have passed since the start
+    Then it shows "<display>" on <color>
+
+    Examples:
+      | elapsed   | display | color  |
+      | 00:00:00  | 45:00   | green  |
+      | 00:00:01  | 44:59   | green  |
+      | 00:39:59  | 05:01   | green  |
+      | 00:40:00  | 05:00   | yellow |
+      | 00:44:59  | 00:01   | yellow |
+      | 00:45:00  | 00:00   | red    |
+      | 00:45:01  | -00:01  | red    |
+      | 00:46:30  | -01:30  | red    |
+      | 02:25:00  | -100:00 | red    |
+
+  Scenario: BR-4 Space while running
+    Given the clock has been running for 10 minutes
+    When the speaker presses Space
+    Then it shows "35:00"
+    And the saved start is unchanged
+
+  Scenario: BR-8 Reset
+    Given the clock is running
+    When the speaker holds R for 2 seconds
+    Then the clock is ready
+    And there is no saved start
+
+  Scenario: BR-9 Quit
+    Given the clock is running
+    When the speaker holds Esc for 2 seconds
+    Then the clock quits
+    And there is no saved start
+
+  Scenario Outline: BR-10 Short press
+    Given the clock is running
+    When the speaker holds <key> for 1.9 seconds
+    Then the clock is still running
+    And the saved start is unchanged
+
+    Examples:
+      | key |
+      | R   |
+      | Esc |
+
+  Scenario: BR-11 Restart after a crash
+    Given the clock crashed when it showed "35:00"
+    When it is launched 1 minute later
+    Then it shows "34:00" on green
+    And it is running
+
+  Scenario Outline: BR-12 Unusable saved start
+    Given the saved start <problem>
+    When the clock is launched
+    Then the clock is ready
+
+    Examples:
+      | problem           |
+      | is unreadable     |
+      | lies in the future |
+
+  Scenario: BR-13 Start cannot be saved
+    Given the clock is ready
+    And the disk refuses the write
+    When the speaker presses Space
+    Then the clock is running
+    And it shows "NOT SAVED" below the digits
+
+  Scenario Outline: BR-14 Choice of screen
+    Given <monitors>
+    When the clock is launched
+    Then it fills the <screen>
+
+    Examples:
+      | monitors                         | screen           |
+      | an external monitor is connected | external monitor |
+      | only the main screen exists      | main screen      |
+
+  Scenario Outline: BR-15 Legibility
+    Given the clock shows "<display>"
+    Then the text fits the screen and fills at least 90% of its width or height
+    And its contrast to the background is at least 4.5:1
+
+    Examples:
+      | display |
+      | 45:00   |
+      | 05:00   |
+      | -01:30  |
+
+  Scenario: BR-16 Silence
+    Given the clock is running
+    When the time left passes "05:00" and "00:00"
+    Then the clock makes no sound
+----
+
+
+Implement this. TDD, London School.
+
+===== P =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21, JUnit 5, Mockito are available.
+Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.
+
+Purpose: the next speaker can start on time.
+
+Implement this and add tests.
+

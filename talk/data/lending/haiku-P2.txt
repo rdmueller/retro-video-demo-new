@@ -1,0 +1,134 @@
+```java
+import java.time.LocalDate;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum Kind { HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE }
+
+    public enum State { AVAILABLE, ON_LOAN, ON_HOLD, NEEDS_SERVICE, IN_SERVICE }
+
+    private static final int LOAN_DAYS = 14;
+
+    private final String id;
+    private final Kind kind;
+    private final int maxLoansBetweenServices;
+
+    private State state = State.AVAILABLE;
+    private String borrower;
+    private String holder;
+    private LocalDate dueDate;
+    private int loansSinceService;
+    private String serviceNote;
+
+    public Item(String id, Kind kind, int maxLoansBetweenServices) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.kind = Objects.requireNonNull(kind, "kind");
+        if (maxLoansBetweenServices < 1) {
+            throw new IllegalArgumentException("maxLoansBetweenServices must be >= 1");
+        }
+        this.maxLoansBetweenServices = maxLoansBetweenServices;
+    }
+
+    public String id() { return id; }
+    public Kind kind() { return kind; }
+    public State state() { return state; }
+    public String borrower() { return borrower; }
+    public String holder() { return holder; }
+    public LocalDate dueDate() { return dueDate; }
+    public String serviceNote() { return serviceNote; }
+
+    // Counter hands the item out. Only an available item, or an item held for this member, may leave.
+    public void checkOut(String memberId, LocalDate today) {
+        Objects.requireNonNull(memberId, "memberId");
+        Objects.requireNonNull(today, "today");
+
+        boolean available = state == State.AVAILABLE;
+        boolean heldForMember = state == State.ON_HOLD && memberId.equals(holder);
+        if (!available && !heldForMember) {
+            throw new IllegalStateException(id + ": cannot lend while " + state);
+        }
+
+        borrower = memberId;
+        holder = null;
+        dueDate = today.plusDays(LOAN_DAYS);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    // Counter takes the item back. Damage or reaching the service interval sends it to service.
+    public State checkIn(boolean damaged, String note) {
+        requireState(State.ON_LOAN);
+
+        borrower = null;
+        dueDate = null;
+
+        if (damaged || loansSinceService >= maxLoansBetweenServices) {
+            serviceNote = damaged
+                    ? Objects.requireNonNullElse(note, "reported damaged")
+                    : "service interval reached";
+            state = State.NEEDS_SERVICE;
+        } else {
+            state = (holder != null) ? State.ON_HOLD : State.AVAILABLE;
+        }
+        return state;
+    }
+
+    // Member places a hold. One holder at a time; the borrower cannot hold their own item.
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (state == State.NEEDS_SERVICE || state == State.IN_SERVICE) {
+            throw new IllegalStateException(id + ": cannot hold while " + state);
+        }
+        if (holder != null) {
+            throw new IllegalStateException(id + ": already held");
+        }
+        if (memberId.equals(borrower)) {
+            throw new IllegalStateException(id + ": borrower cannot hold their own item");
+        }
+
+        holder = memberId;
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+    }
+
+    public void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (!memberId.equals(holder)) {
+            throw new IllegalStateException(id + ": " + memberId + " does not hold this item");
+        }
+
+        holder = null;
+        if (state == State.ON_HOLD) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    // Service starts only on items flagged for service, and only once they are back from loan.
+    public void beginService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    // Service ends either passed (item becomes lendable) or failed (item stays out of circulation).
+    public void completeService(boolean passedSafetyCheck, String note) {
+        requireState(State.IN_SERVICE);
+
+        if (passedSafetyCheck) {
+            loansSinceService = 0;
+            serviceNote = null;
+            state = (holder != null) ? State.ON_HOLD : State.AVAILABLE;
+        } else {
+            serviceNote = Objects.requireNonNull(note, "note required when service fails");
+            state = State.NEEDS_SERVICE;
+        }
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(id + ": expected " + expected + " but was " + state);
+        }
+    }
+}
+```

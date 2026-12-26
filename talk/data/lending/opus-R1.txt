@@ -1,0 +1,257 @@
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One physical thing the library lends out.
+ *
+ *   IN_INSPECTION --clean, no service due--> AVAILABLE
+ *   IN_INSPECTION --clean, service due-----> IN_SERVICE
+ *   IN_INSPECTION --defect-----------------> IN_SERVICE
+ *   AVAILABLE     --handOut----------------> ON_LOAN
+ *   ON_LOAN       --takeBack---------------> IN_INSPECTION
+ *   IN_SERVICE    --completeService--------> IN_INSPECTION
+ *
+ * The only way into AVAILABLE is a clean inspection by the warden.
+ * Not thread-safe; the caller serialises access per item.
+ */
+public final class Item {
+
+    public record ItemId(String value) {
+        public ItemId { requireText(value, "item id"); }
+    }
+
+    public record MemberId(String value) {
+        public MemberId { requireText(value, "member id"); }
+    }
+
+    public record WardenId(String value) {
+        public WardenId { requireText(value, "warden id"); }
+    }
+
+    /** The service interval is counted in loans, never in time. */
+    public record Category(String name, int loansPerService) {
+        public Category {
+            requireText(name, "category name");
+            if (loansPerService < 1) {
+                throw new IllegalArgumentException("loansPerService must be at least 1");
+            }
+        }
+    }
+
+    /** Money held for a member. It is still the member's money, not revenue. */
+    public record Deposit(MemberId owner, long cents) {
+        public Deposit {
+            Objects.requireNonNull(owner, "owner");
+            if (cents < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    public sealed interface State {
+
+        record Available() implements State {}
+
+        record OnLoan(Deposit deposit) implements State {
+            public OnLoan { Objects.requireNonNull(deposit, "deposit"); }
+
+            public MemberId borrower() { return deposit.owner(); }
+        }
+
+        /** The deposit is empty if the item is new or comes from routine service. */
+        record InInspection(Optional<Deposit> heldDeposit) implements State {
+            public InInspection { Objects.requireNonNull(heldDeposit, "heldDeposit"); }
+        }
+
+        /** The deposit is present if a defect was found after a loan. */
+        record InService(String reason, Optional<Deposit> heldDeposit) implements State {
+            public InService {
+                requireText(reason, "service reason");
+                Objects.requireNonNull(heldDeposit, "heldDeposit");
+            }
+        }
+    }
+
+    /** The last inspection, kept so it is clear who released or stopped the item. */
+    public record Inspection(WardenId warden, boolean clean, String remark) {
+        public Inspection {
+            Objects.requireNonNull(warden, "warden");
+            Objects.requireNonNull(remark, "remark");
+        }
+    }
+
+    private final ItemId id;
+    private final String name;
+    private final Category category;
+
+    /** Members in order of their place in the queue; each member at most once. */
+    private final LinkedHashSet<MemberId> holds = new LinkedHashSet<>();
+
+    private State state;
+    private int loansSinceService;
+    private Inspection lastInspection;
+
+    /** A new item also has to pass inspection before its first loan. */
+    public Item(ItemId id, String name, Category category) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = requireText(name, "item name");
+        this.category = Objects.requireNonNull(category, "category");
+        this.state = new State.InInspection(Optional.empty());
+    }
+
+    // --- Counter -----------------------------------------------------------
+
+    /**
+     * Hands the item to a member against a deposit.
+     * If there are holds, only the first member in the queue can take it,
+     * and doing so uses up that member's hold.
+     */
+    public void handOut(MemberId member, long depositCents) {
+        Objects.requireNonNull(member, "member");
+        if (!(state instanceof State.Available)) {
+            throw wrongState("hand out");
+        }
+        if (!canBeHandedTo(member)) {
+            throw new IllegalStateException(
+                    "Item " + id.value() + " is held for another member first in the queue");
+        }
+        Deposit deposit = new Deposit(member, depositCents);
+
+        holds.remove(member);
+        loansSinceService++;
+        state = new State.OnLoan(deposit);
+    }
+
+    /**
+     * Takes the item back over the counter. This does not complete anything:
+     * the item is not available and the deposit stays held until inspection.
+     */
+    public void takeBack() {
+        if (!(state instanceof State.OnLoan loan)) {
+            throw wrongState("take back");
+        }
+        state = new State.InInspection(Optional.of(loan.deposit()));
+    }
+
+    // --- Warden ------------------------------------------------------------
+
+    /**
+     * Records a clean inspection. The item becomes available, or goes to
+     * service if its loan count says so.
+     *
+     * @return the deposit to be paid back in full, if one is held
+     */
+    public Optional<Deposit> passInspection(WardenId warden) {
+        if (!(state instanceof State.InInspection inspection)) {
+            throw wrongState("pass inspection");
+        }
+        lastInspection = new Inspection(warden, true, "");
+        state = isServiceDue()
+                ? new State.InService(
+                        "Due after " + loansSinceService + " loans", Optional.empty())
+                : new State.Available();
+        return inspection.heldDeposit();
+    }
+
+    /**
+     * Records a defect and sends the item to service. Any deposit stays held,
+     * undiminished, until a later inspection is clean.
+     */
+    public void failInspection(WardenId warden, String defect) {
+        if (!(state instanceof State.InInspection inspection)) {
+            throw wrongState("fail inspection");
+        }
+        requireText(defect, "defect");
+        lastInspection = new Inspection(warden, false, defect);
+        state = new State.InService(defect, inspection.heldDeposit());
+    }
+
+    // --- Service -----------------------------------------------------------
+
+    /**
+     * Ends the service and restarts the loan count. A repair after a defect
+     * counts as a full service. The item goes back to the warden, not
+     * straight to the shelf.
+     */
+    public void completeService() {
+        if (!(state instanceof State.InService service)) {
+            throw wrongState("complete service");
+        }
+        loansSinceService = 0;
+        state = new State.InInspection(service.heldDeposit());
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansPerService();
+    }
+
+    // --- Holds -------------------------------------------------------------
+
+    /**
+     * Puts the member at the end of the queue, whatever state the item is in.
+     *
+     * @return the member's place in the queue, starting at 1
+     */
+    public int placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (!holds.add(member)) {
+            throw new IllegalStateException(
+                    "Member already has a hold on item " + id.value());
+        }
+        return holds.size();
+    }
+
+    /** Gives up the member's place; everyone behind moves up. */
+    public void cancelHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (!holds.remove(member)) {
+            throw new IllegalStateException(
+                    "Member has no hold on item " + id.value());
+        }
+    }
+
+    public Optional<MemberId> nextInQueue() {
+        return holds.isEmpty() ? Optional.empty() : Optional.of(holds.getFirst());
+    }
+
+    // --- Queries -----------------------------------------------------------
+
+    /** True if the item is available and nobody else is ahead in the queue. */
+    public boolean canBeHandedTo(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        return state instanceof State.Available
+                && (holds.isEmpty() || holds.getFirst().equals(member));
+    }
+
+    public ItemId id() { return id; }
+
+    public String name() { return name; }
+
+    public Category category() { return category; }
+
+    public State state() { return state; }
+
+    public int loansSinceService() { return loansSinceService; }
+
+    public Optional<Inspection> lastInspection() { return Optional.ofNullable(lastInspection); }
+
+    /** The queue in order, as a copy. */
+    public List<MemberId> holds() { return List.copyOf(new ArrayList<>(holds)); }
+
+    // --- Helpers -----------------------------------------------------------
+
+    private IllegalStateException wrongState(String action) {
+        return new IllegalStateException("Cannot " + action + ": item " + id.value()
+                + " is in state " + state.getClass().getSimpleName());
+    }
+
+    private static String requireText(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(what + " must not be blank");
+        }
+        return value;
+    }
+}

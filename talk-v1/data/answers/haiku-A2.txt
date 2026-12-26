@@ -1,0 +1,210 @@
+I can't write files or run the build in this session, so the code and tests below are untested. Save them under `src/main/java/stageclock/` and `src/test/java/stageclock/`, then run `mvn test` or `gradle test`.
+
+Design choices:
+- Time comes from an injected `LongSupplier` of nanoseconds, defaulting to `System::nanoTime`. That keeps the clock monotonic and lets tests control time.
+- The clock doesn't start until `start()` is called, so setup time doesn't count against the talk.
+- Yellow applies when remaining time is at most 5 minutes (inclusive). Red applies when remaining time is zero.
+- Display is out of scope, so the class exposes `remaining()` and `status()` for whatever renders it.
+
+**src/main/java/stageclock/StageClock.java**
+
+```java
+package stageclock;
+
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+/**
+ * Tracks the time left in a talk and reports a traffic-light status.
+ * GREEN while more than the warning threshold remains, YELLOW when the
+ * warning threshold or less remains, RED once time is up.
+ */
+public final class StageClock {
+
+    public static final Duration TALK_DURATION = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    private final Duration total;
+    private final Duration warningThreshold;
+    private final LongSupplier nanoTime;
+
+    private boolean started;
+    private long startNanos;
+
+    public StageClock() {
+        this(TALK_DURATION, WARNING_THRESHOLD, System::nanoTime);
+    }
+
+    StageClock(Duration total, Duration warningThreshold, LongSupplier nanoTime) {
+        this.total = Objects.requireNonNull(total, "total");
+        this.warningThreshold = Objects.requireNonNull(warningThreshold, "warningThreshold");
+        this.nanoTime = Objects.requireNonNull(nanoTime, "nanoTime");
+        if (total.isZero() || total.isNegative()) {
+            throw new IllegalArgumentException("total must be positive: " + total);
+        }
+        if (warningThreshold.isNegative() || warningThreshold.compareTo(total) > 0) {
+            throw new IllegalArgumentException(
+                    "warningThreshold must be between 0 and total: " + warningThreshold);
+        }
+    }
+
+    public void start() {
+        if (started) {
+            throw new IllegalStateException("clock already started");
+        }
+        started = true;
+        startNanos = nanoTime.getAsLong();
+    }
+
+    /** Time left in the talk; never negative. Equals the full duration before start(). */
+    public Duration remaining() {
+        if (!started) {
+            return total;
+        }
+        Duration elapsed = Duration.ofNanos(nanoTime.getAsLong() - startNanos);
+        Duration left = total.minus(elapsed);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    public Status status() {
+        Duration left = remaining();
+        if (left.isZero()) {
+            return Status.RED;
+        }
+        if (left.compareTo(warningThreshold) <= 0) {
+            return Status.YELLOW;
+        }
+        return Status.GREEN;
+    }
+}
+```
+
+**src/test/java/stageclock/StageClockTest.java**
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import stageclock.StageClock.Status;
+
+class StageClockTest {
+
+    private static final Duration TALK = Duration.ofMinutes(45);
+    private static final Duration WARN = Duration.ofMinutes(5);
+
+    private final AtomicLong now = new AtomicLong(1_000_000_000L);
+    private StageClock clock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new StageClock(TALK, WARN, now::get);
+    }
+
+    private void advance(Duration d) {
+        now.addAndGet(d.toNanos());
+    }
+
+    @Test
+    void defaultConstructorUsesFortyFiveMinuteTalk() {
+        assertEquals(Duration.ofMinutes(45), StageClock.TALK_DURATION);
+        assertEquals(Duration.ofMinutes(45), new StageClock().remaining());
+        assertEquals(Status.GREEN, new StageClock().status());
+    }
+
+    @Test
+    void beforeStartShowsFullTimeAndGreen() {
+        advance(Duration.ofMinutes(10));
+
+        assertEquals(TALK, clock.remaining());
+        assertEquals(Status.GREEN, clock.status());
+    }
+
+    @Test
+    void timeBeforeStartDoesNotCount() {
+        advance(Duration.ofMinutes(10));
+        clock.start();
+        advance(Duration.ofMinutes(1));
+
+        assertEquals(Duration.ofMinutes(44), clock.remaining());
+    }
+
+    @Test
+    void greenWhileMoreThanFiveMinutesRemain() {
+        clock.start();
+        advance(Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Status.GREEN, clock.status());
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1), clock.remaining());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        clock.start();
+        advance(Duration.ofMinutes(40));
+
+        assertEquals(Status.YELLOW, clock.status());
+        assertEquals(WARN, clock.remaining());
+    }
+
+    @Test
+    void staysYellowUpToTheLastMillisecond() {
+        clock.start();
+        advance(TALK.minusMillis(1));
+
+        assertEquals(Status.YELLOW, clock.status());
+        assertEquals(Duration.ofMillis(1), clock.remaining());
+    }
+
+    @Test
+    void redWhenTimeIsUp() {
+        clock.start();
+        advance(TALK);
+
+        assertEquals(Status.RED, clock.status());
+        assertEquals(Duration.ZERO, clock.remaining());
+    }
+
+    @Test
+    void staysRedAndClampsToZeroWhenOvertime() {
+        clock.start();
+        advance(Duration.ofMinutes(50));
+
+        assertEquals(Status.RED, clock.status());
+        assertEquals(Duration.ZERO, clock.remaining());
+    }
+
+    @Test
+    void startTwiceThrows() {
+        clock.start();
+
+        assertThrows(IllegalStateException.class, clock::start);
+    }
+
+    @Test
+    void rejectsNonPositiveTotal() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ZERO, WARN, now::get));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(Duration.ofMinutes(-1), WARN, now::get));
+    }
+
+    @Test
+    void rejectsWarningThresholdOutsideRange() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(TALK, Duration.ofMinutes(-1), now::get));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(TALK, TALK.plusMinutes(1), now::get));
+    }
+}
+```
+
+What I did not verify: none of this has been compiled or run. The test file imports `stageclock.StageClock.Status`, which works because the test lives in the same package. Mockito isn't needed, since the injected time source makes the tests deterministic without mocks.

@@ -1,0 +1,175 @@
+I haven't compiled this or run the tests, since I'm working without tools here.
+
+FILE: src/main/java/stageclock/Color.java
+
+    package stageclock;
+
+    public enum Color { GREEN, YELLOW, RED }
+
+
+FILE: src/main/java/stageclock/StageClock.java
+
+    package stageclock;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import java.util.Objects;
+
+    /** Tells a speaker how much of the 45-minute talk is left. */
+    public final class StageClock {
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+        private final InstantSource timeSource;
+        private Instant startedAt;
+
+        public StageClock(InstantSource timeSource) {
+            this.timeSource = Objects.requireNonNull(timeSource);
+        }
+
+        public void start() {
+            if (startedAt != null) {
+                throw new IllegalStateException("The talk has already started");
+            }
+            startedAt = timeSource.instant();
+        }
+
+        /** Time left: the full length before the start, never below zero. */
+        public Duration remaining() {
+            if (startedAt == null) {
+                return TALK_LENGTH;
+            }
+            Duration elapsed = Duration.between(startedAt, timeSource.instant());
+            Duration left = TALK_LENGTH.minus(elapsed);
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        public Color color() {
+            Duration left = remaining();
+            if (left.isZero()) {
+                return Color.RED;
+            }
+            return left.compareTo(WARNING_TIME) <= 0 ? Color.YELLOW : Color.GREEN;
+        }
+    }
+
+
+FILE: src/test/java/stageclock/StageClockTest.java
+
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import org.junit.jupiter.api.DisplayName;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+
+    class StageClockTest {
+
+        private final FakeTime time = new FakeTime();
+        private final StageClock clock = new StageClock(time);
+
+        @Test
+        @DisplayName("waits at the full 45 minutes, green, until the talk starts")
+        void waitsUntilStarted() {
+            time.advance(Duration.ofMinutes(50));
+
+            assertEquals(Duration.ofMinutes(45), clock.remaining());
+            assertEquals(Color.GREEN, clock.color());
+        }
+
+        @Test
+        @DisplayName("counts from the moment of the start, not from creation")
+        void countsFromStart() {
+            time.advance(Duration.ofMinutes(10));
+            clock.start();
+            time.advance(Duration.ofMinutes(1));
+
+            assertEquals(Duration.ofMinutes(44), clock.remaining());
+        }
+
+        @ParameterizedTest(name = "after {0}, {1} is left")
+        @CsvSource({
+            "PT0S,     PT45M",
+            "PT12M30S, PT32M30S",
+            "PT44M59S, PT1S",
+            "PT45M,    PT0S",
+            "PT50M,    PT0S"
+        })
+        void showsRemainingTime(Duration elapsed, Duration expected) {
+            clock.start();
+            time.advance(elapsed);
+
+            assertEquals(expected, clock.remaining());
+        }
+
+        @ParameterizedTest(name = "after {0}, the clock is {1}")
+        @CsvSource({
+            "PT0S,         GREEN",
+            "PT39M59.999S, GREEN",
+            "PT40M,        YELLOW",
+            "PT44M59.999S, YELLOW",
+            "PT45M,        RED",
+            "PT50M,        RED"
+        })
+        void showsColor(Duration elapsed, Color expected) {
+            clock.start();
+            time.advance(elapsed);
+
+            assertEquals(expected, clock.color());
+        }
+
+        @Test
+        @DisplayName("rejects a second start and keeps counting")
+        void rejectsSecondStart() {
+            clock.start();
+            time.advance(Duration.ofMinutes(10));
+
+            assertThrows(IllegalStateException.class, clock::start);
+            assertEquals(Duration.ofMinutes(35), clock.remaining());
+        }
+
+        /** Time that moves only when a test says so. */
+        private static final class FakeTime implements InstantSource {
+            private Instant now = Instant.parse("2025-01-01T10:00:00Z");
+
+            void advance(Duration duration) {
+                now = now.plus(duration);
+            }
+
+            @Override
+            public Instant instant() {
+                return now;
+            }
+        }
+    }
+
+
+USAGE
+
+    StageClock clock = new StageClock(InstantSource.system());
+    clock.start();
+    // the display polls clock.remaining() and clock.color()
+
+
+DECISIONS THE SPEC LEFT OPEN
+
+- Before the start, the clock shows 45:00 in green.
+- After the talk, it stays at zero and red. It does not count overtime.
+- A second start throws an exception, so an accidental press cannot reset a running talk.
+
+NOTES
+
+- I did not use Mockito. The only dependency is time, and a small fake that can be moved forward reads more clearly than stubbed return values. The tests need no sleeping.
+- The color tests check just before and exactly at each change, where an off-by-one mistake would show up.
+- The parameterized tests need junit-jupiter-params, which the junit-jupiter aggregate artifact includes.
+- remaining() has sub-second precision. The display should round up to whole seconds; if it rounds down, it will show 0:00 while the clock is still yellow.
+- InstantSource.system() follows the system time, so a manual clock change during the talk would shift the countdown.
+- The class is not thread-safe. If start() and the display run on different threads, add synchronization.

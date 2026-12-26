@@ -1,0 +1,21 @@
+I wrote `Stopwatch.java` with `start`, `stop`, `reset` and `elapsed`, plus a `main` that demonstrates them. It compiles and runs, and `./check.sh` passes.
+
+The demo printed:
+
+```
+Running: 200 ms
+Stopped: 215 ms
+Resumed, then stopped: 315 ms
+Reset: 0 ms
+```
+
+"Stopped" is 15 ms higher than "Running" because the watch keeps going while the first line prints, before `stop()` is called. The 200 ms sleep after stopping isn't counted.
+
+How it behaves:
+- **Repeated calls:** calling `start` while running, or `stop` while stopped, does nothing.
+- **Resuming:** `start` after `stop` adds to the earlier time.
+- **Reset:** `reset` stops the watch and sets it to zero.
+- **Return type:** `elapsed` returns a `java.time.Duration`, and you can call it while the watch is running.
+- **Threads:** it isn't thread-safe.
+
+The file is not committed.

@@ -1,0 +1,265 @@
+```java
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * A single physical item that the library lends to its members.
+ *
+ * <pre>
+ * AVAILABLE --handOut--> ON_LOAN --takeBack--> IN_INSPECTION
+ * IN_INSPECTION --inspect: clean, no service due--> AVAILABLE
+ * IN_INSPECTION --inspect: defective or service due--> IN_SERVICE
+ * IN_SERVICE --completeService--> IN_INSPECTION
+ * </pre>
+ *
+ * Only {@link #inspect} leads to AVAILABLE. Not thread-safe.
+ */
+public final class Item {
+
+    public enum State { AVAILABLE, ON_LOAN, IN_INSPECTION, IN_SERVICE }
+
+    public enum Finding { CLEAN, DEFECTIVE }
+
+    public record ItemId(String value) {
+        public ItemId {
+            requireText(value, "item id");
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            requireText(value, "member id");
+        }
+    }
+
+    public record WardenId(String value) {
+        public WardenId {
+            requireText(value, "warden id");
+        }
+    }
+
+    /** The service interval is counted in loans, never in time. */
+    public record Category(String name, int loansPerServiceInterval) {
+        public Category {
+            requireText(name, "category name");
+            if (loansPerServiceInterval < 1) {
+                throw new IllegalArgumentException("Service interval must be at least one loan");
+            }
+        }
+    }
+
+    /** Money held for a member. It is not revenue and is only ever returned whole. */
+    public record Deposit(MemberId member, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(member, "member");
+            Objects.requireNonNull(amount, "amount");
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("Deposit must not be negative");
+            }
+        }
+    }
+
+    /** The deposit to return, if any, is what the counter must now pay back in full. */
+    public record Inspection(WardenId warden, Finding finding, Optional<Deposit> depositToReturn) {
+        public Inspection {
+            Objects.requireNonNull(warden, "warden");
+            Objects.requireNonNull(finding, "finding");
+            Objects.requireNonNull(depositToReturn, "depositToReturn");
+        }
+    }
+
+    private final ItemId id;
+    private final String name;
+    private final Category category;
+    private final BigDecimal depositAmount;
+
+    /** Members in order of their holds; the first is next in line. */
+    private final List<MemberId> holds = new ArrayList<>();
+
+    private State state;
+    private int loansSinceService;
+    private MemberId borrower;     // set only while ON_LOAN
+    private Deposit heldDeposit;   // set from hand-out until a clean inspection
+
+    /** A new item also has to pass the warden's inspection before its first loan. */
+    public Item(ItemId id, String name, Category category, BigDecimal depositAmount) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = requireText(name, "item name");
+        this.category = Objects.requireNonNull(category, "category");
+        this.depositAmount = Objects.requireNonNull(depositAmount, "depositAmount");
+        if (depositAmount.signum() < 0) {
+            throw new IllegalArgumentException("Deposit must not be negative");
+        }
+        this.state = State.IN_INSPECTION;
+    }
+
+    // --- Counter ---
+
+    /**
+     * Hands the item out and uses up the member's hold, if there is one.
+     *
+     * @return the deposit the counter has to collect
+     */
+    public Deposit handOut(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        requireState(State.AVAILABLE, "hand out");
+        if (!canBeHandedOutTo(member)) {
+            throw new IllegalStateException(
+                    "Item " + id.value() + " is held for another member who is first in the queue");
+        }
+        holds.remove(member);
+        borrower = member;
+        heldDeposit = new Deposit(member, depositAmount);
+        loansSinceService++;
+        state = State.ON_LOAN;
+        return heldDeposit;
+    }
+
+    /** Takes the item back. The deposit stays held and the item is not yet available. */
+    public void takeBack() {
+        requireState(State.ON_LOAN, "take back");
+        borrower = null;
+        state = State.IN_INSPECTION;
+    }
+
+    // --- Warden ---
+
+    /**
+     * Records the warden's inspection. A clean finding releases the whole deposit,
+     * even if the item then goes to service because its loan count is reached.
+     * After a defective finding the deposit stays held until a later clean inspection.
+     */
+    public Inspection inspect(WardenId warden, Finding finding) {
+        Objects.requireNonNull(warden, "warden");
+        Objects.requireNonNull(finding, "finding");
+        requireState(State.IN_INSPECTION, "inspect");
+
+        Optional<Deposit> depositToReturn = Optional.empty();
+        if (finding == Finding.CLEAN) {
+            depositToReturn = Optional.ofNullable(heldDeposit);
+            heldDeposit = null;
+        }
+        state = finding == Finding.CLEAN && !isServiceDue()
+                ? State.AVAILABLE
+                : State.IN_SERVICE;
+        return new Inspection(warden, finding, depositToReturn);
+    }
+
+    // --- Service ---
+
+    /** Ends the service and restarts the loan count. The item goes back to the warden. */
+    public void completeService() {
+        requireState(State.IN_SERVICE, "complete service");
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansPerServiceInterval();
+    }
+
+    // --- Holds ---
+
+    /**
+     * Adds the member to the end of the queue, whatever state the item is in.
+     *
+     * @return the member's place in the queue, starting at 1
+     */
+    public int placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (member.equals(borrower)) {
+            throw new IllegalStateException("The current borrower cannot place a hold");
+        }
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold on this item");
+        }
+        holds.add(member);
+        return holds.size();
+    }
+
+    /** Gives up the member's place; everyone behind moves up. */
+    public void cancelHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (!holds.remove(member)) {
+            throw new IllegalStateException("Member has no hold on this item");
+        }
+    }
+
+    public Optional<MemberId> nextInLine() {
+        return holds.stream().findFirst();
+    }
+
+    public boolean canBeHandedOutTo(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        return state == State.AVAILABLE
+                && (holds.isEmpty() || holds.getFirst().equals(member));
+    }
+
+    // --- Queries ---
+
+    public ItemId id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public Optional<MemberId> borrower() {
+        return Optional.ofNullable(borrower);
+    }
+
+    public Optional<Deposit> heldDeposit() {
+        return Optional.ofNullable(heldDeposit);
+    }
+
+    public List<MemberId> holds() {
+        return List.copyOf(holds);
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof Item item && id.equals(item.id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return "Item[" + id.value() + ", " + name + ", " + state + "]";
+    }
+
+    private void requireState(State required, String action) {
+        if (state != required) {
+            throw new IllegalStateException(
+                    "Cannot " + action + " item " + id.value() + ": it is " + state
+                            + ", but must be " + required);
+        }
+    }
+
+    private static String requireText(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(what + " must not be blank");
+        }
+        return value;
+    }
+}
+```

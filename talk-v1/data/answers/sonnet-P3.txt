@@ -1,0 +1,102 @@
+**The clock counts down to the scheduled end of the talk, not 45 minutes from when the speaker begins.** The purpose is that the next speaker starts on time, so a talk that starts 7 minutes late gets 38 minutes. A countdown from the actual start would show green while eating into the next slot.
+
+`StageClock.java`
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** remaining is negative once the talk has overrun. */
+    public record Reading(Duration remaining, Color color) {}
+
+    private final Instant scheduledEnd;
+    private final Clock clock;
+
+    public StageClock(Instant scheduledStart, Clock clock) {
+        this.scheduledEnd = Objects.requireNonNull(scheduledStart).plus(TALK_LENGTH);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    /** Time and color come from the same instant, so they always agree. */
+    public Reading read() {
+        Duration remaining = Duration.between(clock.instant(), scheduledEnd);
+        return new Reading(remaining, colorFor(remaining));
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (!remaining.isPositive()) {
+            return Color.RED;
+        }
+        return remaining.compareTo(WARNING_THRESHOLD) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+`StageClockTest.java`
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-03-10T10:00:00Z");
+
+    private final Clock clock = mock(Clock.class);
+    private final StageClock stageClock = new StageClock(START, clock);
+
+    private StageClock.Reading readAt(Duration sinceScheduledStart) {
+        when(clock.instant()).thenReturn(START.plus(sinceScheduledStart));
+        return stageClock.read();
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "PT0S,         PT45M,   GREEN",
+        "PT39M59.999S, PT5M0.001S, GREEN",
+        "PT40M,        PT5M,    YELLOW",
+        "PT44M59.999S, PT0.001S, YELLOW",
+        "PT45M,        PT0S,    RED",
+        "PT47M,        PT-2M,   RED"
+    })
+    void showsRemainingTimeAndColor(Duration elapsed, Duration remaining, StageClock.Color color) {
+        assertEquals(new StageClock.Reading(remaining, color), readAt(elapsed));
+    }
+
+    @Test
+    void lateSpeakerGetsOnlyTheRestOfTheSlot() {
+        // The speaker begins at 10:07 and first looks at the clock then.
+        assertEquals(Duration.ofMinutes(38), readAt(Duration.ofMinutes(7)).remaining());
+    }
+
+    @Test
+    void beforeTheScheduledStartItStillCountsToTheScheduledEnd() {
+        assertEquals(Duration.ofMinutes(47), readAt(Duration.ofMinutes(-2)).remaining());
+    }
+}
+```
+
+I haven't compiled or run these, since this answer was written without tools.
+
+Choices to check against your event:
+
+- **Changeover:** I assumed the 45 minutes are all talk time and any handover break comes after. If the next speaker starts immediately and needs setup time within those 45 minutes, the end should be earlier.
+- **Overrun:** `remaining` goes negative, so the display can show how far over the speaker is.
+- **Usage:** pass the start time from the programme and `Clock.systemUTC()`, then have the display call `read()` about once a second or more often.

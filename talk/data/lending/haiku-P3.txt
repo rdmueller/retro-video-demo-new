@@ -1,0 +1,156 @@
+```java
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,      // on the shelf, may be handed out
+        ON_LOAN,        // with a member
+        NEEDS_SERVICE,  // returned with a fault or failed inspection; must not be handed out
+        IN_SERVICE,     // being repaired or inspected; must not be handed out
+        RETIRED         // withdrawn for good; must never be handed out
+    }
+
+    private final String id;
+    private final String name;
+    private State state = State.AVAILABLE;
+    private String borrowerId;                              // set only while ON_LOAN
+    private String serviceNote;                             // open fault or retirement reason
+    private final Deque<String> holds = new ArrayDeque<>(); // FIFO queue of member ids
+
+    public Item(String id, String name) {
+        this.id = requireText(id, "id");
+        this.name = requireText(name, "name");
+    }
+
+    public synchronized String getId() {
+        return id;
+    }
+
+    public synchronized String getName() {
+        return name;
+    }
+
+    public synchronized State getState() {
+        return state;
+    }
+
+    public synchronized Optional<String> getBorrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public synchronized Optional<String> getServiceNote() {
+        return Optional.ofNullable(serviceNote);
+    }
+
+    public synchronized List<String> getHolds() {
+        return List.copyOf(holds);
+    }
+
+    /** Counter hands the item to a member. Only items that are AVAILABLE and safe may leave the desk. */
+    public synchronized void handOut(String memberId) {
+        requireText(memberId, "memberId");
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException(id + " is " + state + " and cannot be handed out");
+        }
+        String next = holds.peek();
+        if (next != null && !next.equals(memberId)) {
+            throw new IllegalStateException(id + " is held for another member");
+        }
+        if (next != null) {
+            holds.poll(); // the hold is fulfilled
+        }
+        borrowerId = memberId;
+        state = State.ON_LOAN;
+    }
+
+    /**
+     * Counter takes the item back. A reported fault sends it to NEEDS_SERVICE,
+     * so it cannot be lent out again until it has been serviced and passed inspection.
+     */
+    public synchronized void takeBack(boolean faultFound, String note) {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException(id + " is not on loan");
+        }
+        if (faultFound) {
+            serviceNote = requireText(note, "note: a fault must be described");
+            state = State.NEEDS_SERVICE;
+        } else {
+            state = State.AVAILABLE;
+        }
+        borrowerId = null;
+    }
+
+    /** Starts service on an item that is on the shelf or flagged for service. */
+    public synchronized void startService() {
+        if (state != State.AVAILABLE && state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException(id + " cannot enter service from " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /**
+     * Ends service. Only an item that passes inspection returns to AVAILABLE.
+     * A failed inspection keeps it in NEEDS_SERVICE with the reason recorded.
+     */
+    public synchronized void finishService(boolean passedInspection, String note) {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException(id + " is not in service");
+        }
+        if (passedInspection) {
+            serviceNote = null;
+            state = State.AVAILABLE;
+        } else {
+            serviceNote = requireText(note, "note: a failed inspection must be described");
+            state = State.NEEDS_SERVICE;
+        }
+    }
+
+    /** Permanently withdraws the item. Pending holds are dropped. */
+    public synchronized void retire(String reason) {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException(id + " is on loan and cannot be retired");
+        }
+        if (state == State.RETIRED) {
+            return;
+        }
+        serviceNote = requireText(reason, "reason");
+        holds.clear();
+        borrowerId = null;
+        state = State.RETIRED;
+    }
+
+    /** Places a member in the hold queue. Allowed for any item that has not been retired. */
+    public synchronized void placeHold(String memberId) {
+        requireText(memberId, "memberId");
+        if (state == State.RETIRED) {
+            throw new IllegalStateException(id + " is retired and cannot be held");
+        }
+        if (memberId.equals(borrowerId)) {
+            throw new IllegalStateException(id + " is already on loan to this member");
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException(id + " is already held by this member");
+        }
+        holds.addLast(memberId);
+    }
+
+    /** Removes a member's hold. Returns false if the member had no hold. */
+    public synchronized boolean cancelHold(String memberId) {
+        requireText(memberId, "memberId");
+        return holds.remove(memberId);
+    }
+
+    private static String requireText(String value, String what) {
+        Objects.requireNonNull(value, what);
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(what + " must not be blank");
+        }
+        return value;
+    }
+}
+```

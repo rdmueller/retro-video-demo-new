@@ -1,0 +1,19 @@
+I wrote `Stopwatch.java`. It compiles and runs, and `./check.sh` passes.
+
+- **`start()`** starts or resumes timing, and does nothing if the stopwatch is already running.
+- **`stop()`** pauses and keeps the accumulated time.
+- **`reset()`** stops the stopwatch and sets it back to zero.
+- **`elapsed()`** returns a `Duration`, and works whether the stopwatch is running or stopped.
+
+It uses `System.nanoTime()`, so changes to the system clock don't affect the timing. It isn't thread-safe.
+
+The demo printed:
+
+```
+Running: 200 ms
+Stopped: 211 ms
+Resumed: 311 ms
+Reset:   0 ms
+```
+
+"Stopped" is a little higher than "Running" because the stopwatch kept running while the first line was built and printed. The 200 ms pause after `stop()` wasn't counted.

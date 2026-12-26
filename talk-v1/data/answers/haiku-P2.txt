@@ -1,0 +1,206 @@
+I can't write files or run tests in this session, so the code and tests are below as text. I haven't compiled or run them.
+
+Choices I made:
+- Yellow starts when 5:00 or less remains, inclusive.
+- Red starts at 45:00 elapsed and stays red after that.
+- Time comes from an injected `java.time.Clock`, so tests control it.
+- Before `start()` is called, the clock shows 45:00 and is green.
+
+**`src/main/java/stageclock/StageClock.java`**
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/** Tracks the time left in a talk and reports a traffic-light status. */
+public final class StageClock {
+
+    public enum Status { GREEN, YELLOW, RED }
+
+    static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    static final Duration WARNING_WINDOW = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Duration talkLength;
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this(clock, TALK_LENGTH);
+    }
+
+    StageClock(Clock clock, Duration talkLength) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.talkLength = Objects.requireNonNull(talkLength, "talkLength");
+        if (talkLength.isNegative() || talkLength.isZero()) {
+            throw new IllegalArgumentException("talkLength must be positive: " + talkLength);
+        }
+    }
+
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("clock already started");
+        }
+        startedAt = clock.instant();
+    }
+
+    /** Time left, never negative. Equals the full talk length before start(). */
+    public Duration remaining() {
+        if (startedAt == null) {
+            return talkLength;
+        }
+        Duration left = talkLength.minus(Duration.between(startedAt, clock.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    public Status status() {
+        Duration left = remaining();
+        if (startedAt != null && left.isZero()) {
+            return Status.RED;
+        }
+        if (left.compareTo(WARNING_WINDOW) <= 0) {
+            return Status.YELLOW;
+        }
+        return Status.GREEN;
+    }
+}
+```
+
+**`src/test/java/stageclock/StageClockTest.java`**
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import stageclock.StageClock.Status;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-01-01T10:00:00Z");
+
+    @Mock
+    Clock clock;
+
+    private void now(Instant instant) {
+        when(clock.instant()).thenReturn(instant);
+    }
+
+    private static Instant after(Duration d) {
+        return START.plus(d);
+    }
+
+    @Test
+    void beforeStartShowsFullTalkAndIsGreen() {
+        StageClock stage = new StageClock(clock);
+
+        assertEquals(Duration.ofMinutes(45), stage.remaining());
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @Test
+    void justAfterStartIsGreenWithFullTime() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        assertEquals(Duration.ofMinutes(45), stage.remaining());
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        now(after(Duration.ofMinutes(39).plusSeconds(59)));
+
+        assertEquals(Status.GREEN, stage.status());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        now(after(Duration.ofMinutes(40)));
+
+        assertEquals(Duration.ofMinutes(5), stage.remaining());
+        assertEquals(Status.YELLOW, stage.status());
+    }
+
+    @Test
+    void staysYellowUntilOneSecondRemains() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        now(after(Duration.ofMinutes(44).plusSeconds(59)));
+
+        assertEquals(Duration.ofSeconds(1), stage.remaining());
+        assertEquals(Status.YELLOW, stage.status());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        now(after(Duration.ofMinutes(45)));
+
+        assertEquals(Duration.ZERO, stage.remaining());
+        assertEquals(Status.RED, stage.status());
+    }
+
+    @Test
+    void staysRedAndAtZeroAfterOvertime() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        now(after(Duration.ofMinutes(60)));
+
+        assertEquals(Duration.ZERO, stage.remaining());
+        assertEquals(Status.RED, stage.status());
+    }
+
+    @Test
+    void startingTwiceIsRejected() {
+        now(START);
+        StageClock stage = new StageClock(clock);
+        stage.start();
+
+        assertThrows(IllegalStateException.class, stage::start);
+    }
+
+    @Test
+    void rejectsNonPositiveTalkLength() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(clock, Duration.ZERO));
+        assertThrows(IllegalArgumentException.class,
+                () -> new StageClock(clock, Duration.ofMinutes(-1)));
+    }
+}
+```
+
+Notes:
+- `StageClockTest` uses Mockito's strict stubs, so any `when` that isn't used fails the test. Each test above uses its stubs.
+- The package-private constructor with a custom talk length is only for tests. The production code always uses 45 minutes.
+- I have not run `mvn test` or `gradle test`. Run it to confirm the build works. If the tests fail, the first things to check are the boundary cases at 40:00 and 45:00.
+- I did not create a git commit. If you want one, I can prepare the commit message in a later step.

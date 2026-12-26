@@ -1,0 +1,146 @@
+I've assumed that yellow starts at exactly 5:00 left and red at exactly 0:00, that time left stops at zero (no overtime count), and that a second start is rejected so an accidental press can't reset a running talk. I haven't compiled or run the code.
+
+StageClock.java
+
+    package talk;
+
+    import java.time.Duration;
+    import java.util.OptionalLong;
+    import java.util.function.LongSupplier;
+
+    public final class StageClock {
+
+        public enum Color { GREEN, YELLOW, RED }
+
+        public record Reading(Duration timeLeft, Color color) { }
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_AT = Duration.ofMinutes(5);
+
+        private final LongSupplier nanoTime;
+        private OptionalLong startedAt = OptionalLong.empty();
+
+        public StageClock() {
+            this(System::nanoTime);
+        }
+
+        StageClock(LongSupplier nanoTime) {
+            this.nanoTime = nanoTime;
+        }
+
+        public synchronized void start() {
+            if (startedAt.isPresent()) {
+                throw new IllegalStateException("The talk has already started");
+            }
+            startedAt = OptionalLong.of(nanoTime.getAsLong());
+        }
+
+        /** Time left and color, both taken from the same instant. */
+        public synchronized Reading read() {
+            Duration timeLeft = timeLeft();
+            return new Reading(timeLeft, colorFor(timeLeft));
+        }
+
+        private Duration timeLeft() {
+            if (startedAt.isEmpty()) {
+                return TALK_LENGTH;
+            }
+            Duration elapsed = Duration.ofNanos(nanoTime.getAsLong() - startedAt.getAsLong());
+            Duration left = TALK_LENGTH.minus(elapsed);
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        private static Color colorFor(Duration timeLeft) {
+            if (timeLeft.isZero()) {
+                return Color.RED;
+            }
+            return timeLeft.compareTo(WARNING_AT) <= 0 ? Color.YELLOW : Color.GREEN;
+        }
+    }
+
+StageClockTest.java
+
+    package talk;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.junit.jupiter.api.Assertions.assertThrows;
+
+    import java.time.Duration;
+    import java.util.function.LongSupplier;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import talk.StageClock.Color;
+    import talk.StageClock.Reading;
+
+    class StageClockTest {
+
+        private final FakeNanoTime time = new FakeNanoTime();
+        private final StageClock clock = new StageClock(time);
+
+        @Test
+        void showsTheFullTalkInGreenUntilStarted() {
+            time.advance(Duration.ofHours(1));
+
+            assertEquals(new Reading(Duration.ofMinutes(45), Color.GREEN), clock.read());
+        }
+
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT0S,              PT45M,          GREEN",
+            "PT10M,             PT35M,          GREEN",
+            "PT39M59.999999999S, PT5M0.000000001S, GREEN",
+            "PT40M,             PT5M,           YELLOW",
+            "PT44M59.999999999S, PT0.000000001S, YELLOW",
+            "PT45M,             PT0S,           RED",
+            "PT45M0.000000001S, PT0S,           RED",
+            "PT2H,              PT0S,           RED"
+        })
+        void countsDownAndChangesColor(Duration elapsed, Duration timeLeft, Color color) {
+            clock.start();
+
+            time.advance(elapsed);
+
+            assertEquals(new Reading(timeLeft, color), clock.read());
+        }
+
+        @Test
+        void countsFromTheStartNotFromCreation() {
+            time.advance(Duration.ofMinutes(20));
+            clock.start();
+
+            time.advance(Duration.ofMinutes(1));
+
+            assertEquals(Duration.ofMinutes(44), clock.read().timeLeft());
+        }
+
+        @Test
+        void rejectsASecondStartAndKeepsCounting() {
+            clock.start();
+            time.advance(Duration.ofMinutes(10));
+
+            assertThrows(IllegalStateException.class, clock::start);
+            assertEquals(Duration.ofMinutes(35), clock.read().timeLeft());
+        }
+
+        private static final class FakeNanoTime implements LongSupplier {
+            // Close to overflow on purpose: System.nanoTime() has an arbitrary
+            // origin, so only differences between two values are meaningful.
+            private long now = Long.MAX_VALUE - 1_000;
+
+            void advance(Duration duration) {
+                now += duration.toNanos();
+            }
+
+            @Override
+            public long getAsLong() {
+                return now;
+            }
+        }
+    }
+
+The clock uses System.nanoTime() rather than the time of day, so an NTP correction or a manual time change during the talk won't make it jump. One thing to check is whether it keeps counting while the machine is suspended, which depends on the platform, so keep the laptop awake.
+
+I didn't use Mockito. The only dependency is a time source, and a small fake that you can advance is easier to read than stubbed return values.
+
+For whoever builds the display: round the remaining time up to whole seconds. If you cut off the fraction, it will show 00:00 while the clock is still yellow.

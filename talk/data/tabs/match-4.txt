@@ -1,0 +1,17 @@
+I wrote `Stopwatch.java` with `start`, `stop`, `reset`, `elapsed` and a small `main`, indented with tabs. It compiles and runs, and `./check.sh` passes.
+
+The demo output was:
+
+```
+Running: 200 ms
+Stopped: 209 ms
+Resumed: 309 ms
+Reset:   0 ms
+```
+
+- **Timing:** it uses `System.nanoTime()`, so changes to the system clock don't affect it, and `elapsed()` returns a `Duration`.
+- **Repeated calls:** calling `start()` while running, or `stop()` while stopped, does nothing. `start()` after `stop()` resumes from the previous total.
+- **Reset:** `reset()` also stops the watch.
+- **Threads:** the class isn't thread-safe, so add synchronization if several threads will share one instance.
+
+The 9 ms between "Running" and "Stopped" is time that passed between reading the first value and calling `stop()`, most of it probably spent printing.

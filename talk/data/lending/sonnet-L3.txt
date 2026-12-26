@@ -1,0 +1,120 @@
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+
+public final class Item {
+
+    public sealed interface State {}
+    public record Available() implements State {}
+    public record OnLoan(String memberId, LocalDate due) implements State {}
+    public record InService(String reason, LocalDate since) implements State {}
+    public record Retired() implements State {}
+
+    private final String id;
+    private final String name;
+    private final Queue<String> holds = new ArrayDeque<>();
+    private State state = new Available();
+    // A defect can be reported while the item is out, so this is kept apart from the state.
+    private String pendingServiceReason;
+
+    public Item(String id, String name) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+    }
+
+    public void handOut(String memberId, LocalDate today, LocalDate due) {
+        Objects.requireNonNull(memberId);
+        if (!(state instanceof Available)) {
+            throw illegal("hand out");
+        }
+        if (due.isBefore(today)) {
+            throw new IllegalArgumentException("Due date is in the past: " + due);
+        }
+        String next = holds.peek();
+        if (next != null && !next.equals(memberId)) {
+            throw new IllegalStateException(name + " is held for another member");
+        }
+        holds.remove(memberId);
+        state = new OnLoan(memberId, due);
+    }
+
+    public void takeBack(LocalDate today) {
+        if (!(state instanceof OnLoan)) {
+            throw illegal("take back");
+        }
+        state = pendingServiceReason == null
+                ? new Available()
+                : new InService(pendingServiceReason, today);
+        pendingServiceReason = null;
+    }
+
+    public void requireService(String reason, LocalDate today) {
+        Objects.requireNonNull(reason);
+        switch (state) {
+            case Available a -> state = new InService(reason, today);
+            case OnLoan l -> pendingServiceReason = join(pendingServiceReason, reason);
+            case InService(var earlier, var since) -> state = new InService(join(earlier, reason), since);
+            case Retired r -> throw illegal("service");
+        }
+    }
+
+    public void completeService() {
+        if (!(state instanceof InService)) {
+            throw illegal("complete service on");
+        }
+        state = new Available();
+    }
+
+    public void retire() {
+        if (state instanceof OnLoan || state instanceof Retired) {
+            throw illegal("retire");
+        }
+        holds.clear();
+        state = new Retired();
+    }
+
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        if (state instanceof Retired) {
+            throw illegal("place a hold on");
+        }
+        if (state instanceof OnLoan loan && loan.memberId().equals(memberId)) {
+            throw new IllegalStateException("Member already has " + name);
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member already holds " + name);
+        }
+        holds.add(memberId);
+    }
+
+    public void cancelHold(String memberId) {
+        holds.remove(memberId);
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> nextHold() {
+        return Optional.ofNullable(holds.peek());
+    }
+
+    private static String join(String earlier, String added) {
+        return earlier == null ? added : earlier + "; " + added;
+    }
+
+    private IllegalStateException illegal(String action) {
+        return new IllegalStateException(
+                "Cannot " + action + " " + name + " (" + id + ") in state " + state);
+    }
+}

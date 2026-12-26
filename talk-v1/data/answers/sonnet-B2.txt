@@ -1,0 +1,222 @@
+I had no tools here, so none of this has been compiled or run. The steps below are the intended TDD order, not an observed red/green log.
+
+ASSUMPTIONS
+
+- Yellow starts at exactly 5:00 left, and red at exactly 0:00.
+- After the time is up, the clock stays at zero and does not count overtime.
+- The speaker or host starts the clock by calling start() once. There is no pause or reset.
+
+TEST ORDER (outside in)
+
+1. Starting the clock asks a Ticker for regular updates. This creates the Ticker role.
+2. A tick shows the full 45 minutes in green. This creates the ClockDisplay role and brings in InstantSource for the time.
+3. A later tick shows less time.
+4. At 5:00 left it turns yellow, and one second earlier it is still green.
+5. At 0:00 it turns red, and one second earlier it is still yellow.
+6. In overtime it stays at zero and red.
+7. The real Ticker repeats its task, even after the task has failed once.
+
+StageClockTest.java
+
+    import static org.mockito.ArgumentMatchers.eq;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.when;
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.ArgumentCaptor;
+    import org.mockito.Captor;
+    import org.mockito.InjectMocks;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+        private static final Instant START = Instant.parse("2030-01-01T10:00:00Z");
+
+        @Mock InstantSource time;
+        @Mock Ticker ticker;
+        @Mock ClockDisplay display;
+        @InjectMocks StageClock clock;
+        @Captor ArgumentCaptor<Runnable> tick;
+
+        @Test void asksForRegularUpdatesWhenStarted() {
+            when(time.instant()).thenReturn(START);
+
+            clock.start();
+
+            verify(ticker).every(eq(Duration.ofMillis(200)), tick.capture());
+        }
+
+        @Test void showsTheWholeTalkInGreenAtTheStart() {
+            assertShows(after(0, 0), left(45, 0), Light.GREEN);
+        }
+
+        @Test void countsDown() {
+            assertShows(after(10, 30), left(34, 30), Light.GREEN);
+        }
+
+        @Test void isStillGreenJustBeforeTheWarning() {
+            assertShows(after(39, 59), left(5, 1), Light.GREEN);
+        }
+
+        @Test void turnsYellowWithFiveMinutesLeft() {
+            assertShows(after(40, 0), left(5, 0), Light.YELLOW);
+        }
+
+        @Test void isStillYellowJustBeforeTheEnd() {
+            assertShows(after(44, 59), left(0, 1), Light.YELLOW);
+        }
+
+        @Test void turnsRedWhenTimeIsUp() {
+            assertShows(after(45, 0), left(0, 0), Light.RED);
+        }
+
+        @Test void staysAtZeroInOvertime() {
+            assertShows(after(47, 0), left(0, 0), Light.RED);
+        }
+
+        private void assertShows(Duration elapsed, Duration remaining, Light light) {
+            when(time.instant()).thenReturn(START, START.plus(elapsed));
+            clock.start();
+            verify(ticker).every(eq(Duration.ofMillis(200)), tick.capture());
+
+            tick.getValue().run();
+
+            verify(display).show(remaining, light);
+        }
+
+        private static Duration after(int minutes, int seconds) {
+            return Duration.ofMinutes(minutes).plusSeconds(seconds);
+        }
+
+        private static Duration left(int minutes, int seconds) {
+            return Duration.ofMinutes(minutes).plusSeconds(seconds);
+        }
+    }
+
+ExecutorTickerTest.java (uses a real executor, because we don't mock types we don't own)
+
+    import static org.junit.jupiter.api.Assertions.assertTrue;
+
+    import java.time.Duration;
+    import java.util.concurrent.CountDownLatch;
+    import java.util.concurrent.TimeUnit;
+    import org.junit.jupiter.api.Test;
+
+    class ExecutorTickerTest {
+        @Test void keepsTickingAfterAFailedTick() throws InterruptedException {
+            var ticks = new CountDownLatch(3);
+            try (var ticker = new ExecutorTicker()) {
+                ticker.every(Duration.ofMillis(10), () -> {
+                    ticks.countDown();
+                    if (ticks.getCount() == 2) {
+                        throw new IllegalStateException("display hiccup");
+                    }
+                });
+
+                assertTrue(ticks.await(2, TimeUnit.SECONDS));
+            }
+        }
+    }
+
+Light.java
+
+    public enum Light { GREEN, YELLOW, RED }
+
+ClockDisplay.java
+
+    import java.time.Duration;
+
+    public interface ClockDisplay {
+        void show(Duration remaining, Light light);
+    }
+
+Ticker.java
+
+    import java.time.Duration;
+
+    public interface Ticker {
+        void every(Duration period, Runnable task);
+    }
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.time.Instant;
+    import java.time.InstantSource;
+
+    public final class StageClock {
+        private static final Duration TALK = Duration.ofMinutes(45);
+        private static final Duration WARNING = Duration.ofMinutes(5);
+        private static final Duration REFRESH = Duration.ofMillis(200);
+
+        private final InstantSource time;
+        private final Ticker ticker;
+        private final ClockDisplay display;
+
+        public StageClock(InstantSource time, Ticker ticker, ClockDisplay display) {
+            this.time = time;
+            this.ticker = ticker;
+            this.display = display;
+        }
+
+        public void start() {
+            Instant end = time.instant().plus(TALK);
+            ticker.every(REFRESH, () -> show(Duration.between(time.instant(), end)));
+        }
+
+        private void show(Duration untilEnd) {
+            Duration remaining = untilEnd.isNegative() ? Duration.ZERO : untilEnd;
+            display.show(remaining, lightFor(remaining));
+        }
+
+        private static Light lightFor(Duration remaining) {
+            if (remaining.isZero()) return Light.RED;
+            return remaining.compareTo(WARNING) <= 0 ? Light.YELLOW : Light.GREEN;
+        }
+    }
+
+ExecutorTicker.java
+
+    import java.lang.System.Logger.Level;
+    import java.time.Duration;
+    import java.util.concurrent.Executors;
+    import java.util.concurrent.ScheduledExecutorService;
+    import java.util.concurrent.TimeUnit;
+
+    public final class ExecutorTicker implements Ticker, AutoCloseable {
+        private final ScheduledExecutorService executor =
+                Executors.newSingleThreadScheduledExecutor();
+
+        @Override
+        public void every(Duration period, Runnable task) {
+            executor.scheduleAtFixedRate(() -> {
+                try {
+                    task.run();
+                } catch (RuntimeException e) {
+                    // An escaping exception would silently cancel all later ticks.
+                    System.getLogger("stageclock").log(Level.ERROR, "Tick failed", e);
+                }
+            }, 0, period.toNanos(), TimeUnit.NANOSECONDS);
+        }
+
+        @Override
+        public void close() {
+            executor.shutdownNow();
+        }
+    }
+
+WIRING
+
+    var ticker = new ExecutorTicker();
+    new StageClock(InstantSource.system(), ticker, myDisplay).start();
+
+NOTES FOR THE DISPLAY AND LIVE USE
+
+- The display receives fractions of a second. Round up to whole seconds, so that 0:00 appears only together with red.
+- InstantSource.system() follows the computer's clock, so a manual or large automatic time correction during the talk would shift the countdown.
+- Calling start() twice would schedule two competing countdowns. If a button triggers it, we should add a test that defines what a second press does.

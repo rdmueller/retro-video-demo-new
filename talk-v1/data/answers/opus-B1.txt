@@ -1,0 +1,247 @@
+I worked outside-in: the StageClock tests came first, and the mocks in them revealed two roles, Display (told what to show) and Stopwatch (asked how much time has passed). I had no tools here, so none of this has been compiled or run; the red/green steps describe the intended order.
+
+All files are in package stageclock.
+
+STEP 1 - RED: starting the clock
+
+The first test forces Display, Stopwatch and Signal into existence.
+
+STEP 2 - RED: ticking, with the colour boundaries as examples
+
+Both steps end up in this test class:
+
+    // src/test/java/stageclock/StageClockTest.java
+    package stageclock;
+
+    import static org.mockito.Mockito.inOrder;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.verifyNoMoreInteractions;
+    import static org.mockito.Mockito.when;
+
+    import java.time.Duration;
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.junit.jupiter.params.ParameterizedTest;
+    import org.junit.jupiter.params.provider.CsvSource;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+
+        @Mock Stopwatch stopwatch;
+        @Mock Display display;
+
+        StageClock clock;
+
+        @BeforeEach
+        void createClock() {
+            clock = new StageClock(stopwatch, display);
+        }
+
+        @Test
+        void startsTheStopwatchAndShowsTheFullTalkTimeInGreen() {
+            when(stopwatch.elapsed()).thenReturn(Duration.ZERO);
+
+            clock.start();
+
+            var order = inOrder(stopwatch, display);
+            order.verify(stopwatch).start();
+            order.verify(display).show(Duration.ofMinutes(45), Signal.GREEN);
+        }
+
+        @ParameterizedTest(name = "after {0}: {1} left, {2}")
+        @CsvSource({
+            "PT10M,        PT35M,      GREEN",
+            "PT39M59.999S, PT5M0.001S, GREEN",
+            "PT40M,        PT5M,       YELLOW",
+            "PT44M59.999S, PT0.001S,   YELLOW",
+            "PT45M,        PT0S,       RED",
+            "PT50M,        PT0S,       RED"
+        })
+        void showsTimeLeftAndSignalOnEachTick(
+                Duration elapsed, Duration left, Signal signal) {
+            when(stopwatch.elapsed()).thenReturn(elapsed);
+
+            clock.tick();
+
+            verify(display).show(left, signal);
+            verifyNoMoreInteractions(display);
+        }
+    }
+
+GREEN:
+
+    // src/main/java/stageclock/Signal.java
+    package stageclock;
+
+    public enum Signal { GREEN, YELLOW, RED }
+
+    // src/main/java/stageclock/Display.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public interface Display {
+        void show(Duration timeLeft, Signal signal);
+    }
+
+    // src/main/java/stageclock/Stopwatch.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public interface Stopwatch {
+        void start();
+
+        /** Time since start; zero if not started. */
+        Duration elapsed();
+    }
+
+    // src/main/java/stageclock/StageClock.java
+    package stageclock;
+
+    import java.time.Duration;
+
+    public final class StageClock {
+
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+        private final Stopwatch stopwatch;
+        private final Display display;
+
+        public StageClock(Stopwatch stopwatch, Display display) {
+            this.stopwatch = stopwatch;
+            this.display = display;
+        }
+
+        public void start() {
+            stopwatch.start();
+            tick();
+        }
+
+        public void tick() {
+            var left = timeLeft();
+            display.show(left, signalFor(left));
+        }
+
+        private Duration timeLeft() {
+            var left = TALK_LENGTH.minus(stopwatch.elapsed());
+            return left.isNegative() ? Duration.ZERO : left;
+        }
+
+        private static Signal signalFor(Duration left) {
+            if (left.isZero()) return Signal.RED;
+            if (left.compareTo(WARNING_TIME) <= 0) return Signal.YELLOW;
+            return Signal.GREEN;
+        }
+    }
+
+STEP 3 - one level in: the real Stopwatch
+
+This is the edge of the system, so there is nothing left to mock. The test controls a plain time value instead.
+
+RED:
+
+    // src/test/java/stageclock/NanoStopwatchTest.java
+    package stageclock;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    import java.time.Duration;
+    import org.junit.jupiter.api.Test;
+
+    class NanoStopwatchTest {
+
+        private long now = -500; // nanoTime may be negative
+        private final Stopwatch stopwatch = new NanoStopwatch(() -> now);
+
+        @Test
+        void hasNoElapsedTimeBeforeStart() {
+            assertEquals(Duration.ZERO, stopwatch.elapsed());
+        }
+
+        @Test
+        void measuresTimeSinceStart() {
+            stopwatch.start();
+            advance(Duration.ofMinutes(3));
+
+            assertEquals(Duration.ofMinutes(3), stopwatch.elapsed());
+        }
+
+        @Test
+        void startingAgainBeginsFromZero() {
+            stopwatch.start();
+            advance(Duration.ofMinutes(3));
+            stopwatch.start();
+            advance(Duration.ofSeconds(1));
+
+            assertEquals(Duration.ofSeconds(1), stopwatch.elapsed());
+        }
+
+        private void advance(Duration duration) {
+            now += duration.toNanos();
+        }
+    }
+
+GREEN:
+
+    // src/main/java/stageclock/NanoStopwatch.java
+    package stageclock;
+
+    import java.time.Duration;
+    import java.util.function.LongSupplier;
+
+    public final class NanoStopwatch implements Stopwatch {
+
+        private final LongSupplier nanoTime;
+        private boolean started;
+        private long startedAt;
+
+        public NanoStopwatch() {
+            this(System::nanoTime);
+        }
+
+        NanoStopwatch(LongSupplier nanoTime) {
+            this.nanoTime = nanoTime;
+        }
+
+        @Override
+        public void start() {
+            startedAt = nanoTime.getAsLong();
+            started = true;
+        }
+
+        @Override
+        public Duration elapsed() {
+            return started
+                ? Duration.ofNanos(nanoTime.getAsLong() - startedAt)
+                : Duration.ZERO;
+        }
+    }
+
+It uses System.nanoTime rather than the wall clock, so a system time correction during the talk cannot shift the countdown.
+
+WIRING
+
+Whoever builds the display implements Display and calls tick() regularly, for example:
+
+    var clock = new StageClock(new NanoStopwatch(), myDisplay);
+    var scheduler = Executors.newSingleThreadScheduledExecutor();
+    clock.start();
+    scheduler.scheduleAtFixedRate(clock::tick, 200, 200, TimeUnit.MILLISECONDS);
+
+The classes are not synchronized, so call start() before scheduling, as above, or run any restart on the scheduler thread. The scheduler must be shut down at the end. If the display is a GUI, show() must hand over to the UI thread.
+
+DECISIONS THE SPEC LEFT OPEN
+
+- Exactly 5:00 left is already yellow, and exactly 0:00 is red.
+- After the end, the clock stays at 0:00 in red. If the speaker should see overtime, drop the clamp in timeLeft() and make the red check "zero or negative".
+- Calling start() again restarts the talk. There is no pause.
+- The display receives the precise Duration, so rounding to seconds is up to it. Rounding up is the better fit: 5:00 and 0:00 then appear exactly when the colour changes.
+
+DEPENDENCIES
+
+org.junit.jupiter:junit-jupiter (includes the parameterized tests) and org.mockito:mockito-junit-jupiter (provides MockitoExtension; mockito-core alone does not).

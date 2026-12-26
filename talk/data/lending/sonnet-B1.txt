@@ -1,0 +1,153 @@
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AWAITING_INSPECTION,
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_SERVICE
+    }
+
+    public enum Finding { CLEAN, NOT_CLEAN }
+
+    public enum Deposit {
+        RELEASE_IN_FULL,
+        KEEP_HOLDING,
+        NONE_PENDING
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            Objects.requireNonNull(value);
+        }
+    }
+
+    public record Warden(String name) {
+        public Warden {
+            Objects.requireNonNull(name);
+        }
+    }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name);
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+            }
+        }
+    }
+
+    public record InspectionResult(State state, Optional<MemberId> borrower, Deposit deposit) {}
+
+    private final String id;
+    private final Category category;
+    private final Deque<MemberId> holds = new ArrayDeque<>();
+
+    private State state = State.AWAITING_INSPECTION;
+    private MemberId borrower;
+    private int loansSinceService;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    public synchronized void handOut(MemberId member) {
+        Objects.requireNonNull(member);
+        require(State.AVAILABLE);
+        MemberId next = holds.peekFirst();
+        if (next != null && !next.equals(member)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+        holds.pollFirst();
+        borrower = member;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        require(State.ON_LOAN);
+        loansSinceService++;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized InspectionResult inspect(Warden warden, Finding finding) {
+        Objects.requireNonNull(warden);
+        Objects.requireNonNull(finding);
+        require(State.AWAITING_INSPECTION);
+
+        Optional<MemberId> returnedBy = Optional.ofNullable(borrower);
+        Deposit deposit = returnedBy.isEmpty() ? Deposit.NONE_PENDING
+                : finding == Finding.CLEAN ? Deposit.RELEASE_IN_FULL
+                : Deposit.KEEP_HOLDING;
+
+        state = finding == Finding.CLEAN && !serviceDue()
+                ? State.AVAILABLE
+                : State.AWAITING_SERVICE;
+        borrower = null;
+
+        return new InspectionResult(state, returnedBy, deposit);
+    }
+
+    public synchronized void withdrawForService(Warden warden) {
+        Objects.requireNonNull(warden);
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("Item " + id + " is on loan; take it back first");
+        }
+        if (state == State.AWAITING_INSPECTION && borrower != null) {
+            throw new IllegalStateException("Item " + id + " must be inspected first");
+        }
+        state = State.AWAITING_SERVICE;
+    }
+
+    public synchronized void completeService() {
+        require(State.AWAITING_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized void placeHold(MemberId member) {
+        Objects.requireNonNull(member);
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold on item " + id);
+        }
+        if (state == State.ON_LOAN && member.equals(borrower)) {
+            throw new IllegalStateException("Member currently has item " + id);
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized boolean cancelHold(MemberId member) {
+        return holds.remove(member);
+    }
+
+    public synchronized Optional<MemberId> nextHold() {
+        return Optional.ofNullable(holds.peekFirst());
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized boolean serviceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Item " + id + " is " + state + ", expected " + expected);
+        }
+    }
+}

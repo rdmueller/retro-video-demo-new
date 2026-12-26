@@ -1,0 +1,168 @@
+```java
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.Objects;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final String name;
+    private final int serviceIntervalDays;
+
+    private State state = State.AVAILABLE;
+    private LocalDate nextServiceDue;
+    private String loanedTo;
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    public Item(String id, String name, int serviceIntervalDays, LocalDate firstServiceDue) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        if (serviceIntervalDays <= 0) {
+            throw new IllegalArgumentException("serviceIntervalDays must be positive");
+        }
+        this.serviceIntervalDays = serviceIntervalDays;
+        this.nextServiceDue = Objects.requireNonNull(firstServiceDue);
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public LocalDate nextServiceDue() {
+        return nextServiceDue;
+    }
+
+    public String loanedTo() {
+        return loanedTo;
+    }
+
+    public boolean isServiceOverdue(LocalDate today) {
+        return today.isAfter(nextServiceDue);
+    }
+
+    /**
+     * Hands the item to a member. Refused unless the item is available,
+     * service is not overdue, and the member is first in the hold queue (if any).
+     * An overdue item is moved to NEEDS_SERVICE so it cannot be lent again.
+     */
+    public void checkOut(String memberId, LocalDate today) {
+        Objects.requireNonNull(memberId);
+        Objects.requireNonNull(today);
+
+        if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item " + id + " is " + state + ", not AVAILABLE");
+        }
+        if (isServiceOverdue(today)) {
+            state = State.NEEDS_SERVICE;
+            throw new IllegalStateException("Item " + id + " service is overdue");
+        }
+        if (!holds.isEmpty() && !holds.peekFirst().equals(memberId)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+
+        if (!holds.isEmpty()) {
+            holds.pollFirst();
+        }
+        loanedTo = memberId;
+        state = State.ON_LOAN;
+    }
+
+    /**
+     * Takes the item back from a member. A damaged item, or one whose service
+     * is overdue, goes to NEEDS_SERVICE and cannot be lent until serviced.
+     */
+    public void takeBack(String memberId, boolean damaged, LocalDate today) {
+        Objects.requireNonNull(memberId);
+        Objects.requireNonNull(today);
+
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item " + id + " is " + state + ", not ON_LOAN");
+        }
+        if (!memberId.equals(loanedTo)) {
+            throw new IllegalStateException("Item " + id + " is not on loan to " + memberId);
+        }
+
+        loanedTo = null;
+        state = (damaged || isServiceOverdue(today)) ? State.NEEDS_SERVICE : State.AVAILABLE;
+    }
+
+    /**
+     * Places a hold. Holds are served in order. A member cannot hold an item
+     * they already have or already hold it.
+     */
+    public void placeHold(String memberId) {
+        Objects.requireNonNull(memberId);
+
+        if (memberId.equals(loanedTo)) {
+            throw new IllegalStateException("Member " + memberId + " already has item " + id);
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member " + memberId + " already holds item " + id);
+        }
+        holds.addLast(memberId);
+    }
+
+    public void cancelHold(String memberId) {
+        Objects.requireNonNull(memberId);
+        holds.remove(memberId);
+    }
+
+    public int holdCount() {
+        return holds.size();
+    }
+
+    /**
+     * Starts service. Allowed from AVAILABLE (routine) or NEEDS_SERVICE.
+     * Never allowed while the item is on loan.
+     */
+    public void startService() {
+        if (state != State.AVAILABLE && state != State.NEEDS_SERVICE) {
+            throw new IllegalStateException("Item " + id + " cannot enter service from " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    /**
+     * Completes service. If the safety check fails, the item stays out of
+     * circulation as NEEDS_SERVICE. If it passes, the next service date is
+     * set from today and the item becomes AVAILABLE.
+     */
+    public void completeService(boolean passedSafetyCheck, LocalDate today) {
+        Objects.requireNonNull(today);
+
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item " + id + " is " + state + ", not IN_SERVICE");
+        }
+
+        if (!passedSafetyCheck) {
+            state = State.NEEDS_SERVICE;
+            return;
+        }
+
+        nextServiceDue = today.plusDays(serviceIntervalDays);
+        state = State.AVAILABLE;
+    }
+
+    @Override
+    public String toString() {
+        return "Item[id=" + id + ", name=" + name + ", state=" + state
+                + ", nextServiceDue=" + nextServiceDue + ", holds=" + holds.size() + "]";
+    }
+}
+```

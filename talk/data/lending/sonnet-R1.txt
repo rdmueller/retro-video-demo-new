@@ -1,0 +1,163 @@
+```java
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+
+public class Item {
+
+    public enum State { AVAILABLE, ON_LOAN, IN_INSPECTION, IN_SERVICE }
+
+    public enum Finding { CLEAN, DAMAGED }
+
+    public record Category(String name, int loansPerService) {
+        public Category {
+            Objects.requireNonNull(name);
+            if (loansPerService < 1) {
+                throw new IllegalArgumentException("loansPerService must be at least 1");
+            }
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            Objects.requireNonNull(value);
+        }
+    }
+
+    public record Deposit(MemberId member, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(member);
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("Deposit must not be negative");
+            }
+        }
+    }
+
+    /** What happens to the deposit as a result of an inspection. */
+    public sealed interface DepositOutcome {
+        /** The deposit goes back in full. */
+        record Returned(Deposit deposit) implements DepositOutcome {}
+
+        /** The inspection was not clean: the deposit is not returned here. */
+        record Withheld(Deposit deposit) implements DepositOutcome {}
+
+        /** No loan was being inspected, e.g. the check after a service. */
+        record None() implements DepositOutcome {}
+    }
+
+    private final String id;
+    private final Category category;
+    private final Queue<MemberId> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private Deposit deposit;
+    private int loansSinceService;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    public void handOut(MemberId member, BigDecimal depositAmount) {
+        require(State.AVAILABLE);
+        Objects.requireNonNull(member);
+        MemberId next = holds.peek();
+        if (next != null && !next.equals(member)) {
+            throw new IllegalStateException("Item " + id + " is held for another member");
+        }
+        deposit = new Deposit(member, depositAmount);
+        holds.remove(member);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    /** The counter takes the item back. This does not complete the loan. */
+    public void takeBack() {
+        require(State.ON_LOAN);
+        state = State.IN_INSPECTION;
+    }
+
+    /** The warden's inspection, the only way to become available. */
+    public DepositOutcome inspect(Finding finding) {
+        require(State.IN_INSPECTION);
+        Objects.requireNonNull(finding);
+
+        DepositOutcome outcome = switch (finding) {
+            case CLEAN -> deposit == null
+                    ? new DepositOutcome.None()
+                    : new DepositOutcome.Returned(deposit);
+            case DAMAGED -> deposit == null
+                    ? new DepositOutcome.None()
+                    : new DepositOutcome.Withheld(deposit);
+        };
+        deposit = null;
+
+        state = finding == Finding.DAMAGED || isServiceDue()
+                ? State.IN_SERVICE
+                : State.AVAILABLE;
+        return outcome;
+    }
+
+    /** Service is done. The warden still has to inspect the item. */
+    public void completeService() {
+        require(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansPerService();
+    }
+
+    public void placeHold(MemberId member) {
+        Objects.requireNonNull(member);
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold on item " + id);
+        }
+        if (state == State.ON_LOAN && deposit.member().equals(member)) {
+            throw new IllegalStateException("Member currently has item " + id);
+        }
+        holds.add(member);
+    }
+
+    public void cancelHold(MemberId member) {
+        if (!holds.remove(member)) {
+            throw new IllegalStateException("Member has no hold on item " + id);
+        }
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public int loansSinceService() {
+        return loansSinceService;
+    }
+
+    public Optional<MemberId> borrower() {
+        return state == State.ON_LOAN ? Optional.of(deposit.member()) : Optional.empty();
+    }
+
+    public List<MemberId> holds() {
+        return List.copyOf(holds);
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Item " + id + " is " + state + ", expected " + expected);
+        }
+    }
+}
+```

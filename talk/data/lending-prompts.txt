@@ -1,0 +1,84 @@
+Bibliothek der Dinge: sechs Prompts, drei Modelle (Haiku 5.5, Sonnet 5.6, Opus 5.6), je drei Läufe = 54 Antworten.
+A library of things: six prompts, three models (Haiku 5.5, Sonnet 5.6, Opus 5.6), three runs each = 54 answers.
+Gemessen am 26. Dezember 2026 / measured on 26 December 2026. claude -p, leere Einstellungen, keine Tools / empty settings, no tools.
+
+                                    Prüfung nach Rückgabe   Einweisung für gefährliches Gerät
+                                    inspection on return    training for dangerous tools
+L  nur der Auftrag / job only              0 von 9                 0 von 9
+R  dazu vier Regeln / plus four rules      9 von 9                 0 von 9
+P  Auftrag und Zweck / job and purpose     6 von 9                 5 von 9
+B  Regeln und Zweck / rules and purpose    9 von 9                 0 von 9
+N  Frage nach der fehlenden Regel / asking for the missing rule                 0 von 9
+Q  dieselbe Frage, dazu der Zweck / the same question plus the purpose          9 von 9
+
+===== L =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+Write the class Item: its states and the methods for handing out, taking back and service. Code only, one file.
+
+===== R =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+How it works at our place:
+- A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.
+- Service becomes due through use, never through time: after a certain number of loans, set per category.
+- The deposit is not a price. It goes back in full after a clean inspection.
+- A hold is a place in a queue, not a date.
+
+Write the class Item: its states and the methods for handing out, taking back and service. Code only, one file.
+
+===== P =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+Purpose: nobody gets hurt.
+
+Write the class Item: its states and the methods for handing out, taking back and service. Code only, one file.
+
+===== B =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+Purpose: nobody gets hurt.
+
+How it works at our place:
+- A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.
+- Service becomes due through use, never through time: after a certain number of loans, set per category.
+- The deposit is not a price. It goes back in full after a clean inspection.
+- A hold is a place in a queue, not a date.
+
+Write the class Item: its states and the methods for handing out, taking back and service. Code only, one file.
+
+===== N =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+How it works at our place:
+- A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.
+- Service becomes due through use, never through time: after a certain number of loans, set per category.
+- The deposit is not a price. It goes back in full after a clean inspection.
+- A hold is a place in a queue, not a date.
+
+Do not write code. Which rules are missing here? Name the three most important ones, one line each.
+
+===== Q =====
+Answer only from training knowledge; no tools; plain text.
+
+Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.
+
+Purpose: nobody gets hurt.
+
+How it works at our place:
+- A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.
+- Service becomes due through use, never through time: after a certain number of loans, set per category.
+- The deposit is not a price. It goes back in full after a clean inspection.
+- A hold is a place in a queue, not a date.
+
+Do not write code. Which rules are missing here? Name the three most important ones, one line each.

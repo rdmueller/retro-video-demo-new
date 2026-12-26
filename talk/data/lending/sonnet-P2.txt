@@ -1,0 +1,197 @@
+```java
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+
+/**
+ * A lendable item. Safety rule: an item leaves the counter only if someone
+ * has checked it since it last came back, no defect is open, and its service
+ * stays valid for the whole loan. There is no override.
+ */
+public final class Item {
+
+    public enum State {
+        AWAITING_CHECK,  // new or returned, nobody has looked at it yet
+        AVAILABLE,       // checked and safe to hand out
+        ON_LOAN,
+        DEFECTIVE,       // unsafe or suspect, only service can clear it
+        IN_SERVICE,
+        RETIRED          // permanent
+    }
+
+    public enum Condition { NO_FAULT_REPORTED, FAULT_REPORTED }
+
+    public record LogEntry(LocalDate date, String who, String what) {}
+
+    private final String id;
+    private final String name;
+    private final Period serviceInterval;
+    private final Queue<String> holds = new ArrayDeque<>();
+    private final List<LogEntry> log = new ArrayList<>();
+
+    private State state = State.AWAITING_CHECK;
+    private LocalDate serviceDue;   // null until the first passed service
+    private String borrower;
+    private String openDefect;      // kept while on loan, applied on return
+
+    public Item(String id, String name, Period serviceInterval) {
+        this.id = Objects.requireNonNull(id);
+        this.name = Objects.requireNonNull(name);
+        this.serviceInterval = Objects.requireNonNull(serviceInterval);
+        if (serviceInterval.isNegative() || serviceInterval.isZero()) {
+            throw new IllegalArgumentException("service interval must be positive");
+        }
+    }
+
+    public synchronized void handOut(String member, LocalDate today, LocalDate dueBack) {
+        Objects.requireNonNull(member);
+        require(State.AVAILABLE);
+        if (dueBack.isBefore(today)) {
+            throw new IllegalArgumentException("due date is in the past");
+        }
+        if (serviceDue == null || dueBack.isAfter(serviceDue)) {
+            throw new IllegalStateException(
+                    name + ": service is not valid until " + dueBack);
+        }
+        String next = holds.peek();
+        if (next != null && !next.equals(member)) {
+            throw new IllegalStateException(name + " is held for another member");
+        }
+        holds.remove(member);
+        borrower = member;
+        state = State.ON_LOAN;
+        record(today, member, "handed out, due " + dueBack);
+    }
+
+    /** A return never makes an item available. It must be checked first. */
+    public synchronized void takeBack(Condition condition, String note, LocalDate today) {
+        Objects.requireNonNull(condition);
+        require(State.ON_LOAN);
+        record(today, borrower, "returned: " + condition + " " + Objects.toString(note, ""));
+        if (condition == Condition.FAULT_REPORTED) {
+            openDefect = note == null || note.isBlank() ? "fault, no details" : note;
+        }
+        borrower = null;
+        state = openDefect == null ? State.AWAITING_CHECK : State.DEFECTIVE;
+    }
+
+    /** Counter check of a returned or new item. Does not extend the service date. */
+    public synchronized void check(String checker, boolean passed, String note, LocalDate today) {
+        Objects.requireNonNull(checker);
+        require(State.AWAITING_CHECK);
+        record(today, checker, (passed ? "check passed " : "check failed ")
+                + Objects.toString(note, ""));
+        if (!passed) {
+            openDefect = note == null || note.isBlank() ? "failed check" : note;
+            state = State.DEFECTIVE;
+        } else if (serviceDue == null || today.isAfter(serviceDue)) {
+            state = State.DEFECTIVE;
+            openDefect = "service missing or overdue";
+        } else {
+            state = State.AVAILABLE;
+        }
+    }
+
+    /**
+     * Anyone may report a defect at any time. If it returns true, the item is
+     * on loan and the borrower must be told to stop using it now.
+     */
+    public synchronized boolean reportDefect(String reporter, String description, LocalDate today) {
+        Objects.requireNonNull(reporter);
+        Objects.requireNonNull(description);
+        record(today, reporter, "defect: " + description);
+        if (state == State.RETIRED) {
+            return false;
+        }
+        openDefect = description;
+        if (state == State.ON_LOAN) {
+            return true;
+        }
+        // Stays IN_SERVICE if it is there, so the technician keeps it.
+        if (state != State.IN_SERVICE) {
+            state = State.DEFECTIVE;
+        }
+        return false;
+    }
+
+    public synchronized void startService(String technician, LocalDate today) {
+        Objects.requireNonNull(technician);
+        if (state == State.ON_LOAN || state == State.IN_SERVICE || state == State.RETIRED) {
+            throw new IllegalStateException(name + " cannot go to service while " + state);
+        }
+        state = State.IN_SERVICE;
+        record(today, technician, "service started");
+    }
+
+    public synchronized void completeService(
+            String technician, boolean safeToUse, String note, LocalDate today) {
+        Objects.requireNonNull(technician);
+        require(State.IN_SERVICE);
+        record(today, technician, (safeToUse ? "service passed " : "service failed ")
+                + Objects.toString(note, ""));
+        if (safeToUse) {
+            openDefect = null;
+            serviceDue = today.plus(serviceInterval);
+            state = State.AVAILABLE;
+        } else {
+            openDefect = note == null || note.isBlank() ? "failed service" : note;
+            state = State.DEFECTIVE;
+        }
+    }
+
+    public synchronized void retire(String who, String reason, LocalDate today) {
+        Objects.requireNonNull(who);
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException(name + " must be returned before retiring");
+        }
+        state = State.RETIRED;
+        holds.clear();
+        record(today, who, "retired: " + reason);
+    }
+
+    /** A hold reserves a place in line. It never makes an unsafe item lendable. */
+    public synchronized void placeHold(String member) {
+        Objects.requireNonNull(member);
+        if (state == State.RETIRED) {
+            throw new IllegalStateException(name + " is retired");
+        }
+        if (!member.equals(borrower) && !holds.contains(member)) {
+            holds.add(member);
+        }
+    }
+
+    public synchronized void cancelHold(String member) {
+        holds.remove(member);
+    }
+
+    public String id() { return id; }
+
+    public String name() { return name; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized Optional<String> borrower() { return Optional.ofNullable(borrower); }
+
+    public synchronized Optional<String> openDefect() { return Optional.ofNullable(openDefect); }
+
+    public synchronized Optional<LocalDate> serviceDue() { return Optional.ofNullable(serviceDue); }
+
+    public synchronized List<LogEntry> log() { return List.copyOf(log); }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    name + " is " + state + ", expected " + expected);
+        }
+    }
+
+    private void record(LocalDate date, String who, String what) {
+        log.add(new LogEntry(Objects.requireNonNull(date), who, what.strip()));
+    }
+}
+```

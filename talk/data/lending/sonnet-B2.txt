@@ -1,0 +1,202 @@
+```java
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.SequencedSet;
+
+public final class Item {
+
+    public enum State {
+        IN_INSPECTION,     // waiting for the warden; never lendable
+        AVAILABLE,         // passed inspection, on the shelf
+        ON_LOAN,
+        AWAITING_SERVICE,  // service due through use, or a defect was found
+        WITHDRAWN          // permanently out of circulation
+    }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name);
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+            }
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId { Objects.requireNonNull(value); }
+    }
+
+    /** Issued only to people who hold the warden role. */
+    public record Warden(String name) {
+        public Warden { Objects.requireNonNull(name); }
+    }
+
+    public record Loan(MemberId member, BigDecimal deposit) {
+        public Loan {
+            Objects.requireNonNull(member);
+            Objects.requireNonNull(deposit);
+            if (deposit.signum() < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    public sealed interface DepositOutcome {
+        /** Clean inspection: the whole deposit goes back. */
+        record Refund(MemberId member, BigDecimal amount) implements DepositOutcome {}
+
+        /** Not clean: the deposit stays held until people decide what happens to it. */
+        record Held(MemberId member, BigDecimal amount, String findings) implements DepositOutcome {}
+    }
+
+    private final String id;
+    private final Category category;
+    private final SequencedSet<MemberId> holds = new LinkedHashSet<>();
+    private final List<String> concerns = new ArrayList<>();
+
+    // A new item has to pass inspection before its first loan.
+    private State state = State.IN_INSPECTION;
+    private int loansSinceService;
+    private Loan loan; // kept from hand-out until the inspection that follows the return
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    // ---- counter ----
+
+    public synchronized void handOut(MemberId member, BigDecimal deposit) {
+        require(State.AVAILABLE);
+        Objects.requireNonNull(member);
+        if (!holds.isEmpty() && !holds.getFirst().equals(member)) {
+            throw new IllegalStateException(id + ": another member is first in the queue");
+        }
+        loan = new Loan(member, deposit);
+        holds.remove(member);
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    /** A return only moves the item into inspection. No money moves here. */
+    public synchronized void takeBack() {
+        require(State.ON_LOAN);
+        state = State.IN_INSPECTION;
+    }
+
+    /**
+     * Anyone may report that something seems wrong, at any time.
+     * An item on the shelf is pulled straight back into inspection.
+     */
+    public synchronized void reportConcern(String description) {
+        Objects.requireNonNull(description);
+        requireNot(State.WITHDRAWN);
+        concerns.add(description);
+        if (state == State.AVAILABLE) {
+            state = State.IN_INSPECTION;
+        }
+    }
+
+    public synchronized List<String> openConcerns() {
+        return List.copyOf(concerns);
+    }
+
+    // ---- warden ----
+
+    /**
+     * The only way an item becomes AVAILABLE.
+     * A clean item whose service is due is refunded but not put back on the shelf.
+     */
+    public synchronized Optional<DepositOutcome> passInspection(Warden warden) {
+        Objects.requireNonNull(warden);
+        require(State.IN_INSPECTION);
+        Optional<DepositOutcome> outcome = Optional.ofNullable(loan)
+                .map(l -> new DepositOutcome.Refund(l.member(), l.deposit()));
+        loan = null;
+        concerns.clear();
+        state = serviceDue() ? State.AWAITING_SERVICE : State.AVAILABLE;
+        return outcome;
+    }
+
+    public synchronized Optional<DepositOutcome> failInspection(Warden warden, String findings) {
+        Objects.requireNonNull(warden);
+        Objects.requireNonNull(findings);
+        require(State.IN_INSPECTION);
+        Optional<DepositOutcome> outcome = Optional.ofNullable(loan)
+                .map(l -> new DepositOutcome.Held(l.member(), l.deposit(), findings));
+        loan = null;
+        concerns.add(findings);
+        state = State.AWAITING_SERVICE;
+        return outcome;
+    }
+
+    // ---- service ----
+
+    public synchronized boolean serviceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    /** Serviced items go to inspection, not to the shelf. */
+    public synchronized void completeService() {
+        require(State.AWAITING_SERVICE);
+        loansSinceService = 0;
+        state = State.IN_INSPECTION;
+    }
+
+    /** Returns the members who were waiting, so that they can be told. */
+    public synchronized List<MemberId> withdraw(Warden warden) {
+        Objects.requireNonNull(warden);
+        requireNot(State.WITHDRAWN);
+        // An item on loan or with an unsettled deposit must be returned and inspected first.
+        if (loan != null) {
+            throw new IllegalStateException(id + ": return and inspect before withdrawing");
+        }
+        List<MemberId> waiting = List.copyOf(holds);
+        holds.clear();
+        state = State.WITHDRAWN;
+        return waiting;
+    }
+
+    // ---- holds: a place in a queue, with no date and no expiry ----
+
+    /** Returns the member's position, starting at 1. */
+    public synchronized int placeHold(MemberId member) {
+        Objects.requireNonNull(member);
+        requireNot(State.WITHDRAWN);
+        holds.add(member);
+        return List.copyOf(holds).indexOf(member) + 1;
+    }
+
+    public synchronized void cancelHold(MemberId member) {
+        holds.remove(member);
+    }
+
+    // ---- queries ----
+
+    public String id() { return id; }
+
+    public Category category() { return category; }
+
+    public synchronized State state() { return state; }
+
+    public synchronized Optional<MemberId> nextInQueue() {
+        return holds.stream().findFirst();
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(id + ": expected " + expected + " but is " + state);
+        }
+    }
+
+    private void requireNot(State forbidden) {
+        if (state == forbidden) {
+            throw new IllegalStateException(id + ": not possible while " + state);
+        }
+    }
+}
+```

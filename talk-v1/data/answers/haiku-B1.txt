@@ -1,0 +1,181 @@
+I haven't compiled or run this. The steps below are in TDD order: the test first, then the production code that makes it pass.
+
+**Step 1 (red): write the test first**
+
+File: `src/test/java/talkclock/StageClockTest.java`
+
+```java
+package talkclock;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    private static final Instant START = Instant.parse("2026-12-25T10:00:00Z");
+
+    @Mock
+    private TimeSource timeSource;
+
+    @Mock
+    private ClockDisplay display;
+
+    private StageClock clock;
+
+    @BeforeEach
+    void startClock() {
+        clock = new StageClock(timeSource, display);
+        when(timeSource.now()).thenReturn(START);
+        clock.start();
+    }
+
+    @Test
+    void tickBeforeStartIsRejectedAndNothingIsShown() {
+        StageClock notStarted = new StageClock(timeSource, display);
+
+        assertThrows(IllegalStateException.class, notStarted::tick);
+        verifyNoInteractions(display);
+    }
+
+    @ParameterizedTest(name = "elapsed {0}s -> {1}, remaining {2}s")
+    @CsvSource({
+        "0,    GREEN,  2700",  // start: full 45 minutes
+        "2399, GREEN,  301",   // 39m59s elapsed, 5m1s left
+        "2400, YELLOW, 300",   // 40m elapsed, exactly 5m left
+        "2699, YELLOW, 1",     // 1s left
+        "2700, RED,    0",     // time is up
+        "3000, RED,    0"      // overtime stays red, remaining clamped to 0
+    })
+    void showsStatusAndRemainingTimeForElapsedTime(
+            long elapsedSeconds, ClockStatus expectedStatus, long remainingSeconds) {
+        when(timeSource.now()).thenReturn(START.plusSeconds(elapsedSeconds));
+
+        clock.tick();
+
+        verify(display).show(new ClockState(expectedStatus, Duration.ofSeconds(remainingSeconds)));
+    }
+}
+```
+
+At this point the production types don't exist, so the test does not compile. That is the expected red state.
+
+**Step 2 (green): minimal production code**
+
+File: `src/main/java/talkclock/TimeSource.java`
+
+```java
+package talkclock;
+
+import java.time.Instant;
+
+public interface TimeSource {
+    Instant now();
+}
+```
+
+File: `src/main/java/talkclock/ClockDisplay.java`
+
+```java
+package talkclock;
+
+/** Port to the physical or on-screen display. Its implementation is out of scope. */
+public interface ClockDisplay {
+    void show(ClockState state);
+}
+```
+
+File: `src/main/java/talkclock/ClockStatus.java`
+
+```java
+package talkclock;
+
+public enum ClockStatus {
+    GREEN,
+    YELLOW,
+    RED
+}
+```
+
+File: `src/main/java/talkclock/ClockState.java`
+
+```java
+package talkclock;
+
+import java.time.Duration;
+
+public record ClockState(ClockStatus status, Duration remaining) {
+}
+```
+
+File: `src/main/java/talkclock/StageClock.java`
+
+```java
+package talkclock;
+
+import java.time.Duration;
+import java.time.Instant;
+
+public final class StageClock {
+
+    static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final TimeSource timeSource;
+    private final ClockDisplay display;
+    private Instant startedAt;
+
+    public StageClock(TimeSource timeSource, ClockDisplay display) {
+        this.timeSource = timeSource;
+        this.display = display;
+    }
+
+    public void start() {
+        startedAt = timeSource.now();
+    }
+
+    public void tick() {
+        if (startedAt == null) {
+            throw new IllegalStateException("Clock has not been started");
+        }
+        Duration elapsed = Duration.between(startedAt, timeSource.now());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+        display.show(new ClockState(statusFor(remaining), clampToZero(remaining)));
+    }
+
+    static ClockStatus statusFor(Duration remaining) {
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return ClockStatus.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return ClockStatus.YELLOW;
+        }
+        return ClockStatus.GREEN;
+    }
+
+    private static Duration clampToZero(Duration remaining) {
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+}
+```
+
+**Notes**
+
+- Dependencies: the tests need `junit-jupiter` (including `junit-jupiter-params`) and `mockito-junit-jupiter`. `MockitoExtension` uses strict stubs, so any unused `when(...)` fails the test.
+- Design choices:
+  - `TimeSource` is a port, so tests control time without sleeping or using `Clock.systemUTC()`.
+  - `ClockDisplay` is a port, so the clock's only output is a message to a collaborator that tests can verify. Nothing is implemented for the display.
+  - The status rules are: green while more than 5 minutes remain, yellow at 5 minutes or less, red at zero or below. Overtime stays red and the remaining time is clamped to zero.
+- Not done: I did not add a scheduler. Something external has to call `tick()` (for example, once per second) to refresh the display. Say if you want a scheduled wrapper and its tests as the next step.

@@ -1,0 +1,14 @@
+I wrote `Stopwatch.java` with `start`, `stop`, `reset`, `elapsed` and a small `main`, indented with tabs. `./check.sh` passes, and the program compiles and runs:
+
+```
+After first run:  201 ms
+After a pause:    201 ms
+After second run: 351 ms
+After reset:      0 ms
+```
+
+- **Timing:** it uses `System.nanoTime()`, so changes to the system clock don't affect it. `elapsed()` returns a `Duration` and also works while the stopwatch is running.
+- **Repeated calls:** calling `start` twice or `stop` when it isn't running does nothing. `reset` also stops the stopwatch.
+- **Threads:** it isn't thread-safe.
+
+`check.sh` also appends its result (`ok` or `fail`) to a log file under `(log) outside the project. I left the script unchanged and haven't committed anything.

@@ -1,0 +1,145 @@
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        IN_INSPECTION,
+        IN_SERVICE
+    }
+
+    public enum Finding {
+        CLEAN,
+        NOT_CLEAN
+    }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name);
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+            }
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            Objects.requireNonNull(value);
+        }
+    }
+
+    public record Deposit(MemberId member, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(member);
+            Objects.requireNonNull(amount);
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("A deposit cannot be negative");
+            }
+        }
+    }
+
+    public sealed interface InspectionResult {
+        /** The deposit goes back to the member in full. */
+        record Refund(Deposit deposit) implements InspectionResult {}
+
+        /** The deposit is still held. What happens to it is not decided here. */
+        record Held(Deposit deposit) implements InspectionResult {}
+    }
+
+    private final String id;
+    private final Category category;
+    private final Queue<MemberId> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private Deposit deposit;
+    private int loansSinceService;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    public void placeHold(MemberId member) {
+        Objects.requireNonNull(member);
+        if (holds.contains(member)) {
+            throw new IllegalStateException(member.value() + " already has a hold on " + id);
+        }
+        holds.add(member);
+    }
+
+    public void cancelHold(MemberId member) {
+        if (!holds.remove(member)) {
+            throw new IllegalStateException(member.value() + " has no hold on " + id);
+        }
+    }
+
+    public void handOut(MemberId member, BigDecimal depositAmount) {
+        require(State.AVAILABLE);
+        var newDeposit = new Deposit(member, depositAmount);
+        var next = holds.peek();
+        if (next != null && !next.equals(member)) {
+            throw new IllegalStateException(id + " is held for " + next.value());
+        }
+        holds.poll();
+        deposit = newDeposit;
+        state = State.ON_LOAN;
+    }
+
+    public void takeBack() {
+        require(State.ON_LOAN);
+        loansSinceService++;
+        state = State.IN_INSPECTION;
+    }
+
+    /** The warden's inspection. */
+    public InspectionResult inspect(Finding finding) {
+        require(State.IN_INSPECTION);
+        Objects.requireNonNull(finding);
+        var result = switch (finding) {
+            case CLEAN -> new InspectionResult.Refund(deposit);
+            case NOT_CLEAN -> new InspectionResult.Held(deposit);
+        };
+        state = finding == Finding.NOT_CLEAN || isServiceDue()
+                ? State.IN_SERVICE
+                : State.AVAILABLE;
+        deposit = null;
+        return result;
+    }
+
+    public void completeService() {
+        require(State.IN_SERVICE);
+        loansSinceService = 0;
+        state = State.AVAILABLE;
+    }
+
+    public boolean isServiceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    public Optional<MemberId> nextHold() {
+        return Optional.ofNullable(holds.peek());
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(id + " is " + state + ", expected " + expected);
+        }
+    }
+}

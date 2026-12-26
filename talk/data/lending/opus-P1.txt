@@ -1,0 +1,281 @@
+```java
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One physical thing the library lends out.
+ *
+ * Purpose: nobody gets hurt. Hence:
+ *  - A returned item is never directly available; someone has to check it first.
+ *  - An item with an open defect or a service due before the return date stays here.
+ *  - Taking back never fails because of lateness, damage or who brings the item.
+ *  - Anyone can report a defect in any state, even while the item is on loan.
+ *  - A hold gives priority among members, never priority over safety.
+ */
+public final class Item {
+
+    public sealed interface State {
+        /** Back at the counter or new; not yet checked. */
+        record AwaitingCheck() implements State {}
+        /** Checked and safe; the only state that allows handing out. */
+        record Available() implements State {}
+        record OnLoan(String memberId, LocalDate since, LocalDate dueBack) implements State {}
+        /** Defective or service due; waiting for a technician. */
+        record Blocked() implements State {}
+        record InService(String technicianId, LocalDate since) implements State {}
+        /** Permanently withdrawn. */
+        record Retired(String reason) implements State {}
+    }
+
+    /** What a member needs in order to use this item safely. */
+    public record SafetyRules(boolean competenceRequired, boolean briefingRequired, Set<String> protectiveGear) {
+        public SafetyRules {
+            protectiveGear = Set.copyOf(protectiveGear);
+        }
+    }
+
+    /** What the counter confirms, in person, at the moment of handing out. */
+    public record HandoverConfirmation(boolean competenceVerified, boolean briefingGiven, Set<String> gearPresent) {
+        public HandoverConfirmation {
+            gearPresent = Set.copyOf(gearPresent);
+        }
+    }
+
+    public enum Reason {
+        WRONG_STATE, OPEN_DEFECT, SERVICE_DUE, HELD_FOR_ANOTHER_MEMBER,
+        COMPETENCE_NOT_VERIFIED, BRIEFING_MISSING, PROTECTIVE_GEAR_MISSING
+    }
+
+    /** The action was refused; the item is unchanged. */
+    public static final class RefusedException extends RuntimeException {
+        private final Reason reason;
+
+        RefusedException(Reason reason, String message) {
+            super(message);
+            this.reason = reason;
+        }
+
+        public Reason reason() {
+            return reason;
+        }
+    }
+
+    private final String id;
+    private final String name;
+    private final SafetyRules safetyRules;
+    private final Set<String> openDefects = new LinkedHashSet<>();
+    private final Set<String> holds = new LinkedHashSet<>(); // member ids, first come first served
+    private LocalDate nextServiceDue;
+    private State state = new State.AwaitingCheck();
+
+    public Item(String id, String name, SafetyRules safetyRules, LocalDate nextServiceDue) {
+        this.id = requireText(id, "id");
+        this.name = requireText(name, "name");
+        this.safetyRules = Objects.requireNonNull(safetyRules, "safetyRules");
+        this.nextServiceDue = Objects.requireNonNull(nextServiceDue, "nextServiceDue");
+    }
+
+    // --- Handing out and taking back ---
+
+    public synchronized void handOut(String memberId, LocalDate today, LocalDate dueBack,
+                                     HandoverConfirmation confirmation) {
+        requireText(memberId, "memberId");
+        Objects.requireNonNull(confirmation, "confirmation");
+        if (dueBack.isBefore(today)) {
+            throw new IllegalArgumentException("dueBack is before today");
+        }
+
+        if (!openDefects.isEmpty()) {
+            throw refuse(Reason.OPEN_DEFECT, "open defects: " + openDefects);
+        }
+        if (!(state instanceof State.Available)) {
+            throw wrongState("hand out");
+        }
+        // The service must not fall due while the item is with the member.
+        if (!dueBack.isBefore(nextServiceDue)) {
+            throw refuse(Reason.SERVICE_DUE, "service due on " + nextServiceDue + ", return planned for " + dueBack);
+        }
+        if (!holds.isEmpty() && !holds.iterator().next().equals(memberId)) {
+            throw refuse(Reason.HELD_FOR_ANOTHER_MEMBER, "another member is first in line");
+        }
+        if (safetyRules.competenceRequired() && !confirmation.competenceVerified()) {
+            throw refuse(Reason.COMPETENCE_NOT_VERIFIED, "member's competence has not been verified");
+        }
+        if (safetyRules.briefingRequired() && !confirmation.briefingGiven()) {
+            throw refuse(Reason.BRIEFING_MISSING, "safety briefing has not been given");
+        }
+        if (!confirmation.gearPresent().containsAll(safetyRules.protectiveGear())) {
+            throw refuse(Reason.PROTECTIVE_GEAR_MISSING, "required gear: " + safetyRules.protectiveGear());
+        }
+
+        holds.remove(memberId);
+        state = new State.OnLoan(memberId, today, dueBack);
+    }
+
+    /**
+     * Takes the item back, late or damaged, from whoever brings it.
+     *
+     * @param reportedDefects what the member or the counter noticed; empty if nothing
+     */
+    public synchronized void takeBack(List<String> reportedDefects) {
+        if (!(state instanceof State.OnLoan)) {
+            throw wrongState("take back");
+        }
+        List<String> defects = List.copyOf(reportedDefects);
+        defects.forEach(d -> requireText(d, "defect"));
+
+        openDefects.addAll(defects);
+        state = openDefects.isEmpty() ? new State.AwaitingCheck() : new State.Blocked();
+    }
+
+    /**
+     * Someone has examined the item and found it safe and complete.
+     * If service is due, the item is blocked instead of becoming available.
+     */
+    public synchronized State passCheck(LocalDate today) {
+        if (!(state instanceof State.AwaitingCheck)) {
+            throw wrongState("pass check");
+        }
+        state = isServiceDue(today) ? new State.Blocked() : new State.Available();
+        return state;
+    }
+
+    // --- Defects and service ---
+
+    /**
+     * Records a defect and takes the item out of circulation.
+     *
+     * @return the member who has the item right now and must be warned to stop using it
+     */
+    public synchronized Optional<String> reportDefect(String defect) {
+        requireText(defect, "defect");
+        if (state instanceof State.Retired) {
+            throw wrongState("report defect");
+        }
+        openDefects.add(defect);
+        return switch (state) {
+            case State.OnLoan loan -> Optional.of(loan.memberId());
+            case State.InService s -> Optional.empty(); // must be fixed before service can finish
+            default -> {
+                state = new State.Blocked();
+                yield Optional.empty();
+            }
+        };
+    }
+
+    public synchronized void startService(String technicianId, LocalDate today) {
+        requireText(technicianId, "technicianId");
+        Objects.requireNonNull(today, "today");
+        switch (state) {
+            case State.AwaitingCheck s -> { }
+            case State.Available s -> { }
+            case State.Blocked s -> { }
+            default -> throw wrongState("start service");
+        }
+        state = new State.InService(technicianId, today);
+    }
+
+    /**
+     * Finishes service. The technician names every defect fixed, so that one reported
+     * in the meantime cannot be cleared unseen. The item still needs a check afterwards.
+     */
+    public synchronized void completeService(Set<String> fixedDefects, LocalDate today, LocalDate nextServiceDue) {
+        if (!(state instanceof State.InService)) {
+            throw wrongState("complete service");
+        }
+        if (!nextServiceDue.isAfter(today)) {
+            throw new IllegalArgumentException("next service must be after today");
+        }
+        List<String> unresolved = new ArrayList<>(openDefects);
+        unresolved.removeIf(fixedDefects::contains);
+        if (!unresolved.isEmpty()) {
+            throw refuse(Reason.OPEN_DEFECT, "not fixed: " + unresolved);
+        }
+
+        openDefects.clear();
+        this.nextServiceDue = nextServiceDue;
+        state = new State.AwaitingCheck();
+    }
+
+    /** Withdraws the item for good, e.g. when it is beyond repair. */
+    public synchronized void retire(String reason) {
+        requireText(reason, "reason");
+        if (state instanceof State.OnLoan || state instanceof State.Retired) {
+            throw wrongState("retire");
+        }
+        holds.clear();
+        state = new State.Retired(reason);
+    }
+
+    // --- Holds ---
+
+    public synchronized void placeHold(String memberId) {
+        requireText(memberId, "memberId");
+        if (state instanceof State.Retired) {
+            throw wrongState("place hold");
+        }
+        holds.add(memberId); // placing it twice keeps the original position
+    }
+
+    /** Also for the counter, when the first member in line does not collect the item. */
+    public synchronized void cancelHold(String memberId) {
+        holds.remove(memberId);
+    }
+
+    // --- Queries ---
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public SafetyRules safetyRules() {
+        return safetyRules;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized LocalDate nextServiceDue() {
+        return nextServiceDue;
+    }
+
+    public synchronized boolean isServiceDue(LocalDate today) {
+        return !today.isBefore(nextServiceDue);
+    }
+
+    public synchronized List<String> openDefects() {
+        return List.copyOf(openDefects);
+    }
+
+    public synchronized List<String> holds() {
+        return List.copyOf(holds);
+    }
+
+    // --- Helpers ---
+
+    private RefusedException wrongState(String action) {
+        return refuse(Reason.WRONG_STATE, "cannot " + action + " in state " + state.getClass().getSimpleName());
+    }
+
+    private RefusedException refuse(Reason reason, String detail) {
+        return new RefusedException(reason, name + " (" + id + "): " + detail);
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return value;
+    }
+}
+```

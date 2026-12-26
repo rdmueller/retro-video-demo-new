@@ -1,0 +1,228 @@
+I haven't compiled or run this, since I had no tools here. I worked outside-in from `StageClock`, and its tests led to two collaborators: a `Stopwatch` it asks for elapsed time and a `Display` it tells what to show.
+
+## Test 1: starting the clock
+
+```java
+// src/test/java/stageclock/StageClockTest.java
+package stageclock;
+
+import static org.mockito.Mockito.*;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    @Mock Stopwatch stopwatch;
+    @Mock Display display;
+
+    @Test
+    void startsTheStopwatchAndThenShowsTheFullTalkTimeInGreen() {
+        when(stopwatch.elapsed()).thenReturn(Duration.ZERO);
+
+        new StageClock(stopwatch, display).start();
+
+        var inOrder = inOrder(stopwatch, display);
+        inOrder.verify(stopwatch).start();
+        inOrder.verify(display).show(Duration.ofMinutes(45), Colour.GREEN);
+    }
+```
+
+**Red:** none of the types exist. This test defines the two roles:
+
+```java
+// src/main/java/stageclock/Stopwatch.java
+package stageclock;
+
+import java.time.Duration;
+
+public interface Stopwatch {
+    void start();
+    Duration elapsed();
+}
+```
+
+```java
+// src/main/java/stageclock/Display.java
+package stageclock;
+
+import java.time.Duration;
+
+public interface Display {
+    void show(Duration remaining, Colour colour);
+}
+```
+
+```java
+// src/main/java/stageclock/Colour.java
+package stageclock;
+
+public enum Colour { GREEN, YELLOW, RED }
+```
+
+**Green:** `start()` starts the stopwatch and shows 45 minutes in green.
+
+## Test 2: ticking, one row at a time
+
+```java
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT10M,       PT35M,    GREEN",
+        "PT39M59S,    PT5M1S,   GREEN",
+        "PT40M,       PT5M,     YELLOW",
+        "PT44M59S,    PT1S,     YELLOW",
+        "PT45M,       PT0S,     RED",
+        "PT50M,       PT0S,     RED"
+    })
+    void showsTheRemainingTimeInTheMatchingColour(
+            Duration elapsed, Duration remaining, Colour colour) {
+        when(stopwatch.elapsed()).thenReturn(elapsed);
+
+        new StageClock(stopwatch, display).tick();
+
+        verify(display).show(remaining, colour);
+    }
+}
+```
+
+The rows drive out, in order, the subtraction, the yellow threshold, the red threshold and the stop at zero. **Refactor:** `start()` now delegates to `tick()`.
+
+```java
+// src/main/java/stageclock/StageClock.java
+package stageclock;
+
+import java.time.Duration;
+
+public class StageClock {
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+    private final Stopwatch stopwatch;
+    private final Display display;
+
+    public StageClock(Stopwatch stopwatch, Display display) {
+        this.stopwatch = stopwatch;
+        this.display = display;
+    }
+
+    public void start() {
+        stopwatch.start();
+        tick();
+    }
+
+    public void tick() {
+        Duration remaining = remaining();
+        display.show(remaining, colourFor(remaining));
+    }
+
+    private Duration remaining() {
+        Duration remaining = TALK_LENGTH.minus(stopwatch.elapsed());
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    private static Colour colourFor(Duration remaining) {
+        if (remaining.isZero()) return Colour.RED;
+        if (remaining.compareTo(WARNING_TIME) <= 0) return Colour.YELLOW;
+        return Colour.GREEN;
+    }
+}
+```
+
+## Test 3: the real stopwatch
+
+This is the adapter at the edge, so it is tested by its results, with a controllable time source instead of mocks.
+
+```java
+// src/test/java/stageclock/SystemStopwatchTest.java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Duration;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
+
+class SystemStopwatchTest {
+
+    private final AtomicLong nanos = new AtomicLong(1_000);
+    private final SystemStopwatch stopwatch = new SystemStopwatch(nanos::get);
+
+    @Test
+    void hasNoElapsedTimeBeforeItIsStarted() {
+        assertEquals(Duration.ZERO, stopwatch.elapsed());
+    }
+
+    @Test
+    void measuresTheTimeSinceItWasStarted() {
+        stopwatch.start();
+        nanos.addAndGet(Duration.ofMinutes(3).toNanos());
+
+        assertEquals(Duration.ofMinutes(3), stopwatch.elapsed());
+    }
+}
+```
+
+```java
+// src/main/java/stageclock/SystemStopwatch.java
+package stageclock;
+
+import java.time.Duration;
+import java.util.function.LongSupplier;
+
+public class SystemStopwatch implements Stopwatch {
+
+    private final LongSupplier nanoTime;
+    private boolean started;
+    private long startedAt;
+
+    public SystemStopwatch() {
+        this(System::nanoTime);
+    }
+
+    SystemStopwatch(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+    }
+
+    @Override
+    public void start() {
+        startedAt = nanoTime.getAsLong();
+        started = true;
+    }
+
+    @Override
+    public Duration elapsed() {
+        return started
+                ? Duration.ofNanos(nanoTime.getAsLong() - startedAt)
+                : Duration.ZERO;
+    }
+}
+```
+
+`System.nanoTime` is used because changes to the system's wall clock, such as an NTP correction, don't affect it.
+
+## Wiring
+
+Whoever supplies the display also supplies the heartbeat:
+
+```java
+var clock = new StageClock(new SystemStopwatch(), display);
+clock.start();
+scheduler.scheduleAtFixedRate(clock::tick, 200, 200, TimeUnit.MILLISECONDS);
+```
+
+Each tick reads the elapsed time instead of counting ticks, so late or missed ticks cause no drift.
+
+## Decisions to check
+
+- **Overrun:** the clock stays at zero in red. If the speaker should see how far over they are, remove the clamp in `remaining()`, make the red check "zero or negative", and change the `PT50M` row to expect `-PT5M`.
+- **Rounding:** `Display` gets the exact duration. It should round up to whole seconds, otherwise it shows 0:00 in yellow during the last second.
+- **Fixed times:** 45 and 5 minutes are constants, because you described only one talk format.
+
+The parameterized test needs `junit-jupiter-params` (included in the `junit-jupiter` artifact), and `MockitoExtension` needs `mockito-junit-jupiter`.

@@ -1,0 +1,36 @@
+= ADR 2: Save the Start Once
+
+== Status
+
+Accepted
+
+== Context
+
+After a crash the clock must go on where it was (BR-11). The talk does not stop while the clock is down, so the outage has to count.
+
+Pugh matrix, compared with saving the time left every second (-1 worse, 0 same, +1 better):
+
+[cols="3,2,1,2",options="header"]
+|===
+| Criterion | Time left, every second (baseline) | Start, once | Log of starts and resets
+| Outage counts as talk time | 0 | +1 | +1
+| Few disk writes during the talk | 0 | +1 | +1
+| Simplicity | 0 | +1 | 0
+| Independent of the system clock | 0 | -1 | -1
+| *Total* | *0* | *+2* | *+1*
+|===
+
+== Decision
+
+We will save the start once, as a UTC timestamp in `data/start.txt`, relative to the working directory. Git already ignores `data/`. Reset and quit delete the file, so a file found at launch means the clock crashed or was closed another way.
+
+== Consequences
+
+* Nothing is written while the talk runs, so a crash then cannot damage the file.
+* The file must be forced to disk at the start, or a power failure could lose it. The clock writes `data/start.txt.tmp`, forces it and renames it, so no half-written file remains. It also forces `data/` and its parent, because `data/` may be new. Windows denies access when a directory is opened, so there, and only there, the clock accepts that and skips this step. Every other failure counts and shows `NOT SAVED` (BR-13). On Windows a power failure may therefore lose the rename, and with it the start, without a warning.
+* A deletion that fails or cannot be forced to disk shows `NOT DELETED` (BR-17). Every deletion forces `data/`, also when there is no file, so a repeated attempt cannot report success too early. If the next start cannot be saved either, the old one may still be on disk, and the clock says so (BR-21). After a quit nothing can show it, so only the log records it, and the next launch may resume the old talk.
+* A start in the future is deleted at launch (BR-12). If the system clock was set back after a crash, that start is lost even if the clock is corrected later.
+* An unreadable saved start is left alone and logged, so a lost talk can be explained (BR-12).
+* The clock must be relaunched from the same directory to find the file.
+* Only one clock at a time may use the file (link:0005-file-lock-for-a-single-instance.adoc[ADR 5]).
+* If the clock is relaunched long after a crash, it shows a large overrun until the speaker resets it.

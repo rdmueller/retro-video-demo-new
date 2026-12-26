@@ -1,0 +1,566 @@
+I have no tools in this session, so I could not create files, compile, or run the tests. Everything below is written from memory of the JDK and JUnit 5/Mockito APIs, so expect to fix small compile errors on the first build. Save each block to the path shown.
+
+TDD order: the tests come first, with collaborators mocked. TalkClock is the only class with logic. The ports (StartStore, Display, Exit) and the java.time.Clock are the seams. Rendering, screen selection, and key capture are outside this job, as the spec says.
+
+Choices I made where the spec was silent:
+- Esc held for 2 seconds also quits from the ready state.
+- R does nothing while ready.
+- Hold timing lives in the domain, so BR-10 is testable without a keyboard.
+- A failing delete propagates as an exception; the spec does not say what to do then.
+- The wiring must call launch, keyDown, keyUp, and tick from one thread, for example a single-thread executor.
+- BR-16 needs no code: TalkClock has no audio port, so it cannot make a sound.
+
+---
+
+File: src/test/java/stageclock/TalkClockTest.java
+
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+@ExtendWith(MockitoExtension.class)
+class TalkClockTest {
+
+    static final Instant T0 = Instant.parse("2026-12-25T10:00:00Z");
+
+    @Mock Clock time;
+    @Mock StartStore store;
+    @Mock Display display;
+    @Mock Exit exit;
+
+    TalkClock sut;
+
+    @BeforeEach
+    void setUp() {
+        sut = new TalkClock(time, store, display, exit);
+    }
+
+    void at(Instant now) {
+        when(time.instant()).thenReturn(now);
+    }
+
+    Frame lastFrame() {
+        ArgumentCaptor<Frame> frames = ArgumentCaptor.forClass(Frame.class);
+        verify(display, atLeastOnce()).show(frames.capture());
+        return frames.getValue();
+    }
+
+    @Test
+    void readyClockShowsFullTalkOnGreenAndDoesNotSave() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
+
+        sut.launch();
+
+        verify(display).show(new Frame("45:00", Tone.GREEN, false));
+        verify(store, never()).save(any());
+    }
+
+    @Test
+    void spaceWhileReadySavesStartAndRuns() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.SPACE);
+
+        verify(store).save(T0);
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+
+        at(T0.plusSeconds(1));
+        sut.tick();
+        assertEquals("44:59", lastFrame().digits());
+    }
+
+    @Test
+    void spaceWhileRunningIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(600)));
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.SPACE);
+
+        verify(store, never()).save(any());
+        verify(store, never()).delete();
+        assertEquals(new Frame("35:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void resumesFromSavedStartWithoutKeyPress() {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(600)));
+        at(T0.plusSeconds(60));
+
+        sut.launch();
+
+        assertEquals(new Frame("34:00", Tone.GREEN, false), lastFrame());
+        verify(store, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "0,     45:00,    GREEN",
+        "1,     44:59,    GREEN",
+        "2399,  05:01,    GREEN",
+        "2400,  05:00,    YELLOW",
+        "2699,  00:01,    YELLOW",
+        "2700,  00:00,    RED",
+        "2701,  -00:01,   RED",
+        "2790,  -01:30,   RED",
+        "8700,  -100:00,  RED"
+    })
+    void showsTimeLeftAndToneAtElapsedSeconds(long elapsed, String digits, Tone tone) {
+        when(store.load()).thenReturn(Optional.of(T0.minusSeconds(elapsed)));
+        at(T0);
+
+        sut.launch();
+
+        assertEquals(new Frame(digits, tone, false), lastFrame());
+    }
+
+    @Test
+    void tickUpdatesEverySecond() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(1));
+        sut.tick();
+
+        assertEquals("44:59", lastFrame().digits());
+    }
+
+    @Test
+    void holdingRForTwoSecondsResetsWhenReleased() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusSeconds(102));
+        sut.keyUp(Key.R);
+
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void holdingRForTwoSecondsResetsWithoutRelease() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusSeconds(102));
+        sut.tick();
+
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void releasingRBeforeTwoSecondsIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(100));
+        sut.keyDown(Key.R);
+        at(T0.plusMillis(101_900));
+        sut.keyUp(Key.R);
+        sut.tick();
+
+        verify(store, never()).delete();
+        assertEquals("43:19", lastFrame().digits());
+    }
+
+    @Test
+    void holdingEscForTwoSecondsDeletesStartThenQuits() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(5));
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusSeconds(7));
+        sut.keyUp(Key.ESCAPE);
+
+        InOrder order = inOrder(store, exit);
+        order.verify(store).delete();
+        order.verify(exit).exit();
+    }
+
+    @Test
+    void releasingEscBeforeTwoSecondsIsIgnored() {
+        when(store.load()).thenReturn(Optional.of(T0));
+        at(T0);
+        sut.launch();
+
+        at(T0.plusSeconds(5));
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusMillis(6_900));
+        sut.keyUp(Key.ESCAPE);
+
+        verify(store, never()).delete();
+        verify(exit, never()).exit();
+    }
+
+    @Test
+    void holdingEscWhileReadyAlsoQuits() {
+        when(store.load()).thenReturn(Optional.empty());
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.ESCAPE);
+        at(T0.plusSeconds(2));
+        sut.keyUp(Key.ESCAPE);
+
+        verify(exit).exit();
+    }
+
+    @Test
+    void savedStartInTheFutureIsDeletedAndClockIsReady() {
+        when(store.load()).thenReturn(Optional.of(T0.plusSeconds(60)));
+        at(T0);
+
+        sut.launch();
+
+        verify(store).delete();
+        assertEquals(new Frame("45:00", Tone.GREEN, false), lastFrame());
+    }
+
+    @Test
+    void failedSaveStillRunsAndShowsNotSaved() throws Exception {
+        when(store.load()).thenReturn(Optional.empty());
+        doThrow(new StoreException("disk refuses write", null)).when(store).save(T0);
+        at(T0);
+        sut.launch();
+
+        sut.keyDown(Key.SPACE);
+        at(T0.plusSeconds(1));
+        sut.tick();
+
+        assertEquals(new Frame("44:59", Tone.GREEN, true), lastFrame());
+    }
+}
+
+---
+
+File: src/test/java/stageclock/FileStartStoreTest.java
+
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class FileStartStoreTest {
+
+    @TempDir Path dir;
+
+    @Test
+    void savedStartRoundTrips() throws Exception {
+        FileStartStore store = new FileStartStore(dir.resolve("start.txt"));
+        Instant start = Instant.parse("2026-12-25T10:00:00Z");
+
+        store.save(start);
+
+        assertEquals(start, store.load().orElseThrow());
+    }
+
+    @Test
+    void unreadableFileLoadsAsEmpty() throws Exception {
+        Path file = dir.resolve("start.txt");
+        Files.writeString(file, "not a timestamp");
+
+        assertFalse(new FileStartStore(file).load().isPresent());
+    }
+}
+
+---
+
+File: src/main/java/stageclock/Key.java
+
+package stageclock;
+
+public enum Key { SPACE, R, ESCAPE }
+
+---
+
+File: src/main/java/stageclock/Tone.java
+
+package stageclock;
+
+public enum Tone { GREEN, YELLOW, RED }
+
+---
+
+File: src/main/java/stageclock/Frame.java
+
+package stageclock;
+
+public record Frame(String digits, Tone tone, boolean notSaved) {}
+
+---
+
+File: src/main/java/stageclock/StartStore.java
+
+package stageclock;
+
+import java.time.Instant;
+import java.util.Optional;
+
+public interface StartStore {
+    /** Empty when nothing is saved or the saved value is unreadable. */
+    Optional<Instant> load();
+
+    void save(Instant start) throws StoreException;
+
+    void delete();
+}
+
+---
+
+File: src/main/java/stageclock/StoreException.java
+
+package stageclock;
+
+public class StoreException extends Exception {
+    public StoreException(String message, Throwable cause) {
+        super(message, cause);
+    }
+}
+
+---
+
+File: src/main/java/stageclock/Display.java
+
+package stageclock;
+
+public interface Display {
+    void show(Frame frame);
+}
+
+---
+
+File: src/main/java/stageclock/Exit.java
+
+package stageclock;
+
+public interface Exit {
+    void exit();
+}
+
+---
+
+File: src/main/java/stageclock/TalkClock.java
+
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+public final class TalkClock {
+
+    static final long TALK_SECONDS = 45 * 60;
+    static final long WARNING_SECONDS = 5 * 60;
+    static final Duration HOLD = Duration.ofSeconds(2);
+
+    private final Clock clock;
+    private final StartStore store;
+    private final Display display;
+    private final Exit exit;
+    private final Map<Key, Instant> heldSince = new EnumMap<>(Key.class);
+
+    private Instant start;   // null while ready
+    private boolean notSaved;
+    private boolean quit;
+
+    public TalkClock(Clock clock, StartStore store, Display display, Exit exit) {
+        this.clock = clock;
+        this.store = store;
+        this.display = display;
+        this.exit = exit;
+    }
+
+    public void launch() {
+        Instant now = clock.instant();
+        Optional<Instant> saved = store.load();
+        if (saved.isPresent()) {
+            if (saved.get().isAfter(now)) {
+                store.delete();
+            } else {
+                start = saved.get();
+            }
+        }
+        refresh(now);
+    }
+
+    public void keyDown(Key key) {
+        if (quit) return;
+        Instant now = clock.instant();
+        if (key == Key.SPACE) {
+            if (start == null) startTalk(now);
+        } else {
+            heldSince.putIfAbsent(key, now);
+        }
+    }
+
+    public void keyUp(Key key) {
+        if (quit || key == Key.SPACE) return;
+        Instant now = clock.instant();
+        fireDueHolds(now);
+        heldSince.remove(key);
+    }
+
+    public void tick() {
+        if (quit) return;
+        Instant now = clock.instant();
+        fireDueHolds(now);
+        refresh(now);
+    }
+
+    private void fireDueHolds(Instant now) {
+        for (Key key : List.copyOf(heldSince.keySet())) {
+            Instant since = heldSince.get(key);
+            if (Duration.between(since, now).compareTo(HOLD) < 0) continue;
+            heldSince.remove(key);
+            if (key == Key.R && start != null) {
+                reset();
+            } else if (key == Key.ESCAPE) {
+                quitTalk();
+            }
+        }
+    }
+
+    private void startTalk(Instant now) {
+        start = now;
+        try {
+            store.save(now);
+            notSaved = false;
+        } catch (StoreException e) {
+            notSaved = true;
+        }
+        refresh(now);
+    }
+
+    private void reset() {
+        store.delete();
+        start = null;
+        notSaved = false;
+        refresh(clock.instant());
+    }
+
+    private void quitTalk() {
+        store.delete();
+        quit = true;
+        exit.exit();
+    }
+
+    private void refresh(Instant now) {
+        if (quit) return;
+        display.show(frame(now));
+    }
+
+    Frame frame(Instant now) {
+        if (start == null) {
+            return new Frame(format(TALK_SECONDS), Tone.GREEN, false);
+        }
+        long elapsed = Duration.between(start, now).getSeconds();
+        long left = TALK_SECONDS - elapsed;
+        Tone tone = left > WARNING_SECONDS ? Tone.GREEN
+                  : left > 0 ? Tone.YELLOW
+                  : Tone.RED;
+        String digits = left >= 0 ? format(left) : "-" + format(-left);
+        return new Frame(digits, tone, notSaved);
+    }
+
+    static String format(long seconds) {
+        return String.format("%02d:%02d", seconds / 60, seconds % 60);
+    }
+}
+
+---
+
+File: src/main/java/stageclock/FileStartStore.java
+
+package stageclock;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.Optional;
+
+public final class FileStartStore implements StartStore {
+
+    private final Path file;
+
+    public FileStartStore(Path file) {
+        this.file = file;
+    }
+
+    @Override
+    public Optional<Instant> load() {
+        try {
+            return Optional.of(Instant.parse(Files.readString(file).trim()));
+        } catch (IOException | DateTimeParseException e) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public void save(Instant start) throws StoreException {
+        try {
+            Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(tmp, start.toString());
+            Files.move(tmp, file,
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {
+            throw new StoreException("cannot save talk start", e);
+        }
+    }
+
+    @Override
+    public void delete() {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException("cannot delete talk start", e);
+        }
+    }
+}
+
+---
+
+Next steps, which I could not do here: compile, run `mvn test` or the Gradle equivalent, and fix any API mismatches. The main remaining work is the wiring: a Display that fills the external monitor when present (BR-14) with large, high-contrast digits (BR-15), a key-event source, and a one-second scheduler that calls tick().

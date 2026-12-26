@@ -1,0 +1,203 @@
+I can't run or compile anything in this session, so the code below is untested. I'm also not writing files to your working directory. Copy the pieces into your project.
+
+I followed the London style: the tests define the collaborators (`ElapsedTimeSource` and `ClockDisplay`) through mocks, and the production code comes after the tests. Build with JUnit 5 and `mockito-junit-jupiter` so `MockitoExtension` is available.
+
+**Interpretation choices** (adjust if you disagree):
+- Yellow starts at exactly 5:00 remaining (inclusive).
+- Red starts when remaining reaches zero.
+- Remaining time never goes below zero, even in overtime.
+
+## Step 1 (red): the tests
+
+Before writing `StageClock`, the tests need the collaborator interfaces and the enum to exist, so write those first. They are pure declarations.
+
+`src/main/java/talk/stageclock/ElapsedTimeSource.java`
+```java
+package talk.stageclock;
+
+import java.time.Duration;
+
+public interface ElapsedTimeSource {
+    Duration elapsed();
+}
+```
+
+`src/main/java/talk/stageclock/ClockDisplay.java`
+```java
+package talk.stageclock;
+
+import java.time.Duration;
+
+public interface ClockDisplay {
+    void show(Duration remaining, ClockColor color);
+}
+```
+
+`src/main/java/talk/stageclock/ClockColor.java`
+```java
+package talk.stageclock;
+
+public enum ClockColor { GREEN, YELLOW, RED }
+```
+
+`src/test/java/talk/stageclock/StageClockTest.java`
+```java
+package talk.stageclock;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Duration;
+
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class StageClockTest {
+
+    @Mock ElapsedTimeSource timeSource;
+    @Mock ClockDisplay display;
+
+    @Test
+    void asksTheTimeSourceForElapsedTimeOnTick() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO);
+
+        new StageClock(timeSource, display).tick();
+
+        verify(timeSource).elapsed();
+    }
+
+    @Test
+    void showsFullTalkLengthInGreenAtStart() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO);
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(39).plusSeconds(59));
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ofMinutes(5).plusSeconds(1), ClockColor.GREEN);
+    }
+
+    @Test
+    void turnsYellowExactlyAtFiveMinutesRemaining() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(40));
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ofMinutes(5), ClockColor.YELLOW);
+    }
+
+    @Test
+    void staysYellowUntilTimeIsUp() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(44).plusSeconds(59));
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ofSeconds(1), ClockColor.YELLOW);
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(45));
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ZERO, ClockColor.RED);
+    }
+
+    @Test
+    void staysRedAndClampsToZeroInOvertime() {
+        when(timeSource.elapsed()).thenReturn(Duration.ofMinutes(52));
+
+        new StageClock(timeSource, display).tick();
+
+        verify(display).show(Duration.ZERO, ClockColor.RED);
+    }
+
+    @Test
+    void readsElapsedTimeFreshOnEveryTick() {
+        when(timeSource.elapsed()).thenReturn(Duration.ZERO, Duration.ofMinutes(40));
+        StageClock clock = new StageClock(timeSource, display);
+
+        clock.tick();
+        clock.tick();
+
+        InOrder inOrder = inOrder(display);
+        inOrder.verify(display).show(Duration.ofMinutes(45), ClockColor.GREEN);
+        inOrder.verify(display).show(Duration.ofMinutes(5), ClockColor.YELLOW);
+        verify(timeSource, times(2)).elapsed();
+    }
+}
+```
+
+Expected result at this point: compilation fails because `StageClock` does not exist yet. That is the red step.
+
+## Step 2 (green): the minimal implementation
+
+`src/main/java/talk/stageclock/StageClock.java`
+```java
+package talk.stageclock;
+
+import java.time.Duration;
+import java.util.Objects;
+
+public final class StageClock {
+
+    static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final ElapsedTimeSource timeSource;
+    private final ClockDisplay display;
+
+    public StageClock(ElapsedTimeSource timeSource, ClockDisplay display) {
+        this.timeSource = Objects.requireNonNull(timeSource);
+        this.display = Objects.requireNonNull(display);
+    }
+
+    public void tick() {
+        Duration remaining = remaining(timeSource.elapsed());
+        display.show(remaining, colorFor(remaining));
+    }
+
+    private static Duration remaining(Duration elapsed) {
+        Duration left = TALK_LENGTH.minus(elapsed);
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private static ClockColor colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return ClockColor.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return ClockColor.YELLOW;
+        }
+        return ClockColor.GREEN;
+    }
+}
+```
+
+Expected result: all eight tests pass.
+
+## Step 3 (refactor)
+
+The code is small and already clear, so I made no refactoring changes. If the colour rules grow, extract them into a `ColorPolicy` collaborator and mock it in `StageClockTest`, the same way the other two are mocked.
+
+## Not done
+
+- I did not compile or run the tests, and I did not write any files to your working directory.
+- I did not commit anything.
+- No display implementation, as you asked.

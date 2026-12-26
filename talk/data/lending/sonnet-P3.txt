@@ -1,0 +1,211 @@
+```java
+// Item.java
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.Period;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * A lendable item. The governing rule: an item leaves the counter only if it is
+ * positively known to be safe and the borrower may use it. In doubt, it stays.
+ */
+public final class Item {
+
+    public enum Kind {
+        HAMMER_DRILL(false, 20, Period.ofMonths(6)),
+        PROJECTOR(false, 30, Period.ofMonths(12)),
+        CHAINSAW(true, 5, Period.ofMonths(3)),
+        SEWING_MACHINE(false, 15, Period.ofMonths(12));
+
+        private final boolean needsTraining;
+        private final int maxLoansBetweenServices;
+        private final Period serviceInterval;
+
+        Kind(boolean needsTraining, int maxLoans, Period serviceInterval) {
+            this.needsTraining = needsTraining;
+            this.maxLoansBetweenServices = maxLoans;
+            this.serviceInterval = serviceInterval;
+        }
+    }
+
+    public record Member(String id, Set<Kind> trainedFor) {
+        public Member {
+            Objects.requireNonNull(id);
+            trainedFor = Set.copyOf(trainedFor);
+        }
+    }
+
+    public enum ReturnReport { NO_PROBLEMS_NOTICED, FAULT_OR_DAMAGE, INJURY_OR_NEAR_MISS }
+
+    public sealed interface State {
+        /** Returned or newly acquired, not yet checked by staff. */
+        record AwaitingInspection() implements State {}
+        record Available() implements State {}
+        record OnLoan(String memberId, LocalDate dueDate) implements State {}
+        record OutOfService(String reason) implements State {}
+        record InService(String technician) implements State {}
+        record Retired(String reason) implements State {}
+    }
+
+    public static final class NotAllowed extends RuntimeException {
+        NotAllowed(String message) { super(message); }
+    }
+
+    private final String id;
+    private final Kind kind;
+    private final Clock clock;
+    private final List<String> log = new ArrayList<>();
+
+    private State state = new State.AwaitingInspection();
+    private String holdMemberId;
+    private String openFault;
+    private boolean faultReportedDuringService;
+    private int loansSinceService;
+    private LocalDate serviceDueOn;
+
+    public Item(String id, Kind kind, LocalDate serviceDueOn, Clock clock) {
+        this.id = Objects.requireNonNull(id);
+        this.kind = Objects.requireNonNull(kind);
+        this.serviceDueOn = Objects.requireNonNull(serviceDueOn);
+        this.clock = Objects.requireNonNull(clock);
+    }
+
+    public synchronized State state() { return state; }
+
+    public synchronized Optional<String> holder() { return Optional.ofNullable(holdMemberId); }
+
+    public synchronized List<String> log() { return List.copyOf(log); }
+
+    public synchronized void placeHold(Member member) {
+        if (state instanceof State.Retired) throw refuse("item is retired");
+        if (holdMemberId != null && !holdMemberId.equals(member.id())) {
+            throw refuse("already held by another member");
+        }
+        holdMemberId = member.id();
+    }
+
+    public synchronized void cancelHold(Member member) {
+        if (member.id().equals(holdMemberId)) holdMemberId = null;
+    }
+
+    public synchronized void handOut(Member member, LocalDate dueDate) {
+        if (!(state instanceof State.Available)) {
+            throw refuse("not available: " + state);
+        }
+        if (dueDate.isBefore(today())) throw refuse("due date is in the past");
+        if (kind.needsTraining && !member.trainedFor().contains(kind)) {
+            throw refuse("member is not trained for " + kind);
+        }
+        if (holdMemberId != null && !holdMemberId.equals(member.id())) {
+            throw refuse("held for another member");
+        }
+        // Service must not fall due while the member still has the item.
+        if (dueDate.isAfter(serviceDueOn)) {
+            throw refuse("service is due on " + serviceDueOn);
+        }
+        if (loansSinceService >= kind.maxLoansBetweenServices) {
+            throw refuse("loan limit reached, service needed");
+        }
+        state = new State.OnLoan(member.id(), dueDate);
+        holdMemberId = null;
+        loansSinceService++;
+        record("handed out to " + member.id());
+    }
+
+    /** A physical return is accepted from anyone, at any time. It never makes the item available. */
+    public synchronized void takeBack(ReturnReport report, String note) {
+        Objects.requireNonNull(report);
+        if (!(state instanceof State.OnLoan loan)) {
+            // The item is at the counter although the records say otherwise: distrust it.
+            reportFault("unexpected return: " + note);
+            return;
+        }
+        record("returned from " + loan.memberId() + ", " + report + ": " + note);
+        if (report != ReturnReport.NO_PROBLEMS_NOTICED) {
+            openFault = report + ": " + note;
+        }
+        state = openFault == null
+                ? new State.AwaitingInspection()
+                : new State.OutOfService(openFault);
+    }
+
+    /** Staff check after every return. Only this makes an item available. */
+    public synchronized void inspect(String inspector, boolean passed, String note) {
+        if (!(state instanceof State.AwaitingInspection)) {
+            throw refuse("nothing to inspect: " + state);
+        }
+        record("inspected by " + inspector + ", passed=" + passed + ": " + note);
+        if (passed) {
+            state = new State.Available();
+        } else {
+            openFault = note;
+            state = new State.OutOfService(note);
+        }
+    }
+
+    /**
+     * Anyone may report a concern or recall, at any time.
+     * If the result is OnLoan, the caller must contact the borrower now and tell them to stop using it.
+     */
+    public synchronized State reportFault(String description) {
+        record("fault reported: " + description);
+        if (state instanceof State.Retired) return state;
+        openFault = description;
+        switch (state) {
+            case State.OnLoan loan -> { } // stays on loan; blocked on return
+            case State.InService service -> faultReportedDuringService = true;
+            default -> state = new State.OutOfService(description);
+        }
+        return state;
+    }
+
+    public synchronized void startService(String technician) {
+        switch (state) {
+            case State.Available a -> { }
+            case State.AwaitingInspection a -> { }
+            case State.OutOfService o -> { }
+            default -> throw refuse("cannot service: " + state);
+        }
+        faultReportedDuringService = false;
+        state = new State.InService(technician);
+        record("service started by " + technician);
+    }
+
+    public synchronized void finishService(boolean safeToUse, String note) {
+        if (!(state instanceof State.InService service)) {
+            throw refuse("not in service: " + state);
+        }
+        record("service finished by " + service.technician() + ", safe=" + safeToUse + ": " + note);
+        if (!safeToUse) {
+            openFault = note;
+            state = new State.OutOfService(note);
+        } else if (faultReportedDuringService) {
+            // The technician may not have seen this report.
+            state = new State.OutOfService(openFault);
+        } else {
+            openFault = null;
+            loansSinceService = 0;
+            serviceDueOn = today().plus(kind.serviceInterval);
+            state = new State.AwaitingInspection();
+        }
+    }
+
+    /** Permanent. An item on loan must be returned first, so it is not lost from view. */
+    public synchronized void retire(String reason) {
+        if (state instanceof State.OnLoan) throw refuse("take it back first");
+        state = new State.Retired(reason);
+        holdMemberId = null;
+        record("retired: " + reason);
+    }
+
+    private LocalDate today() { return LocalDate.now(clock); }
+
+    private void record(String entry) { log.add(today() + " " + entry); }
+
+    private NotAllowed refuse(String why) { return new NotAllowed(id + ": " + why); }
+}
+```

@@ -1,0 +1,127 @@
+`StageClock` starts counting when you create it, so create it when the talk begins. It takes its time source as a parameter, so tests can move time without sleeping. I haven't compiled or run the code.
+
+**`StageClock.java`**
+
+```java
+import java.time.Duration;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+
+    public enum Signal { GREEN, YELLOW, RED }
+
+    /** One consistent view of the clock: time and color from the same instant. */
+    public record Reading(Duration remaining, Signal signal) {}
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING_AT = Duration.ofMinutes(5);
+
+    private final LongSupplier nanoTime;
+    private final long startedAt;
+
+    /** Starts the talk now. */
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = nanoTime;
+        this.startedAt = nanoTime.getAsLong();
+    }
+
+    public Reading read() {
+        Duration elapsed = Duration.ofNanos(nanoTime.getAsLong() - startedAt);
+        Duration left = TALK_LENGTH.minus(elapsed);
+        Duration remaining = left.isNegative() ? Duration.ZERO : left;
+        return new Reading(remaining, signalFor(remaining));
+    }
+
+    private static Signal signalFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Signal.RED;
+        }
+        return remaining.compareTo(WARNING_AT) <= 0 ? Signal.YELLOW : Signal.GREEN;
+    }
+}
+```
+
+**`StageClockTest.java`**
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Duration;
+import java.util.function.LongSupplier;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private final FakeNanoTime time = new FakeNanoTime(1_000);
+
+    @Test
+    void showsTheFullTalkLengthInGreenAtTheStart() {
+        StageClock clock = new StageClock(time);
+
+        assertEquals(
+                new StageClock.Reading(Duration.ofMinutes(45), StageClock.Signal.GREEN),
+                clock.read());
+    }
+
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT10M,              PT35M,          GREEN",
+        "PT39M59.999999999S, PT5M0.000000001S, GREEN",
+        "PT40M,              PT5M,           YELLOW",
+        "PT44M59.999999999S, PT0.000000001S, YELLOW",
+        "PT45M,              PT0S,           RED",
+        "PT52M,              PT0S,           RED"
+    })
+    void showsRemainingTimeAndSignal(
+            Duration elapsed, Duration remaining, StageClock.Signal signal) {
+        StageClock clock = new StageClock(time);
+
+        time.advance(elapsed);
+
+        assertEquals(new StageClock.Reading(remaining, signal), clock.read());
+    }
+
+    @Test
+    void keepsCountingCorrectlyWhenNanoTimeOverflows() {
+        FakeNanoTime nearOverflow = new FakeNanoTime(Long.MAX_VALUE - 1);
+        StageClock clock = new StageClock(nearOverflow);
+
+        nearOverflow.advance(Duration.ofMinutes(10));
+
+        assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+    }
+
+    private static final class FakeNanoTime implements LongSupplier {
+        private long now;
+
+        FakeNanoTime(long start) {
+            now = start;
+        }
+
+        void advance(Duration duration) {
+            now += duration.toNanos();
+        }
+
+        @Override
+        public long getAsLong() {
+            return now;
+        }
+    }
+}
+```
+
+**Choices I made that you might change**
+
+- **Boundaries:** yellow starts at exactly 5:00 left, and red at exactly 0:00.
+- **Overtime:** the remaining time stays at zero. If the speaker should see how far over they are, remove the clamp and make `RED` cover negative values too.
+- **Time source:** `System.nanoTime` isn't affected if the computer's wall clock is adjusted during the talk. It may not advance while the machine is suspended, so keep the laptop awake.
+- **No Mockito:** a small fake is easier to read than a stubbed time source.
+- **Not included:** there is no pause or reset, since you didn't ask for them.
+
+For the display: round the remaining time *up* to whole seconds. Otherwise it shows 0:00 while the signal is still yellow.

@@ -1,0 +1,147 @@
+I haven't compiled this or run the tests, since I'm working without tools here.
+
+**src/main/java/stageclock/Signal.java**
+
+```java
+package stageclock;
+
+public enum Signal {
+    GREEN, YELLOW, RED
+}
+```
+
+**src/main/java/stageclock/Reading.java**
+
+```java
+package stageclock;
+
+import java.time.Duration;
+
+/** What the speaker sees at one moment. */
+public record Reading(Duration remaining, Signal signal) {
+}
+```
+
+**src/main/java/stageclock/StageClock.java**
+
+```java
+package stageclock;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.Objects;
+
+/** Counts down a conference talk. Not thread-safe. */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+    private final InstantSource time;
+    private Instant startedAt;
+
+    public StageClock(InstantSource time) {
+        this.time = Objects.requireNonNull(time);
+    }
+
+    public void start() {
+        if (startedAt != null) {
+            throw new IllegalStateException("The talk has already started");
+        }
+        startedAt = time.instant();
+    }
+
+    /** Remaining time and its signal, both taken from the same instant. */
+    public Reading read() {
+        Duration remaining = remaining();
+        return new Reading(remaining, signalFor(remaining));
+    }
+
+    private Duration remaining() {
+        if (startedAt == null) {
+            return TALK_LENGTH;
+        }
+        Duration left = TALK_LENGTH.minus(Duration.between(startedAt, time.instant()));
+        return left.isNegative() ? Duration.ZERO : left;
+    }
+
+    private static Signal signalFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Signal.RED;
+        }
+        return remaining.compareTo(WARNING_TIME) <= 0 ? Signal.YELLOW : Signal.GREEN;
+    }
+}
+```
+
+**src/test/java/stageclock/StageClockTest.java**
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+class StageClockTest {
+
+    private Instant now = Instant.parse("2025-01-01T10:00:00Z");
+    private final StageClock clock = new StageClock(() -> now);
+
+    @ParameterizedTest(name = "after {0}: {1} left, {2}")
+    @CsvSource({
+        "PT0S,         PT45M,    GREEN",
+        "PT10M,        PT35M,    GREEN",
+        "PT39M59.999S, PT5M0.001S, GREEN",
+        "PT40M,        PT5M,     YELLOW",
+        "PT44M59.999S, PT0.001S, YELLOW",
+        "PT45M,        PT0S,     RED",
+        "PT50M,        PT0S,     RED"
+    })
+    void showsRemainingTimeAndSignal(Duration elapsed, Duration remaining, Signal signal) {
+        clock.start();
+        advance(elapsed);
+
+        assertEquals(new Reading(remaining, signal), clock.read());
+    }
+
+    @Test
+    void doesNotCountDownBeforeTheTalkStarts() {
+        advance(Duration.ofHours(1));
+
+        assertEquals(new Reading(Duration.ofMinutes(45), Signal.GREEN), clock.read());
+    }
+
+    @Test
+    void cannotBeStartedTwice() {
+        clock.start();
+        advance(Duration.ofMinutes(10));
+
+        assertThrows(IllegalStateException.class, clock::start);
+        assertEquals(Duration.ofMinutes(35), clock.read().remaining());
+    }
+
+    private void advance(Duration duration) {
+        now = now.plus(duration);
+    }
+}
+```
+
+In production, create it with `new StageClock(InstantSource.system())`, call `start()` when the talk begins, and have the display poll `read()`.
+
+The tests need `junit-jupiter-params`, which the `junit-jupiter` aggregate artifact includes. I didn't use Mockito, because a lambda returning a settable time is enough.
+
+I made these choices where the spec was silent:
+- **Boundaries:** exactly 5:00 left is yellow, and exactly 0:00 is red.
+- **Overrun:** the remaining time stays at zero and the signal stays red. If the speaker should see how far over they are, remove the clamp in `remaining()` and make the red check `remaining.compareTo(Duration.ZERO) <= 0`.
+- **Before the start:** the clock shows 45:00 in green.
+- **Second start:** it throws an exception, so an accidental second press can't reset a running talk. There is no pause or reset; use a new `StageClock` for each talk.
+- **Rounding:** `remaining` is exact, so the display decides how to round it. Rounding up to whole seconds fits best, because 0:00 then appears exactly when the signal turns red.
+
+The clock uses system time, so if the machine's time is adjusted mid-talk, the countdown shifts with it.

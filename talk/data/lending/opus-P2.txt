@@ -1,0 +1,281 @@
+```java
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * One physical item that is lent to members.
+ *
+ * Safety rule: an item leaves the counter only from READY, and READY is reached
+ * only when a named person has checked or serviced it. A return never makes an
+ * item READY, and a hold never influences whether an item is safe.
+ */
+public final class Item {
+
+    public enum State {
+        /** Back from a loan, not yet inspected. Must not be lent. */
+        AWAITING_CHECK,
+        /** Inspected and safe. The only state that allows handing out. */
+        READY,
+        ON_LOAN,
+        /** Defective, service due, or never serviced. Must not be lent. */
+        NEEDS_SERVICE,
+        IN_SERVICE,
+        /** Permanently withdrawn. */
+        RETIRED
+    }
+
+    public record Loan(String memberId, LocalDate handedOut, LocalDate dueBack) {}
+
+    /** Who last declared the item safe, and when. */
+    public record Release(String releasedBy, LocalDate date) {}
+
+    /** The item must not be handed out; the message tells the counter why. */
+    public static final class HandOutRefused extends RuntimeException {
+        public HandOutRefused(String reason) {
+            super(reason);
+        }
+    }
+
+    private final String id;
+    private final String name;
+
+    /** What must be confirmed at every handover, e.g. "chainsaw training seen", "helmet issued". */
+    private final Set<String> handoverRequirements;
+
+    private final List<String> openDefects = new ArrayList<>();
+    private final Deque<String> holds = new ArrayDeque<>();
+
+    private State state = State.NEEDS_SERVICE; // a new item is unsafe until someone releases it
+    private LocalDate nextServiceDue;          // null until the first service
+    private Loan loan;                         // non-null exactly when ON_LOAN
+    private Release lastRelease;
+
+    public Item(String id, String name, Set<String> handoverRequirements) {
+        this.id = requireText(id, "id");
+        this.name = requireText(name, "name");
+        this.handoverRequirements = Set.copyOf(handoverRequirements);
+    }
+
+    // ---------------------------------------------------------------- counter
+
+    /**
+     * Hands the item to a member. Either every condition holds or nothing changes.
+     *
+     * @param confirmed the handover requirements the counter has actually confirmed with this member
+     */
+    public synchronized Loan handOut(String memberId, LocalDate today, LocalDate dueBack,
+                                     Set<String> confirmed) {
+        requireText(memberId, "memberId");
+        Objects.requireNonNull(today, "today");
+        Objects.requireNonNull(dueBack, "dueBack");
+        Objects.requireNonNull(confirmed, "confirmed");
+        if (dueBack.isBefore(today)) {
+            throw new IllegalArgumentException("dueBack is before today");
+        }
+
+        if (state != State.READY) {
+            throw new HandOutRefused(name + " is not ready to lend: " + state);
+        }
+        // The whole loan must fit before the service date, not just its first day.
+        if (!dueBack.isBefore(nextServiceDue)) {
+            throw new HandOutRefused(name + " is due for service on " + nextServiceDue
+                    + "; it must be back before then");
+        }
+        Set<String> missing = new HashSet<>(handoverRequirements);
+        missing.removeAll(confirmed);
+        if (!missing.isEmpty()) {
+            throw new HandOutRefused("Not confirmed for " + name + ": " + missing);
+        }
+        if (!holds.isEmpty() && !holds.peekFirst().equals(memberId)) {
+            throw new HandOutRefused(name + " is on hold for another member");
+        }
+
+        holds.remove(memberId);
+        loan = new Loan(memberId, today, dueBack);
+        state = State.ON_LOAN;
+        return loan;
+    }
+
+    /**
+     * Takes the item back. Late or damaged items are always accepted: a dangerous
+     * item is better on our shelf than in the member's hands.
+     *
+     * @param reportedProblem what the member says is wrong; null or blank if nothing
+     * @return the loan that has ended
+     */
+    public synchronized Loan takeBack(String reportedProblem) {
+        requireState(State.ON_LOAN);
+        if (reportedProblem != null && !reportedProblem.isBlank()) {
+            openDefects.add(reportedProblem.strip());
+        }
+        Loan ended = loan;
+        loan = null;
+        state = openDefects.isEmpty() ? State.AWAITING_CHECK : State.NEEDS_SERVICE;
+        return ended;
+    }
+
+    /**
+     * Records that a returned item was inspected and found safe.
+     *
+     * @return the resulting state: READY, or NEEDS_SERVICE if service is due
+     */
+    public synchronized State passCheck(String checkedBy, LocalDate today) {
+        requireText(checkedBy, "checkedBy");
+        Objects.requireNonNull(today, "today");
+        requireState(State.AWAITING_CHECK);
+        if (!today.isBefore(nextServiceDue)) {
+            state = State.NEEDS_SERVICE;
+        } else {
+            lastRelease = new Release(checkedBy, today);
+            state = State.READY;
+        }
+        return state;
+    }
+
+    /**
+     * Reports a defect, in any state except RETIRED. Blocks the item at once.
+     * If it is on loan, the defect is kept and blocks it on return; the caller
+     * should then warn the borrower, see {@link #currentLoan()}.
+     */
+    public synchronized void reportDefect(String description) {
+        requireText(description, "description");
+        if (state == State.RETIRED) {
+            throw new IllegalStateException(name + " is retired");
+        }
+        openDefects.add(description.strip());
+        if (state == State.READY || state == State.AWAITING_CHECK) {
+            state = State.NEEDS_SERVICE;
+        }
+    }
+
+    // ---------------------------------------------------------------- service
+
+    /** Starts service, whether for a defect, a due date or as a precaution. */
+    public synchronized void startService() {
+        requireState(State.NEEDS_SERVICE, State.AWAITING_CHECK, State.READY);
+        state = State.IN_SERVICE;
+    }
+
+    /**
+     * Ends service. The item becomes READY only if every open defect was fixed,
+     * including any reported while service was under way.
+     *
+     * @param fixedDefects the defects repaired, as listed by {@link #openDefects()}
+     * @return the resulting state: READY or NEEDS_SERVICE
+     */
+    public synchronized State finishService(String servicedBy, LocalDate today,
+                                            LocalDate nextServiceDue,
+                                            Collection<String> fixedDefects) {
+        requireText(servicedBy, "servicedBy");
+        Objects.requireNonNull(today, "today");
+        Objects.requireNonNull(nextServiceDue, "nextServiceDue");
+        Objects.requireNonNull(fixedDefects, "fixedDefects");
+        requireState(State.IN_SERVICE);
+        if (!nextServiceDue.isAfter(today)) {
+            throw new IllegalArgumentException("nextServiceDue must be after today");
+        }
+
+        openDefects.removeAll(fixedDefects);
+        if (openDefects.isEmpty()) {
+            this.nextServiceDue = nextServiceDue;
+            lastRelease = new Release(servicedBy, today);
+            state = State.READY;
+        } else {
+            state = State.NEEDS_SERVICE;
+        }
+        return state;
+    }
+
+    /** Withdraws the item for good. There is no way back. */
+    public synchronized void retire() {
+        requireState(State.AWAITING_CHECK, State.READY, State.NEEDS_SERVICE, State.IN_SERVICE);
+        holds.clear();
+        state = State.RETIRED;
+    }
+
+    // ------------------------------------------------------------------ holds
+
+    /** Queues a member for the item. Affects who is next, never whether it may be lent. */
+    public synchronized void placeHold(String memberId) {
+        requireText(memberId, "memberId");
+        if (state == State.RETIRED) {
+            throw new IllegalStateException(name + " is retired");
+        }
+        if (loan != null && loan.memberId().equals(memberId)) {
+            throw new IllegalStateException("Member already has " + name);
+        }
+        if (!holds.contains(memberId)) {
+            holds.addLast(memberId);
+        }
+    }
+
+    /** Also used by the counter when a member does not collect. */
+    public synchronized boolean cancelHold(String memberId) {
+        return holds.remove(memberId);
+    }
+
+    // ---------------------------------------------------------------- queries
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public Set<String> handoverRequirements() {
+        return handoverRequirements;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<Loan> currentLoan() {
+        return Optional.ofNullable(loan);
+    }
+
+    public synchronized Optional<LocalDate> nextServiceDue() {
+        return Optional.ofNullable(nextServiceDue);
+    }
+
+    public synchronized Optional<Release> lastRelease() {
+        return Optional.ofNullable(lastRelease);
+    }
+
+    public synchronized List<String> openDefects() {
+        return List.copyOf(openDefects);
+    }
+
+    public synchronized List<String> holds() {
+        return List.copyOf(holds);
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    private void requireState(State... allowed) {
+        for (State s : allowed) {
+            if (state == s) {
+                return;
+            }
+        }
+        throw new IllegalStateException(name + " is " + state + ", expected one of " + List.of(allowed));
+    }
+
+    private static String requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(field + " must not be blank");
+        }
+        return value;
+    }
+}
+```

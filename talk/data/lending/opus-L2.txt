@@ -1,0 +1,216 @@
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * One physical item the library lends out.
+ *
+ * The state says where the item is. Holds are kept separately, because members can
+ * queue for an item wherever it is. While the item is on the shelf, the first member
+ * in the queue is the only one who may borrow it.
+ *
+ * Not thread-safe: callers must serialize access, e.g. with a transaction per item.
+ */
+public final class Item {
+
+    public record ItemId(String value) {
+        public ItemId {
+            requireText(value, "item id");
+        }
+    }
+
+    public record MemberId(String value) {
+        public MemberId {
+            requireText(value, "member id");
+        }
+    }
+
+    public sealed interface State permits OnShelf, OnLoan, InService {}
+
+    public record OnShelf() implements State {}
+
+    public record OnLoan(MemberId borrower, LocalDate handedOutOn, LocalDate dueOn) implements State {
+        public OnLoan {
+            Objects.requireNonNull(borrower, "borrower");
+            Objects.requireNonNull(handedOutOn, "handedOutOn");
+            Objects.requireNonNull(dueOn, "dueOn");
+            if (dueOn.isBefore(handedOutOn)) {
+                throw new IllegalArgumentException("Due date is before the hand-out date");
+            }
+        }
+
+        public boolean isOverdue(LocalDate today) {
+            return today.isAfter(dueOn);
+        }
+    }
+
+    public record InService(String reason, LocalDate since) implements State {
+        public InService {
+            requireText(reason, "service reason");
+            Objects.requireNonNull(since, "since");
+        }
+    }
+
+    private final ItemId id;
+    private final String name;
+    private final int loansPerService;
+    private final List<MemberId> holds = new ArrayList<>();
+
+    private State state = new OnShelf();
+    private int loansSinceService = 0;
+
+    /**
+     * @param loansPerService number of loans after which service is due;
+     *                        1 means after every loan, e.g. for a chainsaw
+     */
+    public Item(ItemId id, String name, int loansPerService) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = requireText(name, "name");
+        if (loansPerService < 1) {
+            throw new IllegalArgumentException("loansPerService must be at least 1");
+        }
+        this.loansPerService = loansPerService;
+    }
+
+    // --- Handing out and taking back ---
+
+    /** Hands the item to a member and uses up that member's hold, if there is one. */
+    public void handOut(MemberId member, LocalDate today, LocalDate dueOn) {
+        Objects.requireNonNull(member, "member");
+        requireOnShelf("hand out");
+        if (!holds.isEmpty() && !holds.getFirst().equals(member)) {
+            throw new IllegalStateException(name + " is on hold for another member");
+        }
+        state = new OnLoan(member, today, dueOn);
+        holds.remove(member);
+        loansSinceService++;
+    }
+
+    /**
+     * Takes back an item with no reported defect. It goes to the shelf, or to
+     * service if service is due.
+     *
+     * @return the finished loan, e.g. for checking whether it was overdue
+     */
+    public OnLoan takeBack(LocalDate today) {
+        OnLoan loan = requireOnLoan(today);
+        state = loansSinceService >= loansPerService
+                ? new InService("Service due after " + loansSinceService + " loan(s)", today)
+                : new OnShelf();
+        return loan;
+    }
+
+    /** Takes back an item with a defect. It always goes to service. */
+    public OnLoan takeBackDefective(String defect, LocalDate today) {
+        OnLoan loan = requireOnLoan(today);
+        state = new InService(defect, today);
+        return loan;
+    }
+
+    // --- Service ---
+
+    /** Takes an item off the shelf for service. Holds stay in place. */
+    public void sendToService(String reason, LocalDate today) {
+        requireOnShelf("send to service");
+        state = new InService(reason, today);
+    }
+
+    /** Puts the serviced item back on the shelf and restarts the loan count. */
+    public void completeService() {
+        if (!(state instanceof InService)) {
+            throw illegal("complete service");
+        }
+        state = new OnShelf();
+        loansSinceService = 0;
+    }
+
+    // --- Holds ---
+
+    /** Adds the member to the end of the queue. */
+    public void placeHold(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        if (state instanceof OnLoan loan && loan.borrower().equals(member)) {
+            throw new IllegalStateException("Member already has " + name + " on loan");
+        }
+        if (holds.contains(member)) {
+            throw new IllegalStateException("Member already has a hold on " + name);
+        }
+        holds.add(member);
+    }
+
+    /**
+     * Removes a member's hold, whether cancelled or not picked up in time.
+     *
+     * @return false if the member had no hold
+     */
+    public boolean cancelHold(MemberId member) {
+        return holds.remove(Objects.requireNonNull(member, "member"));
+    }
+
+    // --- Queries ---
+
+    public boolean canBeHandedOutTo(MemberId member) {
+        Objects.requireNonNull(member, "member");
+        return state instanceof OnShelf
+                && (holds.isEmpty() || holds.getFirst().equals(member));
+    }
+
+    /** The member who can pick the item up now, if it is on the shelf with a hold. */
+    public Optional<MemberId> readyForPickupBy() {
+        return state instanceof OnShelf ? holds.stream().findFirst() : Optional.empty();
+    }
+
+    public ItemId id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    /** The holds in queue order, as an unmodifiable copy. */
+    public List<MemberId> holds() {
+        return List.copyOf(holds);
+    }
+
+    // --- Guards ---
+
+    private void requireOnShelf(String action) {
+        if (!(state instanceof OnShelf)) {
+            throw illegal(action);
+        }
+    }
+
+    private OnLoan requireOnLoan(LocalDate today) {
+        Objects.requireNonNull(today, "today");
+        if (!(state instanceof OnLoan loan)) {
+            throw illegal("take back");
+        }
+        if (today.isBefore(loan.handedOutOn())) {
+            throw new IllegalArgumentException("Return date is before the hand-out date");
+        }
+        return loan;
+    }
+
+    private IllegalStateException illegal(String action) {
+        String current = switch (state) {
+            case OnShelf s -> "on the shelf";
+            case OnLoan l -> "on loan until " + l.dueOn();
+            case InService s -> "in service since " + s.since();
+        };
+        return new IllegalStateException("Cannot " + action + ": " + name + " is " + current);
+    }
+
+    private static String requireText(String value, String what) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(what + " must not be blank");
+        }
+        return value;
+    }
+}

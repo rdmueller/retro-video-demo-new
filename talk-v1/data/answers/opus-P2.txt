@@ -1,0 +1,117 @@
+The purpose decides one point the spec leaves open: what happens if a talk starts late. I tied the clock to the scheduled start, not to a start button. A speaker who begins 10 minutes late sees 35 minutes left, and the next speaker can still start on time.
+
+src/main/java/stageclock/StageClock.java
+
+```java
+package stageclock;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+/** Counts down to the scheduled end of a talk, regardless of when the speaker actually began. */
+public final class StageClock {
+
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    public static final Duration WARNING_TIME = Duration.ofMinutes(5);
+
+    public enum Color { GREEN, YELLOW, RED }
+
+    /** Time left and color, both taken from the same instant. */
+    public record Reading(Duration timeLeft, Color color) {}
+
+    private final Instant scheduledEnd;
+    private final Clock clock;
+
+    public StageClock(Instant scheduledStart, Clock clock) {
+        this.scheduledEnd = scheduledStart.plus(TALK_LENGTH);
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public Reading read() {
+        Duration timeLeft = timeLeftAt(clock.instant());
+        return new Reading(timeLeft, colorFor(timeLeft));
+    }
+
+    private Duration timeLeftAt(Instant now) {
+        Duration untilEnd = Duration.between(now, scheduledEnd);
+        if (untilEnd.isNegative()) {
+            return Duration.ZERO;
+        }
+        // Before the scheduled start, show the full talk length.
+        return untilEnd.compareTo(TALK_LENGTH) > 0 ? TALK_LENGTH : untilEnd;
+    }
+
+    private static Color colorFor(Duration timeLeft) {
+        if (timeLeft.isZero()) {
+            return Color.RED;
+        }
+        return timeLeft.compareTo(WARNING_TIME) <= 0 ? Color.YELLOW : Color.GREEN;
+    }
+}
+```
+
+src/test/java/stageclock/StageClockTest.java
+
+```java
+package stageclock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import stageclock.StageClock.Color;
+import stageclock.StageClock.Reading;
+
+class StageClockTest {
+
+    private static final Instant SCHEDULED_START = Instant.parse("2025-03-10T09:00:00Z");
+
+    @ParameterizedTest(name = "{0} after scheduled start: {1} left, {2}")
+    @CsvSource({
+        "PT0S,         PT45M,    GREEN",
+        "PT10M,        PT35M,    GREEN",
+        "PT39M59.999S, PT5M0.001S, GREEN",
+        "PT40M,        PT5M,     YELLOW",
+        "PT44M59.999S, PT0.001S, YELLOW",
+        "PT45M,        PT0S,     RED"
+    })
+    void showsTimeLeftAndColor(Duration elapsed, Duration timeLeft, Color color) {
+        assertEquals(new Reading(timeLeft, color), readingAt(SCHEDULED_START.plus(elapsed)));
+    }
+
+    @Test
+    void showsFullTalkLengthBeforeScheduledStart() {
+        assertEquals(
+            new Reading(Duration.ofMinutes(45), Color.GREEN),
+            readingAt(SCHEDULED_START.minus(Duration.ofMinutes(3))));
+    }
+
+    @Test
+    void staysRedAtZeroWhenSpeakerOverruns() {
+        assertEquals(
+            new Reading(Duration.ZERO, Color.RED),
+            readingAt(SCHEDULED_START.plus(Duration.ofMinutes(50))));
+    }
+
+    private static Reading readingAt(Instant now) {
+        return new StageClock(SCHEDULED_START, Clock.fixed(now, ZoneOffset.UTC)).read();
+    }
+}
+```
+
+I have not compiled this or run the tests, and no files were written. The parameterized test needs junit-jupiter-params, which the junit-jupiter aggregate artifact includes. Mockito isn't needed, because Clock.fixed covers the time control.
+
+To use it, create one StageClock per talk with the scheduled start and Clock.systemUTC(), and have the display call read() at least once a second. The machine's clock must be accurate, since the countdown follows wall-clock time.
+
+Two other behaviors I chose:
+- Before the scheduled start, the clock holds at 45:00 and green.
+- After the end, it stays at zero and red and does not count the overrun.
+
+Question for you: should a late start really shorten the talk? If every speaker should get the full 45 minutes, pass the actual start time to the constructor instead. The code stays the same, but any delay then carries over to the next speaker.

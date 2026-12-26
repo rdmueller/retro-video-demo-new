@@ -1,0 +1,227 @@
+import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * One physical item that the library lends out.
+ *
+ * Invariant: an item is Available only if nobody is waiting for it.
+ * Not thread-safe; callers serialize access per item.
+ */
+public final class Item {
+
+    public record MemberId(String value) {
+        public MemberId {
+            Objects.requireNonNull(value, "value");
+            if (value.isBlank()) {
+                throw new IllegalArgumentException("Member id must not be blank");
+            }
+        }
+    }
+
+    public sealed interface State {
+        /** On the shelf, free for any member. */
+        record Available() implements State {}
+
+        /** Set aside for one member, up to and including the given day. */
+        record AwaitingPickup(MemberId member, LocalDate until) implements State {}
+
+        record OnLoan(MemberId member, LocalDate due) implements State {}
+
+        record InService(String reason, LocalDate since) implements State {}
+
+        /** Beyond repair; final. */
+        record Retired(String reason) implements State {}
+    }
+
+    private static final int PICKUP_DAYS = 7;
+
+    private final String id;
+    private final String name;
+    private final int loansBetweenServices;
+    private final Deque<MemberId> holds = new ArrayDeque<>();
+
+    private State state = new State.Available();
+    private int loansSinceService = 0;
+
+    /** @param loansBetweenServices number of loans after which service is due, e.g. low for a chainsaw */
+    public Item(String id, String name, int loansBetweenServices) {
+        this.id = Objects.requireNonNull(id, "id");
+        this.name = Objects.requireNonNull(name, "name");
+        if (loansBetweenServices < 1) {
+            throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+        }
+        this.loansBetweenServices = loansBetweenServices;
+    }
+
+    // --- Counter ---------------------------------------------------------
+
+    public void handOut(MemberId member, LocalDate today, LocalDate due) {
+        Objects.requireNonNull(member, "member");
+        if (due.isBefore(today)) {
+            throw new IllegalArgumentException("Due date is before today");
+        }
+        releaseExpiredPickup(today);
+
+        switch (state) {
+            case State.Available() -> { }
+            case State.AwaitingPickup(var holder, var until) -> {
+                if (!holder.equals(member)) {
+                    throw new IllegalStateException(name + " is set aside for another member until " + until);
+                }
+            }
+            case State.OnLoan s -> throw notPossible("hand out");
+            case State.InService s -> throw notPossible("hand out");
+            case State.Retired s -> throw notPossible("hand out");
+        }
+        state = new State.OnLoan(member, due);
+        loansSinceService++;
+    }
+
+    /** Takes the item back undamaged. It goes to service if that is due, otherwise to the next member. */
+    public void takeBack(LocalDate today) {
+        requireOnLoan();
+        if (loansSinceService >= loansBetweenServices) {
+            state = new State.InService("Regular service", today);
+        } else {
+            offerToNext(today);
+        }
+    }
+
+    /** Takes the item back with a defect. It always goes to service. */
+    public void takeBackDefective(String defect, LocalDate today) {
+        requireOnLoan();
+        state = new State.InService(requireText(defect), Objects.requireNonNull(today, "today"));
+    }
+
+    // --- Service ---------------------------------------------------------
+
+    /** Pulls the item from the shelf. A member it was set aside for goes back to the front of the queue. */
+    public void sendToService(String reason, LocalDate today) {
+        requireText(reason);
+        Objects.requireNonNull(today, "today");
+        switch (state) {
+            case State.Available() -> { }
+            case State.AwaitingPickup(var holder, var until) -> holds.addFirst(holder);
+            case State.OnLoan s -> throw notPossible("send to service");
+            case State.InService s -> throw notPossible("send to service");
+            case State.Retired s -> throw notPossible("send to service");
+        }
+        state = new State.InService(reason, today);
+    }
+
+    public void completeService(LocalDate today) {
+        requireInService("complete service");
+        loansSinceService = 0;
+        offerToNext(today);
+    }
+
+    /**
+     * Ends service for an item that cannot be repaired.
+     *
+     * @return the members whose holds were dropped, so that they can be told
+     */
+    public List<MemberId> retire(String reason) {
+        requireInService("retire");
+        state = new State.Retired(requireText(reason));
+        List<MemberId> dropped = List.copyOf(holds);
+        holds.clear();
+        return dropped;
+    }
+
+    // --- Holds -----------------------------------------------------------
+
+    /** Queues the member. If the item is on the shelf, it is set aside for them at once. */
+    public void placeHold(MemberId member, LocalDate today) {
+        Objects.requireNonNull(member, "member");
+        releaseExpiredPickup(today);
+
+        boolean alreadyInvolved = holds.contains(member) || switch (state) {
+            case State.AwaitingPickup(var holder, var until) -> holder.equals(member);
+            case State.OnLoan(var borrower, var due) -> borrower.equals(member);
+            case State.Available s -> false;
+            case State.InService s -> false;
+            case State.Retired s -> throw notPossible("place a hold");
+        };
+        if (alreadyInvolved) {
+            throw new IllegalStateException("Member already has " + name + " or a hold on it");
+        }
+        holds.addLast(member);
+        if (state instanceof State.Available) {
+            offerToNext(today);
+        }
+    }
+
+    public void cancelHold(MemberId member, LocalDate today) {
+        if (state instanceof State.AwaitingPickup(var holder, var until) && holder.equals(member)) {
+            offerToNext(today);
+        } else if (!holds.remove(member)) {
+            throw new IllegalStateException("Member has no hold on " + name);
+        }
+    }
+
+    /** Passes the item on if it was not picked up in time. Safe to call at any time, e.g. daily. */
+    public void releaseExpiredPickup(LocalDate today) {
+        if (state instanceof State.AwaitingPickup(var holder, var until) && today.isAfter(until)) {
+            offerToNext(today);
+        }
+    }
+
+    // --- Queries ---------------------------------------------------------
+
+    public String id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    /** Members still waiting, first in line first; excludes one the item is already set aside for. */
+    public List<MemberId> holds() {
+        return List.copyOf(holds);
+    }
+
+    public boolean isOverdue(LocalDate today) {
+        return state instanceof State.OnLoan(var borrower, var due) && today.isAfter(due);
+    }
+
+    // --- Internals -------------------------------------------------------
+
+    private void offerToNext(LocalDate today) {
+        LocalDate until = today.plusDays(PICKUP_DAYS);
+        MemberId next = holds.pollFirst();
+        state = next == null
+                ? new State.Available()
+                : new State.AwaitingPickup(next, until);
+    }
+
+    private void requireOnLoan() {
+        if (!(state instanceof State.OnLoan)) {
+            throw notPossible("take back");
+        }
+    }
+
+    private void requireInService(String action) {
+        if (!(state instanceof State.InService)) {
+            throw notPossible(action);
+        }
+    }
+
+    private IllegalStateException notPossible(String action) {
+        return new IllegalStateException("Cannot " + action + ": " + name + " (" + id + ") is " + state);
+    }
+
+    private static String requireText(String text) {
+        if (text == null || text.isBlank()) {
+            throw new IllegalArgumentException("A reason is required");
+        }
+        return text;
+    }
+}

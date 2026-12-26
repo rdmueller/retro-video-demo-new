@@ -1,0 +1,166 @@
+import java.math.BigDecimal;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        AWAITING_INSPECTION,
+        AWAITING_SERVICE
+    }
+
+    public enum Finding { CLEAN, NOT_CLEAN }
+
+    public record Category(String name, int loansBetweenServices) {
+        public Category {
+            Objects.requireNonNull(name);
+            if (loansBetweenServices < 1) {
+                throw new IllegalArgumentException("loansBetweenServices must be at least 1");
+            }
+        }
+    }
+
+    public record Member(String id) {
+        public Member {
+            Objects.requireNonNull(id);
+        }
+    }
+
+    public record Warden(String id) {
+        public Warden {
+            Objects.requireNonNull(id);
+        }
+    }
+
+    public record Deposit(Member member, BigDecimal amount) {
+        public Deposit {
+            Objects.requireNonNull(member);
+            Objects.requireNonNull(amount);
+            if (amount.signum() < 0) {
+                throw new IllegalArgumentException("deposit must not be negative");
+            }
+        }
+    }
+
+    private final String id;
+    private final Category category;
+    private final Deque<Member> holds = new ArrayDeque<>();
+    private final List<Deposit> retainedDeposits = new ArrayList<>();
+
+    // A new item has not been inspected yet, so it does not start on the shelf.
+    private State state = State.AWAITING_INSPECTION;
+    private int loansSinceService;
+    private Deposit openDeposit;
+
+    public Item(String id, Category category) {
+        this.id = Objects.requireNonNull(id);
+        this.category = Objects.requireNonNull(category);
+    }
+
+    public synchronized void placeHold(Member member) {
+        Objects.requireNonNull(member);
+        if (holds.contains(member)) {
+            throw new IllegalStateException(member.id() + " already has a hold on " + id);
+        }
+        if (state == State.ON_LOAN && openDeposit.member().equals(member)) {
+            throw new IllegalStateException(member.id() + " currently has " + id);
+        }
+        holds.addLast(member);
+    }
+
+    public synchronized void cancelHold(Member member) {
+        holds.remove(member);
+    }
+
+    public synchronized void handOut(Member member, BigDecimal depositAmount) {
+        require(State.AVAILABLE);
+        Member next = holds.peekFirst();
+        if (next != null && !next.equals(member)) {
+            throw new IllegalStateException(id + " is held for " + next.id());
+        }
+        openDeposit = new Deposit(member, depositAmount);
+        holds.pollFirst();
+        loansSinceService++;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack() {
+        require(State.ON_LOAN);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    /** Pulls an item off the shelf when someone notices a possible fault. */
+    public synchronized void reportDefect() {
+        require(State.AVAILABLE);
+        state = State.AWAITING_INSPECTION;
+    }
+
+    /**
+     * The only way an item becomes available.
+     *
+     * @return the deposit to pay back in full, if this inspection releases one
+     */
+    public synchronized Optional<Deposit> inspect(Warden warden, Finding finding) {
+        Objects.requireNonNull(warden);
+        Objects.requireNonNull(finding);
+        require(State.AWAITING_INSPECTION);
+
+        Deposit settled = openDeposit;
+        openDeposit = null;
+
+        if (finding == Finding.NOT_CLEAN) {
+            state = State.AWAITING_SERVICE;
+            // Kept on record for a person to decide. No deduction is made here.
+            if (settled != null) {
+                retainedDeposits.add(settled);
+            }
+            return Optional.empty();
+        }
+
+        state = isServiceDue() ? State.AWAITING_SERVICE : State.AVAILABLE;
+        return Optional.ofNullable(settled);
+    }
+
+    /** Service does not release the item. The warden still has to inspect it. */
+    public synchronized void completeService() {
+        require(State.AWAITING_SERVICE);
+        loansSinceService = 0;
+        state = State.AWAITING_INSPECTION;
+    }
+
+    public synchronized boolean isServiceDue() {
+        return loansSinceService >= category.loansBetweenServices();
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized List<Member> holds() {
+        return List.copyOf(holds);
+    }
+
+    public synchronized List<Deposit> retainedDeposits() {
+        return List.copyOf(retainedDeposits);
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Category category() {
+        return category;
+    }
+
+    private void require(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(id + " is " + state + ", expected " + expected);
+        }
+    }
+}
