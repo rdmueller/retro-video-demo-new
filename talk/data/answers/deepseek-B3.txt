@@ -1,0 +1,176 @@
+I would drive this outside-in with a mocked TimeSource. The StageClock asks the TimeSource for the current time and returns domain data: remaining duration plus colour. No display class is introduced.
+
+TDD order:
+1. Red: green with 45 minutes remaining at start.
+2. Green: minimal StageClock with TimeSource and status.
+3. Red/green: green with more than five minutes remaining.
+4. Red/green: yellow at exactly five minutes remaining.
+5. Red/green: yellow just before time is up.
+6. Red/green: red at time up.
+7. Red/green: red after time up, with remaining clamped to zero.
+8. Red/green: each status request reads current time from TimeSource.
+
+StageColour.java
+
+    public enum StageColour {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+StageClockStatus.java
+
+    import java.time.Duration;
+
+    public record StageClockStatus(Duration remaining, StageColour colour) {
+    }
+
+TimeSource.java
+
+    import java.time.Instant;
+
+    @FunctionalInterface
+    public interface TimeSource {
+        Instant now();
+    }
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.time.Instant;
+
+    public final class StageClock {
+        private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+        private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+        private final TimeSource timeSource;
+        private final Instant start;
+
+        public StageClock(TimeSource timeSource, Instant start) {
+            this.timeSource = timeSource;
+            this.start = start;
+        }
+
+        public StageClockStatus status() {
+            Instant end = start.plus(TALK_LENGTH);
+            Duration rawRemaining = Duration.between(timeSource.now(), end);
+            Duration remaining = rawRemaining.isNegative() ? Duration.ZERO : rawRemaining;
+
+            return new StageClockStatus(remaining, colourFor(rawRemaining));
+        }
+
+        private StageColour colourFor(Duration rawRemaining) {
+            if (!rawRemaining.isPositive()) {
+                return StageColour.RED;
+            }
+            if (rawRemaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+                return StageColour.YELLOW;
+            }
+            return StageColour.GREEN;
+        }
+    }
+
+StageClockTest.java
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+    import static org.mockito.Mockito.times;
+    import static org.mockito.Mockito.verify;
+    import static org.mockito.Mockito.when;
+
+    import java.time.Duration;
+    import java.time.Instant;
+
+    import org.junit.jupiter.api.Test;
+    import org.junit.jupiter.api.extension.ExtendWith;
+    import org.mockito.Mock;
+    import org.mockito.junit.jupiter.MockitoExtension;
+
+    @ExtendWith(MockitoExtension.class)
+    class StageClockTest {
+        private static final Instant START = Instant.parse("2024-01-01T10:00:00Z");
+
+        @Mock
+        TimeSource timeSource;
+
+        @Test
+        void isGreenWithFortyFiveMinutesRemainingAtStart() {
+            when(timeSource.now()).thenReturn(START);
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ofMinutes(45), status.remaining());
+            assertEquals(StageColour.GREEN, status.colour());
+            verify(timeSource).now();
+        }
+
+        @Test
+        void isGreenWithSixMinutesRemaining() {
+            when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(39)));
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ofMinutes(6), status.remaining());
+            assertEquals(StageColour.GREEN, status.colour());
+        }
+
+        @Test
+        void turnsYellowWhenExactlyFiveMinutesRemain() {
+            when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(40)));
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ofMinutes(5), status.remaining());
+            assertEquals(StageColour.YELLOW, status.colour());
+        }
+
+        @Test
+        void staysYellowJustBeforeTimeIsUp() {
+            when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(44)).plusSeconds(59));
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ofSeconds(1), status.remaining());
+            assertEquals(StageColour.YELLOW, status.colour());
+        }
+
+        @Test
+        void turnsRedWhenTimeIsUp() {
+            when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(45)));
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ZERO, status.remaining());
+            assertEquals(StageColour.RED, status.colour());
+        }
+
+        @Test
+        void remainsRedAndReportsZeroRemainingAfterTimeIsUp() {
+            when(timeSource.now()).thenReturn(START.plus(Duration.ofMinutes(46)));
+            StageClock clock = new StageClock(timeSource, START);
+
+            StageClockStatus status = clock.status();
+
+            assertEquals(Duration.ZERO, status.remaining());
+            assertEquals(StageColour.RED, status.colour());
+        }
+
+        @Test
+        void readsCurrentTimeOnEveryStatusRequest() {
+            when(timeSource.now()).thenReturn(
+                    START,
+                    START.plus(Duration.ofMinutes(40))
+            );
+            StageClock clock = new StageClock(timeSource, START);
+
+            assertEquals(StageColour.GREEN, clock.status().colour());
+            assertEquals(StageColour.YELLOW, clock.status().colour());
+            verify(timeSource, times(2)).now();
+        }
+    }
+
+The London School part is the mocked TimeSource collaborator and the verification that status() queries it for current time. The display is deliberately absent; StageClockStatus is the boundary the display can use later.

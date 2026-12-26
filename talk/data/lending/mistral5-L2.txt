@@ -1,0 +1,117 @@
+import java.util.Objects;
+import java.util.Optional;
+
+public final class Item {
+    public enum Kind {
+        HAMMER_DRILL,
+        PROJECTOR,
+        CHAINSAW,
+        SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE,
+        ON_LOAN,
+        NEEDS_SERVICE,
+        IN_SERVICE
+    }
+
+    private final String id;
+    private final Kind kind;
+    private State state = State.AVAILABLE;
+    private String borrowerId;
+    private String holdMemberId;
+
+    public Item(String id, Kind kind) {
+        this.id = requireText(id, "id");
+        this.kind = Objects.requireNonNull(kind, "kind");
+    }
+
+    public void handOut(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        requireState(State.AVAILABLE);
+
+        if (holdMemberId != null && !holdMemberId.equals(memberId)) {
+            throw new IllegalStateException("Item is held for another member");
+        }
+
+        borrowerId = memberId;
+        holdMemberId = null;
+        state = State.ON_LOAN;
+    }
+
+    public void takeBack(boolean needsService) {
+        requireState(State.ON_LOAN);
+        borrowerId = null;
+        state = needsService ? State.NEEDS_SERVICE : State.AVAILABLE;
+    }
+
+    public void markNeedsService() {
+        requireState(State.AVAILABLE);
+        state = State.NEEDS_SERVICE;
+    }
+
+    public void beginService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    public void finishService() {
+        requireState(State.IN_SERVICE);
+        state = State.AVAILABLE;
+    }
+
+    public void placeHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        if (holdMemberId != null) {
+            throw new IllegalStateException("Item already has a hold");
+        }
+        holdMemberId = memberId;
+    }
+
+    public void cancelHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        if (holdMemberId == null) {
+            throw new IllegalStateException("Item has no hold");
+        }
+        if (!holdMemberId.equals(memberId)) {
+            throw new IllegalStateException("Only the member who placed the hold can cancel it");
+        }
+        holdMemberId = null;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Optional<String> borrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public Optional<String> holdMemberId() {
+        return Optional.ofNullable(holdMemberId);
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected state " + expected + " but was " + state);
+        }
+    }
+
+    private static String requireText(String value, String name) {
+        Objects.requireNonNull(value, name);
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value;
+    }
+}

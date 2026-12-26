@@ -1,0 +1,189 @@
+London-school style: define the public API from the first test, inject and mock the collaborator (`java.time.Clock`), and specify behavior rather than internal state. No real waiting and no display code.
+
+TDD sequence:
+1. RED: a new started clock has 45 minutes left and is green; implement the minimal API.
+2. RED: time left decreases with elapsed time; record the start instant and subtract elapsed time.
+3. RED: test 5:01, exactly 5:00, and 4:59 remaining; implement the color policy.
+4. RED: test exactly 45:00 and overtime; clamp at zero and return red.
+5. Refactor constants and color selection while keeping all tests green.
+
+StageClockTest.java:
+
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+
+import static StageClock.Color.GREEN;
+import static StageClock.Color.RED;
+import static StageClock.Color.YELLOW;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START =
+            Instant.parse("2025-06-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    void startsWithFortyFiveMinutesLeftAndGreen() {
+        assertEquals(
+                new StageClock.Status(Duration.ofMinutes(45), GREEN),
+                statusAfter(Duration.ZERO));
+    }
+
+    @Test
+    void countsDownUsingElapsedTime() {
+        assertEquals(
+                new StageClock.Status(Duration.ofMinutes(35), GREEN),
+                statusAfter(Duration.ofMinutes(10)));
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        // 39:59 elapsed leaves 5:01.
+        StageClock.Status status = statusAfter(
+                Duration.ofMinutes(39).plusSeconds(59));
+
+        assertEquals(Duration.ofMinutes(5).plusSeconds(1),
+                status.timeLeft());
+        assertEquals(GREEN, status.color());
+    }
+
+    @Test
+    void turnsYellowWhenExactlyFiveMinutesRemain() {
+        StageClock.Status status = statusAfter(Duration.ofMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), status.timeLeft());
+        assertEquals(YELLOW, status.color());
+    }
+
+    @Test
+    void staysYellowWhenLessThanFiveMinutesRemain() {
+        // 40:01 elapsed leaves 4:59.
+        StageClock.Status status = statusAfter(
+                Duration.ofMinutes(40).plusSeconds(1));
+
+        assertEquals(Duration.ofMinutes(4).plusSeconds(59),
+                status.timeLeft());
+        assertEquals(YELLOW, status.color());
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        StageClock.Status status = statusAfter(Duration.ofMinutes(45));
+
+        assertEquals(Duration.ZERO, status.timeLeft());
+        assertEquals(RED, status.color());
+    }
+
+    @Test
+    void staysAtZeroAndRedAfterTimeIsUp() {
+        StageClock.Status status = statusAfter(Duration.ofMinutes(50));
+
+        assertEquals(Duration.ZERO, status.timeLeft());
+        assertEquals(RED, status.color());
+    }
+
+    @Test
+    void cannotBeReadBeforeItIsStarted() {
+        assertThrows(IllegalStateException.class, stageClock::status);
+    }
+
+    private StageClock.Status statusAfter(Duration elapsed) {
+        when(clock.instant()).thenReturn(START);
+        stageClock.start();
+
+        when(clock.instant()).thenReturn(START.plus(elapsed));
+        return stageClock.status();
+    }
+}
+```
+
+StageClock.java:
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Status(Duration timeLeft, Color color) {
+    }
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public void start() {
+        startedAt = clock.instant();
+    }
+
+    public Status status() {
+        if (startedAt == null) {
+            throw new IllegalStateException("start() must be called first");
+        }
+
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration timeLeft = TALK_LENGTH.minus(elapsed);
+
+        if (timeLeft.isNegative()) {
+            timeLeft = Duration.ZERO;
+        }
+
+        return new Status(timeLeft, colorFor(timeLeft));
+    }
+
+    private static Color colorFor(Duration timeLeft) {
+        if (timeLeft.isZero()) {
+            return Color.RED;
+        }
+        if (timeLeft.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+Production wiring is simply:
+
+```java
+StageClock stageClock = new StageClock(Clock.systemUTC());
+stageClock.start();
+
+// Whenever a reading is needed:
+StageClock.Status status = stageClock.status();
+Duration timeLeft = status.timeLeft();
+StageClock.Color color = status.color();
+```
+
+Returning one `Status` ensures that the remaining time and color come from the same instant. The boundaries are: green above five minutes, yellow from exactly five minutes down to any positive remainder, and red at zero and thereafter.

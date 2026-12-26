@@ -5,8 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 export const MODELS = {
-  haiku: { cli: 'claude-haiku-5-5', name: 'Haiku 5.5' }, sonnet: { cli: 'claude-sonnet-5-6', name: 'Sonnet 5.6' }, opus: { cli: 'claude-opus-5-6', name: 'Opus 5.6' },
-  astra: { or: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' }, gpt: { or: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }, mistral: { or: 'mistralai/mistral-large-4-0', name: 'Mistral Large 4' }, gemini: { or: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' }, deepseek: { or: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' }, qwen: { or: 'qwen/qwen4-max', name: 'Qwen 4 Max' },
+  haiku: { cli: 'haiku', name: 'Haiku 5.5' }, sonnet: { cli: 'sonnet', name: 'Sonnet 5.6' }, opus: { cli: 'opus', name: 'Opus 5.6' },      // the CLI's alias means the newest model of the family; the name says which one was measured
+  astra: { or: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' }, gpt: { or: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }, mistral: { or: 'mistralai/mistral-large-4-0', name: 'Mistral Large 4' }, mistral5: { or: 'mistralai/mistral-5-flash', name: 'Mistral 5 Flash' }, gemini: { or: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' }, deepseek: { or: 'deepseek/deepseek-v4.1-flash-1214', name: 'DeepSeek V4.1 Flash' }, qwen: { or: 'qwen/qwen4-max', name: 'Qwen 4 Max' },
 };
 export const SYSTEM = 'You are a helpful assistant.';      // the same neutral system prompt for all of them
 
@@ -25,7 +25,8 @@ async function openrouter(model, prompt, most = 16000) {
 }
 const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
 // a new account may send few requests a minute, and only as many at a time as its credit covers: wait and try again
-export async function ask(id, prompt) { for (let n = 1; ; n++) try { return await (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt)); } catch (e) { if (n > 5 || !/ (402|429|502|503) |in_flight|Rate limit|provider_unavailable/.test(e.message)) throw e; await wait(15000 * n); } }
+export async function patient(work) { for (let n = 1; ; n++) try { return await work(); } catch (e) { if (n > 5 || !/402|429|502|503|in_flight|Rate limit|provider_unavailable/.test(e.message)) throw e; await wait(15000 * n); } }
+export const ask = (id, prompt) => patient(() => (MODELS[id].cli ? cli(MODELS[id].cli, prompt) : openrouter(MODELS[id].or, prompt)));
 
 // run jobs side by side, at most n at a time
 export async function pool(jobs, n, work) { const q = [...jobs]; await Promise.all(Array.from({ length: n }, async () => { while (q.length) await work(q.shift()); })); }

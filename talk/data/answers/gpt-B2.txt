@@ -1,0 +1,171 @@
+Use the display as the boundary: the clock tells it how much time remains and which colour to show. The first test drives the whole talk through that boundary. It uses a mock display, a manually advanced monotonic clock, and a captured scheduler callback, so it never sleeps.
+
+Write the speaker’s journey first: green at 45:00, still green just above 5:00, yellow at 5:00, and red at 0:00. Then add two tests for the failure modes that matter here: a late callback must not extend the talk, and closing the clock must prevent a queued callback from updating the display.
+
+StageClockTest.java
+
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+
+import java.time.Duration;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+class StageClockTest {
+    private final AtomicLong now = new AtomicLong();
+    private final StageClock.Display display = mock(StageClock.Display.class);
+    private final ScheduledExecutorService scheduler =
+            mock(ScheduledExecutorService.class);
+    private final ScheduledFuture<?> scheduledTick = mock(ScheduledFuture.class);
+    private final StageClock clock = new StageClock(display, now::get, scheduler);
+
+    @Test
+    void shows_the_time_left_and_changes_colour_at_the_boundaries() {
+        Runnable tick = start();
+
+        tickAt(tick, Duration.ofMinutes(40).minusNanos(1));
+        tickAt(tick, Duration.ofMinutes(40));
+        tickAt(tick, Duration.ofMinutes(45));
+
+        var updates = inOrder(display);
+        updates.verify(display).show(Duration.ofMinutes(45), StageClock.Colour.GREEN);
+        updates.verify(display).show(
+                Duration.ofMinutes(5).plusNanos(1), StageClock.Colour.GREEN);
+        updates.verify(display).show(Duration.ofMinutes(5), StageClock.Colour.YELLOW);
+        updates.verify(display).show(Duration.ZERO, StageClock.Colour.RED);
+
+        verify(scheduledTick).cancel(false);
+        tick.run(); // A callback already queued when the clock stopped.
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void a_late_callback_uses_elapsed_time_and_never_shows_negative_time() {
+        Runnable tick = start();
+
+        tickAt(tick, Duration.ofMinutes(43));
+        tickAt(tick, Duration.ofMinutes(46));
+
+        var updates = inOrder(display);
+        updates.verify(display).show(Duration.ofMinutes(45), StageClock.Colour.GREEN);
+        updates.verify(display).show(Duration.ofMinutes(2), StageClock.Colour.YELLOW);
+        updates.verify(display).show(Duration.ZERO, StageClock.Colour.RED);
+        verifyNoMoreInteractions(display);
+    }
+
+    @Test
+    void closing_cancels_updates_without_changing_the_display() {
+        Runnable tick = start();
+
+        clock.close();
+        tickAt(tick, Duration.ofMinutes(1));
+
+        verify(scheduledTick).cancel(false);
+        verify(display).show(Duration.ofMinutes(45), StageClock.Colour.GREEN);
+        verifyNoMoreInteractions(display);
+    }
+
+    private Runnable start() {
+        doReturn(scheduledTick).when(scheduler)
+                .scheduleAtFixedRate(any(Runnable.class), eq(1L), eq(1L), eq(SECONDS));
+
+        clock.start();
+
+        var callback = ArgumentCaptor.forClass(Runnable.class);
+        verify(scheduler).scheduleAtFixedRate(callback.capture(), eq(1L), eq(1L), eq(SECONDS));
+        return callback.getValue();
+    }
+
+    private void tickAt(Runnable tick, Duration elapsed) {
+        now.set(elapsed.toNanos());
+        tick.run();
+    }
+}
+
+StageClock.java
+
+import java.time.Duration;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.function.LongSupplier;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+
+public final class StageClock implements AutoCloseable {
+    public enum Colour { GREEN, YELLOW, RED }
+
+    @FunctionalInterface
+    public interface Display {
+        void show(Duration remaining, Colour colour);
+    }
+
+    private static final long TALK_NANOS = Duration.ofMinutes(45).toNanos();
+    private static final long YELLOW_NANOS = Duration.ofMinutes(5).toNanos();
+
+    private final Display display;
+    private final LongSupplier nanoTime;
+    private final ScheduledExecutorService scheduler;
+
+    private long startedAt;
+    private ScheduledFuture<?> ticks;
+    private boolean closed;
+
+    public StageClock(Display display, LongSupplier nanoTime,
+                      ScheduledExecutorService scheduler) {
+        this.display = display;
+        this.nanoTime = nanoTime;
+        this.scheduler = scheduler;
+    }
+
+    public synchronized void start() {
+        if (closed || ticks != null) {
+            throw new IllegalStateException("A stage clock can only be started once");
+        }
+
+        startedAt = nanoTime.getAsLong();
+        ticks = scheduler.scheduleAtFixedRate(this::tick, 1, 1, SECONDS);
+        try {
+            display.show(Duration.ofNanos(TALK_NANOS), Colour.GREEN);
+        } catch (RuntimeException | Error failure) {
+            close();
+            throw failure;
+        }
+    }
+
+    private synchronized void tick() {
+        if (closed) {
+            return;
+        }
+
+        long elapsed = nanoTime.getAsLong() - startedAt;
+        long remaining = Math.max(0L, TALK_NANOS - elapsed);
+
+        if (remaining == 0) {
+            close();
+            display.show(Duration.ZERO, Colour.RED);
+        } else {
+            Colour colour = remaining <= YELLOW_NANOS ? Colour.YELLOW : Colour.GREEN;
+            display.show(Duration.ofNanos(remaining), colour);
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        if (!closed) {
+            closed = true;
+            if (ticks != null) {
+                ticks.cancel(false);
+            }
+        }
+    }
+}
+
+Wire it with new StageClock(display, System::nanoTime, scheduler) and call start() when the talk begins. The application owns the scheduler and shuts it down; the clock cancels only its own task. The initial update runs on the caller’s thread and later updates run on the scheduler, so a UI adapter should hand off to its UI thread if needed.
+
+Colour is based on actual remaining time, not the number of callbacks or the display’s rounding. If the scheduler runs late, the next update shows the correct remaining time and colour rather than extending the talk.

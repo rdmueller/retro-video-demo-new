@@ -1,10 +1,10 @@
 // Act 1: names outlast tools.
-import { scene, show, at, lerp, ease, clamp, out, esc } from '../engine.js';
-import { line, curve, part, mix, resample } from '../thread.js';
+import { scene, show, at, lerp, ease, clamp, out } from '../engine.js';
+import { line, curve, part, resample } from '../thread.js';
 import { FLOOR, GAP } from '../world.js';
 import { STRIPS, MODELS, PROMPTS } from '../data.js';
 import { clockHtml, showClock } from '../stage-clock.js';
-import { LOAD, partCard, gale } from './prologue.js';
+import { partCard, gale } from './prologue.js';
 
 export const CARGO = [9, 0, 49, 14];
 const BOATS = ['Spec Kit', 'Claude Code', 'BMAD', 'Kiro'], B0 = [[-10.5, -6, 0.5], [-2.2, -11, -0.35], [6.2, -4.5, 0.25], [14.5, -10, -0.5]];
@@ -71,26 +71,26 @@ scene('ab', { theme: 'deep', over: true, halo: true, html: (L) => `${strips('A',
     const more = b > 0 ? [{ pts: part([[SX.r - 3, 290], ...B, [SX.r - 3, 760]], Math.max(0.03, b)), w: 8 }] : [], way = [[A[0][0], 290], ...A, [A[8][0], 760]]; return { pts: part(way, Math.max(0.02, a)), w: 8, more };
   }, settle: 0.7 });
 
-// ------------------------------------------------------------------ the spread: how long are the answers?
-const total = (t) => [...t.matchAll(/[tc](\d+)/g)].reduce((a, m) => a + Number(m[1]), 0), LEN = { C: STRIPS.C.map(total), B: STRIPS.B.map(total) }, AX = (n) => 360 + n * 4.1, ROW = { C: 372, B: 600 };
-const pile = (list, y) => { const seen = {}; return list.map((n) => { const k = Math.round(n / 9), q = (seen[k] = (seen[k] || 0) + 1) - 1; return [AX(n), y - 38 - q * 40]; }); }, DOT = [...pile(LEN.C, ROW.C), ...pile(LEN.B, ROW.B)], range = (l) => [Math.min(...l), Math.max(...l)];
+// ------------------------------------------------------------------ ten models: does the name work for all of them?
+const FIELD = [['Haiku', 'Claude'], ['Sonnet', ''], ['Opus', ''], ['Astra', 'GPT'], ['Sol', ''], ['Large 4', 'Mistral'], ['5 Flash', ''], ['Hydrogen', 'Gemini'], ['V4.1 Flash', 'DeepSeek'], ['4 Max', 'Qwen']], FIRST = { C: '000000000000000000000000000000', B: '111111111111111111111011000011' };      // test first: the answers of data/answers, run by run (node talk/evals/score.mjs order)
+const TX = (i) => 392 + Math.floor(i / 3) * 114 + (i % 3) * 33, ROW = { C: 380, B: 560 }, hits = (k) => [...FIRST[k]].filter((x) => x === '1').length;
 const THINK = { de: [['kurze Methoden', 'viele Kommentare', 'keine Kommentare', 'Checkstyle ist grün', 'so wie meiner'], 'zwölf Kapitel'], en: [['short methods', 'many comments', 'no comments', 'Checkstyle is green', 'like mine'], 'twelve chapters'] };
 const head = `<svg viewBox="0 0 100 110" width="92" height="101" style="display:block;margin:0 auto"><circle cx="50" cy="30" r="25" fill="var(--fg)"/><path d="M8 110C8 72 30 62 50 62S92 72 92 110Z" fill="var(--fg)"/></svg>`;
-scene('spread', { theme: 'deep', over: true, halo: true, html: (L) => { const de = L === 'de', lab = (k, y, a, b) => `<div data-k="${k}" style="${at(90, y - 84, 262)}"><b class="b" style="font-size:33px;line-height:1.15;display:block">${a}</b><span data-k="${k}n" class="dim" style="font-size:28px">${b}</span></div>`; return `<div data-k="st" style="inset:0">${strips('C', 'B', L)}</div>
-    <div data-k="plot" style="inset:0">${lab('lc', ROW.C, 'Best Practices', de ? 'Test zuerst: 0 / 9' : 'test first: 0 / 9')}${lab('lb', ROW.B, 'TDD,<br>London School', de ? 'Test zuerst: 9 / 9' : 'test first: 9 / 9')}${[0, 50, 100, 150, 200, 250].map((n) => `<i class="abs" style="left:${AX(n)}px;top:220px;width:2px;height:${ROW.B - 210}px;background:var(--line)"></i><span class="mono dim c" style="${at(AX(n) - 60, ROW.B + 58, 120)}font-size:26px">${n}</span>`).join('')}<span class="dim" style="${at(90, ROW.B + 56, 200)}font-size:27px">${de ? 'Zeilen' : 'lines'}</span>
-    ${DOT.map(([x, y]) => `<i data-l="o" class="abs" style="left:${x - 16}px;top:${y - 16}px;width:32px;height:32px;border-radius:50%;background:var(--fg)"></i>`).join('')}
-    ${[['C', 0], ['C', 1], ['B', 0], ['B', 1]].map(([k, e]) => { const n = range(LEN[k])[e]; return `<b data-l="mm${k}" class="mono c" style="${at(AX(n) - 60, ROW[k] + 14, 120)}font-size:32px">${n}</b>`; }).join('')}</div>
+scene('spread', { theme: 'deep', over: true, halo: true, html: (L) => { const de = L === 'de', lab = (k, y, a, n) => `<div data-k="${k}" style="${at(90, y - 40, 290)}"><b class="b" style="font-size:33px;line-height:1.15;display:block">${a}</b><span class="mono" style="font-size:32px"><b class="b">${n}</b> <span class="dim">/ 30</span></span></div>`; return `<div data-k="st" style="inset:0">${strips('C', 'B', L)}</div>
+    <div data-k="plot" style="inset:0">${FIELD.map(([a, b], i) => `<div data-l="fm" class="nw" style="${at(TX(i * 3) - 14, 206)}font-size:24px;line-height:1.3"><b class="b" style="font-size:28px">${b || '&nbsp;'}</b><br>${a}</div>`).join('')}${lab('lc', ROW.C, 'Best Practices', hits('C'))}${lab('lb', ROW.B, 'TDD,<br>London School', hits('B'))}
+    ${['C', 'B'].map((k) => [...FIRST[k]].map((x, i) => `<i data-l="o${k}" class="abs" style="left:${TX(i) - 14}px;top:${ROW[k] - 14}px;width:28px;height:28px;border-radius:50%;box-sizing:border-box;border:3px solid var(--fg);${x === '1' ? 'background:var(--fg)' : ''}"></i>`).join('')).join('')}
+    <div data-k="key" class="dim" style="${at(392, 676, 1000)}font-size:29px"><i style="display:inline-block;width:22px;height:22px;border-radius:50%;background:var(--fg);margin-right:12px"></i>${de ? 'erst der Test' : 'test first'}<i style="display:inline-block;width:22px;height:22px;border-radius:50%;box-sizing:border-box;border:3px solid var(--fg);margin:0 12px 0 44px"></i>${de ? 'erst der Code' : 'code first'}</div></div>
     <div data-k="team" style="inset:0"><b class="x nw" style="${at(90, 176)}font-size:60px;letter-spacing:-.025em">${de ? '„sauberer Code“' : '“clean code”'}</b>${THINK[L][0].map((t, i) => `<div data-l="p1" class="c" style="${at(90 + i * 292, 276, 252)}"><div class="panel" style="padding:4px 14px;box-sizing:border-box;font-size:29px;line-height:1.12;height:86px;display:grid;place-items:center;margin-bottom:12px">${t}</div>${head}</div>`).join('')}<b data-k="a42" class="x nw" style="${at(90, 506)}font-size:60px;letter-spacing:-.025em">arc42</b>${[0, 1, 2, 3, 4].map((i) => `<div data-l="p2" class="c" style="${at(90 + i * 292, 606, 252)}"><div class="panel" style="padding:4px 14px;box-sizing:border-box;font-size:29px;line-height:1.12;height:86px;display:grid;place-items:center;margin-bottom:12px">${THINK[L][1]}</div>${head}</div>`).join('')}</div>`; },
   frame(s, r) {
     const d = s.p('dots', 0.5), t = s.p('team', 0.4); show(r.st, 1 - d); show(r.plot, d * (1 - t)); show(r.team, t);
     show(r.mod, 1); show(r.leg, 1); show(r.pl, s.p('c', 0.4)); show(r.pr, 0.55); show(r.gr, 0.55); show(r.gl, s.on('c') ? 1 : 0); grow(r.S.slice(0, 9), s.l('c', 1.8, 0.4));
-    r.o.forEach((el, i) => { const b = i > 8, k = b ? s.p('rb', 0.5, (i - 9) * 0.05) : s.p('dots', 0.5, 0.2 + i * 0.07); show(el, k); el.style.transform = `translateX(${(1 - k) * -220}px)`; }); show(r.lc, 1); show(r.lb, s.p('rb', 0.4)); r.mmC.forEach((el, i) => show(el, s.p('rc', 0.3, i * 0.9))); r.mmB.forEach((el, i) => show(el, s.p('rb', 0.3, 0.7 + i * 0.3)));
+    r.fm.forEach((el, i) => { show(el, s.p('dots', 0.3, 0.3 + i * 0.14)); el.style.color = i === 8 && s.on('ds') ? 'var(--thread)' : ''; }); show(r.lc, s.p('rc', 0.4)); show(r.lb, s.p('rb', 0.4)); show(r.key, s.p('rc', 0.4)); r.oC.forEach((el, i) => show(el, s.p('rc', 0.25, i * 0.04))); r.oB.forEach((el, i) => show(el, s.p('rb', 0.25, i * 0.05)));
     r.p1.forEach((el, i) => show(el, s.p('team', 0.3, 0.5 + i * 0.35))); show(r.a42, s.p('team2', 0.3)); r.p2.forEach((el, i) => show(el, s.p('team2', 0.3, 0.4 + i * 0.1)));
   },
-  thread(s) {                              // the first tests, then the two ranges, then what the team has in mind
-    const C = through('C', 'l'), B = through('B', 'r'), a = s.p('cn', 1.2), d = s.p('dots', 0.7), t = s.p('team', 0.7), two = s.p('team2', 0.8, 0.2), bar = (k, f) => { const [m, n] = range(LEN[k]); return [[AX(m), ROW[k]], [lerp(AX(m) + 1, AX(n), f), ROW[k]]]; };
+  thread(s) {                              // the first tests, then every answer that begins with the test, then what the team has in mind
+    const C = through('C', 'l'), B = through('B', 'r'), a = s.p('cn', 1.2), d = s.p('dots', 0.7), t = s.p('team', 0.7), two = s.p('team2', 0.8, 0.2);
     if (t > 0) return { pts: resample([[-60, 540], [1660, 540]], 200).map(([x], i) => [x, 480 + gale(i / 199, s.T, 0.16 * (1 - two))]), w: 8, a: t };
-    if (d > 0) return { pts: bar('C', s.p('rc', 1.0)), w: 11, a: s.p('rc', 0.3), more: s.p('rb', 0.6) > 0 ? [{ pts: bar('B', s.p('rb', 0.8, 0.5)), w: 11, a: s.p('rb', 0.4, 0.4) }] : [] };
+    if (d > 0) return { pts: part(curve([[330, ROW.B + 46], ...[...FIRST.B].map((x, i) => [TX(i), ROW.B + (x === '1' ? 26 : 54)]), [1560, ROW.B + 26]], 6), Math.max(0.02, s.p('rb', 1.7))), w: 8, a: s.p('rb', 0.2) };
     return { pts: part([[SX.r - 3, 290], ...B, [SX.r - 3, 760]], 1), w: 8, more: a > 0 ? [{ pts: part([[C[0][0], 290], ...C, [C[8][0], 760]], Math.max(0.02, a)), w: 8 }] : [] };
   }, settle: 0.7 });
 
@@ -131,23 +131,3 @@ scene('light', { theme: 'day',
   frame(s, r, st) { const a = 1 - s.p('one', 0.4), w = st.world, q = w && s.on('motor') ? w.boatAt(4, 3.6) : { x: -400, y: 0 }; r.cc.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -100%)`; show(r.cc, s.p('motor', 0.4)); show(r.lean, s.p('lean', 0.4) * (1 - s.p('off', 0.4))); show(r.bm, s.p('big', 0.4) * a * (1 - s.p('lean', 0.3) * (1 - s.p('off', 0.4)))); r.kn.forEach((el, i) => { const u = s.p('off', 0.5, 0.4 + i * 0.7); show(el, s.p('known', 0.3, i * 0.42) * (1 - s.p('motor', 0.3) * (1 - s.p('off', 0.3))) * (1 - u)); el.style.transform = `translateY(${u * 170}px) rotate(${u * 14}deg)`; }); show(r.one, s.p('one', 0.4, 0.3)); show(r.unk, s.p('unk', 0.4)); },
   thread(s) { return { pts: resample([[-60, 0], [1660, 0]], 160).map(([x], i) => [x, 818 + gale(i / 159, s.T, lerp(0.34, 0.12, s.p('one', 2)))]), w: 10 }; } });
 
-// ------------------------------------------------------------------ pearls on a string: the check that got lost
-const PX = (i) => 620 + i * 84, FATE = [[6, 'von vorn', 'start all over', 0, 810], [2, 'zwei Countdowns', 'two countdowns', 34, 1200], [1, 'kein Start', 'no start key', 118, 1410]], FX = (i) => PX(i) + FATE[i < 6 ? 0 : i < 8 ? 1 : 2][3];      // what a second press does to the nine clocks built with the anchor
-const EVERY = { de: ['Bau das und schreib Tests.', 'Räum den Code auf.', 'Schreib die Doku.', 'Koch Kaffee.'], en: ['Build this and write tests.', 'Clean up the code.', 'Write the docs.', 'Make coffee.'] };
-scene('limit', { theme: 'deep',
-  html: (L) => { const de = L === 'de'; return `${EVERY[L].map((t, i) => `<div data-l="every" class="mono nw" style="${at(130, 268 + i * 96)}font-size:40px"><b class="b red">TDD, London School:</b> ${t}</div>`).join('')}
-    <div data-k="code" class="panel" style="${at(90, 176, 1420)}padding:18px 28px"><pre style="font-size:29px">if (<b class="red">startedAt != null</b>) throw new IllegalStateException("…");</pre></div>
-    <div data-k="a" style="${at(90, 318, 470)}font-size:30px;line-height:1.25"><b class="b">${de ? 'ohne Anker' : 'without the anchor'}</b><br><span class="dim">9 ${de ? 'von' : 'of'} 9</span></div><div data-k="b" style="${at(90, 448, 470)}font-size:30px;line-height:1.25"><b class="b">TDD, London School</b><br><span class="dim">0 ${de ? 'von' : 'of'} 9</span></div>
-    ${[...Array(9)].map((_, i) => dot(0, 0, 1, 'pa')).join('')}${[...Array(9)].map((_, i) => dot(0, 0, 1, 'pb')).join('')}
-    ${FATE.map(([n, d, e, , x]) => `<div data-l="fate" class="c" style="${at(x - 200, 588, 400)}font-size:28px;line-height:1.2"><b class="x" style="font-size:36px">${n} ×</b><br>${de ? d : e}</div>`).join('')}
-    <div data-k="m1" class="x" style="${at(90, 664, 700)}font-size:50px;letter-spacing:-.02em;line-height:1.1">${de ? 'Der Anker sagt, wie.' : 'The anchor says how.'}</div><div data-k="m2" class="x red" style="${at(90, 724, 900)}font-size:50px;letter-spacing:-.02em;line-height:1.1">${de ? 'Was, sagst du.' : 'You say what.'}</div>`; },
-  frame(s, r) {
-    show(r.h2, s.p('m', 0.5)); r.every.forEach((el, i) => show(el, s.p(0, 0.3, 0.5 + i * 0.8) * (1 - s.p('own', 0.3))));
-    show(r.code, s.p('own', 0.5, 0.2)); show(r.a, s.p('own', 0.4, 0.55)); show(r.b, s.p('lost', 0.4)); r.fate.forEach((el, i) => show(el, s.p('note', 0.4, 0.2 + i * 0.35))); show(r.m1, s.p('m', 0.4)); show(r.m2, s.p('m2', 0.4));
-    r.pa.forEach((d, i) => { d.style.transform = `translate(${PX(i)}px, 354px)`; show2(d, s.p('own', 0.25, 0.9 + i * 0.12)); });
-    r.pb.forEach((d, i) => { const f = clamp(s.l('lost', 0.75, 1.1 + i * 0.13)); d.style.transform = `translate(${lerp(PX(i), FX(i), s.p('note', 0.5))}px, ${484 + 72 * f * f}px)`; d.style.background = f > 0.9 ? 'transparent' : 'var(--fg)'; d.style.color = f > 0.9 ? 'var(--fg)' : 'var(--bg)'; show2(d, s.p('lost', 0.25)); });
-  },
-  thread(s) {                              // down the list of prompts, then over to the nine answers
-    const a = s.p('own', 1.3, 0.5), b = s.p('lost', 0.9), go = s.p('own', 0.8), l = (y) => curve([[560, y], [860, y + 4], [1200, y - 3], [1420, y]]); const every = resample(part(curve([[98, 262], [92, 400], [100, 520], [96, 610]]), Math.max(0.02, s.p(0, 3.2, 0.3)))), nine = resample(part(l(354), Math.max(0.02, a)));
-    return { pts: mix(every, nine, go), w: 7, more: b > 0 ? [{ pts: part(l(484), Math.max(0.02, b)), w: 7 }] : [] }; }, settle: 0.6 });
-function show2(el, f) { el.style.opacity = f; el.style.visibility = f < 0.004 ? 'hidden' : ''; }

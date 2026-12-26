@@ -1,0 +1,227 @@
+Construction starts the 45-minute talk. The display-independent API returns a snapshot containing the remaining time and color. Remaining time never becomes negative. Green means more than five minutes remain, yellow means up to five minutes remain, and red means time is up.
+
+StageClock.java
+--------------
+
+package conference;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    public record Snapshot(Duration remaining, Color color) {
+        public Snapshot {
+            Objects.requireNonNull(remaining, "remaining");
+            Objects.requireNonNull(color, "color");
+
+            if (remaining.isNegative()) {
+                throw new IllegalArgumentException("remaining must not be negative");
+            }
+        }
+    }
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    public StageClock() {
+        this(Clock.systemUTC());
+    }
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = clock.instant();
+    }
+
+    public Snapshot snapshot() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+
+        // Clamp both ends: no overtime in remaining time, and no extra time
+        // if a wall clock moves backwards.
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        } else if (remaining.compareTo(TALK_LENGTH) > 0) {
+            remaining = TALK_LENGTH;
+        }
+
+        Color color;
+        if (remaining.isZero()) {
+            color = Color.RED;
+        } else if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            color = Color.YELLOW;
+        } else {
+            color = Color.GREEN;
+        }
+
+        // Reading the clock once keeps remaining time and color consistent.
+        return new Snapshot(remaining, color);
+    }
+}
+
+
+StageClockTest.java
+-------------------
+
+package conference;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private static final Instant START =
+            Instant.parse("2025-01-01T10:00:00Z");
+
+    private MutableClock time;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        time = new MutableClock(START);
+        stageClock = new StageClock(time);
+    }
+
+    @Test
+    void startsWithFortyFiveMinutesRemainingAndGreen() {
+        assertSnapshot(
+                stageClock.snapshot(),
+                Duration.ofMinutes(45),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void remainingTimeDecreasesAsTheTalkProceeds() {
+        assertSnapshot(
+                after(Duration.ofMinutes(12)),
+                Duration.ofMinutes(33),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void isGreenImmediatelyAboveTheFiveMinuteThreshold() {
+        Duration elapsed = Duration.ofMinutes(40).minusNanos(1);
+
+        assertSnapshot(
+                after(elapsed),
+                Duration.ofMinutes(5).plusNanos(1),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        assertSnapshot(
+                after(Duration.ofMinutes(40)),
+                Duration.ofMinutes(5),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowWhenLessThanFiveMinutesRemain() {
+        assertSnapshot(
+                after(Duration.ofMinutes(44)),
+                Duration.ofMinutes(1),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void isYellowImmediatelyBeforeTimeIsUp() {
+        Duration elapsed = Duration.ofMinutes(45).minusNanos(1);
+
+        assertSnapshot(
+                after(elapsed),
+                Duration.ofNanos(1),
+                StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedAtExactlyFortyFiveMinutes() {
+        assertSnapshot(
+                after(Duration.ofMinutes(45)),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    @Test
+    void staysRedAndClampsRemainingTimeAfterTheTalkEnds() {
+        assertSnapshot(
+                after(Duration.ofMinutes(46)),
+                Duration.ZERO,
+                StageClock.Color.RED);
+    }
+
+    @Test
+    void neverReportsMoreThanTheTalkLengthIfTheClockMovesBackwards() {
+        assertSnapshot(
+                after(Duration.ofMinutes(-1)),
+                Duration.ofMinutes(45),
+                StageClock.Color.GREEN);
+    }
+
+    private StageClock.Snapshot after(Duration elapsed) {
+        time.advance(elapsed);
+        return stageClock.snapshot();
+    }
+
+    private static void assertSnapshot(
+            StageClock.Snapshot actual,
+            Duration expectedRemaining,
+            StageClock.Color expectedColor) {
+
+        assertAll(
+                () -> assertEquals(
+                        expectedRemaining, actual.remaining(), "remaining"),
+                () -> assertEquals(
+                        expectedColor, actual.color(), "color"));
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant now;
+
+        private MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        private void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            if (!ZoneOffset.UTC.equals(zone)) {
+                throw new UnsupportedOperationException(
+                        "This test clock only supports UTC");
+            }
+            return this;
+        }
+    }
+}
+
+The tests use a small mutable Clock fake rather than Mockito. This makes time deterministic without brittle sequential stubbing or tests coupled to implementation details. The boundary tests pin down the exact green/yellow and yellow/red transitions.

@@ -1,0 +1,161 @@
+Assumptions: exactly five minutes remaining is yellow, exactly zero is red, and time left is clamped to zero after expiry. The implementation only produces readings; it has no display dependency.
+
+StageClock.java
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    private final Clock clock;
+    private final Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.startedAt = clock.instant();
+    }
+
+    public Reading read() {
+        Duration elapsed = Duration.between(startedAt, clock.instant());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+
+        if (remaining.compareTo(Duration.ZERO) <= 0) {
+            return new Reading(Duration.ZERO, Color.RED);
+        }
+
+        Color color = remaining.compareTo(YELLOW_THRESHOLD) <= 0
+                ? Color.YELLOW
+                : Color.GREEN;
+
+        return new Reading(remaining, color);
+    }
+
+    public record Reading(Duration timeLeft, Color color) {
+        public Reading {
+            Objects.requireNonNull(timeLeft, "timeLeft");
+            Objects.requireNonNull(color, "color");
+        }
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+}
+
+StageClockTest.java
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+    private static final Instant START =
+            Instant.parse("2025-01-01T10:00:00Z");
+
+    private MutableClock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = new MutableClock(START);
+        stageClock = new StageClock(clock);
+    }
+
+    @Test
+    void startsGreenWithFortyFiveMinutesRemaining() {
+        assertReading(Duration.ofMinutes(45), StageClock.Color.GREEN);
+    }
+
+    @Test
+    void staysGreenJustAboveFiveMinutesRemaining() {
+        clock.advance(Duration.ofMinutes(40).minusNanos(1));
+
+        assertReading(
+                Duration.ofMinutes(5).plusNanos(1),
+                StageClock.Color.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        clock.advance(Duration.ofMinutes(40));
+
+        assertReading(Duration.ofMinutes(5), StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowImmediatelyBeforeTimeExpires() {
+        clock.advance(Duration.ofMinutes(45).minusNanos(1));
+
+        assertReading(Duration.ofNanos(1), StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void turnsRedAtExactlyFortyFiveMinutes() {
+        clock.advance(Duration.ofMinutes(45));
+
+        assertReading(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    @Test
+    void reportsZeroAndStaysRedAfterTimeExpires() {
+        clock.advance(Duration.ofMinutes(50));
+
+        assertReading(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    private void assertReading(
+            Duration expectedTimeLeft,
+            StageClock.Color expectedColor) {
+
+        StageClock.Reading reading = stageClock.read();
+
+        assertAll(
+                () -> assertEquals(
+                        expectedTimeLeft, reading.timeLeft(), "time left"),
+                () -> assertEquals(
+                        expectedColor, reading.color(), "color"));
+    }
+
+    private static final class MutableClock extends Clock {
+        private Instant now;
+
+        private MutableClock(Instant now) {
+            this.now = now;
+        }
+
+        private void advance(Duration duration) {
+            now = now.plus(duration);
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            throw new UnsupportedOperationException("Not needed by these tests");
+        }
+
+        @Override
+        public Instant instant() {
+            return now;
+        }
+    }
+}
+
+The tests use a controllable Clock rather than Mockito or Thread.sleep. This keeps them fast and deterministic while covering both sides of every color boundary and behavior after expiry.

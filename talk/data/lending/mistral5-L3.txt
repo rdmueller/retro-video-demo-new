@@ -1,0 +1,126 @@
+import java.util.ArrayDeque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Queue;
+
+public final class Item {
+    public enum Kind {
+        HAMMER_DRILL, PROJECTOR, CHAINSAW, SEWING_MACHINE
+    }
+
+    public enum State {
+        AVAILABLE, ON_HOLD, ON_LOAN, NEEDS_SERVICE, IN_SERVICE
+    }
+
+    private final String id;
+    private final Kind kind;
+    private final Queue<String> holds = new ArrayDeque<>();
+
+    private State state = State.AVAILABLE;
+    private String borrowerId;
+
+    public Item(String id, Kind kind) {
+        this.id = Objects.requireNonNull(id, "id");
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("id must not be blank");
+        }
+        this.kind = Objects.requireNonNull(kind, "kind");
+    }
+
+    public synchronized void placeHold(String memberId) {
+        memberId = requireMemberId(memberId);
+
+        if (memberId.equals(borrowerId)) {
+            throw new IllegalStateException("The current borrower already has the item");
+        }
+        if (holds.contains(memberId)) {
+            throw new IllegalStateException("Member already has a hold on this item");
+        }
+
+        holds.add(memberId);
+        if (state == State.AVAILABLE) {
+            state = State.ON_HOLD;
+        }
+    }
+
+    public synchronized void handOut(String memberId) {
+        memberId = requireMemberId(memberId);
+
+        if (state != State.AVAILABLE && state != State.ON_HOLD) {
+            throw new IllegalStateException("Item cannot be handed out while " + state);
+        }
+
+        if (!holds.isEmpty()) {
+            String nextMemberId = holds.peek();
+            if (!nextMemberId.equals(memberId)) {
+                throw new IllegalStateException("Item is held for another member");
+            }
+            holds.remove();
+        }
+
+        borrowerId = memberId;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack(boolean needsService) {
+        if (state != State.ON_LOAN) {
+            throw new IllegalStateException("Item is not on loan");
+        }
+
+        borrowerId = null;
+        if (needsService) {
+            state = State.NEEDS_SERVICE;
+        } else {
+            restoreAvailability();
+        }
+    }
+
+    public synchronized void startService() {
+        if (state != State.NEEDS_SERVICE
+                && state != State.AVAILABLE
+                && state != State.ON_HOLD) {
+            throw new IllegalStateException("Item cannot enter service while " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void finishService() {
+        if (state != State.IN_SERVICE) {
+            throw new IllegalStateException("Item is not in service");
+        }
+        restoreAvailability();
+    }
+
+    private void restoreAvailability() {
+        state = holds.isEmpty() ? State.AVAILABLE : State.ON_HOLD;
+    }
+
+    private static String requireMemberId(String memberId) {
+        Objects.requireNonNull(memberId, "memberId");
+        if (memberId.isBlank()) {
+            throw new IllegalArgumentException("memberId must not be blank");
+        }
+        return memberId;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public Kind kind() {
+        return kind;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized Optional<String> borrowerId() {
+        return Optional.ofNullable(borrowerId);
+    }
+
+    public synchronized List<String> holds() {
+        return List.copyOf(holds);
+    }
+}

@@ -1,5 +1,5 @@
 // Deep dives for the stage. They have no narration: the speaker is the narration.
-import { scene, show, at, lerp, ease, clamp, out, esc, handle } from '../engine.js';
+import { scene, show, at, lerp, clamp, esc, handle } from '../engine.js';
 import { line, curve, part } from '../thread.js';
 import { clockHtml } from '../stage-clock.js';
 import { RUN, clockAt } from '../crash-log.js';
@@ -12,17 +12,6 @@ scene('map', { theme: 'day', title: { de: 'Jeder Schritt hat einen Namen', en: '
   html: (L) => PH[L].map((n, i) => `<div data-l="c" style="${at(90 + i * 290, 226, 276)}"><b class="x" style="font-size:33px;letter-spacing:-.02em">${n}</b><div style="margin-top:62px;font-size:27.5px;line-height:1.75;letter-spacing:-.01em">${AN[i].map((a) => `<div>${a}</div>`).join('')}</div></div>`).join('') + `<div data-k="back" class="b" style="${at(90, 728, 1420)}font-size:32px">${L === 'de' ? 'Was dabei auffällt, geht zurück in die Spec.' : 'What turns up on the way goes back into the spec.'}</div>`,
   frame(s, r) { r.c.forEach((el, i) => show(el, s.p(`p${i + 1}`, 0.5))); show(r.back, s.p('back', 0.5)); },
   thread(s) { let k = 0.03; for (let i = 1; i <= 5; i++) k += s.p(`p${i}`, 0.7) * 0.194; const b = s.p('back', 1.2), P = part(line(-60, 296, 1500, 296), k); return { pts: b > 0 ? [...P.slice(0, 159), ...part(curve([[1500, 296], [1545, 340], [1552, 420], [1552, 570], [1545, 650], [1500, 694], [1100, 694], [90, 694]], 20), Math.max(0.03, b))] : P, w: 10 }; } });
-
-// ------------------------------------------------------------------ the same steps on a real product
-const SIZE = [['Use Cases', '1', '8'], [{ de: 'Szenarien', en: 'Scenarios' }, '26', '46'], ['ADRs', '5', '12'], [{ de: 'Zeilen Code', en: 'Lines of code' }, '700', { de: '34.000', en: '34,000' }], [{ de: 'Zeilen Tests', en: 'Lines of tests' }, { de: '1.100', en: '1,100' }, { de: '60.000', en: '60,000' }]];
-scene('large', { theme: 'day', title: { de: 'Im Großen sind es dieselben Schritte', en: 'On a larger scale, the steps are the same' },
-  html: (L) => { const de = L === 'de', t = (x) => x[L] || x; return `
-    <div data-k="h1" class="b" style="${at(500, 176, 300)}font-size:32px;text-align:right">${de ? 'Die Uhr' : 'The clock'}</div><div data-k="h2b" class="b red" style="${at(900, 176, 610)}font-size:32px;text-align:right">Bausteinsicht</div>
-    ${SIZE.map(([n, a, b], i) => `<div style="${at(90, 252 + i * 72, 460)}font-size:34px">${t(n)}</div><div data-l="a" class="big" style="${at(500, 243 + i * 72, 300)}font-size:54px;text-align:right">${t(a)}</div><div data-l="b" class="big" style="${at(900, 243 + i * 72, 610)}font-size:54px;text-align:right">${t(b)}</div>`).join('')}
-    <div data-k="plus" style="${at(90, 640, 1420)}font-size:32px"><b class="b">${de ? 'Dazu kommen' : 'What is added'}:</b> PRD, arc42, ATAM, ${de ? 'Security Reviews, Traceability' : 'security reviews, traceability'}</div>
-    <div data-k="m" class="x" style="${at(90, 716, 1420)}font-size:50px;letter-spacing:-.02em">${de ? 'Die Schritte bleiben. <span class="red">Die Mengen wachsen.</span>' : 'The steps stay. <span class="red">The quantities grow.</span>'}</div>`; },
-  frame(s, r) { r.a.forEach((el, i) => show(el, s.p(0, 0.4, 0.3 + i * 0.1))); show(r.h1, s.p(0, 0.4, 0.2)); show(r.h2b, s.p('big', 0.4)); r.b.forEach((el, i) => show(el, s.p('big', 0.4, 0.2 + i * 0.14))); show(r.plus, s.p('plus', 0.4)); show(r.m, s.p('m', 0.4)); },
-  thread(s) { return { pts: [[-60, 224], [lerp(800, 1510, s.p('big', 1)), 224]], w: 9 }; } });
 
 // ------------------------------------------------------------------ find your own anchors: the live demo
 // Type a term, press Enter: claude.ai opens with the question filled in. Sending it and the voice mode are one click each over there.
@@ -94,17 +83,6 @@ scene('radius', { theme: 'deep', title: { de: 'Jede Schleife hat einen Korrektur
   build(r, L, st) { handle(st, r.grip, 800, 1074, 'start', L === 'de' ? 'Startfehler' : 'initial error'); },
   frame(s, r, st) { const f = st.user.start ?? lerp(0.5, 0.74, s.p('ex', 1.2)); r.grip.style.transform = `translateX(${800 + f * 290}px)`; show(r.in, s.p('in', 0.5)); show(r.ex, s.p('ex', 0.5)); show(r.sm, s.p('sm', 0.5)); },
   thread(s, r, st) { const f = st.user.start ?? lerp(0.5, 0.74, s.p('ex', 1.2)), R0 = f * 290, g = R0 < 180 ? -1 : 1, P = []; for (let i = 0; i <= 260; i++) { const u = i / 260, a = u * Math.PI * 2 * 3.2, R = g < 0 ? R0 * (1 - u) ** 1.2 : R0 + (298 - R0) * (1 - (1 - u) ** 1.6) + 9 * Math.sin(u * 47); P.push([800 + Math.cos(a) * R, 440 + Math.sin(a) * R]); } return { pts: P, w: 8, a: s.p(0, 0.8, 0.4) }; } });
-
-// ------------------------------------------------------------------ how much of it does this task need?
-const STEPS = { de: [['Tests laufen lassen'], ['Test zuerst', 'Review in frischer Session'], ['Fragen vorab', 'Spec mit Regeln', 'ADR'], ['arc42', 'Threat Model', 'ATAM']], en: [['Run the tests'], ['Test first', 'Review in a fresh session'], ['Questions first', 'Spec with rules', 'ADR'], ['arc42', 'Threat model', 'ATAM']] }, WX = (i) => 250 + (i * 1100) / 3;
-scene('when', { theme: 'day', title: { de: 'Nicht jede Aufgabe braucht alle Schritte', en: 'Not every task needs every step' }, first: { at: 'ui', de: 'Braucht jede Aufgabe das alles?', en: 'Does every task need all of this?' },
-  html: (L) => { const de = L === 'de', S = de ? ['Tippfehler', 'Bugfix', 'Feature', 'System'] : ['Typo', 'Bug fix', 'Feature', 'System']; return `${S.map((n, i) => `<div data-l="s" class="b c" style="${at(WX(i) - 160, 250, 320)}font-size:38px">${n}</div>`).join('')}
-    <div data-k="grip" style="${at(0, 200)}width:54px;height:54px;margin-left:-27px;border-radius:50%;background:var(--bg);border:5px solid var(--fg)"></div>
-    ${STEPS[L].map((c, i) => c.map((n, j) => `<div data-l="st" data-at="${i}" class="panel" style="${at(WX(i) - 160, 330 + j * 118, 320, 104)}padding:0 24px;font-size:32px;line-height:1.15;font-weight:600;display:flex;align-items:center">${n}</div>`).join('')).join('')}
-    <div data-k="ui" style="${at(90, 716, 1420)}font-size:32px;line-height:1.3">${de ? 'Oberflächen brauchen zusätzliche Prüfungen: Compiler und Unit-Tests sehen nicht, ob es gut aussieht.' : 'User interfaces need extra checks: compiler and unit tests cannot see whether it looks right.'}</div>`; },
-  build(r, L, st) { handle(st, r.grip, WX(0), WX(3), 'size', L === 'de' ? 'Größe der Aufgabe' : 'size of the task'); },
-  frame(s, r, st) { const f = st.user.size ?? (s.p('bug', 0.9) + s.p('feat', 0.9) + s.p('sys', 0.9)) / 3; r.grip.style.transform = `translateX(${lerp(WX(0), WX(3), f)}px)`; r.s.forEach((el, i) => { el.style.opacity = Math.abs(f * 3 - i) < 0.5 ? 1 : 0.45; }); r.st.forEach((el) => { const o = clamp((f * 3 - Number(el.dataset.at)) / 0.3 + 1.5); el.style.opacity = 0.2 + 0.8 * o; el.style.boxShadow = o > 0.9 ? 'inset 8px 0 0 var(--thread)' : 'none'; }); show(r.ui, s.p('ui', 0.5)); },
-  thread(s, r, st) { const f = st.user.size ?? (s.p('bug', 0.9) + s.p('feat', 0.9) + s.p('sys', 0.9)) / 3; return { pts: [[-60, 228], [lerp(WX(0), WX(3), f) + 1, 228]], w: 10 }; } });
 
 // ------------------------------------------------------------------ what the tool brings along, before anybody adds a framework
 // Read in the documentation and the public source of the tools on 26 December 2026; every cell has its source in sources.js. 1 has it, 0.5 partly or switched off at first, 0 no or nothing found.

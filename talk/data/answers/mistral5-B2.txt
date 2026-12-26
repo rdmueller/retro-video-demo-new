@@ -1,0 +1,178 @@
+Boundary interpretation: more than five minutes remaining is green; exactly five minutes through any positive amount below that is yellow; zero and overtime are red. Remaining time is clamped to zero so it never becomes negative.
+
+London-school TDD starts at the consumer-facing API and mocks the only collaborator, time. There are no sleeps, real-clock dependencies, or display objects. The red/green sequence is: initial reading, elapsed-time calculation, green/yellow boundary, yellow/red boundary, overtime clamping, then refactoring color selection.
+
+StageClockTest.java
+```java
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+
+import static StageClock.Color.GREEN;
+import static StageClock.Color.RED;
+import static StageClock.Color.YELLOW;
+import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+
+    private static final Instant START =
+            Instant.parse("2025-06-01T09:00:00Z");
+
+    private InstantSource time;
+
+    @BeforeEach
+    void setUp() {
+        time = mock(InstantSource.class);
+    }
+
+    @Test
+    void startsGreenWithFortyFiveMinutesRemaining() {
+        assertReadingAfter(
+                Duration.ZERO,
+                Duration.ofMinutes(45),
+                GREEN);
+    }
+
+    @Test
+    void reportsElapsedTimeAndStaysGreenAboveWarningThreshold() {
+        assertReadingAfter(
+                Duration.ofMinutes(20),
+                Duration.ofMinutes(25),
+                GREEN);
+    }
+
+    @Test
+    void isStillGreenOneNanosecondAboveWarningThreshold() {
+        assertReadingAfter(
+                Duration.ofMinutes(40).minusNanos(1),
+                Duration.ofMinutes(5).plusNanos(1),
+                GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        assertReadingAfter(
+                Duration.ofMinutes(40),
+                Duration.ofMinutes(5),
+                YELLOW);
+    }
+
+    @Test
+    void remainsYellowBeforeTimeIsUp() {
+        assertReadingAfter(
+                Duration.ofMinutes(45).minusSeconds(1),
+                Duration.ofSeconds(1),
+                YELLOW);
+    }
+
+    @Test
+    void turnsRedWhenTimeIsUp() {
+        assertReadingAfter(
+                Duration.ofMinutes(45),
+                Duration.ZERO,
+                RED);
+    }
+
+    @Test
+    void clampsRemainingTimeToZeroAfterTimeIsUp() {
+        assertReadingAfter(
+                Duration.ofMinutes(50),
+                Duration.ZERO,
+                RED);
+    }
+
+    private void assertReadingAfter(
+            Duration elapsed,
+            Duration expectedRemaining,
+            StageClock.Color expectedColor) {
+
+        // First call establishes the start; second supplies the reading time.
+        when(time.instant()).thenReturn(START, START.plus(elapsed));
+
+        StageClock.Reading reading = StageClock.start(time).read();
+
+        assertAll(
+                () -> assertEquals(
+                        expectedRemaining, reading.timeRemaining()),
+                () -> assertEquals(
+                        expectedColor, reading.color()));
+    }
+}
+```
+
+StageClock.java
+```java
+import java.time.Duration;
+import java.time.Instant;
+import java.time.InstantSource;
+import java.util.Objects;
+
+public final class StageClock {
+
+    private static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration WARNING_THRESHOLD = Duration.ofMinutes(5);
+
+    private final InstantSource time;
+    private final Instant startedAt;
+
+    private StageClock(InstantSource time, Instant startedAt) {
+        this.time = time;
+        this.startedAt = startedAt;
+    }
+
+    public static StageClock start(InstantSource time) {
+        Objects.requireNonNull(time, "time");
+        return new StageClock(time, time.instant());
+    }
+
+    public Reading read() {
+        Duration elapsed = Duration.between(startedAt, time.instant());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+
+        if (remaining.isNegative()) {
+            remaining = Duration.ZERO;
+        }
+
+        return new Reading(remaining, colorFor(remaining));
+    }
+
+    private static Color colorFor(Duration remaining) {
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(WARNING_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+
+    public record Reading(Duration timeRemaining, Color color) {
+    }
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+}
+```
+
+Production wiring and consumption:
+
+```java
+StageClock stageClock = StageClock.start(InstantSource.system());
+
+// Called whenever a fresh snapshot is needed:
+StageClock.Reading reading = stageClock.read();
+
+Duration timeLeft = reading.timeRemaining();
+StageClock.Color color = reading.color();
+```
+
+Returning one Reading snapshot ensures the display cannot accidentally combine a remaining time and a color calculated at different instants. Formatting and rendering that snapshot remain outside this component.

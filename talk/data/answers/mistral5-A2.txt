@@ -1,0 +1,164 @@
+Exactly five minutes remaining is yellow. Exactly zero and anything after that is red, with remaining time clamped to zero.
+
+Implementation:
+
+```java
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
+
+public final class StageClock {
+    public static final Duration TALK_LENGTH = Duration.ofMinutes(45);
+    private static final Duration YELLOW_THRESHOLD = Duration.ofMinutes(5);
+
+    public enum Color {
+        GREEN,
+        YELLOW,
+        RED
+    }
+
+    private final Clock clock;
+    private volatile Instant startedAt;
+
+    public StageClock(Clock clock) {
+        this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    public void start() {
+        startedAt = clock.instant();
+    }
+
+    public Duration timeRemaining() {
+        Instant start = startedAt;
+        if (start == null) {
+            throw new IllegalStateException("Stage clock has not been started");
+        }
+
+        Duration elapsed = Duration.between(start, clock.instant());
+        Duration remaining = TALK_LENGTH.minus(elapsed);
+
+        return remaining.isNegative() ? Duration.ZERO : remaining;
+    }
+
+    public Color color() {
+        Duration remaining = timeRemaining();
+
+        if (remaining.isZero()) {
+            return Color.RED;
+        }
+        if (remaining.compareTo(YELLOW_THRESHOLD) <= 0) {
+            return Color.YELLOW;
+        }
+        return Color.GREEN;
+    }
+}
+```
+
+Tests:
+
+```java
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class StageClockTest {
+    private static final Instant START =
+            Instant.parse("2025-01-01T10:00:00Z");
+
+    private Clock clock;
+    private StageClock stageClock;
+
+    @BeforeEach
+    void setUp() {
+        clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(START);
+
+        stageClock = new StageClock(clock);
+        stageClock.start();
+    }
+
+    private void setNow(Instant now) {
+        when(clock.instant()).thenReturn(now);
+    }
+
+    @Test
+    void initiallyShowsFortyFiveMinutesAndGreen() {
+        assertEquals(Duration.ofMinutes(45), stageClock.timeRemaining());
+        assertEquals(StageClock.Color.GREEN, stageClock.color());
+    }
+
+    @Test
+    void staysGreenWhileMoreThanFiveMinutesRemain() {
+        // 39:59 elapsed, so 5:01 remains.
+        setNow(START.plus(Duration.ofMinutes(39).plusSeconds(59)));
+
+        assertEquals(
+                Duration.ofMinutes(5).plusSeconds(1),
+                stageClock.timeRemaining());
+        assertEquals(StageClock.Color.GREEN, stageClock.color());
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        setNow(START.plusMinutes(40));
+
+        assertEquals(Duration.ofMinutes(5), stageClock.timeRemaining());
+        assertEquals(StageClock.Color.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void staysYellowWhilePositiveTimeRemains() {
+        // 44:59 elapsed, so one second remains.
+        setNow(START.plus(Duration.ofMinutes(44).plusSeconds(59)));
+
+        assertEquals(Duration.ofSeconds(1), stageClock.timeRemaining());
+        assertEquals(StageClock.Color.YELLOW, stageClock.color());
+    }
+
+    @Test
+    void turnsRedAtExactlyFortyFiveMinutes() {
+        setNow(START.plusMinutes(45));
+
+        assertEquals(Duration.ZERO, stageClock.timeRemaining());
+        assertEquals(StageClock.Color.RED, stageClock.color());
+    }
+
+    @Test
+    void remainsRedAndNeverReportsNegativeTimeAfterTheTalk() {
+        setNow(START.plusMinutes(50));
+
+        assertEquals(Duration.ZERO, stageClock.timeRemaining());
+        assertEquals(StageClock.Color.RED, stageClock.color());
+    }
+
+    @Test
+    void cannotBeReadBeforeItIsStarted() {
+        StageClock unstartedClock = new StageClock(clock);
+
+        assertThrows(
+                IllegalStateException.class,
+                unstartedClock::timeRemaining);
+        assertThrows(
+                IllegalStateException.class,
+                unstartedClock::color);
+    }
+}
+```
+
+Production usage supplies the real time source; rendering is handled elsewhere:
+
+```java
+StageClock stageClock = new StageClock(Clock.systemUTC());
+stageClock.start();
+
+Duration remaining = stageClock.timeRemaining();
+StageClock.Color color = stageClock.color();
+```

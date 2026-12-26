@@ -1,0 +1,105 @@
+Call StageClock.start() when the talk begins. The display can call snapshot() whenever it needs an update. Each snapshot reads the clock once, so its remaining time and color agree even at a threshold. The timer uses monotonic time, so changes to the system’s wall clock won’t affect it.
+
+StageClock.java
+
+    import java.time.Duration;
+    import java.util.Objects;
+    import java.util.function.LongSupplier;
+
+    public final class StageClock {
+        private static final long TALK_NANOS = Duration.ofMinutes(45).toNanos();
+        private static final long WARNING_NANOS = Duration.ofMinutes(5).toNanos();
+
+        public enum Color {
+            GREEN, YELLOW, RED
+        }
+
+        public record Snapshot(Duration remaining, Color color) {}
+
+        private final LongSupplier nanoTime;
+        private final long startedAt;
+
+        public static StageClock start() {
+            return new StageClock(System::nanoTime);
+        }
+
+        // Package-private so tests can supply a deterministic monotonic clock.
+        StageClock(LongSupplier nanoTime) {
+            this.nanoTime = Objects.requireNonNull(nanoTime);
+            this.startedAt = nanoTime.getAsLong();
+        }
+
+        public Snapshot snapshot() {
+            long elapsed = nanoTime.getAsLong() - startedAt;
+            if (elapsed >= TALK_NANOS) {
+                return new Snapshot(Duration.ZERO, Color.RED);
+            }
+
+            long remaining = TALK_NANOS - elapsed;
+            Color color = remaining <= WARNING_NANOS ? Color.YELLOW : Color.GREEN;
+            return new Snapshot(Duration.ofNanos(remaining), color);
+        }
+    }
+
+StageClockTest.java
+
+    import java.time.Duration;
+
+    import org.junit.jupiter.api.Test;
+
+    import static org.junit.jupiter.api.Assertions.assertEquals;
+
+    class StageClockTest {
+        private final FakeTicker ticker = new FakeTicker();
+        private final StageClock clock = new StageClock(ticker::read);
+
+        @Test
+        void startsGreenWithFortyFiveMinutesRemaining() {
+            assertSnapshot(Duration.ofMinutes(45), StageClock.Color.GREEN);
+        }
+
+        @Test
+        void staysGreenUntilExactlyFiveMinutesRemain() {
+            ticker.advance(Duration.ofMinutes(40).minusNanos(1));
+            assertSnapshot(Duration.ofMinutes(5).plusNanos(1), StageClock.Color.GREEN);
+
+            ticker.advance(Duration.ofNanos(1));
+            assertSnapshot(Duration.ofMinutes(5), StageClock.Color.YELLOW);
+        }
+
+        @Test
+        void staysYellowUntilTheTalkIsExactlyOutOfTime() {
+            ticker.advance(Duration.ofMinutes(45).minusNanos(1));
+            assertSnapshot(Duration.ofNanos(1), StageClock.Color.YELLOW);
+
+            ticker.advance(Duration.ofNanos(1));
+            assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+        }
+
+        @Test
+        void staysRedAndNeverShowsNegativeTimeAfterTheTalkEnds() {
+            ticker.advance(Duration.ofMinutes(46));
+            assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+
+            ticker.advance(Duration.ofMinutes(10));
+            assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+        }
+
+        private void assertSnapshot(Duration remaining, StageClock.Color color) {
+            assertEquals(new StageClock.Snapshot(remaining, color), clock.snapshot());
+        }
+
+        private static final class FakeTicker {
+            private long now = 123_456_789L;
+
+            long read() {
+                return now;
+            }
+
+            void advance(Duration duration) {
+                now += duration.toNanos();
+            }
+        }
+    }
+
+The tests use a fresh fake ticker for each case. They exercise both exact color transitions without sleeping, mocking system time, or depending on how quickly the test runner executes.

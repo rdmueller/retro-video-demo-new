@@ -1,0 +1,115 @@
+import java.util.ArrayDeque;
+
+public final class Item {
+    public enum State {
+        NEEDS_SERVICE,
+        IN_SERVICE,
+        AVAILABLE,
+        ON_LOAN,
+        RETIRED
+    }
+
+    private final String id;
+    private final ArrayDeque<String> holds = new ArrayDeque<>();
+
+    // Fail closed: new and returned items cannot be lent until serviced.
+    private State state = State.NEEDS_SERVICE;
+    private String borrower;
+
+    public Item(String id) {
+        this.id = requireText(id, "id");
+    }
+
+    public synchronized void placeHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        if (state == State.RETIRED) {
+            throw new IllegalStateException("A retired item cannot be held");
+        }
+        if (memberId.equals(borrower) || holds.contains(memberId)) {
+            throw new IllegalStateException("Member already has this item or a hold on it");
+        }
+        holds.addLast(memberId);
+    }
+
+    public synchronized boolean cancelHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        return holds.removeFirstOccurrence(memberId);
+    }
+
+    public synchronized void handOut(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        requireState(State.AVAILABLE);
+
+        if (!holds.isEmpty()) {
+            String nextMember = holds.peekFirst();
+            if (!nextMember.equals(memberId)) {
+                throw new IllegalStateException("Item is held for another member");
+            }
+            holds.removeFirst();
+        }
+
+        borrower = memberId;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        requireState(State.ON_LOAN);
+
+        if (!borrower.equals(memberId)) {
+            throw new IllegalArgumentException("Item was lent to a different member");
+        }
+
+        borrower = null;
+        state = State.NEEDS_SERVICE;
+    }
+
+    public synchronized void beginService() {
+        requireState(State.NEEDS_SERVICE);
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService(boolean safetyInspectionPassed) {
+        requireState(State.IN_SERVICE);
+        state = safetyInspectionPassed ? State.AVAILABLE : State.NEEDS_SERVICE;
+    }
+
+    public synchronized void retire() {
+        if (state == State.ON_LOAN) {
+            throw new IllegalStateException("A loaned item cannot be retired");
+        }
+        state = State.RETIRED;
+        borrower = null;
+        holds.clear();
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized String borrower() {
+        return borrower;
+    }
+
+    public synchronized int holdCount() {
+        return holds.size();
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException(
+                    "Expected " + expected + " but item is " + state);
+        }
+    }
+
+    private static String requireText(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value.trim();
+    }
+}

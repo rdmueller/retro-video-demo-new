@@ -1,0 +1,119 @@
+import java.util.Objects;
+
+public final class Item {
+    public enum State {
+        NEEDS_SERVICE,
+        AVAILABLE,
+        RESERVED,
+        ON_LOAN,
+        IN_SERVICE,
+        OUT_OF_ORDER
+    }
+
+    private final String id;
+    private State state = State.NEEDS_SERVICE;
+    private String borrowerId;
+    private String reservedForId;
+
+    public Item(String id) {
+        this.id = requireText(id, "id");
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public synchronized State state() {
+        return state;
+    }
+
+    public synchronized void placeHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (state == State.RESERVED) {
+            if (reservedForId.equals(memberId)) {
+                return;
+            }
+            throw new IllegalStateException("Item is already reserved");
+        }
+
+        requireState(State.AVAILABLE);
+        reservedForId = memberId;
+        state = State.RESERVED;
+    }
+
+    public synchronized void cancelHold(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (reservedForId == null || !reservedForId.equals(memberId)
+                || (state != State.RESERVED && state != State.IN_SERVICE)) {
+            throw new IllegalStateException("No matching hold");
+        }
+
+        reservedForId = null;
+        if (state == State.RESERVED) {
+            state = State.AVAILABLE;
+        }
+    }
+
+    public synchronized void handOut(String memberId) {
+        memberId = requireText(memberId, "memberId");
+
+        if (state == State.RESERVED) {
+            if (!reservedForId.equals(memberId)) {
+                throw new IllegalStateException("Item is reserved for another member");
+            }
+        } else if (state != State.AVAILABLE) {
+            throw new IllegalStateException("Item is not available for loan: " + state);
+        }
+
+        borrowerId = memberId;
+        reservedForId = null;
+        state = State.ON_LOAN;
+    }
+
+    public synchronized void takeBack(String memberId) {
+        memberId = requireText(memberId, "memberId");
+        requireState(State.ON_LOAN);
+
+        if (!borrowerId.equals(memberId)) {
+            throw new IllegalStateException("Item is on loan to another member");
+        }
+
+        borrowerId = null;
+        reservedForId = null;
+        state = State.NEEDS_SERVICE;
+    }
+
+    public synchronized void beginService() {
+        if (state == State.ON_LOAN || state == State.IN_SERVICE) {
+            throw new IllegalStateException("Cannot service item while " + state);
+        }
+        state = State.IN_SERVICE;
+    }
+
+    public synchronized void completeService(boolean passedSafetyInspection) {
+        requireState(State.IN_SERVICE);
+
+        if (passedSafetyInspection) {
+            state = reservedForId == null ? State.AVAILABLE : State.RESERVED;
+        } else {
+            reservedForId = null;
+            state = State.OUT_OF_ORDER;
+        }
+    }
+
+    private void requireState(State expected) {
+        if (state != expected) {
+            throw new IllegalStateException("Expected " + expected + " but was " + state);
+        }
+    }
+
+    private static String requireText(String value, String name) {
+        Objects.requireNonNull(value, name);
+        if (value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+        return value;
+    }
+}

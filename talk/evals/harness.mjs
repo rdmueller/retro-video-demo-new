@@ -9,7 +9,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { MODELS, pool } from './models.mjs';
+import { MODELS, pool, patient } from './models.mjs';
 
 const HERE = import.meta.dirname, OUT = path.join(HERE, '..', 'data', 'harness'), RUNS = Number(process.argv[process.argv.indexOf('--runs') + 1]) || 5;
 const JOB = 'Members can place a hold on an item that is lent out. Add placeHold(String member) to Item. When the item becomes available again, it is kept for the first member in the queue.';
@@ -28,8 +28,8 @@ async function claude(setup, model, cwd) {
 async function loop(model, cwd) {
   const tools = [{ type: 'function', function: { name: 'bash', description: 'Run a shell command in the project directory and return its output.', parameters: { type: 'object', properties: { command: { type: 'string' } }, required: ['command'] } } }], messages = [{ role: 'system', content: NEUTRAL }, { role: 'user', content: JOB }], steps = []; let start = 0, output = 0;
   for (let turn = 0; turn < 40; turn++) {
-    const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(180000), headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENROUTER_API_KEY || 'placeholder'}` }, body: JSON.stringify({ model: MODELS[model].or, max_tokens: 8000, messages, tools }) }), r = await res.json(), m = r.choices?.[0]?.message; if (!m) throw new Error(JSON.stringify(r).slice(0, 300));
-    start ||= r.usage.prompt_tokens; output += r.usage.completion_tokens; messages.push(m); if (!m.tool_calls?.length) return { steps, answer: m.content || '', start, output };
+    const m = await patient(async () => { const res = await fetch('https://openrouter.ai/api/v1/chat/completions', { method: 'POST', signal: AbortSignal.timeout(180000), headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.OPENROUTER_API_KEY || 'placeholder'}` }, body: JSON.stringify({ model: MODELS[model].or, max_tokens: 8000, messages, tools }) }), r = await res.json(), x = r.choices?.[0]?.message; if (!x) throw new Error(`${res.status} ${JSON.stringify(r).slice(0, 300)}`); start ||= r.usage.prompt_tokens; output += r.usage.completion_tokens; return x; });
+    messages.push(m); if (!m.tool_calls?.length) return { steps, answer: m.content || '', start, output };
     for (const c of m.tool_calls) { let cmd = ''; try { cmd = JSON.parse(c.function.arguments).command || ''; } catch { /* the model sent broken JSON */ } steps.push({ tool: 'bash', what: cmd }); messages.push({ role: 'tool', tool_call_id: c.id, content: cmd ? await sh(cmd, cwd) : 'error: no command' }); }
   }
   return { steps, answer: '(stopped after 40 turns)', start, output };

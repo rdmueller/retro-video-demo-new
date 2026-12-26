@@ -9,7 +9,3 @@ export const STRIPS = {
   D: ['t170c136', 't188c143', 'c23t171c117', 't181c153t102c174', 't251c200', 't262c223', 't252c171', 't189c132t26c27t55c38t17c26', 't236c182'],
   P: ['c59t114', 'c48t96', 'c65t104', 'c35t29', 'c28t37', 'c28t39', 'c28t35', 'c37t41', 'c43t47'],
 };
-// where the 27 clocks of A, B and C get the time from: [stopwatch, wall clock] per model
-export const SOURCE = [[2, 7], [7, 2], [3, 6]];
-// how many clocks know the end of the slot once the job names its purpose, per model, out of three
-export const PURPOSE = [0, 3, 3];

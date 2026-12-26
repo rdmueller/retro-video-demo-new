@@ -1,6 +1,6 @@
 // Part two: it does not know you. A club that lends out tools, and what the word "back" means there.
 import { scene, show, at, lerp, ease, clamp, out, esc } from '../engine.js';
-import { curve, part, resample } from '../thread.js';
+import { part, resample } from '../thread.js';
 import { carry, COUNTER, BENCH, HOME, SLOT } from '../places.js';
 import { partCard, gale } from './prologue.js';
 import { box } from './names.js';
@@ -13,8 +13,8 @@ export const DOOR = [6.4, 1.3, 3.4], TURN = -0.5;
 // ------------------------------------------------------------------ the saw comes back
 scene('lib', { theme: 'day', over: true,
   html: (L) => { const de = L === 'de'; return `${partCard(2, L, 300)}${(de ? ['Bohrmaschine', 'Beamer', 'Nähmaschine', 'Kettensäge'] : ['drill', 'projector', 'sewing machine', 'chainsaw']).map((t) => lab('t', t)).join('')}
-    <div data-k="pr" class="panel mono" style="${at(90, 158, 720)}padding:20px 28px;font-size:27px;line-height:1.4">A library of things lends tools to its members. Write the class Item.<div data-k="pr2" class="dim" style="margin-top:8px">3 models × 3 = 9 programs</div></div>
-    <div data-k="av" class="panel mono" style="${at(90, 158, 720)}padding:20px 28px;font-size:30px;line-height:1.4">returnItem() <span class="dim">→</span> <b>AVAILABLE</b><div class="b" style="font-family:Next;font-size:32px;margin-top:4px">${de ? 'sofort wieder im Regal: 9 von 9' : 'back on the shelf at once: 9 of 9'}</div></div>
+    <div data-k="pr" class="panel mono" style="${at(90, 158, 720)}padding:20px 28px;font-size:27px;line-height:1.4">A library of things lends tools to its members. Write the class Item.<div data-k="pr2" class="dim" style="margin-top:8px">10 models × 3 = 30 programs</div></div>
+    <div data-k="av" class="panel mono" style="${at(90, 158, 720)}padding:20px 28px;font-size:30px;line-height:1.4">returnItem() <span class="dim">→</span> <b>AVAILABLE</b><div class="b" style="font-family:Next;font-size:32px;margin-top:4px">${de ? 'sofort wieder im Regal: 30 von 30' : 'back on the shelf at once: 30 of 30'}</div></div>
     <div data-k="nb" class="panel" style="${at(1010, 158, 500)}padding:20px 28px;font-size:32px;line-height:1.3"><b class="b red">${de ? 'Kettenbremse geprüft?' : 'Chain brake checked?'}</b><br>${de ? 'Danach fragt keines.' : 'Not one of them asks.'}</div>`; },
   world(s) {
     const back = s.p('back', 2.2), sh = s.p('shelf', 1.6, 0.3), nb = s.p('nobody', 2.0), bk = s.p('book', 1.8), in3 = s.p('lib', 2.4), z = nb * (1 - bk), near = s.p('t1', 1.4, -0.8) * (1 - s.p('why', 1.6)), saw = sh > 0 ? carry(COUNTER, HOME, sh, 0.5, TURN, 0.7) : s.on('back') ? carry(DOOR, COUNTER, back, 0.9, 0.5, 0.2) : [...HOME, TURN];
@@ -37,7 +37,7 @@ export const RULES = { de: ['Zurück heißt nicht fertig: Nur der Werkstattwart 
 const LONG = [[COUNTER, BENCH, -0.2, 0.9], [BENCH, HOME, 0, 0.7]];
 scene('rules', { theme: 'day',
   html: (L) => { const de = L === 'de'; return `<div data-k="sheet" class="panel" style="${at(950, 158, 560)}padding:22px 30px;box-shadow:0 18px 44px rgba(14,42,47,.2)"><div data-k="cn" style="margin-bottom:10px"><b class="x red" style="font-size:36px;letter-spacing:-.015em">${de ? 'Semantischer Contract' : 'Semantic contract'}</b></div>${RULES[L].map((t, i) => `<div data-l="ru" style="font-size:30px;line-height:1.28;margin-bottom:${i < 3 ? 12 : 4}px">${t}</div>`).join('')}</div>
-    <div data-k="nr" class="panel" style="${at(90, 158, 600)}padding:20px 28px;font-size:34px;line-height:1.3"><span class="big" style="font-size:92px">9<span class="dim" style="font-size:50px"> / 9</span></span><br>${de ? 'gehen erst zur Prüfung' : 'go to inspection first'}</div>
+    <div data-k="nr" class="panel" style="${at(90, 158, 600)}padding:20px 28px;font-size:34px;line-height:1.3"><span class="big" style="font-size:92px">30<span class="dim" style="font-size:50px"> / 30</span></span><br>${de ? 'gehen erst zur Prüfung' : 'go to inspection first'}</div>
     <div data-k="def" class="b" style="${at(90, 158, 640)}font-size:44px;line-height:1.2;letter-spacing:-.015em">${de ? 'Du schreibst auf, was ein Wort bei euch heißt.' : 'You write down what a word means to you.'}</div>${lab('wl', de ? 'Werkstattwart' : 'warden')}`; },
   world(s) {
     const a = s.p('r1', 1.8, 1.2), b = s.p('r1', 1.6, 4.6), again = s.on('again'), a2 = s.p('insp', 1.5), b2 = s.p('four', 1.6), h = s.p('h', 2.2);

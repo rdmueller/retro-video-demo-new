@@ -27,6 +27,4 @@ export const EVALS = {
     N: text(JOB, RULES, MISSING),                 // which rule is missing?
     Q: text(JOB, PURPOSE, RULES, MISSING),        // the same question, with the purpose
   } },
-  // does a model know a name that is only months old?
-  name: { dir: 'names', prompts: { E: 'What concepts do you associate with "Eichhorst\'s Principle"? Answer in at most three sentences.' } },
 };

@@ -1,0 +1,107 @@
+The clock starts when it’s created. Each call to `snapshot()` returns the remaining time and its color from a single reading of a monotonic time source. Exactly five minutes left is yellow; zero is red. The remaining time never goes below zero. The display can poll the clock at whatever rate it needs.
+
+StageClock.java
+
+import java.time.Duration;
+import java.util.Objects;
+import java.util.function.LongSupplier;
+
+public final class StageClock {
+    private static final long TALK_NANOS = Duration.ofMinutes(45).toNanos();
+    private static final long WARNING_NANOS = Duration.ofMinutes(5).toNanos();
+
+    public enum Color {
+        GREEN, YELLOW, RED
+    }
+
+    public record Snapshot(Duration remaining, Color color) {}
+
+    private final LongSupplier nanoTime;
+    private final long startedAt;
+
+    public StageClock() {
+        this(System::nanoTime);
+    }
+
+    // The supplied source follows System.nanoTime() semantics.
+    StageClock(LongSupplier nanoTime) {
+        this.nanoTime = Objects.requireNonNull(nanoTime);
+        this.startedAt = nanoTime.getAsLong();
+    }
+
+    public Snapshot snapshot() {
+        long elapsed = nanoTime.getAsLong() - startedAt;
+        long remaining = Math.max(0L, TALK_NANOS - elapsed);
+
+        Color color;
+        if (remaining == 0) {
+            color = Color.RED;
+        } else if (remaining <= WARNING_NANOS) {
+            color = Color.YELLOW;
+        } else {
+            color = Color.GREEN;
+        }
+
+        return new Snapshot(Duration.ofNanos(remaining), color);
+    }
+}
+
+StageClockTest.java
+
+import java.time.Duration;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class StageClockTest {
+    private final FakeTicker ticker = new FakeTicker();
+    private final StageClock clock = new StageClock(ticker::read);
+
+    @Test
+    void startsGreenWithTheFullTalkRemaining() {
+        assertSnapshot(Duration.ofMinutes(45), StageClock.Color.GREEN);
+    }
+
+    @Test
+    void staysGreenUntilExactlyFiveMinutesRemain() {
+        ticker.advance(Duration.ofMinutes(40).minusNanos(1));
+        assertSnapshot(Duration.ofMinutes(5).plusNanos(1), StageClock.Color.GREEN);
+
+        ticker.advance(Duration.ofNanos(1));
+        assertSnapshot(Duration.ofMinutes(5), StageClock.Color.YELLOW);
+    }
+
+    @Test
+    void staysYellowWhileAnyTimeRemainsAndTurnsRedAtZero() {
+        ticker.advance(Duration.ofMinutes(45).minusNanos(1));
+        assertSnapshot(Duration.ofNanos(1), StageClock.Color.YELLOW);
+
+        ticker.advance(Duration.ofNanos(1));
+        assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    @Test
+    void reportsZeroAndRedEvenIfFirstReadIsAfterTheDeadline() {
+        ticker.advance(Duration.ofMinutes(46));
+        assertSnapshot(Duration.ZERO, StageClock.Color.RED);
+    }
+
+    private void assertSnapshot(Duration remaining, StageClock.Color color) {
+        assertEquals(new StageClock.Snapshot(remaining, color), clock.snapshot());
+    }
+
+    private static final class FakeTicker {
+        private long nanos = Duration.ofHours(3).toNanos();
+
+        long read() {
+            return nanos;
+        }
+
+        void advance(Duration duration) {
+            nanos += duration.toNanos();
+        }
+    }
+}
+
+The tests use a fake time source rather than sleeps or mocks. They check both transitions to nanosecond precision and verify that the clock expires correctly even if nobody polls it during the talk.

@@ -1,0 +1,185 @@
+Start at 45:00 in green. At 5:00, switch to yellow. At 0:00, show red and stop scheduling updates. The display receives whole seconds and a color; formatting and rendering are outside this feature.
+
+London-school TDD: start at the display boundary and mock the clock’s collaborators. Add the tests below one at a time: first the initial display and scheduling, then the countdown, then each color boundary, and finally a late callback. Run each new test red before making it green. The tests capture scheduled callbacks and run them directly, so they need neither sleeps nor a real executor.
+
+StageClockTest.java
+
+    import java.util.concurrent.ScheduledExecutorService;
+    import java.util.function.LongSupplier;
+
+    import org.junit.jupiter.api.BeforeEach;
+    import org.junit.jupiter.api.Test;
+    import org.mockito.ArgumentCaptor;
+
+    import static java.util.concurrent.TimeUnit.MINUTES;
+    import static java.util.concurrent.TimeUnit.NANOSECONDS;
+    import static java.util.concurrent.TimeUnit.SECONDS;
+    import static org.mockito.ArgumentMatchers.eq;
+    import static org.mockito.Mockito.*;
+
+    class StageClockTest {
+        private static final long START = SECONDS.toNanos(123);
+
+        private final StageClock.Display display = mock(StageClock.Display.class);
+        private final LongSupplier nanoTime = mock(LongSupplier.class);
+        private final ScheduledExecutorService scheduler =
+                mock(ScheduledExecutorService.class);
+
+        private final StageClock clock = new StageClock(display, nanoTime, scheduler);
+
+        @BeforeEach
+        void setStartTime() {
+            when(nanoTime.getAsLong()).thenReturn(START);
+        }
+
+        @Test
+        void startsAtFortyFiveMinutesAndSchedulesTheFirstUpdate() {
+            clock.start();
+
+            verify(display).show(45 * 60, StageClock.Color.GREEN);
+            firstUpdate();
+        }
+
+        @Test
+        void showsTimeLeftFromElapsedTimeRatherThanCountingCallbacks() {
+            clock.start();
+
+            runFirstUpdateAt(SECONDS.toNanos(3) + SECONDS.toNanos(1) / 2);
+
+            verify(display).show(44 * 60 + 57, StageClock.Color.GREEN);
+            verify(scheduler).schedule(
+                    any(Runnable.class), eq(SECONDS.toNanos(1) / 2), eq(NANOSECONDS));
+        }
+
+        @Test
+        void staysGreenUntilFiveMinutesRemain() {
+            clock.start();
+
+            runFirstUpdateAt(MINUTES.toNanos(40) - 1);
+
+            verify(display).show(5 * 60 + 1, StageClock.Color.GREEN);
+        }
+
+        @Test
+        void turnsYellowAtFiveMinutesRemaining() {
+            clock.start();
+
+            runFirstUpdateAt(MINUTES.toNanos(40));
+
+            verify(display).show(5 * 60, StageClock.Color.YELLOW);
+        }
+
+        @Test
+        void staysYellowUntilTimeIsUp() {
+            clock.start();
+
+            runFirstUpdateAt(MINUTES.toNanos(45) - 1);
+
+            verify(display).show(1, StageClock.Color.YELLOW);
+        }
+
+        @Test
+        void turnsRedAtZeroAndStopsScheduling() {
+            clock.start();
+
+            runFirstUpdateAt(MINUTES.toNanos(45));
+
+            verify(display).show(0, StageClock.Color.RED);
+            verifyNoMoreInteractions(scheduler);
+        }
+
+        @Test
+        void aLateUpdateNeverDisplaysNegativeTime() {
+            clock.start();
+
+            runFirstUpdateAt(MINUTES.toNanos(46));
+
+            verify(display).show(0, StageClock.Color.RED);
+            verifyNoMoreInteractions(scheduler);
+        }
+
+        private void runFirstUpdateAt(long elapsedNanos) {
+            Runnable update = firstUpdate();
+            when(nanoTime.getAsLong()).thenReturn(START + elapsedNanos);
+            update.run();
+        }
+
+        private Runnable firstUpdate() {
+            var callback = ArgumentCaptor.forClass(Runnable.class);
+            verify(scheduler).schedule(
+                    callback.capture(), eq(SECONDS.toNanos(1)), eq(NANOSECONDS));
+            return callback.getValue();
+        }
+    }
+
+StageClock.java
+
+    import java.util.concurrent.ScheduledExecutorService;
+    import java.util.function.LongSupplier;
+
+    import static java.util.concurrent.TimeUnit.MINUTES;
+    import static java.util.concurrent.TimeUnit.NANOSECONDS;
+    import static java.util.concurrent.TimeUnit.SECONDS;
+
+    public final class StageClock {
+        public enum Color { GREEN, YELLOW, RED }
+
+        @FunctionalInterface
+        public interface Display {
+            void show(int secondsRemaining, Color color);
+        }
+
+        private static final int TALK_SECONDS = 45 * 60;
+        private static final long TALK_NANOS = SECONDS.toNanos(TALK_SECONDS);
+        private static final long WARNING_NANOS = MINUTES.toNanos(5);
+        private static final long SECOND_NANOS = SECONDS.toNanos(1);
+
+        private final Display display;
+        private final LongSupplier nanoTime;
+        private final ScheduledExecutorService scheduler;
+        private boolean started;
+
+        public StageClock(
+                Display display,
+                LongSupplier nanoTime,
+                ScheduledExecutorService scheduler) {
+            this.display = display;
+            this.nanoTime = nanoTime;
+            this.scheduler = scheduler;
+        }
+
+        public synchronized void start() {
+            if (started) {
+                throw new IllegalStateException("This stage clock has already started");
+            }
+            started = true;
+
+            long startedAt = nanoTime.getAsLong();
+            display.show(TALK_SECONDS, Color.GREEN);
+            scheduleUpdate(startedAt, SECOND_NANOS);
+        }
+
+        private void update(long startedAt) {
+            long elapsed = nanoTime.getAsLong() - startedAt;
+            long remaining = TALK_NANOS - elapsed;
+
+            if (remaining <= 0) {
+                display.show(0, Color.RED);
+                return;
+            }
+
+            // Round up so the display doesn't show zero before the talk ends.
+            int secondsLeft = (int) ((remaining + SECOND_NANOS - 1) / SECOND_NANOS);
+            Color color = remaining <= WARNING_NANOS ? Color.YELLOW : Color.GREEN;
+            display.show(secondsLeft, color);
+
+            // Aim for the next second boundary, even if this update ran late.
+            scheduleUpdate(startedAt, SECOND_NANOS - elapsed % SECOND_NANOS);
+        }
+
+        private void scheduleUpdate(long startedAt, long delayNanos) {
+            scheduler.schedule(() -> update(startedAt), delayNanos, NANOSECONDS);
+        }
+    }
+
+For production, pass System::nanoTime and an application-owned ScheduledExecutorService. Create a new StageClock for each talk. The initial display call runs on the caller’s thread; subsequent calls run on the executor, so a UI adapter should dispatch to its UI thread if required.

@@ -1,0 +1,148 @@
+The clock publishes seconds remaining and a colour to an output port. It starts at 45:00 in green, turns yellow at exactly 5:00 remaining, and turns red at 0:00. It rounds partial seconds up so it never shows zero while there’s still time left.
+
+London-school TDD: start with the interaction at the output boundary. Mock the display port and the time source; don’t build a display or wait for real time. Add the tests in this order: initial reading, elapsed time, yellow boundary, expiry, then a late tick. For each test, make it fail first, add the smallest implementation that passes, and refactor once it’s green. The listings below show the resulting tests and implementation.
+
+StageClockTest.java
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.util.function.LongSupplier;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+class StageClockTest {
+    private static final long START = 123_456_789L;
+
+    private final LongSupplier time = mock(LongSupplier.class);
+    private final StageClock.Display display = mock(StageClock.Display.class);
+    private final StageClock clock = new StageClock(time, display);
+
+    @BeforeEach
+    void setInitialTime() {
+        when(time.getAsLong()).thenReturn(START);
+    }
+
+    @Test
+    void startsWithFortyFiveMinutesInGreen() {
+        clock.start();
+
+        verify(display).show(45 * 60, StageClock.Colour.GREEN);
+    }
+
+    @Test
+    void subtractsElapsedTimeRatherThanCountingTicks() {
+        clock.start();
+
+        tickAt(SECONDS.toNanos(73));
+
+        verify(display).show(43 * 60 + 47, StageClock.Colour.GREEN);
+    }
+
+    @Test
+    void turnsYellowAtExactlyFiveMinutesRemaining() {
+        clock.start();
+        long yellowAt = SECONDS.toNanos(40 * 60);
+
+        tickAt(yellowAt - 1);
+        tickAt(yellowAt);
+
+        var updates = inOrder(display);
+        updates.verify(display).show(45 * 60, StageClock.Colour.GREEN);
+        updates.verify(display).show(5 * 60 + 1, StageClock.Colour.GREEN);
+        updates.verify(display).show(5 * 60, StageClock.Colour.YELLOW);
+        updates.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void turnsRedAtExpiryAndDoesNotShowZeroEarly() {
+        clock.start();
+        long expiresAt = SECONDS.toNanos(45 * 60);
+
+        tickAt(expiresAt - 1);
+        tickAt(expiresAt);
+
+        var updates = inOrder(display);
+        updates.verify(display).show(45 * 60, StageClock.Colour.GREEN);
+        updates.verify(display).show(1, StageClock.Colour.YELLOW);
+        updates.verify(display).show(0, StageClock.Colour.RED);
+        updates.verifyNoMoreInteractions();
+    }
+
+    @Test
+    void aLateTickShowsZeroInRedEvenIfNoEarlierTickOccurred() {
+        clock.start();
+
+        tickAt(SECONDS.toNanos(46 * 60));
+
+        verify(display).show(0, StageClock.Colour.RED);
+    }
+
+    private void tickAt(long elapsedNanos) {
+        when(time.getAsLong()).thenReturn(START + elapsedNanos);
+        clock.tick();
+    }
+}
+
+StageClock.java
+
+import java.util.function.LongSupplier;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+
+public final class StageClock {
+    public enum Colour { GREEN, YELLOW, RED }
+
+    @FunctionalInterface
+    public interface Display {
+        void show(int secondsRemaining, Colour colour);
+    }
+
+    private static final long TALK_NANOS = SECONDS.toNanos(45 * 60);
+    private static final long WARNING_NANOS = SECONDS.toNanos(5 * 60);
+    private static final long NANOS_PER_SECOND = SECONDS.toNanos(1);
+
+    private final LongSupplier nanoTime;
+    private final Display display;
+    private long startedAt;
+    private boolean started;
+
+    public StageClock(LongSupplier nanoTime, Display display) {
+        this.nanoTime = nanoTime;
+        this.display = display;
+    }
+
+    public void start() {
+        startedAt = nanoTime.getAsLong();
+        started = true;
+        publish(TALK_NANOS);
+    }
+
+    public void tick() {
+        if (!started) {
+            throw new IllegalStateException("Start the clock before ticking");
+        }
+        long elapsed = nanoTime.getAsLong() - startedAt;
+        publish(Math.max(0L, TALK_NANOS - elapsed));
+    }
+
+    private void publish(long remainingNanos) {
+        Colour colour;
+        if (remainingNanos == 0) {
+            colour = Colour.RED;
+        } else if (remainingNanos <= WARNING_NANOS) {
+            colour = Colour.YELLOW;
+        } else {
+            colour = Colour.GREEN;
+        }
+
+        int secondsRemaining = (int) Math.ceilDiv(remainingNanos, NANOS_PER_SECOND);
+        display.show(secondsRemaining, colour);
+    }
+}
+
+In production, pass System::nanoTime and the display adapter to the constructor. On the talk-start event, call start(), then have the host call tick() on a regular timer, with calls serialized on the same event loop or scheduler. The display updates on the next tick after a threshold; late ticks don’t make the countdown drift.
