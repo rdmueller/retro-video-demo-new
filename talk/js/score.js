@@ -2,6 +2,7 @@
 // and it takes the whole film until it reaches its last chord. A sound is only there when something in the picture moves.
 // score() writes everything down as plain data on the film's clock, Band plays it.
 import { rand, ease, clamp } from './engine.js';
+import { FIRST } from './data.js';
 
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 const BAR = (60 / 88) * 4, E = BAR / 8;                                          // the opening tune: 88 beats a minute, quavers
@@ -18,7 +19,7 @@ const BED = {
   still: { bar: 4.8, step: 1, g: 0.85, cut: 480, set: GM, walk: [0], up: 0 },
 };
 // cues with a sound of their own, or with silence on purpose; every other cue plucks the thread
-const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], case: ['h', 'yellow', 'red'], ab: ['strA', 'strB'], bp: ['strC'], crit: ['wb', 'wb0'], limit: ['h', 'own', 'lost'], source: ['axis', 'hole', 'split'], adr: ['dead', 'jump'], again: ['d1', 'd2'], file: ['names'], run: ['go', 'red', 'green'], shannon: ['h', 'no'], chan: ['send'], found: ['r1', 'r2', 'r3'], wrong: ['door'], purpose: ['clock'], close: ['k', 'dead', 'live', 'bye', 'end'] };
+const OWN = { open: ['cut', 'thanks', 'over', 'but', 'dead1', 'dead2'], race: ['go', 'all'], three: ['storm'], sea: ['dive', 'a1', 'a2', 'a3', 'a4', 'a5', 'book'], ab: ['strA', 'strB'], spread: ['rc', 'rb'], name: ['press', 'cerc', 'india'], light: ['motor', 'off'], lib: ['t1', 't2', 't3', 't4', 'back', 'shelf', 'nobody', 'book'], rules: ['insp'], gherkin: ['test'], shannon: ['y1', 'y2', 'princ'], found: ['r1', 'r2', 'r3'], learn: ['r4', 'line', 'r5'], road: ['flash', 'stuck', 'often', 'never'], wrong: ['take', 'never', 'nobody', 'miss'], purpose: ['n', 'n0', 'sent', 'y', 'dir'], close: ['k', 'dead', 'live', 'bye', 'end'] };
 
 export function score(tl) {
   const out = [], S = Object.fromEntries(tl.scenes.map((s) => [s.id, s])), at = (id, c) => S[id].start + S[id].cues[c], r = rand(4), chords = [];
@@ -44,46 +45,45 @@ export function score(tl) {
   const dots = (t, gap, notes, g = 0.12, o = {}) => notes.forEach((m, i) => pluck(t + i * gap, m, g, { bus: 'fx', pan: notes.length > 1 ? (i / (notes.length - 1) - 0.5) * 0.9 : 0, ...o })), same = (n, m) => Array(n).fill(m);
 
   // ---------------------------------------------------------------- open: it starts too well, the string snaps, and nothing is left to play
-  const cut = at('open', 'cut'), jl = at('open', 'jl'), off = at('open', 'over') + 0.95; tune(0.35, cut + 0.04); snap(cut);
+  const cut = at('open', 'cut'), jl = at('open', 'jl'), dark = at('open', 'over') + 0.95; tune(0.35, cut + 0.04); snap(cut);
   for (const [d, f, pan, seed] of [[0.02, 2600, -0.15, 5], [0.4, 2300, 0.1, 9]]) hiss(shape(cut + d, 0.6, (k) => 0.2 * Math.sin(Math.PI * k) * (0.75 + 0.25 * Math.sin(k * 95)), 60), { f0: f, f1: f * 1.5, q: 1.4, pan, seed });
-  tone(off, 0.22, 95, 0.1, { to: 45, at: 0.004 }); tone(off + 0.17, 0.16, 85, 0.04, { to: 45, at: 0.004 }); bed('few', at('open', 'but') + 0.2, S.open.end);
+  tone(dark, 0.22, 95, 0.1, { to: 45, at: 0.004 }); tone(dark + 0.17, 0.16, 85, 0.04, { to: 45, at: 0.004 }); bed('few', at('open', 'but') + 0.2, S.open.end);
   for (let n = 5; n <= 169; n += 6) { let a = 0, z = 1; for (let i = 0; i < 24; i++) { const m = (a + z) / 2; if (ease(m) * 169 < n) a = m; else z = m; } tone(jl + a * 1.9, 0.018, 2100 + n * 4, 0.045, { at: 0.001 }); } pluck(jl + 1.9, 74, 0.3, { bus: 'fx' });
   bell(at('open', 'dead1') + 0.15, 50, 0.05); bell(at('open', 'dead2') + 0.15, 45, 0.055);
 
+  // ---------------------------------------------------------------- open: three voices are one, twenty boats arrive, and every week brings a new storm
+  const thump = (t, g = 0.13, pan = 0) => { tone(t, 0.1, 150, g, { to: 62, at: 0.003 }); hiss([[t, 0], [t + 0.003, g * 0.8], [t + 0.05, 0]], { f0: 700, q: 1.2, pan, seed: 7 }); }, putput = (a, n, gap, f, g) => { for (let i = 0; i < n; i++) tone(a + i * gap + r() * 0.012, 0.05, f * (1 + r() * 0.12), g * Math.min(1, i / 4, (n - i) / 14), { to: f * 0.55, at: 0.004 }); };
+  bed('day', S.who.start + 0.3, S.who.end); bed('few', S.sdd.start + 0.3, S.sdd.end);
+  const horn = at('race', 'go'); surf(S.race.start, S.race.end, 0.05); bed('day', S.race.start + 0.3, horn - 0.2); for (const f of [116.5, 146.8, 174.6]) tone(horn + 0.05, 1.5, f, 0.07, { at: 0.12 }); dots(at('race', 'all') + 0.1, 0.075, [50, 53, 57, 60, 62, 65, 69, 72, 74, 77].flatMap((m) => [m, m]), 0.12); bed('glad', at('race', 'all') + 1.4, S.race.end);
+  const storm = at('three', 'storm'), look = at('three', 'look'); bed('still', S.three.start + 0.3, look); hiss(shape(storm, look - storm + 1.5, (k) => 0.1 * Math.min(1, k * 5, (1 - k) * 4) * (0.65 + 0.35 * Math.sin(k * 21 + 2 * Math.sin(k * 9))), 60), { type: 'lowpass', f0: 700, f1: 500, q: 1.6, seed: 17 }); bed('day', look + 0.4, S.three.end);
+
   // ---------------------------------------------------------------- names: on the water, then under it
-  bed('day', S.who.start + 0.3, S.who.end); const dive = at('sea', 'dive'); surf(S.sea.start, dive + 1.4); bed('day', S.sea.start + 0.3, dive + 0.5); plunge(dive); bed('deep', dive + 1.6, S.sea.end);
+  const dive = at('sea', 'dive'); surf(S.sea.start, dive + 1.4); bed('day', S.sea.start + 0.3, dive + 0.5); plunge(dive); bed('deep', dive + 1.6, S.sea.end);
   [45, 48, 50, 53, 57].forEach((m, i) => { clang(at('sea', `a${i + 1}`) + 0.15, m); clang(at('sea', 'book') + 1.6 + i * 0.16, m, 0.045); });
-  bed('deeper', S.case.start + 0.3, S.case.end); pluck(at('case', 'yellow') + 0.6, 69, 0.2, { bus: 'fx' }); knock(at('case', 'red') + 0.9, false);
   // what came first, as you can hear it: code is low, a test is high
-  const code = (t, first, last) => { for (let i = 0; i < 9; i++) { const p = { bus: 'fx', pan: (i / 8 - 0.5) * 0.7, stop: 0.35 }; pluck(t + i * 0.092, first + [0, 3, 5][i % 3], 0.13, p); pluck(t + 1.05 + i * 0.092, last + [0, 3, 5][i % 3], 0.11, p); } };
-  bed('deep', S.ab.start + 0.3, S.ab.end); code(at('ab', 'strA'), 45, 69); code(at('ab', 'strB'), 69, 45); bed('deeper', S.bp.start + 0.3, S.bp.end); code(at('bp', 'strC'), 45, 69);
-  bed('deep', S.crit.start + 0.3, S.crit.end); dots(at('crit', 'wb') + 2.2, 0.12, [62, 65, 67, 69, 72, 74]); dots(at('crit', 'wb0'), 0.1, same(6, 45), 0.1, { stop: 0.06, dark: 0.25 });
-  // an anchor in front of everything? The happy tune comes back, until somebody says no
-  const own = at('limit', 'own'), lost = at('limit', 'lost'); tune(at('limit', 'h'), S.limit.say + S.limit.subs[1].t0 - 0.12, 4, 0.8); for (let i = 0; i < 4; i++) click(at('limit', 'h') + 0.6 + i * 0.8, 0.12);
-  bed('deeper', own + 0.2, S.limit.end); dots(own + 0.95, 0.12, [50, 53, 55, 57, 60, 62, 65, 67, 69]); dots(lost + 0.1, 0.1, [50, 53, 55]); dots(lost + 1.6, 0.13, [69, 67, 65, 62, 60, 57], 0.1);
+  const code = (t, first, last) => { for (let i = 0; i < 9; i++) { const p = { bus: 'fx', pan: (i / 8 - 0.5) * 0.7, stop: 0.35 }; pluck(t + i * 0.092, first + [0, 3, 5][i % 3], 0.13, p); pluck(t + 1.05 + i * 0.092, last + [0, 3, 5][i % 3], 0.11, p); } }, runs = (t, k) => [...FIRST[k]].forEach((x, i) => pluck(t + i * 0.05, x === '1' ? 69 + [0, 3, 5][i % 3] : 45, 0.11, { bus: 'fx', stop: 0.12, dark: x === '1' ? 0.6 : 0.25, pan: (i / 29 - 0.5) * 0.9 }));
+  bed('deep', S.ab.start + 0.3, S.ab.end); code(at('ab', 'strA'), 45, 69); code(at('ab', 'strB'), 69, 45); bed('deeper', S.spread.start + 0.3, S.spread.end); runs(at('spread', 'rc') + 0.1, 'C'); runs(at('spread', 'rb') + 0.1, 'B');
+  const ring = at('name', 'cerc'); bed('deep', S.name.start + 0.3, ring); for (let i = 0; i < 9; i++) click(at('name', 'press') + 0.15 + i * 0.07, 0.12); for (const d of [0.3, 0.9]) for (const f of [400, 450]) tone(ring + d, 0.42, f, 0.03, { at: 0.01 }); click(at('name', 'india') + 0.05); bed('deeper', at('name', 'india'), S.name.end);          // it rings, and the wrong one picks up
+  const off = at('light', 'off'); surf(S.light.start, S.light.end, 0.055); bed('day', S.light.start + 0.3, S.light.end); putput(at('light', 'motor') + 0.2, 42, 0.085, 92, 0.1); plunge(off + 0.4, 0.45); for (let i = 0; i < 9; i++) thump(off + 0.6 + i * 0.3 + r() * 0.1, 0.075, r() - 0.5);
 
-  // ---------------------------------------------------------------- spec: the clock ticks, and where the spec has a hole, so has the music
-  const tick = (t, i, g = 1) => { tone(t, 0.02, i % 2 ? 1500 : 1900, 0.05 * g, { at: 0.001 }); pluck(t, 50, 0.1 * g, { stop: 0.4, dark: 0.3 }); }, hole = at('source', 'hole'), split = at('source', 'split');
-  pad(S.source.start + 0.3, hole, [38, 50, 57], 0.03, 420); for (let t = at('source', 'stop'), i = 0; t < hole - 0.1; t += 1, i++) tick(t, i);
-  dots(at('source', 's12') + 0.2, 0.05, same(12, 69), 0.075, { pan: -0.6 }); dots(at('source', 's15') + 0.2, 0.05, same(15, 70), 0.075, { pan: 0.6 });          // twelve say A, fifteen say B flat
-  pad(split + 1.2, S.source.end, [38, 50, 57, 58], 0.026, 460); bed('work', S.ask.start + 0.3, S.ask.end, { g: 0.82 }); bed('work', S.uc.start + 0.3, S.uc.end); const dead = at('adr', 'dead') + 0.1, jump = at('adr', 'jump');
-  for (let t = S.adr.start + 0.4, i = 0; t < dead - 0.2; t += 1, i++) tick(t, i); snap(dead, 0.5); tone(dead + 0.05, 0.5, 90, 0.1, { to: 36, at: 0.004 }); bed('glad', at('adr', 'wall'), S.adr.end); tick(jump, 0); tick(jump + 0.35, 1);          // the stopwatch ticks until it dies
-  bed('glad', S.again.start + 0.3, S.again.end); dots(at('again', 'd1') + 0.75, 0.13, same(9, 69), 0.13); dots(at('again', 'd2') + 0.75, 0.13, same(9, 72), 0.13);                 // nine times the same answer is nine times the same note
-  bed('day', S.file.start + 0.3, S.file.end); dots(at('file', 'names'), 0.16, [62, 65, 67, 69, 72, 74, 72, 69, 72, 74], 0.09); bed('work', S.run.start + 0.3, S.run.end - 0.4);
-  const go = at('run', 'go'), red = at('run', 'red'), green = at('run', 'green'); for (let i = 0; i < 15; i++) click(go + 1.2 + (i * 1.1) / 15);
-  for (let i = 0; i < 36; i++) { const pan = (i % 9) / 8 - 0.5; pluck(red + 0.3 + i * 0.03, 41 + (i % 2), 0.13, { bus: 'fx', stop: 0.05, dark: 0.25, pan }); if (i % 2 === 0) pluck(green + 0.2 + i * 0.03, [62, 65, 67, 69, 72][(i / 2) % 5] + 12 * Math.floor(i / 10) - 5, 0.12, { bus: 'fx', pan }); }
+  // ---------------------------------------------------------------- here: a room full of things, a doorbell, and four rules
+  bed('work', S.lib.start + 0.3, at('lib', 'shelf'), { g: 0.8 }); ['t1', 't2', 't3', 't4'].forEach((k, i) => thump(at('lib', k) + 0.25, 0.1, i * 0.2 - 0.3)); bell(at('lib', 'back') + 0.1, 86, 0.03); bell(at('lib', 'back') + 0.32, 81, 0.03); thump(at('lib', 'shelf') + 0.9, 0.16); bed('still', at('lib', 'nobody'), S.lib.end); for (let i = 0; i < 7; i++) hiss([[at('lib', 'book') + 0.2 + i * 0.09, 0], [at('lib', 'book') + 0.22 + i * 0.09, 0.07], [at('lib', 'book') + 0.28 + i * 0.09, 0]], { f0: 2600 + i * 160, q: 0.8, pan: i * 0.12 - 0.36, seed: 11 + i });
+  bed('work', S.rules.start + 0.3, S.rules.end, { g: 0.85 }); [0, 0.16].forEach((d, i) => thump(at('rules', 'insp') + 0.5 + d, 0.16 - i * 0.05));
+  bed('day', S.manual.start + 0.3, S.manual.end); bed('work', S.gherkin.start + 0.3, S.gherkin.end, { g: 0.82 }); knock(at('gherkin', 'test') + 0.4, false);
+  bed('day', S.file.start + 0.3, at('file', 'q'));
 
-  // ---------------------------------------------------------------- noise: are we done? No. The channel gets into the music
-  const no = at('shannon', 'no'), fig = at('shannon', 'fig'), proof = at('shannon', 'proof'); pluck(no, 38, 0.4, { bus: 'fx', dark: 0.3 }); bed('still', at('shannon', 'two'), S.shannon.end); hiss([[fig + 1, 0], [fig + 2.2, 0.03], [proof + 1.5, 0.03], [proof + 2.7, 0]], { f0: 1700, q: 0.5, seed: 41 });
-  const C = S.chan, n1 = at('chan', 'n1'), fixed = at('chan', 'code'), more = at('chan', 'more'); for (let i = 0; i < 30; i++) if (i % 7 < 5) tone(at('chan', 'send') + 0.5 + i * 0.0867, 0.035, i % 3 ? 880 : 1175, 0.04, { at: 0.002 });
-  hiss([[n1, 0], [n1 + 0.8, 0.028], [more + 0.4, 0.028], [more + 3.6, 0.085], [C.end - 0.6, 0.085], [C.end + 0.4, 0]], { f0: 1700, q: 0.5, seed: 42 });
-  { const a = C.start + 0.3; for (let b = 0; a + b * BAR < C.end - 0.4; b++) { const c = GM[b % 4], t = a + b * BAR; pad(t, Math.min(C.end, t + BAR), c, 0.022, 600); for (let i = 0; i < 8; i++) { const q = t + i * E, wrong = q < n1 + 0.4 || (q > fixed + 0.3 && q < more + 1.2) ? 0 : q < fixed + 0.3 ? 0.3 : 0.75, m = c[[1, 3, 2, 3, 1, 3, 2, 3][i]]; if (q < C.end - 0.3) pluck(q, r() < wrong ? m + [-1, 1, 6, -6][Math.floor(r() * 4)] : m, 0.13, { pan: i % 2 ? 0.3 : -0.3 }); } } }
-  { const [a, b, c] = ['l1', 'l2', 'l3'].map((l) => at('layers', l) + 0.3); bed('work', S.layers.start + 0.3, S.layers.end, { g: 0.82 }); hiss([[S.layers.start + 0.4, 0], [S.layers.start + 1.2, 0.06], [a, 0.06], [a + 0.8, 0.036], [b, 0.036], [b + 0.8, 0.016], [c, 0.016], [c + 0.8, 0]], { f0: 1700, q: 0.5, seed: 43 }); }            // every check takes some of it away
-  bed('few', S.found.start + 0.3, S.found.end); [[8, 'r1'], [9, 'r2'], [5, 'r3']].forEach(([n, k]) => dots(at('found', k) + 0.4, 0.085, same(n, 46).map((m, i) => m + (i % 3)), 0.12, { stop: 0.12, dark: 0.3 })); const door = at('wrong', 'door'); bed('still', S.wrong.start + 0.3, door - 0.6); [0, 0.22, 0.44].forEach((d) => tone(door + 0.1 + d, 0.07, 170, 0.12, { to: 120, at: 0.002 })); bed('still', at('wrong', 'why'), S.wrong.end);          // somebody knocks
+  // ---------------------------------------------------------------- noise: the channel gets into the music, and every check takes some of it away
+  const fig = at('shannon', 'fig'), princ = at('shannon', 'princ'); bed('still', S.shannon.start + 0.3, S.shannon.end); for (let i = 0; i < 45; i++) pluck(at('shannon', 'y1') + 0.1 + i * 0.026, [62, 65, 69][i % 3], 0.06, { bus: 'fx', stop: 0.08, pan: (i % 10) / 9 - 0.5 }); for (let i = 0; i < 15; i++) pluck(at('shannon', 'y2') + 0.1 + i * 0.05, 41 + (i % 2), 0.13, { bus: 'fx', stop: 0.05, dark: 0.25, pan: (i % 5) / 4 - 0.5 });
+  hiss([[fig + 1, 0], [fig + 2.2, 0.03], [princ - 0.2, 0.03], [princ + 1.6, 0]], { f0: 1700, q: 0.5, seed: 41 }); [50, 57, 62, 69].forEach((m, i) => pluck(princ + 0.3 + i * 0.09, m, 0.2, { bus: 'fx' }));
+  { const [a, b, c] = ['l1', 'l2', 'l3'].map((l) => at('layers', l) + 0.3); bed('work', S.layers.start + 0.3, S.layers.end, { g: 0.82 }); hiss([[S.layers.start + 0.4, 0], [S.layers.start + 1.2, 0.06], [a, 0.06], [a + 0.8, 0.036], [b, 0.036], [b + 0.8, 0.016], [c, 0.016], [c + 0.8, 0]], { f0: 1700, q: 0.5, seed: 43 }); }
+  bed('few', S.found.start + 0.3, S.found.end); [[8, 'r1'], [9, 'r2'], [5, 'r3']].forEach(([n, k]) => dots(at('found', k) + 0.4, 0.085, same(n, 46).map((m, i) => m + (i % 3)), 0.12, { stop: 0.12, dark: 0.3 }));
+  bed('deeper', S.learn.start + 0.3, S.learn.end); knock(at('learn', 'r4') + 0.3, false); for (let i = 0; i < 10; i++) click(at('learn', 'line') + 0.3 + i * 0.075, 0.12); knock(at('learn', 'r5') + 0.3, true);
+  const flash = (t, g = 1) => { hiss([[t, 0], [t + 0.004, 0.22 * g], [t + 0.14, 0]], { f0: 5200, f1: 2600, q: 0.6, seed: 23 }); tone(t, 0.05, 2300, 0.05 * g, { to: 900, at: 0.002 }); }, jam = at('road', 'stuck'); bed('deep', S.road.start + 0.3, S.road.end); flash(at('road', 'flash')); for (const [d, l] of [[0.9, 0.16], [1.15, 0.4], [2.3, 0.3]]) for (const f of [349, 440]) tone(jam + d, l, f * (d > 2 ? 0.84 : 1), 0.035, { at: 0.012 }); for (let i = 0; i < 6; i++) flash(at('road', 'often') + 0.2 + i * 0.22, 0.55); flash(at('road', 'never') + 0.4, 0.3);          // a queue in front of the camera
 
-  // ---------------------------------------------------------------- end: the clock runs, and the tune from the opening arrives
-  bed('glad', S.purpose.start + 0.3, S.purpose.end); dots(at('purpose', 'six') + 0.55, 0.09, [45, 45, 45, 69, 69, 69, 72, 72, 72], 0.13); for (let t = at('purpose', 'clock') + 0.3, i = 0; i < 4; t += 1, i++) tick(t, i, 0.8);          // three overlook it, six hear it
-  const down = at('close', 'k'), arrive = talk[talk.length - 1][1] + 0.55, again = arrive - 5 * BAR; surf(S.close.start, down + 1.4); bed('few', S.close.start + 0.3, down + 0.5); plunge(down, 0.8); bed('deep', down + 1.6, again); tune(again);
+  // ---------------------------------------------------------------- end: he pulls the cord, the light goes round, and the tune from the opening arrives
+  const cord = at('wrong', 'nobody') - 1.05; bed('still', S.wrong.start + 0.3, at('wrong', 'never') - 0.2); thump(at('wrong', 'take') + 0.5); putput(cord, 13, 0.052, 118, 0.13); hiss(shape(cord - 0.12, 0.62, (k) => 0.09 * Math.sin(Math.PI * k)), { f0: 900, f1: 2100, q: 1.2, seed: 29 }); bed('still', at('wrong', 'we'), S.wrong.end); pluck(at('wrong', 'miss') + 0.6, 39, 0.35, { bus: 'fx', dark: 0.3 });
+  bed('still', S.purpose.start + 0.3, at('purpose', 'sent')); for (let i = 0; i < 30; i++) pluck(at('purpose', 'n') + 0.2 + i * 0.045, 45, 0.09, { bus: 'fx', stop: 0.06, dark: 0.25, pan: (i / 29 - 0.5) * 0.9 }); bell(at('purpose', 'sent') + 0.1, 62, 0.05); bed('glad', at('purpose', 'sent') + 0.6, S.purpose.end); for (let i = 0; i < 30; i++) pluck(at('purpose', 'y') + 0.15 + i * 0.045, [57, 60, 62, 65, 69][i % 5] + 12 * Math.floor(i / 15), 0.1, { bus: 'fx', pan: (i / 29 - 0.5) * 0.9 }); [50, 57, 62, 66, 69].forEach((m, i) => pluck(at('purpose', 'dir') + 0.6 + i * 0.08, m, 0.2, { bus: 'fx' }));
+  const down = at('close', 'k'), arrive = talk.at(-1)[1] + 0.55, again = arrive - 5 * BAR; surf(S.close.start, down + 1.4); bed('few', S.close.start + 0.3, down + 0.5); plunge(down, 0.8); bed('deep', down + 1.6, again); tune(again);
   hiss(shape(at('close', 'dead') + 0.5, 0.6, (k) => 0.16 * Math.sin(Math.PI * k) * (0.75 + 0.25 * Math.sin(k * 95)), 60), { f0: 2400, f1: 3600, q: 1.4, seed: 5 }); [62, 69, 74].forEach((m, i) => pluck(at('close', 'live') + 0.45 + i * 0.07, m, 0.2, { bus: 'fx' }));          // the title is struck out once more, and set right
 
   // every other cue plucks the thread, in the chord of the moment

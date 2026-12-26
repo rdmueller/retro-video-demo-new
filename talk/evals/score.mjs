@@ -7,7 +7,7 @@ import path from 'node:path';
 import { EVALS } from './prompts.mjs';
 import { MODELS, ask, pool } from './models.mjs';
 
-const DATA = path.join(import.meta.dirname, '..', 'data'), name = process.argv[2], dir = path.join(DATA, EVALS[name]?.dir || ''), files = fs.readdirSync(dir).filter((f) => /^\w+-[A-Z]\d\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([A-Z])(\d)/.exec(f); return { f, m, p, r, text: fs.readFileSync(path.join(dir, f), 'utf8') }; });
+const DATA = path.join(import.meta.dirname, '..', 'data'), name = process.argv[1] === import.meta.filename ? process.argv[2] : '', dir = path.join(DATA, EVALS[name]?.dir || ''), files = fs.readdirSync(dir).filter((f) => /^\w+-[A-Z]\d\.txt$/.test(f)).map((f) => { const [, m, p, r] = /^(\w+)-([A-Z])(\d)/.exec(f); return { f, m, p, r, text: fs.readFileSync(path.join(dir, f), 'utf8') }; });
 const inOrder = Object.keys(MODELS).filter((m) => files.some((x) => x.m === m));
 
 // ---- order: split an answer into its files, tell tests from code, count the lines
@@ -32,7 +32,7 @@ async function judge(x) {
   for (let i = 0; i < 3; i++) try { const r = await ask('sonnet', prompt); return JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)); } catch (e) { if (i === 2) throw e; }
 }
 
-if (name === 'order') {
+if (process.argv[1] !== import.meta.filename) { /* imported by a test */ } else if (name === 'order') {
   for (const p of Object.keys(EVALS.order.prompts)) for (const m of inOrder) { const S = files.filter((x) => x.m === m && x.p === p).map((x) => strip(x.text)); if (S.length) console.log(p, MODELS[m].name.padEnd(20), `test first ${S.filter(testFirst).length}/${S.length}`, S.map((s) => s.map((x) => x.kind + x.n).join('')).join(' ')); }
 } else if (name === 'lending') {
   const store = path.join(dir, 'verdicts.json'), V = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, 'utf8')) : {};

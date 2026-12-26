@@ -8,7 +8,7 @@ const blog = (slug, text) => `<a href="https://rdmueller.github.io/pages/blog/${
 const n = (long, short, de, en, skip = false) => ({ min: { long, short, 'long-clock': long, 'short-clock': short, film: 1 }, skip, de, en });
 export const NOTES = {
   // ------------------------------------------------------------------ what is left to rely on?
-  open: n(3, 2.5, {
+  open: n(3, 2, {
     say: ['Begrüßen, Thema, These, danken, wirklich Schluss machen. Erst klicken, wenn der Saal unruhig wird.', 'Lass offen, wer da dazwischenruft. Der Zeitstrahl belegt deine Antwort.', 'Ist inzwischen noch etwas gestorben? Dann hier ergänzen.'],
     eg: 'Simon Martinelli las es im Dezember „immer öfter“ und widerspricht: Weniger wichtig wird nur die Spec für eine einzelne Aufgabe. Die Spec, die neben dem Code lebt und bei jedem Build geprüft wird, wird wichtiger.',
     ask: 'Wer hat seit September das Tool gewechselt?',
@@ -23,7 +23,7 @@ export const NOTES = {
     next: { who: 'That is how fast a talk about AI ages. And yet here you are.' },
     cut: 'Leave out your story. Never shorten the false ending.',
   }),
-  who: n(2, 1, {
+  who: n(2.5, 1, {
     say: ['Der Saal hat die Maschine schon gehört, jetzt stellt sie sich vor. Red mit ihr wie mit einem Kollegen: fragen, klicken, ausreden lassen.', 'Wer du bist: arc42, docToolchain, Semantic Anchors.'],
     eg: 'Die Stimme ist ein Klon. Den ganzen Film spricht sie, nicht du.',
     ask: 'Welchen Satz über Sprachmodelle musstet ihr dieses Jahr zurücknehmen?',
@@ -264,7 +264,7 @@ export const NOTES = {
     cut: 'Leave out the study. Keep the rule of thumb.',
   }),
   // ------------------------------------------------------------------ the clock: only in the versions with the example
-  case: n(2.5, 1.5, {
+  case: n(2.5, 2, {
     say: ['Den Auftrag laut vorlesen, Satz für Satz. Die Uhr spielt ihn vor.', 'Es ist der Auftrag, den vorhin die drei Modelle bekamen. Jetzt machen wir es richtig.', 'Bei „Was soll da schon schiefgehen?“ Pause. Im Saal sitzen Leute, denen dazu sofort etwas einfällt.'],
     eg: 'Eine Uhr, eine Dauer, drei Farben. Kleiner wird ein Feature kaum. Genau deshalb fällt auf, was alles fehlt.',
     ask: 'Was fehlt in diesem Auftrag? Antworten nur sammeln, nicht auflösen.',
@@ -449,7 +449,7 @@ export const NOTES = {
     you: 'Where have you taken AI code without a review, and where would you never do it?',
     next: { found: 'Suppose you have the right gates. What gets caught in them?' },
   }, true),
-  found: n(2.5, 1, {
+  found: n(2.5, 1.5, {
     say: ['Echte Zahlen aus drei Runden: 8, 9, 5. Dazwischen war jedes Mal alles behoben. Das Programm: eine Uhr für die Bühne.', 'Die Maschine meldet dreimal „fertig“, beim dritten Mal als Frage. Antworte jedes Mal nur mit der Zahl.', 'Null ist kein Ziel. „Beantwortet“ ist das entscheidende Wort.'],
     eg: 'Der schwere Befund aus Runde drei: Die Spec versprach, dass ein Absturz den Start nie kostet. Ging nach dem Neustart die Uhr des Rechners nach, war er doch weg.',
     ask: 'Wann hört ihr auf zu prüfen?',
@@ -479,7 +479,7 @@ export const NOTES = {
     next: { road: 'Write the rule down, check the rule. You know that from every road.' },
     cut: 'Mention only runs four and five.',
   }),
-  road: n(3.5, 2, {
+  road: n(3, 2, {
     say: ['Deine zwei Hebel: Regel erklären, Regel überprüfen. Oft reicht der zweite, weil das Modell die Regel schon kennt.', 'Den Widerspruch haben wir gemessen: Alle fünf Läufe hielten an und fragten. Das ist gutes Verhalten, und trotzdem steht der Verkehr.', 'Zählen ist die Hausaufgabe: Wie oft schlägt welche Prüfung an?'],
     eg: 'Ohne Schild rückte das Modell in fünf von fünf Läufen richtig ein, weil der Rest der Datei es vormachte.',
     ask: 'Wer weiß, welche Prüfung im Build letzte Woche am häufigsten rot war?',
@@ -508,7 +508,7 @@ export const NOTES = {
     next: { wrong: 'Loop, review, human. Does that catch everything?' },
   }, true),
   // ------------------------------------------------------------------ the direction is yours
-  wrong: n(3.5, 2, {
+  wrong: n(3.5, 1.5, {
     say: ['Höhepunkt. Langsam. Nach „noch nie eine Kettensäge in der Hand“ eine Pause aushalten.', 'Nichts erklären. Der Saal soll selbst merken, welche Regel fehlt.', 'Alle 30 Programme erfüllen unsere Regeln. Die Lücke ist unsere.'],
     eg: 'Ariane 5, 1996: Ein Stück Software kam von der Ariane 4, samt einer Anforderung, die es bei der neuen Rakete nicht mehr gab. Rund 40 Sekunden nach Beginn der Startsequenz brach sie auseinander.',
     ask: 'Wer hätte das bei euch bemerkt?',
@@ -551,7 +551,7 @@ export const NOTES = {
   }),
 };
 // What the plan has time for. The rest of the questions and stories are spares.
-const LONG = { eg: Object.keys(NOTES), ask: ['sea', 'race', 'ab', 'own', 'lib', 'manual', 'case', 'ask', 'crash', 'chan', 'radar', 'layers', 'purpose'], you: ['open', 'who', 'name', 'file', 'shannon', 'layers', 'wrong'] }, SHORT = { eg: ['light', 'close'], ask: ['ab', 'race', 'lib', 'case', 'ask', 'crash'], you: ['open'] };
+const LONG = { eg: Object.keys(NOTES), ask: ['sea', 'race', 'ab', 'own', 'lib', 'manual', 'case', 'ask', 'crash', 'chan', 'radar', 'layers', 'purpose'], you: ['open', 'who', 'name', 'file', 'shannon', 'layers', 'wrong'] }, SHORT = { eg: ['light', 'close'], ask: ['ab', 'race', 'lib', 'case', 'ask', 'crash'], you: [] };
 export const PLANNED = { long: LONG, short: SHORT, 'long-clock': LONG, 'short-clock': SHORT };
 // what the speaker reads besides the points: label and text, in the order of the talk
 export const LABELS = { de: { me: 'Du', machine: 'Maschine', duo: 'Dialog', now: 'Zum Einstieg', eg: 'Beispiel', ask: 'Frage an den Saal', you: 'Dein Erlebnis', idea: 'Idee für ein Erlebnis', next: 'Überleitung', cut: 'Bei Zeitnot', spare: 'Nur mit Luft' }, en: { me: 'You', machine: 'Machine', duo: 'Dialogue', now: 'To begin', eg: 'Example', ask: 'Ask the room', you: 'Your story', idea: 'Idea for a story', next: 'Bridge', cut: 'Short of time', spare: 'Only with time to spare' } };
