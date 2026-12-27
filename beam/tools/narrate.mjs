@@ -5,7 +5,7 @@
 //   node beam/tools/narrate.mjs                 synthesise what is missing or changed
 //   node beam/tools/narrate.mjs --film lies     another film than beam
 //   node beam/tools/narrate.mjs --only en       one language
-//   node beam/tools/narrate.mjs --take hook1    one take
+//   node beam/tools/narrate.mjs --take hook1    one take, or several: --take hook1,wsync
 //   node beam/tools/narrate.mjs --verify        transcribe the new takes again and compare them with the script
 //   node beam/tools/narrate.mjs --verify-all    the same for every take
 //   node beam/tools/narrate.mjs --preview x.mp3 mix all takes of one language (--only) into one file
@@ -27,7 +27,7 @@ const { SCRIPT, LINES = [], VOICE, BREATH = 0, TIGHT = false, LIFT = null, plain
 const CACHE = path.join(ROOT, 'tools', '.cache');
 const API = 'https://api.elevenlabs.io/v1';
 const LANGS = opt('--only') ? [opt('--only')] : ['en', 'de'];
-const ONLY_TAKE = opt('--take'), VERIFY = args.includes('--verify'), VERIFY_ALL = args.includes('--verify-all'), DRY = args.includes('--dry'), PREVIEW = opt('--preview');
+const ONLY_TAKE = opt('--take')?.split(','), VERIFY = args.includes('--verify'), VERIFY_ALL = args.includes('--verify-all'), DRY = args.includes('--dry'), PREVIEW = opt('--preview');
 const headers = () => (process.env.ELEVENLABS_API_KEY ? { 'xi-api-key': process.env.ELEVENLABS_API_KEY } : {});
 
 async function synthesise(text, prev, next, seed, voice) {
@@ -113,7 +113,7 @@ for (const lang of LANGS) {
     const cacheFile = path.join(CACHE, lang, `${take.id}.${key}.json`), mp3 = path.join(ROOT, 'audio', lang, `${take.id}.mp3`);
     let data, fresh = false;
     if (fs.existsSync(cacheFile)) data = JSON.parse(fs.readFileSync(cacheFile, 'utf8'));
-    else if (ONLY_TAKE && ONLY_TAKE !== take.id) { continue; }
+    else if (ONLY_TAKE && !ONLY_TAKE.includes(take.id)) { continue; }
     else if (DRY) { console.log(`[dry] ${lang}/${take.id}: ${p.spoken.length} characters`); spent += p.spoken.length; continue; }
     else {
       process.stdout.write(`${lang}/${take.id} (${p.spoken.length} characters) ... `);
@@ -147,7 +147,7 @@ for (const lang of LANGS) {
     for (const [name, idx] of Object.entries(p.marks)) marks[name] = +shift(at(idx)).toFixed(3);
     const subs = p.subs.map((s) => ({ t0: +shift(at(s.from)).toFixed(3), t1: +shift(ends[Math.min(ends.length - 1, Math.max(0, Math.round(s.to * scale) - 1))] - 0.01).toFixed(3), text: s.text }));
     const entry = { dur: +shift(len).toFixed(3), lufs: loudness(mp3), segs, marks, subs };
-    if (VERIFY_ALL || (VERIFY && (fresh || ONLY_TAKE === take.id))) {
+    if (VERIFY_ALL || (VERIFY && (fresh || ONLY_TAKE?.includes(take.id)))) {
       const heard = await transcribe(mp3, lang);
       const norm = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
       const same = norm(heard) === norm(p.shown);

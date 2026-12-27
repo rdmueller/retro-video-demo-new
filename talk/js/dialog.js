@@ -45,7 +45,7 @@ export const LINES = [
   line('run-1', { with: 'red' },
     ['Implement UC-1.', 'Sechsunddreißig Tests, einunddreißig davon rot. Alles läuft nach Plan.', 'Und das stimmt sogar.'],
     ['Implement UC-1.', 'Thirty-six tests, thirty-one of them red. Everything is going to plan.', 'And that is even true.']),
-  line('map-1', { before: 'back' },
+  line('map-1', { before: 'cnt' },
     ['Zwanzig Namen. Kennst du die alle?', 'Alle zwanzig. Und ihr?'],
     ['Twenty names. Do you know all of them?', 'All twenty. Do you?']),
   line('shannon-1', { with: 'three' },

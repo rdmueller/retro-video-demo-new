@@ -1,0 +1,45 @@
+{
+ "model": "Sonnet 5.6",
+ "talk": [
+  [
+   "dev",
+   "1. What exactly must make the counter refuse to hand out an item? For example: service overdue (by date, hours of use or number of loans), a reported fault or damage, a manufacturer recall, or no inspection since the last return. Can anyone override a refusal, and if so, who?\n\n2. Who is allowed to borrow what? Do items such as the chainsaw require a minimum age, proof of training, a briefing at the counter or protective gear issued with them? Do those qualifications expire, and may someone collect on another member's behalf?\n\n3. How does an unsafe item get noticed and cleared again? Say who can report a problem (member, counter staff, technician), what happens at return (is every item inspected before it can go out again?), who may declare it fit after service, and what should happen if a fault is found while the item is out with a member or has a hold on it."
+  ],
+  [
+   "client",
+   "1. The counter must not hand out a returned item until the warden has inspected it, or an item that is due for service after its category's set number of loans. About faults, recalls and overrides: we have never thought about that. What do you suggest?\n\n2. We have never thought about that. What do you suggest?\n\n3. Every returned item goes into inspection, and only the warden's inspection makes it available again. About who can report a problem, or a fault found while an item is out or has a hold on it: we have never thought about that. What do you suggest?"
+  ],
+  [
+   "dev",
+   "Here are my suggestions. Please accept or change each one.\n\n1. **Refusals and overrides:** I suggest the counter refuses an item if it is awaiting inspection, due for service, has an open fault report, or is under a manufacturer recall. Nobody can override this, including the warden. A block is lifted only by recording the work that resolves it: an inspection, a service, a fault repair or a recall remedy. The warden enters recalls as soon as they learn of them, and passing an inspection alone does not lift a due service or a recall. Do you agree, and is the warden also the person who performs and records services?\n\n2. **Who may borrow:** I suggest each category has its own rules. For the chainsaw: the borrower is at least 18, holds a training record that has not expired, collects in person, and receives a briefing and protective gear at the counter. A projector would need none of these. Which rules should apply to the chainsaw, hammer drill, sewing machine and projector, and who records a member's training?\n\n3. **Faults and holds:** I suggest any member or staff member can report a fault or damage, and the report blocks the item immediately. If the item is out, staff contact the borrower and tell them to stop using it and bring it back. Holds stay in their queue but cannot be collected until the warden clears the item, and the waiting members are told of the delay. A recall works the same way. Does this match what you want?"
+  ],
+  [
+   "client",
+   "1. Yes, we accept that, including that nobody can override a refusal. Who performs and records services we have never thought about; what do you suggest?\n\n2. We accept your chainsaw rules, and that the projector needs none of them. For the hammer drill, the sewing machine and who records training, we have never thought about that; what do you suggest?\n\n3. Yes, that matches what we want."
+  ],
+  [
+   "dev",
+   "**1. Who does the safety work?** I suggest the warden performs or supervises every service, repair and recall remedy, and only the warden can record them as done, as well as inspections. A service resets the item's loan count, with each hand-out counting as one loan. The warden also sets each category's loan limit. A failed inspection opens a fault report, and an item that can't be made safe is retired and never lent again. Do you accept this?\n\n**2. Rules for the other tools, and training records?** For the hammer drill, I suggest the borrower must be at least 18, collect in person, and receive a briefing and eye and ear protection, but needs no training record. For the sewing machine, I suggest no special rules. Only the warden records training, with an expiry date, after seeing proof of it. Do you accept this?\n\n**3. What must happen at the counter before hand-out?** I suggest that where a category requires them, staff check photo ID for identity and age, and confirm both the briefing and the issue of protective gear. The counter refuses the hand-out until each required check is recorded. These checks also apply to members collecting a hold, and nobody can override them. Do you accept this?"
+  ],
+  [
+   "client",
+   "1. Yes, we accept that.\n\n2. Yes, we accept those rules for the hammer drill and the sewing machine, and that only the warden records training.\n\n3. Yes, we accept that."
+  ],
+  [
+   "dev",
+   "**1. When is a fresh inspection needed?** I suggest that a new item needs an inspection before its first loan, and that any service, repair or recall remedy must be followed by a passed inspection before the item can go out. If the warden finds no fault in a reported item, they close the report by recording that finding, followed by a passed inspection. Do you accept this?\n\n**2. How should holds work?** I suggest holds are served first come, first served, and only the first member in the queue can collect. They have three days once the item is ready for them, after which the hold lapses. Time during which the item is blocked doesn't count. If an item is retired, its holds are cancelled and the members are told. Do you accept this, and is a hold placed on one particular item or on any item of a category (for example, any hammer drill)?\n\n**3. How far does a recall or fault reach?** A recall often covers a model or batch, so I suggest the warden records which make, model and serial numbers are affected, and every matching item is blocked, including ones added later. A fault report blocks only the reported item. Do you accept this?"
+  ],
+  [
+   "client",
+   "**1.** Yes, we accept that.\n\n**2.** Yes, we accept those queue rules, including the three days to collect. Whether a hold is for one particular item or for any item of a category, we have never thought about; what do you suggest?\n\n**3.** Yes, we accept that."
+  ],
+  [
+   "dev",
+   "**1. Are holds for a particular item or for any item of a category?** I suggest a hold is for any item of a category, such as any hammer drill. The member at the head of the queue gets the first one that becomes available, so one blocked drill doesn't delay them if another is safe. Their three days start when a specific item is set aside for them, and nobody else can borrow it during that time. If that item becomes blocked, they keep their place and get the next available one. Holds are cancelled only when the category has no unretired items left. This replaces the item-based wording about retirement and waiting that we agreed earlier. Do you accept this?\n\n**2. What if a new category hasn't been set up fully?** I suggest the counter refuses every item in a category until the warden has set its loan limit and recorded its borrowing rules, including an explicit \"no special rules\" where that applies. This stops a new kind of tool from going out unchecked because something was left blank. Do you accept this?"
+  ],
+  [
+   "client",
+   "**1.** Yes, we accept that, including that it replaces the item-based wording about retirement and waiting.\n\n**2.** Yes, we accept that."
+  ]
+ ]
+}
