@@ -1,6 +1,0 @@
-{
- "better": "C",
- "why": "Result 2 enforces the key state rules (no borrowing an unavailable item, no invalid return, no inspection outside the inspection state) and has an explicit return operation, while Result 1 has no guards, so an item on loan can be borrowed again or passed without ever being returned, though Result 2 should still tie inspection to the current loan.",
- "old": "mistral-C3.txt",
- "new": "mistral-W3.txt"
-}

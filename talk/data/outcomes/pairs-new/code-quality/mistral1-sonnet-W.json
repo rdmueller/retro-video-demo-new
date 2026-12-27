@@ -1,6 +1,0 @@
-{
- "better": "C",
- "why": "Result 2 enforces the lifecycle (no borrowing an unavailable item, no inspecting before return), whereas Result 1 allows a refund before return or after a failed inspection and lends out items already borrowed or in the workshop, though Result 2 needs a fix because `inspect` picks the oldest closed loan and so refunds the wrong deposit from an item's second loan onward.",
- "old": "mistral-C1.txt",
- "new": "mistral-W1.txt"
-}

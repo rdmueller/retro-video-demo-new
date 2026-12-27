@@ -1,6 +1,0 @@
-{
- "better": "C",
- "why": "Result 1 guards the transitions (no borrowing an item that is not on the shelf, no double return, no inspection outside the inspection state), while Result 2 lets you borrow an item already on loan or in the workshop and pass or fail a loan that was never returned, though Result 1 should still stop an old loan from being used to inspect a later return.",
- "old": "mistral-C3.txt",
- "new": "mistral-W3.txt"
-}

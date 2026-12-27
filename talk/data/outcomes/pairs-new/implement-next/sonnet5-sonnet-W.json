@@ -1,6 +1,0 @@
-{
- "better": "W",
- "why": "Both implement the same correct fee logic, but result 1 is slightly more useful to carry forward: its simpler LocalDate signature fits the date-based rule without an unused time of day, and it commits tests first with a `Closes #17` link and a PR text that states the assumptions, risks and untested points, while result 2's added time-of-day handling and Java 21 `Math.clamp` bring little real benefit.",
- "old": "sonnet-C5.txt",
- "new": "sonnet-W5.txt"
-}
