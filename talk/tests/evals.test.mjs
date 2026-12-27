@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { TEN, FIRST, CONTRACTS, OUTCOMES, REWORDED, UNASKED, NAMED, ASKED, RUN, STEPS, TOKENS } from '../js/data.js';
+import { TEN, FIRST, CONTRACTS, OUTCOMES, REWORDED, UNASKED, BUILT, NAMED, ASKED, RUN, STEPS, TOKENS } from '../js/data.js';
 import { MODELS } from '../evals/models.mjs';
 import { TASKS, unwrap, cutOff } from '../evals/contracts-tasks.mjs';
 import { strip, testFirst } from '../evals/score.mjs';
@@ -15,6 +15,7 @@ test('the ten models are the ones that were asked', () => assert.deepEqual(TEN.m
 test('test first: counted again from the answers', () => { for (const p of ['A', 'B', 'C']) assert.equal(TEN.flatMap((m) => RUNS.map((r) => Number(testFirst(strip(read('answers', `${m.id}-${p}${r}.txt`)))))).join(''), FIRST[p] ?? '0'.repeat(30), p); });
 test('the lending desk: without your rule never, with it always, after a service not always', () => { for (const m of TEN) { assert.equal(yes(m.id, 'L', 'inspection'), 0, m.name); assert.equal(yes(m.id, 'RB', 'inspection'), 6, m.name); assert.equal(yes(m.id, 'RB', 'service'), m.service, m.name); } });
 test('with the four rules, no program asks for training', () => { const n = Object.keys(V).filter((k) => /-R\d\.txt$/.test(k)); assert.deepEqual([TEN.reduce((a, m) => a + yes(m.id, 'R', 'training'), 0), n.length], [UNASKED.yes, UNASKED.of]); });
+test('with the rules and the purpose, three programs ask for training', () => { const n = Object.keys(V).filter((k) => /-B\d\.txt$/.test(k)); assert.deepEqual([TEN.reduce((a, m) => a + yes(m.id, 'B', 'training'), 0), n.length], [BUILT.yes, BUILT.of]); });
 test('one of the ten models makes the mistake in every run', () => assert.equal(TEN.filter((m) => m.service === 0).length, 1));
 test('the missing rule: never found without the purpose, always with it', () => { for (const m of TEN) { assert.equal(yes(m.id, 'N', 'training'), 0, m.name); assert.equal(yes(m.id, 'Q', 'training'), 3, m.name); assert.equal(yes(m.id, 'P', 'training'), m.purpose, m.name); assert.equal(yes(m.id, 'B', 'training'), m.both, m.name); } });
 test('single contracts: the table is the stored score, and the averages in the text are its averages', () => {

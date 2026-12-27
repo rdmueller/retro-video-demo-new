@@ -9,7 +9,7 @@ import { box } from './names.js';
 const lab = (l, t) => `<b data-l="${l}" class="b nw panel" style="left:0;top:0;font-size:29px;padding:5px 14px">${t}</b>`;
 const pin = (st, el, p, f, dx = 0, dy = 0) => { const q = st.world ? st.world.at(...p) : { x: 800, y: 450 }; el.style.transform = `translate(${q.x + dx}px, ${q.y + dy}px) translate(-50%, -100%)`; show(el, f); };
 const ground = (s, k, y = 846) => resample([[-60, 0], [1660, 0]], 160).map(([x], i) => [x, y + gale(i / 159, s.T, k)]);
-export const DOOR = [6.4, 1.3, 3.4], TURN = -0.5;
+export const DOOR = [6.4, 1.3, 3.4], AWAY = [4.75, 0.62, 2.95], TURN = -0.5;
 
 // ------------------------------------------------------------------ the saw comes back
 scene('lib', { theme: 'day', over: true,
@@ -86,11 +86,15 @@ scene('manual', { theme: 'day', over: true,
 // ------------------------------------------------------------------ the example is the test
 const G = { de: [['Angenommen', 'die Säge ist ausgeliehen'], ['Wenn', 'sie zurückkommt'], ['Dann', 'ist sie in Prüfung'], ['Und', 'niemand kann sie ausleihen']], en: [['Given', 'the saw is on loan'], ['When', 'it comes back'], ['Then', 'it is in inspection'], ['And', 'nobody can borrow it']] }, ST = [250, 800, 1350];
 scene('gherkin', { theme: 'day', over: true,
-  html: (L) => { const de = L === 'de'; return `<div data-k="ex" class="panel" style="${at(90, 170, 960, 372)}padding:34px 44px;box-sizing:border-box;box-shadow:0 18px 44px rgba(14,42,47,.18)">${G[L].map(([k, t]) => `<div data-l="g" style="font-size:42px;line-height:1.75;display:flex"><b class="x" style="width:${de ? 304 : 160}px">${k}</b><span>${t}</span></div>`).join('')}</div>
-    <div data-k="tn" class="panel mono" style="${at(1096, 170, 414)}padding:24px 28px;font-size:29px;line-height:1.45"><span class="dim">ReturnTest</span><br><b data-k="red" class="red">● ${de ? 'rot' : 'red'}</b><br><span class="dim">${de ? 'es gibt ja noch keinen Code' : 'there is no code yet'}</span></div>
-    ${(de ? ['Spec', 'Test', 'Code'] : ['Spec', 'Test', 'Code']).map((t, i) => `<b data-l="s" class="x c" style="${at(ST[i] - 150, 716, 300)}font-size:58px;letter-spacing:-.03em">${t}</b>`).join('')}
-    <div data-k="beh" style="${at(1096, 408, 414)}font-size:32px;line-height:1.3">${de ? 'Er prüft, was der Verein erlebt.' : 'It checks what the club sees.'}</div>`; },
-  frame(s, r) { ['given', 'when', 'then', 'and'].forEach((c, i) => show(r.g[i], s.p(c, 0.35))); show(r.ex, s.p('given', 0.4)); show(r.tn, s.p('test', 0.4)); r.s.forEach((el, i) => { show(el, s.p('before', 0.4, i * 0.7)); el.style.opacity = i === 2 ? 0.4 * s.p('before', 0.4, 1.4) : el.style.opacity; }); show(r.beh, s.p('beh', 0.4)); },
+  html: (L) => { const de = L === 'de'; return `<div data-k="ex" class="panel" style="${at(90, 158, 800)}padding:14px 34px;box-sizing:border-box;box-shadow:0 18px 44px rgba(14,42,47,.18)">${G[L].map(([k, t]) => `<div data-l="g" style="font-size:36px;line-height:1.42;display:flex"><b class="x" style="width:${de ? 260 : 140}px">${k}</b><span>${t}</span></div>`).join('')}</div>
+    <div data-k="tn" class="panel mono" style="${at(930, 158, 580)}padding:20px 28px;font-size:29px;line-height:1.45"><span class="dim">ReturnTest</span> <b data-k="red" class="red">● ${de ? 'rot' : 'red'}</b><br><span class="dim">${de ? 'es gibt ja noch keinen Code' : 'there is no code yet'}</span></div>
+    ${['Spec', 'Test', 'Code'].map((t, i) => `<b data-l="s" class="x c" style="${at(ST[i] - 150, 716, 300)}font-size:58px;letter-spacing:-.03em">${t}</b>`).join('')}
+    <div data-k="beh" style="${at(930, 312, 580)}font-size:34px;line-height:1.3">${de ? 'Er prüft, was der Verein erlebt.' : 'It checks what the club sees.'}</div>${(de ? ['ausgeliehen', 'in Prüfung', 'niemand kann sie ausleihen'] : ['on loan', 'in inspection', 'nobody can borrow it']).map((t) => lab('at', t)).join('')}`; },
+  world(s) {                               // the four lines as they happen; then the picture makes room for the order of things
+    const w = s.p('when', 2.0), t = s.p('then', 1.6), h = s.p('h', 2.4); return { T: s.T, place: 'lib', deep: 0, a: s.p('h', 0.8) * (1 - s.p('before', 0.8)), fog: [16, 46], saw: t > 0 ? carry(COUNTER, BENCH, t, 0.5, -0.2, 0.9) : carry(AWAY, COUNTER, w, 0.35, 0.5, 0.1), person: 1, walk: 1 - s.p('when', 1.8), warden: s.p('then', 1.0), lamp: s.p('then', 0.6, 1.2), cam: [lerp(0.4, 0.8, h), 3.2, lerp(12.6, 13.2, h)], look: [lerp(0.4, 0.8, h), 3.12, -1] };
+  },
+  frame(s, r, st) { const gone = 1 - s.p('before', 0.4); ['given', 'when', 'then', 'and'].forEach((c, i) => show(r.g[i], s.p(c, 0.35))); show(r.ex, s.p('given', 0.4)); show(r.tn, s.p('test', 0.4)); r.s.forEach((el, i) => { show(el, s.p('before', 0.4, i * 0.7)); el.style.opacity = i === 2 ? 0.4 * s.p('before', 0.4, 1.4) : el.style.opacity; }); show(r.beh, s.p('beh', 0.4));
+    pin(st, r.at[0], [5.0, 1.95, 2.2], s.p('given', 0.4, 0.6) * (1 - s.p('when', 0.3))); pin(st, r.at[1], [-3.75, 1.8, -0.42], s.p('then', 0.4, 1.3) * gone); pin(st, r.at[2], [3.2, 1.95, 1.62], s.p('and', 0.4) * gone); },
   thread(s) { const k = s.p('before', 2.0), idle = ground(s, 0.18, 836); if (k <= 0) return { pts: idle, w: 9 }; const P = idle.map(([x], i) => [x, 660 + gale(i / 159, s.T, 0.12 * (1 - k))]), y = 660; return { pts: P, w: 9, a: 1, more: [0, 1].filter((i) => k > 0.1 + i * 0.4).map((i) => ({ pts: resample([[ST[i], y - 15], [ST[i] + 15, y], [ST[i], y + 15], [ST[i] - 15, y], [ST[i], y - 15]], 40), w: 13 })) }; } });
 
 // ------------------------------------------------------------------ three words, and the example runs: a recorded run of Claude Code (talk/data/saw/sonnet-5.json)
@@ -143,7 +147,7 @@ scene('wrong', { theme: 'day', over: true,
     <div data-k="hand" class="panel mono" style="${at(90, 158, 640)}padding:20px 28px;font-size:29px;line-height:1.5"><b>handOut(member)</b><br>${de ? 'Zustand AVAILABLE?' : 'state AVAILABLE?'} <b style="color:var(--ok)">✓</b><br>${de ? 'Pfand hinterlegt?' : 'deposit paid?'} <b style="color:var(--ok)">✓</b><div data-k="no" style="margin-top:4px"><b class="red">${de ? 'Einweisung?' : 'training?'}</b> <span class="dim">${UNASKED.yes} / ${UNASKED.of}</span></div></div>
     <div data-k="ok" class="panel" style="${at(90, 158, 640)}padding:22px 30px;font-size:36px;line-height:1.4"><b class="b" style="color:var(--ok)">✓</b> ${de ? 'alle Tests grün' : 'all tests green'}<br><b class="b" style="color:var(--ok)">✓</b> ${de ? 'alle vier Regeln erfüllt' : 'all four rules met'}</div>${target(...TARGET)}`; },
   world(s) {
-    const t = s.p('take', 1.5), go = s.p('take', 2.4, 1.3), z = s.p('never', 1.8) * (1 - s.p('green', 1.6)), saw = go > 0 ? carry(COUNTER, [4.75, 0.62, 2.95], go, 0.5, 0.35, 0.1) : carry(HOME, COUNTER, t, TURN, 0.5, 0.6);
+    const t = s.p('take', 1.5), go = s.p('take', 2.4, 1.3), z = s.p('never', 1.8) * (1 - s.p('green', 1.6)), saw = go > 0 ? carry(COUNTER, AWAY, go, 0.5, 0.35, 0.1) : carry(HOME, COUNTER, t, TURN, 0.5, 0.6);
     return { T: s.T, place: 'lib', deep: 0, fog: [16, 46], a: s.p('lib', 1.2), saw, person: s.p('take', 1.2), walk: go, cam: [lerp(0.6, 2.4, z), lerp(2.9, 2.5, z), lerp(11.6, 9.4, z)], look: [lerp(0.8, 2.0, z), lerp(1.9, 1.75, z), -0.6] };
   },
   frame(s, r, st) {

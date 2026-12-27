@@ -54,14 +54,14 @@ export const NOTES = {
     cut: 'Only the first half: first the spec, then the code.',
   }),
   race: n(4, 2, {
-    say: ['Deine Messung: vier Frameworks und Claude Code pur, zwei PRDs, je zwei Läufe, neunzig Minuten. Alle zwanzig kamen ans Ziel, auch das leere Boot.', 'Sag es offen: Eines der vier Frameworks war dein eigenes.', 'Die Grenze der Messung: An Bord war immer dasselbe Modell, Opus 5, und die Anforderung war vollständig. Ein kleineres Modell hätte die Hilfe vielleicht gebraucht.', 'Nach „Und der Sieger?“ warten. Die Boote brauchen ihre Zeit.'],
+    say: ['Deine Messung: vier Frameworks und Claude Code pur, zwei PRDs, je zwei Läufe, neunzig Minuten. Alle zwanzig kamen ans Ziel, auch das leere Boot.', '„Im Ziel“ hast du so festgelegt: Die Software läuft, sie entspricht dem PRD, und die Dokumentation ist dabei. Welche der zwanzig Lösungen die beste ist, sagt das nicht.', 'Sag es offen: Eines der vier Frameworks war dein eigenes.', 'Die Grenze der Messung: An Bord war immer dasselbe Modell, Opus 5, und die Anforderung war vollständig. Ein kleineres Modell hätte die Hilfe vielleicht gebraucht.', 'Nach „Und der Sieger?“ warten. Die Boote brauchen ihre Zeit.'],
     eg: 'Die beiden Aufgaben hast du selbst erfunden, eine Ausleihe für Werkzeug und eine Plattform für geteilte Ernte. Eine fertige Lösung aus dem Netz gibt es dafür nicht.',
     ask: 'Vor dem Start tippen lassen: Welches Boot gewinnt?',
     you: 'Nach zwanzig Läufen stand fest: Kein Framework hatte einen Vorsprung, deine eigenen Anker auch nicht. Damit war der Abstract überholt, den du für diesen Vortrag eingereicht hattest.',
     next: { three: 'Alle im Ziel. Wozu dann noch ein Vortrag?', motor: 'Alle im Ziel, auch das leere Boot. Wieso eigentlich?' },
     cut: 'Die Wortzahlen von Kiro und Spec Kit weglassen.',
   }, {
-    say: ['Your measurement: four frameworks and plain Claude Code, two PRDs, two runs each, ninety minutes. All twenty made it, even the empty boat.', 'Say it openly: one of the four frameworks was your own.', 'The limit of the measurement: it was always the same model on board, Opus 5, and the requirements were complete. A smaller model might have needed the help.', 'Wait after “And the winner?”. The boats need their time.'],
+    say: ['Your measurement: four frameworks and plain Claude Code, two PRDs, two runs each, ninety minutes. All twenty made it, even the empty boat.', 'This is what you call making it: the software runs, it meets the PRD, and the documentation is there. It does not say which of the twenty solutions is the best.', 'Say it openly: one of the four frameworks was your own.', 'The limit of the measurement: it was always the same model on board, Opus 5, and the requirements were complete. A smaller model might have needed the help.', 'Wait after “And the winner?”. The boats need their time.'],
     eg: 'You invented both tasks yourself, lending for a tool library and a platform for sharing a harvest. There is no ready-made solution for them on the web.',
     ask: 'Take bets before the start: which boat wins?',
     you: 'After twenty runs it was clear: no framework had a lead, and neither did your own anchors. That made the abstract out of date that you had submitted for this talk.',
@@ -100,18 +100,18 @@ export const NOTES = {
     cut: 'Tell two of the years instead of five.',
   }),
   ab: n(2.5, 1.5, {
-    say: ['Drei Claude-Modelle, je drei Läufe, leere Session, kein Projekt. Der Auftrag: eine kleine Uhr für die Bühne.', 'Der Faden läuft durch den ersten Test jeder Antwort: links Zickzack, rechts fast gerade.', 'Ehrlich bleiben: Gemessen ist die Reihenfolge in der Antwort, nicht die Arbeitsweise dahinter.'],
+    say: ['Drei Claude-Modelle, je drei Läufe, leere Session, kein Projekt. Der Auftrag: eine kleine Uhr für die Bühne.', 'Der Faden läuft durch den ersten Test jeder Antwort: links Zickzack, rechts fast gerade.', 'Ehrlich bleiben: Gemessen ist die Reihenfolge in der Antwort, nicht die Arbeitsweise dahinter.', 'Fehlt danach die Szene mit den zehn Modellen, sag es hier: 25 von 30 schreiben mit dem Namen zuerst den Test, mit „Best Practices“ keines.'],
     eg: 'Ohne den Namen standen 37 bis 67 Zeilen Code vor dem ersten Test. Mit dem Namen in acht von neun Läufen keine einzige.',
     ask: 'Vor dem Klick raten lassen: Wo steht der erste Test?',
     you: 'Wann hat dir ein Modell erst alles gebaut und die Tests dann passend gemacht?',
-    next: { spread: 'Muss es denn dieser Name sein? „Gute Tests“ müsste doch reichen.', light: 'Drei Wörter statt einer langen Erklärung. Was heißt das für die Frameworks?' },
+    next: { spread: 'Muss es denn dieser Name sein? „Gute Tests“ müsste doch reichen.', own: 'Ob ein Name trägt, prüfst du mit einer Frage: Was verbindest du mit diesem Begriff? Wer gibt mir einen?', light: 'Drei Wörter statt einer langen Erklärung. Was heißt das für die Frameworks?' },
     cut: 'Nur links und rechts vergleichen, die Methode nicht erklären.',
   }, {
-    say: ['Three Claude models, three runs each, empty session, no project. The job: a small clock for the stage.', 'The thread runs through the first test of every answer: zigzag on the left, almost straight on the right.', 'Be honest: what was measured is the order within the answer, not the way of working behind it.'],
+    say: ['Three Claude models, three runs each, empty session, no project. The job: a small clock for the stage.', 'The thread runs through the first test of every answer: zigzag on the left, almost straight on the right.', 'Be honest: what was measured is the order within the answer, not the way of working behind it.', 'If the scene with the ten models is missing after this one, say it here: with the name, 25 of 30 write the test first, with “best practices” not one.'],
     eg: 'Without the name, 37 to 67 lines of code came before the first test. With the name, none at all in eight of nine runs.',
     ask: 'Let them guess before you click: where is the first test?',
     you: 'When did a model build everything first and then make the tests fit?',
-    next: { spread: 'Does it have to be this name? “Good tests” should do, shouldn’t it?', light: 'Three words instead of a long explanation. What does that mean for the frameworks?' },
+    next: { spread: 'Does it have to be this name? “Good tests” should do, shouldn’t it?', own: 'One question tells you whether a name works: what do you associate with this term? Who gives me one?', light: 'Three words instead of a long explanation. What does that mean for the frameworks?' },
     cut: 'Compare left and right, do not explain the method.',
   }),
   spread: n(2.5, 1.5, {
@@ -119,14 +119,14 @@ export const NOTES = {
     eg: 'Passwörter regelmäßig wechseln: jahrelang Best Practice. Seit 2025 schreibt das NIST, man darf es nicht mehr verlangen, außer bei Hinweisen auf ein Leck.',
     ask: 'Nennt eine Best Practice eures Teams. Aus welchem Buch ist sie?',
     you: 'Welche Best Practice hast du selbst schon beerdigt?',
-    next: { name: 'Gut, bei Tests klappt es. Und sonst?', own: 'Ob ein Name trägt, prüfst du mit einer Frage: Was verbindest du mit diesem Begriff? Wer gibt mir einen?' },
+    next: { name: 'Gut, bei Tests klappt es. Und sonst?' },
     cut: 'Nur die beiden Zahlen, null und fünfundzwanzig.',
   }, {
     say: ['Ten models, six vendors, 90 answers. Without the name, the test never came first; with it, in 25 of 30.', 'Show DeepSeek, do not hide it: there, the name works only halfway. It uses mocks, but not the order.', 'If somebody asks whether the answers also get equally long: no. A name settles what it names, and nothing else.'],
     eg: 'Changing passwords regularly was best practice for years. Since 2025, NIST says it must not be required, unless there is evidence of a compromise.',
     ask: 'Name one best practice of your team. Which book is it from?',
     you: 'Which best practice have you buried yourself?',
-    next: { name: 'Fine, it works for tests. And for anything else?', own: 'One question tells you whether a name works: what do you associate with this term? Who gives me one?' },
+    next: { name: 'Fine, it works for tests. And for anything else?' },
     cut: 'Only the two numbers, none and twenty-five.',
   }),
   name: n(2.5, 1.5, {
@@ -248,7 +248,7 @@ export const NOTES = {
     next: { build: 'The test is there. So let us go.', file: 'Contracts, rules, examples. Where do they go?' },
     cut: 'Read out the example and leave out the rest.',
   }),
-  build: n(2.5, 1.5, {
+  build: n(2.5, 2, {
     say: ['Ein echter Lauf von Sonnet 5.6 in Claude Code, einer von fünf. Alle zehn Läufe, auch die von Haiku, endeten mit grünen Tests.', 'Den Testnamen vorlesen: „BR-1: a returned item is in inspection and nobody can borrow it.“ Das ist wörtlich das Beispiel von eben.', 'Die Zahl unten stammt aus einem anderen Versuch: dasselbe kleine Projekt, zehn Läufe ohne und zehn mit dem Contract „Implement Next“.', 'Ehrlich bleiben: Hier stand in der Projektdatei nur „TDD, London School“, und da kam der Test in neun von zehn Läufen zuerst.'],
     eg: 'Die ersten roten Tests von Sonnet fielen alle auf einmal um, 17 von 17. Dann stand die Klasse da, und alle waren grün. Der ganze Lauf dauerte gut zwei Minuten.',
     ask: 'Wer lässt das Modell zuerst die Tests schreiben? Und wer sieht nach, ob sie einmal rot waren?',
@@ -424,14 +424,14 @@ export const NOTES = {
     cut: 'Shannon in one sentence. Still credit Ingo.',
   }),
   chan: n(2.5, 1.5, {
-    say: ['Den Griff selbst ziehen: 5, 10, 20, 30 Prozent.', 'Der Kanal wird wirklich gerechnet: 208 Bits, mit Code 1.456.', 'Übersetzung: Wiederholung heißt bei uns unabhängige Prüfung.'],
+    say: ['Die Werkstatt zeigt die Folge: Kommt die Regel an, geht die Säge zur Prüfung. Geht sie im Rauschen unter, landet die Säge ungeprüft im Regal.', 'Den Griff selbst ziehen: 5, 10, 20, 30 Prozent.', 'Der Kanal wird wirklich gerechnet: 208 Bits, mit Code 1.456.', 'Übersetzung: Wiederholung heißt bei uns unabhängige Prüfung.'],
     eg: 'Jeder QR-Code kann das: In der höchsten Stufe liest er sich noch, wenn rund 30 Prozent seiner Daten beschädigt sind.',
     ask: 'Ab wie viel Prozent kippt es? Raten lassen, dann ziehen.',
     you: 'Welche Aufgabe gelang erst, als du sie geteilt hast?',
     next: { layers: 'Niemand schickt seinen Code siebenmal. Was heißt Redundanz bei uns?' },
     cut: 'Nur eine Stellung des Griffs zeigen.',
   }, {
-    say: ['Drag the handle yourself: 5, 10, 20, 30 per cent.', 'The channel is really computed: 208 bits, 1,456 with the code.', 'Translation: for us, repetition means independent checks.'],
+    say: ['The workshop shows what follows: if the rule arrives, the saw goes to inspection. If it is lost in the noise, the saw ends up on the shelf unchecked.', 'Drag the handle yourself: 5, 10, 20, 30 per cent.', 'The channel is really computed: 208 bits, 1,456 with the code.', 'Translation: for us, repetition means independent checks.'],
     eg: 'Every QR code can do this: at the highest level, it still reads when about 30 per cent of its data is damaged.',
     ask: 'At how many per cent does it break? Let them guess, then drag.',
     you: 'Which task only worked once you had split it?',
@@ -553,16 +553,16 @@ export const NOTES = {
     next: { purpose: 'Can we find the gap before he starts the engine?' },
     cut: 'Leave out Ariane. Never the pause.',
   }),
-  purpose: n(4, 2.5, {
+  purpose: n(4, 3, {
     say: ['Nur ein Satz kommt dazu, und er nennt keine Regel. Er sagt, wozu es die Regeln gibt.', 'Die stärkste Zahl des Vortrags: 0 von 30, dann 30 von 30. Zehn Modelle, sechs Anbieter.', 'Beim Satz mit der Richtung kommt der Faden ins Ziel. Kurz stehen lassen.', '„Purpose vs. Task“ stammt aus einem Gespräch zwischen Avraham Poupko und dir. Geprägt hat er es.', 'Fehlt danach die Szene mit den Interviews, sag es hier: Darf das Modell vorher fragen, fragen 9 von 15 nach der Einweisung, mit dem Satz zum Zweck alle 15.'],
-    eg: 'Die Grenze: Beim Programmieren reicht der Zweck allein nicht. Regeln und Zweck zusammen, und nur Qwen baute die Einweisung von selbst ein, 3 von 30. Man muss das Modell nach der Lücke fragen.',
+    eg: 'Die drei Programme mit Einweisung kommen alle von Qwen. Kannte das Modell nur den Zweck und keine Regeln, waren es zwölf von dreißig: Vier Regeln lesen sich, als wären sie vollständig.',
     ask: 'Welcher Satz fehlt in eurem letzten Ticket?',
     you: `Dein Auftrag für einen Film über Videospiele: „Make it awesome.“ Der erste war überall 3D, die alten Spiele hast du nicht wiedererkannt. Der zweite erzählte von einem Vater und seiner Tochter. Dann hast du gesagt, worum es dir geht: die Geschichte der Spiele und ihre Technik. Der dritte war der richtige. (<a href="https://rdmueller.github.io/retro-video-demo-new/" target="_blank" rel="noopener">Startseite</a>)`,
     next: { asks: 'Schön, dass wir die Lücke gefunden haben. Nur leider hinterher.', close: 'Was davon gilt noch, wenn ihr das Tool wechselt?' },
     cut: 'Das Beispiel weglassen. Die beiden Zahlen nie.',
   }, {
     say: ['Only one sentence is added, and it names no rule. It says what the rules are for.', 'The strongest number of the talk: 0 of 30, then 30 of 30. Ten models, six vendors.', 'At the sentence about the direction, the thread reaches the target. Let it stand.', '“Purpose vs. task” comes from a conversation between Avraham Poupko and you. He coined it.', 'If the scene with the interviews is missing after this one, say it here: when the model may ask first, 9 of 15 ask about training, and with the sentence about the purpose all 15.'],
-    eg: 'The limit: when it writes code, the purpose alone is not enough. With rules and purpose together, only Qwen built in the training by itself, 3 of 30. You have to ask the model for the gap.',
+    eg: 'All three programs with training come from Qwen. When the model knew only the purpose and no rules, it was twelve in thirty: four rules read as if they were complete.',
     ask: 'Which sentence is missing in your latest ticket?',
     you: `Your prompt for a film about video games: “Make it awesome.” The first one was 3D all over, and you did not recognise the old games. The second told the story of a father and his daughter. Then you said what it was for: the history of the games and their technology. The third one was right. (<a href="https://rdmueller.github.io/retro-video-demo-new/" target="_blank" rel="noopener">start page</a>)`,
     next: { asks: 'Good that we found the gap. Only too late, unfortunately.', close: 'What of this still holds when you change tools?' },

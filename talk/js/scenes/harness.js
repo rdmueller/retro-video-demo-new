@@ -1,6 +1,7 @@
 // Deep dives into error correction: which checks exist (Harness Coverage Wheel) and how many of them a piece of code needs (Vibe-Coding Risk Radar).
 import { scene, show, at, lerp } from '../engine.js';
 import { part } from '../thread.js';
+import { carry, COUNTER, HOME } from '../places.js';
 
 // The 71 layers of the wheel, counted on 26 December 2026. G: right and wrong are defined outside the project, you only switch it on. A: comes with defaults, you adapt them.
 // R: only your project can say what is right. The number is the tier of the Risk Radar from which on the layer is suggested.
@@ -35,12 +36,13 @@ const web = (v) => `<path d="M${[0, 1, 2, 3, 4].map((i) => spoke(i, v).map((x) =
 const RADAR = 'https://llm-coding.github.io/vibe-coding-risk-radar/';
 scene('radar', { theme: 'deep', over: true,
   html: (L) => { const de = L === 'de', row = (k, y, a, t, b) => `<div data-k="${k}" style="${at(860, y, 660)}"><div style="font-size:34px;line-height:1.2"><b class="b">${a}</b></div><div style="display:flex;align-items:baseline;gap:24px;margin-top:2px"><b class="big nw" style="font-size:58px;line-height:1.1">${de ? 'Stufe' : 'Tier'} ${t}</b><span style="font-size:28px;line-height:1.2">${b}</span></div></div>`, n = (t) => `${upTo(t)} ${de ? 'von' : 'of'} ${ALL.length} ${de ? 'Prüfungen' : 'checks'}`; return `
-    <svg data-k="web" width="1600" height="900" viewBox="0 0 1600 900" class="abs" style="left:0;top:0;fill:none;stroke:var(--dim);stroke-width:2">${[1, 2, 3, 4].map(web).join('')}${[0, 1, 2, 3, 4].map((i) => { const [x, y] = spoke(i, 4); return `<path d="M${RX} ${RY}L${x.toFixed(1)} ${y.toFixed(1)}"/>`; }).join('')}</svg>
+    <i class="abs" style="z-index:-1;left:640px;right:-800px;top:-600px;bottom:-600px;background:linear-gradient(90deg,transparent,var(--bg) 140px)"></i><i class="abs" style="z-index:-1;left:-800px;right:-800px;top:770px;height:700px;background:linear-gradient(transparent,var(--bg) 40px)"></i><svg data-k="web" width="1600" height="900" viewBox="0 0 1600 900" class="abs" style="left:0;top:0;fill:none;stroke:var(--dim);stroke-width:2">${[1, 2, 3, 4].map(web).join('')}${[0, 1, 2, 3, 4].map((i) => { const [x, y] = spoke(i, 4); return `<path d="M${RX} ${RY}L${x.toFixed(1)} ${y.toFixed(1)}"/>`; }).join('')}</svg>
     ${AXES.map((t, i) => { const [x, y] = spoke(i, 4); return `<div data-l="ax" class="b nw" style="${at(x, y + (y > RY + 100 ? 30 : i === 1 || i === 4 ? -58 : -34))}font-size:27px;transform:translate(${i === 1 ? -36 : i === 4 ? -64 : -50}%,-50%)">${de ? t[0] : t[1]}</div>`; }).join('')}
     ${row('a', 196, de ? 'Build-Skript in Kotlin, nur im Haus' : 'Build script in Kotlin, in-house only', tierOf(CASES.build), n(1))}
     ${row('b', 348, de ? 'Ausleihe für Bücher' : 'Lending out books', tierOf(CASES.book), n(2))}
     ${row('c', 500, de ? 'Dieselbe Ausleihe, für Kettensägen' : 'The same program, for chainsaws', tierOf(CASES.saw), n(4))}
     <a data-k="url" class="b" target="_blank" rel="noopener" href="${RADAR}" style="${at(860, 700, 660)}font-size:29px;line-height:1.3;color:inherit">${de ? 'Euer Code? Ausprobieren:' : 'Your code? Try it:'}<br><span class="red">llm-coding.github.io/<wbr>vibe-coding-risk-radar</span></a>`; },
   build(r) { r.url.addEventListener('click', (e) => e.stopPropagation()); },
+  world(s) { const k = s.p('saw', 1.6); return { T: s.T, place: 'lib', deep: 1, a: 0.6 * s.p('book', 0.8), sun: 0.8, sky: 0.5, fog: [13, 30], books: 1 - k, saw: s.on('saw') ? carry(COUNTER, HOME, s.p('saw', 1.8, 0.6), 0.5, -0.5, 0.7) : [40, 0, 0, 0], brake: 0.5, cam: [0, 2.6, 11], look: [3.3, 2.05, -2] }; },
   frame(s, r) { show(r.web, s.p('h', 0.6, 0.8)); r.ax.forEach((el, i) => { show(el, s.p(`a${i + 1}`, 0.35)); el.style.color = i === 4 && s.on('saw') ? 'var(--thread)' : ''; }); show(r.a, s.p('build', 0.4)); show(r.b, s.p('book', 0.4)); show(r.c, s.p('saw', 0.4, 0.5)); show(r.url, s.p('own', 0.4)); },
   thread(s) { const k = [s.p('build', 0.9), s.p('book', 0.9), s.p('saw', 0.9)], v = CASES.build.map((x, i) => lerp(lerp(lerp(0.12, x || 0.12, k[0]), CASES.book[i], k[1]), CASES.saw[i], k[2])), P = [0, 1, 2, 3, 4, 0].map((i) => spoke(i, v[i])); return { pts: P, w: 9 }; } });

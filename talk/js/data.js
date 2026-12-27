@@ -22,6 +22,8 @@ export const TEN = [
 
 // thirty programs that knew the four rules, and how many of them ask for training before they hand out the saw
 export const UNASKED = { yes: 0, of: 30 };
+// the same job with the four rules and the purpose: how many of the programs demand training by themselves
+export const BUILT = { yes: 3, of: 30 };
 
 // the architecture contract with the names of its anchors only: answers with the arc42 chapters, with an ADR as Nygard has it, and with a diagram in PlantUML
 export const NAMED = { arc42: 15, nygard: 15, c4: 0, of: 15 };

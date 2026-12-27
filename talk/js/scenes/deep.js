@@ -3,6 +3,7 @@ import { scene, show, at, lerp, clamp, esc, handle } from '../engine.js';
 import { line, curve, part } from '../thread.js';
 import { clockHtml } from '../stage-clock.js';
 import { RUN, clockAt } from '../crash-log.js';
+import { carry, BENCH, COUNTER, HOME } from '../places.js';
 const show2 = (el, f) => { el.style.opacity = f; el.style.visibility = f < 0.004 ? 'hidden' : ''; };
 
 // ------------------------------------------------------------------ the whole workflow
@@ -68,12 +69,15 @@ scene('legacy', { theme: 'day', over: true,
   html: (L) => { const de = L === 'de', q = de ? ['Problem und Nutzer', 'Spezifikation', 'Architektur', 'Qualitätsziele', 'Risiken'] : ['Problem and users', 'Specification', 'Architecture', 'Quality goals', 'Risks']; return `
     <div data-k="fl" class="x nw" style="${at(90, 330, 1420)}font-size:${de ? 130 : 112}px;letter-spacing:-.04em;line-height:1">Code <span class="red">→</span> ${de ? 'Fragen' : 'Questions'} <span class="red">→</span> Spec</div>
     <div data-k="qs" style="${at(90, 190, 560)}font-size:38px;line-height:1.75">${q.map((x, i) => `<div data-l="q"><b class="x mono" style="font-size:32px;margin-right:18px">Q${i + 1}</b>${x}</div>`).join('')}</div>
-    <div data-k="yes" style="${at(760, 196, 750)}"><b class="mono" style="font-size:32px">[ANSWERED]</b><div style="font-size:32px;line-height:1.3;margin-top:6px">${de ? 'steht im Code, mit Datei und Zeile' : 'is in the code, with file and line'}</div></div>
-    <div data-k="no" style="${at(760, 346, 750)}"><b class="mono red" style="font-size:32px">[OPEN]</b><div style="font-size:32px;line-height:1.3;margin-top:6px">${de ? 'steht nicht im Code. Wen fragst du?' : 'is not in the code. Whom do you ask?'}</div></div>
-    <div data-k="n" style="${at(90, 596, 1420)}"><span class="big" style="font-size:150px">11</span><div style="${at(230, 14, 1190)}font-size:36px;line-height:1.3">${de ? 'gezielte Fragen reichten in einem Experiment mit Bausteinsicht, damals 13.000 Zeilen Go, um die Lücke zur Originaldoku zu schließen.' : 'targeted questions were enough in an experiment with Bausteinsicht, then 13,000 lines of Go, to close the gap to the original documentation.'}</div></div>
-    <div data-k="ct" style="${at(90, 610, 1420)}"><b class="x" style="font-size:58px;letter-spacing:-.03em">Characterization Tests, Feathers</b><div style="font-size:36px;line-height:1.3;margin-top:12px">${de ? 'Vor der Änderung festhalten, was der Code heute tut.' : 'Before the change, pin down what the code does today.'}</div></div>`; },
+    <div data-k="yes" style="${at(720, 196, 750)}"><b class="mono" style="font-size:32px">[ANSWERED]</b><div style="font-size:32px;line-height:1.3;margin-top:6px">${de ? 'steht im Code, mit Datei und Zeile' : 'is in the code, with file and line'}</div></div>
+    <div data-k="no" style="${at(720, 346, 750)}"><b class="mono red" style="font-size:32px">[OPEN]</b><div style="font-size:32px;line-height:1.3;margin-top:6px">${de ? 'steht nicht im Code. Wen fragst du?' : 'is not in the code. Whom do you ask?'}</div></div>
+    <div data-k="n" style="${at(90, 570, 780)}"><span class="big" style="font-size:150px">11</span><div style="${at(230, 6, 620)}font-size:32px;line-height:1.3">${de ? 'gezielte Fragen reichten in einem Experiment mit Bausteinsicht, damals 13.000 Zeilen Go, um die Lücke zur Originaldoku zu schließen.' : 'targeted questions were enough in an experiment with Bausteinsicht, then 13,000 lines of Go, to close the gap to the original documentation.'}</div></div>
+    <div data-k="ct" style="${at(90, 574, 900)}"><b class="x" style="font-size:58px;letter-spacing:-.03em;line-height:1.05">Characterization Tests,<br>Feathers</b><div style="font-size:34px;line-height:1.3;margin-top:14px">${de ? 'Vor der Änderung festhalten, was der Code heute tut.' : 'Before the change, pin down what the code does today.'}</div></div>`; },
+  world(s) {                               // the shelf is there and works, but the reason for it is in somebody's head: the warden's
+    const no = s.p('no', 1.2), ask = s.on('no'); return { T: s.T, place: 'lib', deep: 0, a: ask ? no : 1 - s.p('flip', 0.6), fog: [16, 46], saw: ask ? carry(COUNTER, BENCH, 1, 0.5, -0.2, 0) : carry(COUNTER, HOME, s.p('h', 1.6, 1.2), 0.5, -0.5, 0.7), warden: ask ? s.p('no', 1.2, 0.4) : 0, lamp: s.p('no', 0.8, 1.0), cam: ask ? [-6.9, 3.0, 11.2] : [0.6, 2.9, 12.4], look: ask ? [-7.4, 2.6, -1] : [0.6, 2.2, -1] };
+  },
   frame(s, r) { show(r.fl, s.p('flip', 0.4) * (1 - s.p('five', 0.3))); r.q.forEach((el, i) => show(el, s.p('five', 0.3, 0.2 + i * 0.16))); show(r.yes, s.p('yes', 0.5)); show(r.no, s.p('no', 0.5)); show(r.n, s.p('n', 0.5) * (1 - s.p('small', 0.3))); show(r.ct, s.p('small', 0.4, 0.3)); },
-  thread(s) { const a = s.p('yes', 0.8), b = s.p('no', 0.8); return { pts: part(curve([[560, 226], [640, 226], [690, 216], [742, 216]]), Math.max(0.02, a)), w: 8, a: a > 0 ? 1 : 0, more: b > 0 ? [{ pts: part(curve([[560, 226], [640, 236], [680, 360], [742, 366]]), Math.max(0.02, b)), w: 8 }] : [] }; } });
+  thread(s) { const a = s.p('yes', 0.8), b = s.p('no', 0.8); return { pts: part(curve([[530, 226], [604, 226], [652, 216], [702, 216]]), Math.max(0.02, a)), w: 8, a: a > 0 ? 1 : 0, more: b > 0 ? [{ pts: part(curve([[530, 226], [604, 236], [642, 360], [702, 366]]), Math.max(0.02, b)), w: 8 }] : [] }; } });
 
 // ------------------------------------------------------------------ the correction radius
 scene('radius', { theme: 'deep', over: true,
