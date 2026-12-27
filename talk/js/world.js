@@ -90,7 +90,7 @@ export class World {
   }
   frame(cur, st, prev, f, stage) {
     const x = cur || prev?.cur; if (!x) { if (this.on) { this.on = false; this.canvas.style.visibility = 'hidden'; } return; }
-    const s = cur ? st : prev.st, o = x.def.world(s, this); this.pose(o); const deep = clamp(o.deep), T = o.T, c = o.cam;
+    const s = cur ? st : prev.st, o = x.def.world(s, this, stage); this.pose(o); const deep = clamp(o.deep), T = o.T, c = o.cam;
     const at = o.place || 'sea'; for (const [k, p] of Object.entries(this.places)) p.g.visible = k === at; const sea = at === 'sea', bg = new THREE.Color(`rgb(${water(deep)})`); this.r.shadowMap.enabled = !sea; this.shade(!sea, o); this.fog.color.copy(bg); this.fog.near = o.fog?.[0] ?? lerp(20, 16, deep); this.fog.far = o.fog?.[1] ?? lerp(120, 62, deep) + (o.clear || 0);
     this.sun.intensity = o.sun ?? lerp(2.5, 2.6, deep); this.hemi.intensity = o.sky ?? lerp(1.6, 1.5, deep); this.hemi.color.set(deep > 0.5 ? 0xa9e0dc : 0xf2fbf9);
     const w = this.water.material.uniforms; w.T.value = T; w.W.value = o.swell ?? 1; w.fogC.value.copy(bg); const under = c[1] < 0; w.under.value = under ? 1 : 0; w.a.value = under ? clamp(1 + c[1] / 16) : 1; this.water.visible = sea && c[1] > -16;

@@ -254,163 +254,174 @@ export const TIMING = {
    ]
   },
   "race": {
-   "dur": 60.406,
-   "lufs": -22.7,
+   "dur": 63.388,
+   "lufs": -23.1,
    "segs": [
     [
      0,
-     3.565,
+     3.365,
      0
     ],
     [
-     3.565,
-     7.18,
-     4.02
+     3.365,
+     6.535,
+     3.82
     ],
     [
-     7.18,
-     14.05,
-     8.06
+     6.535,
+     12.81,
+     7.415
     ],
     [
-     14.05,
-     18.805,
-     15.43
+     12.81,
+     17.31,
+     14.19
     ],
     [
-     18.805,
-     22.965,
-     20.675
+     17.31,
+     21.55,
+     19.18
     ],
     [
-     22.965,
-     27.55,
-     25.32
+     21.55,
+     25.535,
+     23.905
     ],
     [
-     27.55,
-     34.17,
-     30.38
+     25.535,
+     31.98,
+     28.365
     ],
     [
-     34.17,
-     36.36,
-     37.5
+     31.98,
+     34.02,
+     35.31
     ],
     [
-     36.36,
-     38.07,
-     40.005
+     34.02,
+     35.255,
+     37.665
     ],
     [
-     38.07,
-     38.475,
-     43.785
+     35.255,
+     35.95,
+     40.97
     ],
     [
-     38.475,
-     40.79,
-     44.41
+     35.95,
+     38.35,
+     41.885
     ],
     [
-     40.79,
-     42.85,
-     47.085
+     38.35,
+     39.91,
+     44.645
     ],
     [
-     42.85,
-     51.43,
-     49.44
+     39.91,
+     46.165,
+     46.5
     ],
     [
-     51.43,
-     53.316,
-     58.52
+     46.165,
+     54.1,
+     53.255
+    ],
+    [
+     54.1,
+     55.798,
+     61.69
     ]
    ],
    "marks": {
     "h": 0,
-    "b1": 8.16,
-    "b2": 15.513,
-    "b3": 17.7,
-    "b4": 20.75,
-    "b5": 25.515,
-    "rule": 30.51,
-    "go": 40.098,
-    "all": 43.835,
-    "plain": 47.175,
-    "map": 49.55,
-    "keep": 58.61
+    "b1": 7.52,
+    "b2": 14.26,
+    "b3": 16.34,
+    "b4": 19.31,
+    "b5": 24.115,
+    "rule": 28.47,
+    "go": 37.765,
+    "all": 41.075,
+    "plain": 44.775,
+    "goal": 46.59,
+    "map": 53.41,
+    "keep": 61.87
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.285,
+     "t1": 3.845,
      "text": "Ralf wollte wissen, welches Framework das beste ist."
     },
     {
-     "t0": 4.375,
-     "t1": 8.11,
+     "t0": 3.895,
+     "t1": 7.47,
      "text": "Also hat er sie gegeneinander antreten lassen."
     },
     {
-     "t0": 8.16,
-     "t1": 15.477,
+     "t0": 7.52,
+     "t1": 14.21,
      "text": "BMAD hat 112.000 Wörter Anleitung an Bord, so viel wie ein dicker Roman."
     },
     {
-     "t0": 15.513,
-     "t1": 20.7,
+     "t0": 14.26,
+     "t1": 19.26,
      "text": "Kiro 33.000, Spec Kit 22.000."
     },
     {
-     "t0": 20.75,
-     "t1": 25.385,
+     "t0": 19.31,
+     "t1": 24.025,
      "text": "Ralfs eigene Methode, die semantischen Anker: 3.000."
     },
     {
-     "t0": 25.515,
-     "t1": 30.46,
+     "t0": 24.115,
+     "t1": 28.42,
      "text": "Und Claude Code startet ohne Framework, mit leerem Boot."
     },
     {
-     "t0": 30.51,
-     "t1": 37.52,
+     "t0": 28.47,
+     "t1": 35.36,
      "text": "Zwei Aufgaben, jede zweimal, neunzig Minuten Zeit, und an Bord immer dasselbe Sprachmodell."
     },
     {
-     "t0": 37.57,
-     "t1": 40.062,
+     "t0": 35.41,
+     "t1": 37.715,
      "text": "Das macht zwanzig Läufe."
     },
     {
-     "t0": 40.098,
-     "t1": 41.395,
+     "t0": 37.765,
+     "t1": 41.025,
      "text": "Und der Sieger?"
     },
     {
-     "t0": 43.835,
-     "t1": 44.445,
+     "t0": 41.075,
+     "t1": 41.965,
      "text": "Alle."
     },
     {
-     "t0": 44.495,
-     "t1": 47.125,
+     "t0": 42.015,
+     "t1": 44.725,
      "text": "Zwanzig von zwanzig sind im Ziel."
     },
     {
-     "t0": 47.175,
-     "t1": 49.5,
+     "t0": 44.775,
+     "t1": 46.54,
      "text": "Auch das leere Boot."
     },
     {
-     "t0": 49.55,
-     "t1": 58.56,
+     "t0": 46.59,
+     "t1": 53.32,
+     "text": "Im Ziel heißt: Die Software läuft, sie entspricht der Anforderung, und die Dokumentation ist dabei."
+    },
+    {
+     "t0": 53.41,
+     "t1": 61.74,
      "text": "Eines hatten sie aber gemeinsam: Alle bekamen dieselbe Seekarte, eine Anforderung, in der jede Frage schon beantwortet war."
     },
     {
-     "t0": 58.61,
-     "t1": 60.44,
+     "t0": 61.87,
+     "t1": 63.42,
      "text": "Das wird noch wichtig."
     }
    ]
@@ -2573,152 +2584,173 @@ export const TIMING = {
    ]
   },
   "purpose": {
-   "dur": 45.833,
-   "lufs": -22.1,
+   "dur": 58.336,
+   "lufs": -21.9,
    "segs": [
     [
      0,
-     3.44,
+     3.585,
      0
     ],
     [
-     3.44,
-     8.585,
-     3.87
+     3.585,
+     9,
+     4.015
     ],
     [
-     8.585,
-     11.095,
-     9.515
+     9,
+     11.555,
+     9.93
     ],
     [
-     11.095,
-     14.895,
-     12.395
+     11.555,
+     15.28,
+     12.855
     ],
     [
-     14.895,
-     17.215,
-     16.64
+     15.28,
+     18.055,
+     17.025
     ],
     [
-     17.215,
-     19.295,
-     19.285
+     18.055,
+     20.505,
+     20.125
     ],
     [
-     19.295,
-     22.01,
-     21.7
+     20.505,
+     23.51,
+     22.91
     ],
     [
-     22.01,
-     23.795,
-     24.77
+     23.51,
+     25.77,
+     26.27
     ],
     [
-     23.795,
-     30.25,
-     27.185
+     25.77,
+     32.19,
+     29.16
     ],
     [
-     30.25,
-     33.905,
-     34.14
+     32.19,
+     34.24,
+     36.08
     ],
     [
-     33.905,
-     35.845,
-     38.215
+     34.24,
+     41.125,
+     38.43
     ],
     [
-     35.845,
-     37.65,
-     40.5
+     41.125,
+     44.99,
+     45.815
     ],
     [
-     37.65,
-     40.908,
-     42.575
+     44.99,
+     47.045,
+     50.1
+    ],
+    [
+     47.045,
+     49.135,
+     52.5
+    ],
+    [
+     49.135,
+     52.611,
+     54.86
     ]
    ],
    "marks": {
     "h": 0,
-    "n": 4.31,
-    "n0": 9.757,
-    "sent": 12.793,
-    "word": 21.805,
-    "same": 24.92,
-    "y": 27.337,
-    "pop": 34.21,
-    "task": 38.337,
-    "purp": 40.575,
-    "dir": 42.712
+    "n": 4.51,
+    "n0": 10.183,
+    "sent": 13.46,
+    "word": 22.938,
+    "same": 26.44,
+    "y": 29.23,
+    "few": 36.21,
+    "pop": 45.89,
+    "task": 50.257,
+    "purp": 52.575,
+    "dir": 54.925
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.26,
+     "t1": 4.02,
      "text": "Also fragen wir das Modell: Welche Regel fehlt?"
     },
     {
-     "t0": 4.31,
-     "t1": 9.72,
+     "t0": 4.51,
+     "t1": 10.12,
      "text": "Dreißig Antworten, und alle reden über Schäden, Pfand und Vormerkungen."
     },
     {
-     "t0": 9.757,
-     "t1": 12.73,
+     "t0": 10.183,
+     "t1": 13.37,
      "text": "Von einer Einweisung spricht keine."
     },
     {
-     "t0": 12.793,
-     "t1": 16.655,
+     "t0": 13.46,
+     "t1": 17.335,
      "text": "Dann verraten wir ihm, wozu es unsere Regeln gibt."
     },
     {
-     "t0": 16.705,
-     "t1": 19.58,
+     "t0": 17.625,
+     "t1": 20.46,
      "text": "Purpose: nobody gets hurt."
     },
     {
-     "t0": 19.63,
-     "t1": 21.735,
+     "t0": 20.55,
+     "t1": 22.567,
      "text": "Niemand soll sich verletzen."
     },
     {
-     "t0": 21.805,
-     "t1": 24.83,
+     "t0": 22.938,
+     "t1": 26.35,
      "text": "Von Sägen oder Kursen kein Wort."
     },
     {
-     "t0": 24.92,
-     "t1": 27.273,
+     "t0": 26.44,
+     "t1": 29.18,
      "text": "Dieselbe Frage noch einmal."
     },
     {
-     "t0": 27.337,
-     "t1": 34.16,
+     "t0": 29.23,
+     "t1": 36.16,
      "text": "Und jetzt verlangen alle dreißig: Nur wer nachweislich damit umgehen kann, darf die Säge ausleihen."
     },
     {
-     "t0": 34.21,
-     "t1": 38.273,
+     "t0": 36.21,
+     "t1": 38.46,
+     "text": "Fragen musst du aber."
+    },
+    {
+     "t0": 38.51,
+     "t1": 45.84,
+     "text": "Baut es gleich los, verlangen auch mit Regeln und Zweck nur drei von dreißig Programmen eine Einweisung."
+    },
+    {
+     "t0": 45.89,
+     "t1": 50.193,
      "text": "Avraham Poupko unterscheidet Purpose und Task."
     },
     {
-     "t0": 38.337,
-     "t1": 40.525,
+     "t0": 50.257,
+     "t1": 52.525,
      "text": "Die Aufgabe kannst du abgeben."
     },
     {
-     "t0": 40.575,
-     "t1": 42.648,
+     "t0": 52.575,
+     "t1": 54.875,
      "text": "Das Wozu nicht."
     },
     {
-     "t0": 42.712,
-     "t1": 45.875,
+     "t0": 54.925,
+     "t1": 58.355,
      "text": "Der Mensch gibt die Richtung, das Modell führt aus."
     }
    ]
@@ -5267,163 +5299,174 @@ export const TIMING = {
    ]
   },
   "race": {
-   "dur": 53.396,
-   "lufs": -23.1,
+   "dur": 58.519,
+   "lufs": -22.8,
    "segs": [
     [
      0,
-     3.025,
+     2.99,
      0
     ],
     [
-     3.025,
+     2.99,
      5.065,
-     3.46
+     3.425
     ],
     [
      5.065,
-     10.97,
+     10.89,
      5.8
     ],
     [
-     10.97,
-     15.46,
-     12.205
+     10.89,
+     15.22,
+     12.125
     ],
     [
-     15.46,
-     19.365,
-     17.18
+     15.22,
+     19.125,
+     16.94
     ],
     [
-     19.365,
-     23.53,
-     21.56
+     19.125,
+     23.125,
+     21.32
     ],
     [
-     23.53,
-     29.615,
-     26.225
+     23.125,
+     29.055,
+     25.82
     ],
     [
-     29.615,
-     31.515,
-     32.81
+     29.055,
+     30.915,
+     32.25
     ],
     [
-     31.515,
-     32.52,
-     35.02
+     30.915,
+     31.96,
+     34.42
     ],
     [
-     32.52,
-     33.39,
-     38.095
+     31.96,
+     32.93,
+     37.535
     ],
     [
-     33.39,
-     35.25,
-     39.205
+     32.93,
+     34.83,
+     38.745
     ],
     [
-     35.25,
-     36.9,
-     41.405
+     34.83,
+     36.405,
+     40.985
     ],
     [
-     36.9,
-     44.54,
-     43.35
+     36.405,
+     41.765,
+     42.855
     ],
     [
-     44.54,
-     46.446,
-     51.49
+     41.765,
+     49.365,
+     48.715
+    ],
+    [
+     49.365,
+     51.069,
+     56.815
     ]
    ],
    "marks": {
     "h": 0,
     "b1": 5.855,
-    "b2": 12.275,
-    "b3": 14.355,
-    "b4": 17.28,
-    "b5": 21.635,
-    "rule": 26.295,
-    "go": 35.078,
-    "all": 38.215,
-    "plain": 41.515,
-    "map": 43.41,
-    "keep": 51.59
+    "b2": 12.195,
+    "b3": 14.315,
+    "b4": 17.04,
+    "b5": 21.395,
+    "rule": 25.895,
+    "go": 34.518,
+    "all": 37.655,
+    "plain": 41.115,
+    "goal": 42.93,
+    "map": 48.79,
+    "keep": 56.89
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.505,
+     "t1": 3.598,
      "text": "Ralf wanted to know which framework is the best."
     },
     {
-     "t0": 3.555,
+     "t0": 3.742,
      "t1": 5.805,
      "text": "So he made them race."
     },
     {
      "t0": 5.855,
-     "t1": 12.225,
+     "t1": 12.145,
      "text": "BMAD carries 112,000 words of instructions, as much as a thick novel."
     },
     {
-     "t0": 12.275,
-     "t1": 17.23,
+     "t0": 12.195,
+     "t1": 16.99,
      "text": "Kiro 33,000, Spec Kit 22,000."
     },
     {
-     "t0": 17.28,
-     "t1": 21.585,
+     "t0": 17.04,
+     "t1": 21.345,
      "text": "Ralf's own method, the semantic anchors: 3,000."
     },
     {
-     "t0": 21.635,
-     "t1": 26.245,
+     "t0": 21.395,
+     "t1": 25.845,
      "text": "And Claude Code starts without a framework, in an empty boat."
     },
     {
-     "t0": 26.295,
-     "t1": 32.825,
+     "t0": 25.895,
+     "t1": 32.265,
      "text": "Two tasks, twice each, ninety minutes on the clock, and always the same language model on board."
     },
     {
-     "t0": 32.875,
-     "t1": 35.042,
+     "t0": 32.315,
+     "t1": 34.482,
      "text": "That makes twenty runs."
     },
     {
-     "t0": 35.078,
-     "t1": 38.165,
+     "t0": 34.518,
+     "t1": 37.605,
      "text": "And the winner?"
     },
     {
-     "t0": 38.215,
-     "t1": 39.285,
+     "t0": 37.655,
+     "t1": 38.805,
      "text": "Everyone."
     },
     {
-     "t0": 39.335,
-     "t1": 41.465,
+     "t0": 38.855,
+     "t1": 41.065,
      "text": "Twenty out of twenty made it."
     },
     {
-     "t0": 41.515,
-     "t1": 43.36,
+     "t0": 41.115,
+     "t1": 42.88,
      "text": "Even the empty boat."
     },
     {
-     "t0": 43.41,
-     "t1": 51.54,
+     "t0": 42.93,
+     "t1": 48.74,
+     "text": "That means: the software runs, it meets the requirement, and the documentation is there."
+    },
+    {
+     "t0": 48.79,
+     "t1": 56.84,
      "text": "But they had one thing in common: they all got the same chart, a requirement in which every question was already answered."
     },
     {
-     "t0": 51.59,
-     "t1": 53.42,
+     "t0": 56.89,
+     "t1": 58.56,
      "text": "That will matter later."
     }
    ]
@@ -7596,142 +7639,163 @@ export const TIMING = {
    ]
   },
   "purpose": {
-   "dur": 43.036,
+   "dur": 52.216,
    "lufs": -21.8,
    "segs": [
     [
      0,
-     3.03,
+     2.95,
      0
     ],
     [
-     3.03,
-     8.315,
-     3.44
+     2.95,
+     8.085,
+     3.36
     ],
     [
-     8.315,
-     10.59,
-     9.225
+     8.085,
+     10.27,
+     8.995
     ],
     [
-     10.59,
-     12.98,
-     11.825
+     10.27,
+     13.355,
+     11.505
     ],
     [
-     12.98,
-     15.455,
-     14.605
+     13.355,
+     15.215,
+     14.98
     ],
     [
-     15.455,
-     18.51,
-     17.405
+     15.215,
+     18.02,
+     17.165
     ],
     [
-     18.51,
-     20.43,
-     20.82
+     18.02,
+     20.005,
+     20.33
     ],
     [
-     20.43,
-     27.605,
-     23.375
+     20.005,
+     26.685,
+     22.95
     ],
     [
-     27.605,
-     31.64,
-     31.05
+     26.685,
+     28.235,
+     30.13
     ],
     [
-     31.64,
-     33.55,
-     35.545
+     28.235,
+     36.03,
+     31.975
     ],
     [
-     33.55,
-     34.965,
-     37.78
+     36.03,
+     39.95,
+     40.27
     ],
     [
-     34.965,
-     38.531,
-     39.47
+     39.95,
+     41.72,
+     44.65
+    ],
+    [
+     41.72,
+     43.23,
+     46.745
+    ],
+    [
+     43.23,
+     46.916,
+     48.53
     ]
    ],
    "marks": {
     "h": 0,
-    "n": 3.97,
-    "n0": 9.31,
-    "sent": 11.955,
-    "word": 17.47,
-    "same": 20.977,
-    "y": 23.532,
-    "pop": 31.125,
-    "task": 35.665,
-    "purp": 37.91,
-    "dir": 39.545
+    "n": 3.85,
+    "n0": 9.07,
+    "sent": 11.635,
+    "word": 17.23,
+    "same": 20.39,
+    "y": 23.025,
+    "few": 30.218,
+    "pop": 40.4,
+    "task": 44.78,
+    "purp": 46.865,
+    "dir": 48.687
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.76,
+     "t1": 3.68,
      "text": "So we ask the model: which rule is missing?"
     },
     {
-     "t0": 3.97,
-     "t1": 9.26,
+     "t0": 3.85,
+     "t1": 9.02,
      "text": "Thirty answers, and all of them talk about damage, deposits and holds."
     },
     {
-     "t0": 9.31,
-     "t1": 11.905,
+     "t0": 9.07,
+     "t1": 11.585,
      "text": "Not one mentions training."
     },
     {
-     "t0": 11.955,
-     "t1": 14.615,
+     "t0": 11.635,
+     "t1": 14.318,
      "text": "Then we tell it what our rules are for."
     },
     {
-     "t0": 14.665,
-     "t1": 17.42,
+     "t0": 15.012,
+     "t1": 17.18,
      "text": "Purpose: nobody gets hurt."
     },
     {
-     "t0": 17.47,
-     "t1": 20.913,
+     "t0": 17.23,
+     "t1": 20.34,
      "text": "Not a word about saws or courses."
     },
     {
-     "t0": 20.977,
-     "t1": 23.468,
+     "t0": 20.39,
+     "t1": 22.975,
      "text": "The same question once more."
     },
     {
-     "t0": 23.532,
-     "t1": 31.075,
+     "t0": 23.025,
+     "t1": 30.182,
      "text": "And now all thirty demand: only people who can prove that they know how to use it may borrow the saw."
     },
     {
-     "t0": 31.125,
-     "t1": 35.615,
+     "t0": 30.218,
+     "t1": 32.01,
+     "text": "But you have to ask."
+    },
+    {
+     "t0": 32.06,
+     "t1": 40.35,
+     "text": "If it starts building right away, then even with the rules and the purpose, only three programs in thirty demand training."
+    },
+    {
+     "t0": 40.4,
+     "t1": 44.73,
      "text": "Avraham Poupko draws a line between purpose and task."
     },
     {
-     "t0": 35.665,
-     "t1": 37.86,
+     "t0": 44.78,
+     "t1": 46.815,
      "text": "You can delegate the task."
     },
     {
-     "t0": 37.91,
-     "t1": 39.495,
+     "t0": 46.865,
+     "t1": 48.623,
      "text": "Not the purpose."
     },
     {
-     "t0": 39.545,
-     "t1": 43.055,
+     "t0": 48.687,
+     "t1": 52.25,
      "text": "The human sets the direction, the model carries it out."
     }
    ]

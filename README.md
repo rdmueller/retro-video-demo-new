@@ -191,7 +191,7 @@ One page, two ways to use it:
 |---|---|---|---|---|
 | Long, for JavaLand | `?stage=long` | 34 | 95 min | 100 min |
 | Long, with the clock | `?stage=long-clock` | 32 | 91 min | 100 min |
-| Short, for JCON | `?stage=short` | 24 | 40 min | 45 min |
+| Short, for JCON | `?stage=short` | 23 | 40 min | 45 min |
 | Short, with the clock | `?stage=short-clock` | 24 | 40 min | 45 min |
 
 `&lang=en` starts in English. The film and the long version show the whole way with the chainsaw: the spec, the test that fails, the feature, the checks, and old code that never had a spec. The versions with the clock play a second small program through, from the first question to the green test, including the crash demo. The start page has a switch for it. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed. Where a title would give the answer away, it asks first.

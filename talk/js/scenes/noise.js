@@ -3,7 +3,7 @@ import { TEN } from '../data.js';
 import { scene, show, at, lerp, clamp, out, rand, handle } from '../engine.js';
 import { line, curve, part, resample } from '../thread.js';
 import { partCard, gale } from './prologue.js';
-import { SIGN, CAM, STOP } from '../places.js';
+import { SIGN, CAM, STOP, carry, COUNTER, BENCH, HOME } from '../places.js';
 
 const show2 = (el, f) => { el.style.opacity = f; el.style.visibility = f < 0.004 ? 'hidden' : ''; };
 const jag = rand(1948), J = Array.from({ length: 400 }, () => jag() * 2 - 1);
@@ -34,17 +34,24 @@ export function transmit(msg, p, code) {       // binary symmetric channel; code
   for (let i = 0; i < msg.length; i++) { const c = msg.charCodeAt(i); let v = 0; for (let b = 0; b < 8; b++) { const bit = (c >> (7 - b)) & 1; let sum = 0; const n = code ? COPIES : 1; for (let k = 0; k < n; k++) { const f = U[k * 208 + i * 8 + b] < p; if (f) flips++; cells.push(f); sum += f ? 1 - bit : bit; } v = (v << 1) | (sum * 2 > n ? 1 : 0); } const ok = v === c; if (!ok) bad++; text += ok ? msg[i] : (v > 32 && v < 127) || (v > 161 && v < 255 && v !== 173) ? String.fromCharCode(v) : '▯'; }
   return { text, bad, flips, cells };
 }
+const noiseAt = (s, st) => (st?.user.noise !== undefined ? st.user.noise * 0.3 : lerp(0.05 * s.p('n1', 0.8), 0.24, s.p('more', 3.2, 0.4)));
 scene('chan', { theme: 'deep', over: true,
-  html: (L) => { const de = L === 'de', lab = (y, t) => `<div class="dim" style="${at(90, y - 6, 300)}font-size:29px">${t}</div>`, row = (l, y) => [...MSG[L]].map((c, i) => `<b data-l="${l}" class="mono c" style="${at(90 + i * 54.6, y, 54)}font-size:46px;line-height:58px;font-weight:700">${c === ' ' ? '' : c}</b>`).join(''); return `
-    ${lab(168, de ? 'gesendet' : 'sent')}${row('a', 200)}<canvas data-k="cv" width="1420" height="230" style="${at(90, 284, 1420, 230)}"></canvas>${lab(536, de ? 'angekommen' : 'received')}${row('z', 568)}
-    <div data-k="sl" style="inset:0"><div class="dim" style="${at(90, 682, 300)}font-size:29px">${de ? 'Rauschen' : 'Noise'}</div><i class="abs" style="left:330px;top:738px;width:900px;height:4px;background:var(--line)"></i><div data-k="grip" style="${at(0, 714)}width:52px;height:52px;margin-left:-26px;border-radius:50%;background:var(--bg);border:5px solid var(--fg)"></div><b data-k="pc" class="big" style="${at(90, 718, 230)}font-size:62px"></b></div>
-    <div data-k="rep" class="b" style="${at(1270, 688, 240)}font-size:26px;line-height:1.25;text-align:right">${de ? 'jedes Bit 7-mal, die Mehrheit gilt' : 'every bit 7 times, majority wins'}</div>
-    <div data-k="less" class="x" style="${at(90, 800, 1420)}font-size:42px;letter-spacing:-.02em;line-height:1.1">${de ? 'Dann hilft nur noch eine <span class="red">kleinere Aufgabe</span>.' : 'Then only a <span class="red">smaller task</span> helps.'}</div>`; },
-  build(r, L, st) { handle(st, r.grip, 330, 1230, 'noise', L === 'de' ? 'Rauschen' : 'noise'); },
+  html: (L) => { const de = L === 'de', lab = (y, t) => `<div class="dim" style="${at(90, y - 6, 300)}font-size:27px">${t}</div>`, row = (l, y) => [...MSG[L]].map((c, i) => `<b data-l="${l}" class="mono c" style="${at(90 + i * 54.6, y, 54)}font-size:46px;line-height:58px;font-weight:700">${c === ' ' ? '' : c}</b>`).join(''); return `
+    <i class="abs" style="z-index:-1;left:-800px;right:-800px;top:-600px;height:1150px;background:linear-gradient(var(--bg) 97%,transparent)"></i><i class="abs" style="z-index:-1;left:-800px;right:-800px;top:756px;height:744px;background:linear-gradient(transparent,var(--bg) 3%)"></i>
+    ${lab(152, de ? 'gesendet' : 'sent')}${row('a', 178)}<canvas data-k="cv" width="1420" height="230" style="${at(90, 244, 1420, 176)}"></canvas>${lab(432, de ? 'angekommen' : 'received')}${row('z', 458)}
+    <div data-k="sl" style="inset:0"><b data-k="pc" class="big nw" style="${at(236, 806, 130)}font-size:48px"></b><div class="dim" style="${at(90, 810, 200)}font-size:29px">${de ? 'Rauschen' : 'Noise'}</div><i class="abs" style="left:390px;top:826px;width:360px;height:4px;background:var(--line)"></i><div data-k="grip" style="${at(0, 802)}width:52px;height:52px;margin-left:-26px;border-radius:50%;background:var(--bg);border:5px solid var(--fg)"></div></div>
+    <div data-k="rep" class="b nw" style="${at(790, 812, 720)}font-size:29px;text-align:right">${de ? 'jedes Bit 7-mal, die Mehrheit gilt' : 'every bit 7 times, majority wins'}</div>
+    <div data-k="less" class="x nw" style="${at(790, 806, 720)}font-size:40px;letter-spacing:-.02em;line-height:1.1;text-align:right">${de ? 'Dann hilft nur eine <span class="red">kleinere Aufgabe</span>.' : 'Then only a <span class="red">smaller task</span> helps.'}</div>`; },
+  build(r, L, st) { handle(st, r.grip, 390, 750, 'noise', L === 'de' ? 'Rauschen' : 'noise'); },
+  world(s, w, st) {                        // the workshop at night: a rule that arrives sends the saw to the bench, a broken one lets it go straight to the shelf
+    const n1 = s.p('n1', 1.8, 1.4), ok = s.p('code', 1.8, 1.6), more = s.p('more', 1.8, 2.6), low = 0.7, own = st?.user.noise !== undefined, bad = own ? (transmit(MSG[s.lang], noiseAt(s, st), s.on('code')).bad > 1 ? 1 : 0) : more;
+    const saw = s.on('code') ? (own || more > 0 ? carry(BENCH, HOME, bad, -0.2, -0.5, low) : carry(HOME, BENCH, ok, -0.5, -0.2, low)) : carry(COUNTER, HOME, own ? 1 : n1, 0.5, -0.5, low), hot = s.on('code') ? (own || more > 0 ? bad : 1 - ok) : n1;
+    return { T: s.T, place: 'lib', deep: 1, a: s.p('h', 1.0), sun: 0.75, sky: 0.5, fog: [17, 36], saw, brake: 0.5 + 0.5 * hot, hot: 0.9 * hot, warden: s.p('code', 1.2, 1.2), lamp: 1.5 * s.p('code', 0.8, 1.8) * (1 - 0.8 * bad * (s.on('more') || own ? 1 : 0)), cam: [-0.2, 3.1, 14.2], look: [-0.2, 3.1, -1] };
+  },
   frame(s, r, st) {
     show(r.less, s.p('small', 0.4));
-    const p = st.user.noise !== undefined ? st.user.noise * 0.3 : lerp(0.05 * s.p('n1', 0.8), 0.24, s.p('more', 3.2, 0.4)), code = s.on('code'), msg = MSG[s.lang], t = transmit(msg, p, code), sent = s.l('send', 2.6, 0.5), x = 330 + (p / 0.3) * 900;
-    r.grip.style.transform = `translateX(${x}px)`; if (st.user.noise === undefined) r.grip.setAttribute('aria-valuenow', Math.round((p / 0.3) * 100)); r.pc.textContent = `${Math.round(p * 100)} %`; show(r.sl, s.p('n1', 0.4)); show(r.rep, s.p('code', 0.4)); r.a.forEach((el, i) => show2(el, clamp(sent * 30 - i)));
+    const p = noiseAt(s, st), code = s.on('code'), msg = MSG[s.lang], t = transmit(msg, p, code), sent = s.l('send', 2.6, 0.5), x = 390 + (p / 0.3) * 360;
+    r.grip.style.transform = `translateX(${x}px)`; if (st.user.noise === undefined) r.grip.setAttribute('aria-valuenow', Math.round((p / 0.3) * 100)); r.pc.textContent = `${Math.round(p * 100)} %`; show(r.sl, s.p('n1', 0.4)); show(r.rep, s.p('code', 0.4) * (1 - s.p('small', 0.3))); r.a.forEach((el, i) => show2(el, clamp(sent * 30 - i)));
     r.z.forEach((el, i) => { const c = t.text[i], ok = c === msg[i]; if (el.textContent !== (c === ' ' ? '' : c)) el.textContent = c === ' ' ? '' : c; el.style.color = ok ? '' : 'var(--thread)'; show2(el, clamp(sent * 30 - i - 2)); });
     const key = `${p.toFixed(4)}${code}${sent.toFixed(2)}${s.p('code', 1).toFixed(2)}`; if (key === this.key) return; this.key = key; const g = r.cv.getContext('2d'); g.clearRect(0, 0, 1420, 230); const n = code ? COPIES : 1, open = code ? s.p('code', 0.8) : 0;
     for (let i = 0, q = 0; i < msg.length; i++) for (let b = 0; b < 8; b++) for (let k = 0; k < n; k++, q++) { if (clamp(sent * 30 - i - 1) <= 0) continue; const bit = (msg.charCodeAt(i) >> (7 - b)) & 1, f = t.cells[q], X = i * 54.6 + 4 + b * 6, Y = 101 + (k - (n - 1) / 2) * 30 * open; g.fillStyle = f ? '#ff6a4d' : bit !== 0 ? '#e6f1ef' : '#3d6a73'; g.fillRect(X, Y - (f ? 3 : 0), 4.6, f ? 34 : 26); }
