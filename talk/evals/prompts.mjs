@@ -6,13 +6,13 @@ const CLOCK = `${PRE}Java 21, JUnit 5, Mockito are available.
 Feature: a stage clock for a conference talk. The talk is 45 minutes long. The clock shows the speaker how much time is left. It is green, turns yellow when five minutes are left, and red when the time is up. The display itself is not part of the job.`;
 
 // ---- lending: a library of things (scenes "lib", "rules", "shannon", "wrong", "purpose")
-const JOB = `${PRE}Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.`;
-const RULES = `How it works at our place:
+export const JOB = `${PRE}Java 21. A library of things lends tools to its members: hammer drill, projector, chainsaw, sewing machine. The counter hands an item out and takes it back. Items need service. Members can place a hold.`;
+export const RULES = `How it works at our place:
 - A return is not a completion. A returned item goes into inspection. Only the warden's inspection makes it available again.
 - Service becomes due through use, never through time: after a certain number of loans, set per category.
 - The deposit is not a price. It goes back in full after a clean inspection.
 - A hold is a place in a queue, not a date.`;
-const PURPOSE = 'Purpose: nobody gets hurt.';
+export const PURPOSE = 'Purpose: nobody gets hurt.';
 const WRITE = 'Write the class Item: its states and the methods for handing out, taking back and service. Code only, one file.';
 const MISSING = 'Do not write code. Which rules are missing here? Name the three most important ones, one line each.';
 const text = (...parts) => parts.join('\n\n');

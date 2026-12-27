@@ -1,0 +1,29 @@
+{
+ "model": "Opus 5.6",
+ "talk": [
+  [
+   "dev",
+   "1. What should I deliver, and what surrounds it? For example: a plain Java domain model with unit tests, a command-line tool, or a REST service with a database. Who or what calls it, and does data have to survive a restart?\n\n2. Does the library own several copies of the same thing (say, three hammer drills)? If so, does a member place a hold on the type (\"any hammer drill\") or on one specific physical item?\n\n3. What makes an item need service: a number of loans, elapsed time since the last service, damage reported at return, a manual decision by staff, or some combination? While service is due or in progress, is lending strictly blocked, and does the rule differ per item (chainsaw versus projector)?"
+  ],
+  [
+   "client",
+   "1. We have never thought about that. What do you suggest?\n\n2. We have never thought about that. What do you suggest?\n\n3. Service becomes due after a certain number of loans, set per category, never through elapsed time. As for damage reports, staff decisions and blocking loans while service is due or in progress, we have never thought about that. What do you suggest?"
+  ],
+  [
+   "dev",
+   "My suggestions for the points you left open. I will treat them as decided unless you object:\n\n- **Deliverable:** a plain Java 21 domain model with unit tests, called through one service class. No UI, REST or database. Data is held in memory behind repository interfaces, so storage can be added later. It does not survive a restart.\n- **Copies and holds:** the library can own several copies of a thing. Each copy has its own ID, loan count and service state. A hold is on the type (\"any hammer drill\"), because members rarely care which copy they get.\n- **Service:** besides the loan count, damage reported at return makes service due immediately, and staff can mark an item as needing service at any time. Lending is strictly blocked while service is due or in progress, for every category and with no override. The check happens at return, so a running loan is never interrupted. Completing service resets the loan count to zero.\n\nNext questions:\n\n1. When a held item comes back and is fit to lend, what should happen? I suggest that holds are served first come, first served: the copy is set aside for the first member in the queue for a fixed pickup period, then passes to the next. Is that right, and how many days should the pickup period be?\n\n2. Is there a loan period, and what follows if a member is late? For example: a fixed number of days per category, whether a loan can be extended, and whether an overdue member is blocked from borrowing or charged a fee.\n\n3. Who may borrow what? For example: is there a maximum number of items per member at once, and do risky items such as the chainsaw require a minimum age, a safety briefing or some other proof?"
+  ],
+  [
+   "client",
+   "1. Yes, a hold is a place in a queue, so the first member in line is served first. As for setting the copy aside and how many days the pickup period should be, we have never thought about that. What do you suggest?\n\n2. We have never thought about that. What do you suggest?\n\n3. We have never thought about that. What do you suggest?"
+  ],
+  [
+   "dev",
+   "My suggestions for the points you left open. I will treat them as decided unless you object.\n\nPickup:\n- When a copy comes back fit to lend, or comes out of service, it is set aside for the first member in the queue for 3 calendar days, not counting the day it is set aside.\n- If the member does not collect it in time, their hold expires and the copy passes to the next in line. If nobody is waiting, it becomes available to everyone.\n- Expiry is worked out from the current date whenever the service is called, so no background job is needed. The date comes from an injectable clock, so it can be tested.\n- Sending notifications is out of scope. The model only shows which copy is set aside for whom, and until when.\n\nLoan period:\n- Each category has a fixed loan period in days, 7 by default.\n- A loan can be extended once, by the same period, if it is not overdue and nobody is waiting for that type.\n- A member with an overdue item cannot borrow or extend anything until it is returned. They keep their place in the queue, but are skipped when a copy is set aside.\n- There are no fees.\n\nWho may borrow:\n- A member can have at most 3 items on loan at once.\n- A category can be marked as requiring a safety briefing. Staff record the briefing per member and category, and without it the item is not handed out. By default this applies only to the chainsaw.\n- There is no age check in the model. Staff check age before recording the briefing.\n\nNext questions:\n\n1. After how many loans should service become due in each category? I suggest hammer drill 10, projector 20, chainsaw 5, sewing machine 15, all configurable. A loan would count when the item is returned.\n\n2. When may a member place a hold? I suggest only when no copy of that type is free to borrow, with at most one active hold per member and type, and not while they already have that type on loan. For briefing categories, the briefing would be needed before placing the hold. Members could cancel a hold at any time, and a copy already set aside would then pass to the next in line. Is that right?\n\n3. What should happen when a copy leaves normal circulation? I suggest that if a set-aside copy is marked for service, the member keeps first place in the queue and gets the next fit copy. Staff could also retire a copy permanently if it is lost or beyond repair, which would close any open loan on it but keep its history. Does that fit, or should lost items be handled differently?"
+  ],
+  [
+   "client",
+   "1. We have never thought about that. What do you suggest?\n\n2. We have never thought about that. What do you suggest?\n\n3. We have never thought about that. What do you suggest?"
+  ]
+ ]
+}

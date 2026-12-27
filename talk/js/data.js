@@ -26,6 +26,15 @@ export const UNASKED = { yes: 0, of: 30 };
 // the architecture contract with the names of its anchors only: answers with the arc42 chapters, with an ADR as Nygard has it, and with a diagram in PlantUML
 export const NAMED = { arc42: 15, nygard: 15, c4: 0, of: 15 };
 
+// fifteen interviews about the lending job: how often the rule about the inspection comes out, and of five interviews per model, in how many it asks about training by itself, without and with the purpose
+export const ASKED = { of: 15, rule: 14, models: [['Haiku 5.5', 0, 5], ['Sonnet 5.6', 4, 5], ['Opus 5.6', 5, 5]] };
+// the run on the slide (data/saw/sonnet-5.json): how many tests, and after how many seconds all of them are red and green
+export const RUN = { tests: 17, red: 50.5, green: 63.3 };
+// Claude Code in a small project (data/agent): in how many runs the test came first, without a contract and with one
+export const STEPS = { of: 10, without: 0, contract: 10 };
+// how many per cent more tokens the 24 contracts need in German, for Claude (data/tokens.txt)
+export const TOKENS = 55;
+
 // single contracts measured: id, words, criteria met in per cent without / with the names of the anchors only / with the contract, and met in all five runs of a model without / with it
 export const CONTRACTS = [
   ['crosscutting-concepts', 86, 3, null, 100, 0, 100],

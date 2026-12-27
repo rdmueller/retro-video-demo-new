@@ -184,17 +184,17 @@ Spec-driven agentic coding with semantic anchors, for JavaLand (2 March 2027) an
 
 One page, two ways to use it:
 
-- **Film.** Eighteen minutes in German, seventeen in English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
+- **Film.** Twenty-seven minutes in German, twenty-six in English, narrated by Ralf ex Machina, the cloned voice of the speaker, with music. `T` switches music and sounds off, the voice stays.
 - **Stage.** The same scenes, but each one waits for a click, the speaker talks, and the machine talks back. There are four versions:
 
 | Version | Link | Scenes | Plan | Slot |
 |---|---|---|---|---|
-| Long, for JavaLand | `?stage=long` | 32 | 93 min | 100 min |
-| Long, with the clock | `?stage=long-clock` | 32 | 93.5 min | 100 min |
+| Long, for JavaLand | `?stage=long` | 34 | 95 min | 100 min |
+| Long, with the clock | `?stage=long-clock` | 32 | 91 min | 100 min |
 | Short, for JCON | `?stage=short` | 24 | 40 min | 45 min |
 | Short, with the clock | `?stage=short-clock` | 24 | 40 min | 45 min |
 
-`&lang=en` starts in English. The versions with the clock play one small program through, from the first question to the green test, including the crash demo. The start page has a switch for it. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed. Where a title would give the answer away, it asks first.
+`&lang=en` starts in English. The film and the long version show the whole way with the chainsaw: the spec, the test that fails, the feature, the checks, and old code that never had a spec. The versions with the clock play a second small program through, from the first question to the green test, including the crash demo. The start page has a switch for it. The minutes are calculated from the recordings and the notes (`talk/js/plan.js`), not rehearsed. Where a title would give the answer away, it asks first.
 
 The version before this one is still there to compare: [`talk-v1/`](https://rdmueller.github.io/retro-video-demo-new/talk-v1/).
 
@@ -227,6 +227,7 @@ Circles are handles: drag them to move the noise or the initial error.
 
 ### What is real
 
+- **The run and the interviews.** `Implement UC-3.` is a recorded run of Claude Code, one of ten, and the test on the slide is the one it wrote. The fifteen interviews in which the model asks about the missing rule, and the fifteen with the purpose, are in `talk/data/interview`.
 - **The measurements.** Ten models from six vendors, nine prompts, three runs each. The prompts and the counting are code in [`talk/evals/`](talk/evals/README.md), all 270 answers are in `talk/data/`, and a test compares them with the numbers on the slides. More evals ask whether rule and check have to agree, what the tool already brings along, how many tokens a contract costs, what a single contract does, whether the results get better with one (in our small tasks they do not), and whether a different wording helps (sometimes).
 - **The twenty runs** of four frameworks and plain Claude Code are the speaker's own measurement and not published.
 - **The clock.** `talk/example/` is the Java project as the workflow left it: interview, spec, ADRs, code, 121 tests, the records of three reviews. The stage quotes from these files.

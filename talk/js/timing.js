@@ -1076,140 +1076,130 @@ export const TIMING = {
    ]
   },
   "light": {
-   "dur": 52.422,
-   "lufs": -23,
+   "dur": 48.731,
+   "lufs": -22.7,
    "segs": [
     [
      0,
-     2.325,
+     2.09,
      0
     ],
     [
-     2.325,
-     4.72,
-     2.675
+     2.09,
+     4.75,
+     2.44
     ],
     [
-     4.72,
-     10.67,
-     5.435
+     4.75,
+     10.825,
+     5.465
     ],
     [
-     10.67,
-     13.95,
-     11.885
+     10.825,
+     14.03,
+     12.04
     ],
     [
-     13.95,
-     20.135,
-     15.615
+     14.03,
+     19.855,
+     15.695
     ],
     [
-     20.135,
-     23.225,
-     22.3
+     19.855,
+     28.19,
+     22.02
     ],
     [
-     23.225,
-     31.47,
-     25.79
+     28.19,
+     31.41,
+     30.855
     ],
     [
-     31.47,
-     34.795,
+     31.41,
+     33.975,
      34.535
     ],
     [
-     34.795,
-     37.435,
-     38.32
+     33.975,
+     39.15,
+     37.455
     ],
     [
-     37.435,
-     42.66,
-     41.315
+     39.15,
+     41.63,
+     43.13
     ],
     [
-     42.66,
-     44.91,
-     47.04
-    ],
-    [
-     44.91,
-     47.647,
-     49.685
+     41.63,
+     44.356,
+     46.005
     ]
    ],
    "marks": {
     "h": 0,
     "big": 5.595,
-    "known": 11.988,
-    "motor": 15.825,
-    "lean": 25.885,
-    "off": 34.665,
-    "one": 38.405,
-    "left": 47.1,
-    "unk": 49.815
+    "known": 12.135,
+    "motor": 15.905,
+    "lean": 22.085,
+    "off": 30.985,
+    "one": 34.645,
+    "left": 43.287,
+    "unk": 46.135
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.74,
+     "t1": 2.66,
      "text": "Und jetzt zurück zu den Booten."
     },
     {
-     "t0": 2.83,
-     "t1": 5.505,
+     "t0": 2.75,
+     "t1": 5.545,
      "text": "Was hatten die eigentlich geladen?"
     },
     {
      "t0": 5.595,
-     "t1": 11.952,
+     "t1": 12.085,
      "text": "BMAD bringt neunundvierzig Skills mit, für jede Rolle und jeden Schritt."
     },
     {
-     "t0": 11.988,
-     "t1": 15.735,
+     "t0": 12.135,
+     "t1": 15.815,
      "text": "Vieles davon erklärt dem Modell, was es schon weiß."
     },
     {
-     "t0": 15.825,
-     "t1": 22.368,
-     "text": "Und vieles macht das Werkzeug inzwischen selbst: planen, Aufgaben verteilen, Reviews."
+     "t0": 15.905,
+     "t1": 22.035,
+     "text": "Und vieles erledigt inzwischen der Motor: planen, Aufgaben verteilen, Reviews."
     },
     {
-     "t0": 22.432,
-     "t1": 25.835,
-     "text": "Das leere Boot hatte nämlich einen Motor."
+     "t0": 22.085,
+     "t1": 30.935,
+     "text": "Sogar der wird dabei leichter: Im Juli strich Anthropic vier Fünftel der Anleitung in Claude Code und maß keinen Unterschied."
     },
     {
-     "t0": 25.885,
-     "t1": 34.615,
-     "text": "Und sogar der wird leichter: Im Juli strich Anthropic vier Fünftel der Anleitung in Claude Code und maß keinen Unterschied."
-    },
-    {
-     "t0": 34.665,
-     "t1": 38.355,
+     "t0": 30.985,
+     "t1": 34.595,
      "text": "Nennst du die Methoden beim Namen, kannst du abladen."
     },
     {
-     "t0": 38.405,
-     "t1": 41.35,
+     "t0": 34.645,
+     "t1": 37.51,
      "text": "Übrig bleibt eine einzige Datei."
     },
     {
-     "t0": 41.4,
-     "t1": 47.05,
+     "t0": 37.56,
+     "t1": 43.223,
      "text": "Keine erfundenen Rollen, und nichts, was nach drei Monaten niemand mehr pflegen kann."
     },
     {
-     "t0": 47.1,
-     "t1": 49.765,
+     "t0": 43.287,
+     "t1": 46.085,
      "text": "Und was steht dann noch in dieser Datei?"
     },
     {
-     "t0": 49.815,
-     "t1": 52.445,
+     "t0": 46.135,
+     "t1": 48.765,
      "text": "Das, was das Modell nicht wissen kann."
     }
    ]
@@ -1477,101 +1467,101 @@ export const TIMING = {
    ]
   },
   "manual": {
-   "dur": 66.127,
-   "lufs": -22.7,
+   "dur": 68.191,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     2.1,
+     2.13,
      0
     ],
     [
-     2.1,
-     10.565,
-     2.445
+     2.13,
+     10.34,
+     2.475
     ],
     [
-     10.565,
-     14.41,
-     11.41
+     10.34,
+     14.33,
+     11.185
     ],
     [
-     14.41,
-     16.825,
-     15.755
+     14.33,
+     16.65,
+     15.675
     ],
     [
-     16.825,
-     17.78,
-     18.56
+     16.65,
+     17.58,
+     18.385
     ],
     [
-     17.78,
-     21.85,
-     19.76
+     17.58,
+     21.72,
+     19.56
     ],
     [
-     21.85,
-     27.55,
-     24.315
+     21.72,
+     27.21,
+     24.185
     ],
     [
-     27.55,
-     33.11,
-     30.515
+     27.21,
+     32.57,
+     30.175
     ],
     [
-     33.11,
-     36.075,
-     36.575
+     32.57,
+     35.63,
+     36.035
     ],
     [
-     36.075,
-     50.645,
-     39.96
+     35.63,
+     53.3,
+     39.515
     ],
     [
-     50.645,
-     52.345,
-     55.03
+     53.3,
+     54.82,
+     57.685
     ],
     [
-     52.345,
-     54.81,
-     57.025
+     54.82,
+     57.285,
+     59.5
     ],
     [
-     54.81,
-     57.41,
-     59.845
+     57.285,
+     59.885,
+     62.32
     ],
     [
-     57.41,
-     60.682,
-     62.855
+     59.885,
+     62.746,
+     65.33
     ]
    ],
    "marks": {
     "h": 0,
     "arc": 2.985,
-    "quest": 11.512,
-    "can": 18.615,
-    "not": 19.82,
-    "say": 24.385,
-    "mean": 26.225,
-    "con": 30.645,
-    "once": 36.665,
-    "arch": 40.525,
-    "c1": 42.365,
-    "c2": 43.805,
-    "spec": 46.845,
-    "c3": 47.965,
-    "c4": 49.805,
-    "c5": 51.405,
-    "see": 55.105,
-    "anc": 57.08,
-    "rule": 59.915,
-    "rule2": 62.992
+    "quest": 11.245,
+    "can": 18.455,
+    "not": 19.66,
+    "say": 24.305,
+    "mean": 25.985,
+    "con": 30.245,
+    "once": 36.105,
+    "arch": 39.645,
+    "c1": 41.405,
+    "c2": 42.925,
+    "spec": 46.205,
+    "c3": 47.325,
+    "c4": 49.165,
+    "c5": 52.285,
+    "see": 57.745,
+    "anc": 59.56,
+    "rule": 62.395,
+    "rule2": 65.472
    },
    "subs": [
     {
@@ -1581,67 +1571,67 @@ export const TIMING = {
     },
     {
      "t0": 2.985,
-     "t1": 11.448,
+     "t1": 11.195,
      "text": "Als Ralf die Anker einmal vorstellte, sagte er: Nenn arc42, und das Modell kennt die zwölf Kapitel."
     },
     {
-     "t0": 11.512,
-     "t1": 15.775,
+     "t0": 11.245,
+     "t1": 15.695,
      "text": "Da fragte ein Zuhörer: Wir haben intern ein Betriebshandbuch."
     },
     {
-     "t0": 15.825,
-     "t1": 18.565,
+     "t0": 15.745,
+     "t1": 18.405,
      "text": "Kann ich das auch einfach so verlangen?"
     },
     {
-     "t0": 18.615,
-     "t1": 19.77,
+     "t0": 18.455,
+     "t1": 19.61,
      "text": "Kannst du."
     },
     {
-     "t0": 19.82,
-     "t1": 24.335,
+     "t0": 19.66,
+     "t1": 24.255,
      "text": "Nur bekommst du nicht eures, denn es stand in keinem Buch."
     },
     {
-     "t0": 24.385,
-     "t1": 30.595,
+     "t0": 24.305,
+     "t1": 30.195,
      "text": "Also sagst du dem Modell: Wenn ich Betriebshandbuch sage, dann meine ich das hier."
     },
     {
-     "t0": 30.645,
-     "t1": 36.615,
+     "t0": 30.245,
+     "t1": 36.055,
      "text": "Ralf nennt das einen semantischen Contract, eine Vereinbarung über Bedeutung."
     },
     {
-     "t0": 36.665,
-     "t1": 40.435,
+     "t0": 36.105,
+     "t1": 39.595,
      "text": "Einmal geschrieben, gilt er in jedem Projekt."
     },
     {
-     "t0": 40.525,
-     "t1": 55.055,
-     "text": "Architektur heißt bei uns: arc42, und jede Entscheidung als ADR. Spec heißt: Use Cases nach Cockburn, Regeln in EARS, und zu jeder Regel ein Beispiel in Gherkin."
+     "t0": 39.645,
+     "t1": 57.695,
+     "text": "Architektur heißt bei uns: arc42, und jede Entscheidung als ADR. Spec heißt: Use Cases nach Cockburn, Regeln in EARS, einem festen Satzmuster, und zu jeder Regel ein Beispiel in Gherkin: angenommen, wenn, dann."
     },
     {
-     "t0": 55.105,
-     "t1": 57.03,
+     "t0": 57.745,
+     "t1": 59.51,
      "text": "Fällt dir etwas auf?"
     },
     {
-     "t0": 57.08,
-     "t1": 59.865,
+     "t0": 59.56,
+     "t1": 62.345,
      "text": "Der Contract besteht aus Ankern."
     },
     {
-     "t0": 59.915,
-     "t1": 62.928,
+     "t0": 62.395,
+     "t1": 65.408,
      "text": "Was das Modell kennt, nennst du beim Namen."
     },
     {
-     "t0": 62.992,
-     "t1": 66.075,
+     "t0": 65.472,
+     "t1": 68.235,
      "text": "Was es nicht kennen kann, schreibst du aus."
     }
    ]
@@ -1756,132 +1746,160 @@ export const TIMING = {
    ]
   },
   "file": {
-   "dur": 21.693,
-   "lufs": -21.9,
+   "dur": 36.538,
+   "lufs": -23.1,
    "segs": [
     [
      0,
-     3.855,
+     3.65,
      0
     ],
     [
-     3.855,
-     8.09,
-     4.355
+     3.65,
+     11.135,
+     4.15
     ],
     [
-     8.09,
-     13.365,
-     9.09
+     11.135,
+     17.74,
+     12.135
     ],
     [
-     13.365,
-     20.193,
-     14.865
+     17.74,
+     21.99,
+     19.24
+    ],
+    [
+     21.99,
+     27.295,
+     23.99
+    ],
+    [
+     27.295,
+     34.038,
+     29.795
     ]
    ],
    "marks": {
     "h": 0,
-    "spec": 4.447,
-    "share": 9.187,
-    "done": 14.913,
-    "d1": 17.58,
-    "d2": 18.7,
-    "d3": 19.98
+    "nm": 4.42,
+    "tok": 12.2,
+    "spec": 19.5,
+    "share": 24.107,
+    "done": 29.86,
+    "d1": 32.847,
+    "d2": 33.673,
+    "d3": 34.98
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 4.383,
+     "t1": 4.33,
      "text": "Die Contracts kommen in die eine Datei, die vorhin übrig blieb."
     },
     {
-     "t0": 4.447,
-     "t1": 9.123,
+     "t0": 4.42,
+     "t1": 12.15,
+     "text": "Sie heißt CLAUDE.md oder AGENTS.md und liegt ganz oben im Projekt."
+    },
+    {
+     "t0": 12.2,
+     "t1": 19.41,
+     "text": "Schreib sie am besten auf Englisch: Auf Deutsch braucht Claude für denselben Text gut die Hälfte mehr Token."
+    },
+    {
+     "t0": 19.5,
+     "t1": 24.043,
      "text": "Die Spec liegt daneben, denn sie gilt nur für dieses Projekt."
     },
     {
-     "t0": 9.187,
-     "t1": 14.877,
+     "t0": 24.107,
+     "t1": 29.81,
      "text": "Beides liegt im Repository, und wer es klont, arbeitet mit denselben Regeln."
     },
     {
-     "t0": 14.913,
-     "t1": 21.65,
-     "text": "Die Datei sagt auch, was fertig heißt: Tests grün, Befunde behoben, Doku aktuell."
+     "t0": 29.86,
+     "t1": 36.57,
+     "text": "Die Datei sagt auch, was fertig heißt: Tests grün, Befunde geklärt, Doku aktuell."
     }
    ]
   },
   "shannon": {
-   "dur": 55.571,
-   "lufs": -22.7,
+   "dur": 66.572,
+   "lufs": -22.5,
    "segs": [
     [
      0,
-     0.805,
+     0.8,
      0
     ],
     [
-     0.805,
-     4.095,
-     1.045
+     0.8,
+     4.045,
+     1.04
     ],
     [
-     4.095,
-     9.625,
-     4.685
+     4.045,
+     9.69,
+     4.635
     ],
     [
-     9.625,
-     11.845,
-     10.715
+     9.69,
+     11.975,
+     10.78
     ],
     [
-     11.845,
-     15.665,
-     13.295
+     11.975,
+     15.705,
+     13.425
     ],
     [
-     15.665,
-     18.76,
-     17.6
+     15.705,
+     25.545,
+     17.64
     ],
     [
-     18.76,
-     26.115,
-     21.115
+     25.545,
+     28.79,
+     27.98
     ],
     [
-     26.115,
-     32.98,
-     28.97
+     28.79,
+     36.3,
+     31.645
     ],
     [
-     32.98,
-     39.275,
-     36.335
+     36.3,
+     43.44,
+     39.655
     ],
     [
-     39.275,
-     43.39,
-     43.13
+     43.44,
+     49.645,
+     47.295
     ],
     [
-     43.39,
-     51.226,
-     47.735
+     49.645,
+     53.895,
+     54
+    ],
+    [
+     53.895,
+     61.727,
+     58.74
     ]
    ],
    "marks": {
     "three": 0,
-    "two": 5.15,
-    "y1": 11.01,
-    "y2": 13.57,
-    "fig": 17.935,
-    "proof": 29.255,
-    "ingo": 36.715,
-    "llm": 43.375,
-    "princ": 48.025
+    "two": 5.07,
+    "y1": 11.09,
+    "y2": 13.69,
+    "fewer": 17.935,
+    "fig": 28.275,
+    "proof": 39.915,
+    "ingo": 47.615,
+    "llm": 54.275,
+    "princ": 59.005
    },
    "subs": [
     {
@@ -1890,53 +1908,58 @@ export const TIMING = {
      "text": "Meistens."
     },
     {
-     "t0": 0.8,
+     "t0": 1.04,
      "t1": 3.99,
      "text": "Denn drittens: Es macht Fehler."
     },
     {
-     "t0": 5.15,
-     "t1": 10.92,
+     "t0": 5.07,
+     "t1": 10.02,
      "text": "Sechzig Programme kannten unsere Regel: Nur der Werkstattwart gibt die Säge frei."
     },
     {
-     "t0": 11.01,
-     "t1": 13.52,
+     "t0": 11.09,
+     "t1": 13.6,
      "text": "45 halten sich daran."
     },
     {
-     "t0": 13.57,
-     "t1": 17.605,
+     "t0": 13.69,
+     "t1": 16.88,
      "text": "Fünfzehn stellen sie nach der Wartung ungeprüft ins Regal."
     },
     {
      "t0": 17.935,
-     "t1": 21.305,
+     "t1": 27.205,
+     "text": "Es werden aber weniger: Das große Modell von Mistral aus dem Oktober hielt die Regel in einem von sechs Programmen, das kleine vom Dezember in allen sechs."
+    },
+    {
+     "t0": 28.275,
+     "t1": 31.645,
      "text": "Das Problem ist älter als jedes Sprachmodell."
     },
     {
-     "t0": 21.355,
-     "t1": 28.185,
+     "t0": 31.895,
+     "t1": 38.925,
      "text": "1948 zeichnet es Claude Shannon: Eine Nachricht geht durch einen Kanal, und der Kanal rauscht."
     },
     {
-     "t0": 29.255,
-     "t1": 36.345,
+     "t0": 39.915,
+     "t1": 46.785,
      "text": "Sein zweites Theorem besagt: Sie kann trotzdem fast fehlerfrei ankommen, wenn man genug Redundanz mitschickt."
     },
     {
-     "t0": 36.715,
-     "t1": 42.625,
+     "t0": 47.615,
+     "t1": 53.285,
      "text": "Ingo Eichhorst hat dieses Bild auf der JavaLand 2026 auf Sprachmodelle übertragen."
     },
     {
-     "t0": 43.375,
-     "t1": 47.735,
+     "t0": 54.275,
+     "t1": 58.025,
      "text": "Das Modell ist der Kanal, und er ist nicht deterministisch."
     },
     {
-     "t0": 48.025,
-     "t1": 55.535,
+     "t0": 59.005,
+     "t1": 66.515,
      "text": "Daraus folgt das Eichhorst-Prinzip: Bau die Fehlerkorrektur mit ein, und aus dem unzuverlässigen Kanal wird ein verlässlicher."
     }
    ]
@@ -2071,99 +2094,120 @@ export const TIMING = {
    ]
   },
   "found": {
-   "dur": 33.726,
-   "lufs": -22.3,
+   "dur": 42.048,
+   "lufs": -21.6,
    "segs": [
     [
      0,
-     2.93,
+     3.36,
      0
     ],
     [
-     2.93,
-     6.745,
-     3.335
+     3.36,
+     9.605,
+     3.8
     ],
     [
-     6.745,
-     11.91,
-     7.65
+     9.605,
+     14.165,
+     10.545
     ],
     [
-     11.91,
-     15.89,
-     13.29
+     14.165,
+     17.685,
+     15.58
     ],
     [
-     15.89,
-     18.215,
-     17.66
+     17.685,
+     19.83,
+     19.49
     ],
     [
-     18.215,
-     23.33,
-     20.3
+     19.83,
+     24.65,
+     21.95
     ],
     [
-     23.33,
-     26.58,
-     25.915
+     24.65,
+     27.605,
+     27.27
     ],
     [
-     26.58,
-     30.746,
-     29.56
+     27.605,
+     31.56,
+     30.62
+    ],
+    [
+     31.56,
+     34.925,
+     35.03
+    ],
+    [
+     34.925,
+     38.113,
+     38.86
     ]
    ],
    "marks": {
     "h": 0,
-    "r1": 3.685,
-    "r2": 13.7,
-    "r3": 18.01,
-    "deep": 20.645,
-    "rule": 26.425,
-    "rule2": 29.86
+    "r1": 4.28,
+    "r2": 15.655,
+    "r3": 19.538,
+    "deep": 22.013,
+    "rule": 27.42,
+    "rule2": 30.695,
+    "no": 35.07
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.63,
-     "text": "Lohnt sich das, wenn alle Tests grün sind?"
+     "t1": 4.19,
+     "text": "Lohnt sich ein Review, wenn alle Tests grün sind?"
     },
     {
-     "t0": 3.685,
-     "t1": 6.875,
-     "text": "Wir haben es an einem kleinen Programm für diesen Vortrag probiert."
+     "t0": 4.28,
+     "t1": 10.57,
+     "text": "Wir haben es an einem kleinen Programm für diesen Vortrag probiert, jede Runde in einer frischen Session."
     },
     {
-     "t0": 7.945,
-     "t1": 12.495,
+     "t0": 10.62,
+     "t1": 15.605,
      "text": "Erste Runde: alle Tests grün, und trotzdem acht Befunde."
     },
     {
-     "t0": 13.7,
-     "t1": 17.05,
+     "t0": 15.655,
+     "t1": 19.502,
      "text": "Zweite Runde: alles behoben, neun neue."
     },
     {
-     "t0": 18.01,
-     "t1": 19.84,
+     "t0": 19.538,
+     "t1": 21.977,
      "text": "Dritte Runde: noch fünf."
     },
     {
-     "t0": 20.645,
-     "t1": 25.035,
+     "t0": 22.013,
+     "t1": 27.33,
      "text": "Und der einzige schwere steckte nicht mehr im Code, sondern in unserer Spec."
     },
     {
-     "t0": 26.425,
-     "t1": 28.975,
+     "t0": 27.42,
+     "t1": 30.645,
      "text": "Fertig heißt deshalb nicht: kein Befund."
     },
     {
-     "t0": 29.86,
-     "t1": 33.69,
+     "t0": 30.695,
+     "t1": 34.565,
      "text": "Fertig heißt: jeder Befund behoben oder beantwortet."
+    },
+    {
+     "t0": 35.07,
+     "t1": 38.938,
+     "text": "Du darfst also auch Nein sagen, wenn du es begründest."
+    },
+    {
+     "t0": 39.002,
+     "t1": 42.085,
+     "text": "Und kommen nur noch Kleinigkeiten, hör auf."
     }
    ]
   },
@@ -3591,144 +3635,1380 @@ export const TIMING = {
    ]
   },
   "fit": {
-   "dur": 60.694,
-   "lufs": -22.2,
+   "dur": 57.357,
+   "lufs": -22.6,
    "segs": [
     [
      0,
-     1.785,
+     1.695,
      0
     ],
     [
-     1.785,
-     9.935,
-     2.105
+     1.695,
+     9.675,
+     2.015
     ],
     [
-     9.935,
-     15.275,
-     10.855
+     9.675,
+     14.655,
+     10.595
     ],
     [
-     15.275,
-     21.62,
-     16.695
+     14.655,
+     20.71,
+     16.075
     ],
     [
-     21.62,
-     24.675,
-     23.54
+     20.71,
+     24.18,
+     22.63
     ],
     [
-     24.675,
-     30.92,
-     26.965
+     24.18,
+     30.39,
+     26.535
     ],
     [
-     30.92,
-     37.715,
-     33.71
+     30.39,
+     37.26,
+     33.245
     ],
     [
-     37.715,
-     41.09,
-     40.915
+     37.26,
+     40.22,
+     40.525
     ],
     [
-     41.09,
-     43.7,
-     44.905
+     40.22,
+     43.025,
+     44.115
     ],
     [
-     43.7,
-     45.745,
-     47.92
+     43.025,
+     44.915,
+     47.325
     ],
     [
-     45.745,
-     53.415,
-     50.255
-    ],
-    [
-     53.415,
-     55.484,
-     58.625
+     44.915,
+     52.767,
+     49.505
     ]
    ],
    "marks": {
     "h": 0,
-    "study": 2.48,
-    "we": 11.32,
-    "a": 17.18,
-    "n": 23.92,
-    "got": 27.41,
-    "miss": 33.99,
-    "c": 41.28,
-    "yours": 45.215,
-    "keep": 50.75,
-    "rest": 54.15,
-    "q": 58.97
+    "study": 2.32,
+    "we": 11.08,
+    "a": 16.46,
+    "n": 22.96,
+    "got": 26.995,
+    "miss": 33.575,
+    "c": 40.825,
+    "yours": 44.535,
+    "keep": 49.99,
+    "rest": 53.15
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 1.75,
+     "t1": 1.35,
      "text": "Lohnt sich so eine Datei?"
     },
     {
-     "t0": 2.48,
-     "t1": 9.83,
+     "t0": 2.32,
+     "t1": 9.99,
      "text": "Eine Studie von 2026 sagt: Im Schnitt werden die Ergebnisse nicht besser, nur ein Fünftel teurer."
     },
     {
-     "t0": 11.32,
-     "t1": 16.19,
+     "t0": 11.08,
+     "t1": 15.31,
      "text": "Wir haben etwas anderes gefragt: Kommt heraus, was ihr verlangt?"
     },
     {
-     "t0": 17.18,
-     "t1": 22.85,
+     "t0": 16.46,
+     "t1": 21.89,
      "text": "Bitte das Modell um eine Architektur, und sie erfüllt vier Prozent vom Architektur-Contract."
     },
     {
-     "t0": 23.92,
-     "t1": 26.31,
-     "text": "Nenn die Anker dazu: 61."
+     "t0": 22.96,
+     "t1": 25.75,
+     "text": "Nennst du die Anker dazu, sind es 61."
     },
     {
-     "t0": 27.41,
-     "t1": 33,
+     "t0": 26.995,
+     "t1": 32.505,
      "text": "Die Kapitel von arc42 und die ADRs kommen jetzt jedes Mal."
     },
     {
-     "t0": 33.99,
-     "t1": 40.22,
+     "t0": 33.575,
+     "t1": 40.775,
      "text": "Diagramme gibt es auch, nur nie in PlantUML. Dass ihr es so wollt, steht in keinem Buch."
     },
     {
-     "t0": 41.28,
-     "t1": 45.165,
-     "text": "Gib ihm den ganzen Contract: 99."
+     "t0": 40.825,
+     "t1": 44.445,
+     "text": "Mit dem ganzen Contract sind es 99."
     },
     {
-     "t0": 45.215,
-     "t1": 47.325,
+     "t0": 44.535,
+     "t1": 47.57,
      "text": "Besser wird die Architektur dadurch nicht."
     },
     {
-     "t0": 48.22,
-     "t1": 49.57,
+     "t0": 47.66,
+     "t1": 49.94,
      "text": "Aber sie wird eure."
     },
     {
-     "t0": 50.75,
-     "t1": 57.7,
+     "t0": 49.99,
+     "t1": 57.3,
      "text": "In die Datei gehören also Namen, wo es Namen gibt, und ganze Sätze nur für das, was kein Modell wissen kann."
+    }
+   ]
+  },
+  "motor": {
+   "dur": 51.303,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     2.18,
+     0
+    ],
+    [
+     2.18,
+     3.215,
+     2.51
+    ],
+    [
+     3.215,
+     4.715,
+     3.78
+    ],
+    [
+     4.715,
+     8.085,
+     5.585
+    ],
+    [
+     8.085,
+     15.395,
+     9.36
+    ],
+    [
+     15.395,
+     17.85,
+     17.17
+    ],
+    [
+     17.85,
+     22.075,
+     19.995
+    ],
+    [
+     22.075,
+     24.17,
+     24.7
+    ],
+    [
+     24.17,
+     28.95,
+     27.135
+    ],
+    [
+     28.95,
+     35.285,
+     32.415
+    ],
+    [
+     35.285,
+     41.855,
+     39.25
+    ],
+    [
+     41.855,
+     46.838,
+     46.32
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "std": 3.845,
+    "sub": 14.395,
+    "pf": 17.375,
+    "sk": 20.065,
+    "rev": 24.785,
+    "miss": 32.505,
+    "less": 39.325,
+    "ev": 46.385
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.52,
+     "text": "Auch das leere Boot kam an."
     },
     {
-     "t0": 58.97,
-     "t1": 60.72,
-     "text": "Und hält es sich daran?"
+     "t0": 2.57,
+     "t1": 3.795,
+     "text": "Wie das?"
+    },
+    {
+     "t0": 3.845,
+     "t1": 5.607,
+     "text": "Es war gar nicht leer."
+    },
+    {
+     "t0": 5.643,
+     "t1": 9.385,
+     "text": "Es hatte einen Motor: das Werkzeug selbst."
+    },
+    {
+     "t0": 9.435,
+     "t1": 17.285,
+     "text": "Fast alles, was Frameworks versprachen, steckt heute in jedem Coding-Tool: Subagents, die sich die Arbeit teilen."
+    },
+    {
+     "t0": 17.375,
+     "t1": 20.015,
+     "text": "Eine Projektdatei mit euren Regeln."
+    },
+    {
+     "t0": 20.065,
+     "t1": 24.735,
+     "text": "Und Skills, also Anleitungen, die es bei Bedarf nachlädt."
+    },
+    {
+     "t0": 24.785,
+     "t1": 27.155,
+     "text": "Nur wenig ist noch besonders."
+    },
+    {
+     "t0": 27.205,
+     "t1": 32.455,
+     "text": "Ein Security-Review als fertigen Befehl fanden wir nur bei Claude Code."
+    },
+    {
+     "t0": 32.505,
+     "t1": 39.275,
+     "text": "Dafür nimmt Claude Code keine Modelle anderer Anbieter, und seinen System Prompt legt es nicht offen."
+    },
+    {
+     "t0": 39.325,
+     "t1": 46.335,
+     "text": "Und auch die Werkzeuge werfen schon wieder Ballast ab: Mistral hat im Oktober den Plan Mode wieder ausgebaut."
+    },
+    {
+     "t0": 46.385,
+     "t1": 51.335,
+     "text": "Was gestern ein Framework tat, tut heute das Werkzeug, und morgen das Modell."
+    }
+   ]
+  },
+  "build": {
+   "dur": 59.896,
+   "lufs": -22.8,
+   "segs": [
+    [
+     0,
+     1.685,
+     0
+    ],
+    [
+     1.685,
+     8.18,
+     2.005
+    ],
+    [
+     8.18,
+     10.75,
+     9
+    ],
+    [
+     10.75,
+     14.735,
+     11.96
+    ],
+    [
+     14.735,
+     17.935,
+     16.435
+    ],
+    [
+     17.935,
+     23.14,
+     20.07
+    ],
+    [
+     23.14,
+     25.985,
+     25.775
+    ],
+    [
+     25.985,
+     29.415,
+     29.04
+    ],
+    [
+     29.415,
+     32.99,
+     32.875
+    ],
+    [
+     32.99,
+     35.64,
+     36.89
+    ],
+    [
+     35.64,
+     40.525,
+     39.94
+    ],
+    [
+     40.525,
+     48.655,
+     45.325
+    ],
+    [
+     48.655,
+     54.596,
+     53.955
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "prompt": 2.36,
+    "test": 12.117,
+    "red": 20.135,
+    "green": 32.953,
+    "id": 36.993,
+    "why": 45.413,
+    "zero": 54.02,
+    "ten": 57.54
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.23,
+     "text": "Jetzt darf gebaut werden."
+    },
+    {
+     "t0": 2.36,
+     "t1": 9.01,
+     "text": "Was du dafür tippst, sind drei Wörter: Implement UC-3."
+    },
+    {
+     "t0": 9.06,
+     "t1": 12.053,
+     "text": "So heißt der Use Case mit der Rückgabe."
+    },
+    {
+     "t0": 12.117,
+     "t1": 16.45,
+     "text": "Das Modell liest die Spec und schreibt als Erstes den Test."
+    },
+    {
+     "t0": 16.5,
+     "t1": 20.085,
+     "text": "Da steht unser Beispiel wieder, diesmal in Java."
+    },
+    {
+     "t0": 20.135,
+     "t1": 25.785,
+     "text": "Nach 50 Sekunden sind es siebzehn Tests, und alle siebzehn sind rot."
+    },
+    {
+     "t0": 25.835,
+     "t1": 29.098,
+     "text": "So soll es sein, es gibt ja noch keinen Code."
+    },
+    {
+     "t0": 29.162,
+     "t1": 32.917,
+     "text": "Ein Test, der nie rot war, beweist nichts."
+    },
+    {
+     "t0": 32.953,
+     "t1": 36.957,
+     "text": "Dreizehn Sekunden später sind alle siebzehn grün."
+    },
+    {
+     "t0": 36.993,
+     "t1": 40.01,
+     "text": "Jeder Test trägt die Nummer seiner Regel."
+    },
+    {
+     "t0": 40.06,
+     "t1": 45.377,
+     "text": "Ändert ihn später jemand, siehst du an der Nummer, welche Regel er damit antastet."
+    },
+    {
+     "t0": 45.413,
+     "t1": 53.97,
+     "text": "Dass der Test zuerst kommt, ist übrigens auch ein Contract: Umsetzen heißt bei uns TDD, London School."
+    },
+    {
+     "t0": 54.02,
+     "t1": 59.93,
+     "text": "Ohne ihn kam der Test in null von zehn Läufen zuerst, mit ihm in zehn von zehn."
+    }
+   ]
+  },
+  "map": {
+   "dur": 57.754,
+   "lufs": -23.6,
+   "segs": [
+    [
+     0,
+     2.285,
+     0
+    ],
+    [
+     2.285,
+     7.725,
+     2.63
+    ],
+    [
+     7.725,
+     13.77,
+     8.57
+    ],
+    [
+     13.77,
+     24.25,
+     15.115
+    ],
+    [
+     24.25,
+     28.2,
+     26.095
+    ],
+    [
+     28.2,
+     32.34,
+     30.505
+    ],
+    [
+     32.34,
+     34.91,
+     35.105
+    ],
+    [
+     34.91,
+     37.075,
+     38.09
+    ],
+    [
+     37.075,
+     40.585,
+     40.615
+    ],
+    [
+     40.585,
+     43.47,
+     44.57
+    ],
+    [
+     43.47,
+     53.394,
+     47.83
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "p1": 8.685,
+    "p2": 15.185,
+    "p3": 21.265,
+    "p4": 26.138,
+    "p5": 30.652,
+    "back": 35.165,
+    "cnt": 40.713,
+    "big": 44.745
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.815,
+     "text": "Das war ein einziger Use Case."
+    },
+    {
+     "t0": 2.905,
+     "t1": 8.635,
+     "text": "Ein ganzes System geht denselben Weg, und jeder Schritt darauf hat einen Namen."
+    },
+    {
+     "t0": 8.685,
+     "t1": 15.135,
+     "text": "Erst die Anforderungen: offene Fragen klären, ein PRD, Use Cases."
+    },
+    {
+     "t0": 15.185,
+     "t1": 26.102,
+     "text": "Dann die Architektur: arc42, und jede Entscheidung als ADR. Dann das Backlog: kleine Stories, die sich einzeln ausliefern lassen."
+    },
+    {
+     "t0": 26.138,
+     "t1": 30.588,
+     "text": "Dann die Umsetzung, Story für Story, der Test zuerst."
+    },
+    {
+     "t0": 30.652,
+     "t1": 35.115,
+     "text": "Und dann die Prüfung: Review, Security, ausprobieren."
+    },
+    {
+     "t0": 35.165,
+     "t1": 38.21,
+     "text": "Was dabei auffällt, geht zurück in die Spec."
+    },
+    {
+     "t0": 38.3,
+     "t1": 40.677,
+     "text": "Sonst stimmt sie bald nicht mehr."
+    },
+    {
+     "t0": 40.713,
+     "t1": 44.615,
+     "text": "Zwanzig Namen stehen jetzt da, und kein Framework."
+    },
+    {
+     "t0": 44.745,
+     "t1": 47.897,
+     "text": "Das trägt auch, wenn es größer wird."
+    },
+    {
+     "t0": 47.933,
+     "t1": 57.79,
+     "text": "Ralfs Open-Source-Projekt Bausteinsicht ist diesen Weg gegangen: acht Use Cases, zwölf Architekturentscheidungen, 34.000 Zeilen Go."
+    }
+   ]
+  },
+  "legacy": {
+   "dur": 62.981,
+   "lufs": -22.8,
+   "segs": [
+    [
+     0,
+     4.91,
+     0
+    ],
+    [
+     4.91,
+     6.58,
+     5.41
+    ],
+    [
+     6.58,
+     8.67,
+     7.39
+    ],
+    [
+     8.67,
+     17.005,
+     9.815
+    ],
+    [
+     17.005,
+     22.18,
+     18.65
+    ],
+    [
+     22.18,
+     25.945,
+     24.325
+    ],
+    [
+     25.945,
+     28.095,
+     28.52
+    ],
+    [
+     28.095,
+     32.485,
+     31.01
+    ],
+    [
+     32.485,
+     37.93,
+     35.9
+    ],
+    [
+     37.93,
+     42.27,
+     41.845
+    ],
+    [
+     42.27,
+     44.48,
+     46.685
+    ],
+    [
+     44.48,
+     49.205,
+     49.24
+    ],
+    [
+     49.205,
+     53.99,
+     54.465
+    ],
+    [
+     53.99,
+     56.921,
+     60.05
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "flip": 5.66,
+    "five": 9.945,
+    "split": 18.765,
+    "yes": 24.385,
+    "no": 28.655,
+    "n": 35.948,
+    "small": 46.815,
+    "feath": 54.54,
+    "q": 60.14
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 5.55,
+     "text": "Und wenn der Code schon da ist, und eine Spec hat nie jemand geschrieben?"
+    },
+    {
+     "t0": 5.66,
+     "t1": 7.4,
+     "text": "Dann geht es rückwärts."
+    },
+    {
+     "t0": 7.45,
+     "t1": 9.895,
+     "text": "Das Modell befragt den Code."
+    },
+    {
+     "t0": 9.945,
+     "t1": 18.715,
+     "text": "Fünf Wurzelfragen: nach dem Problem, der Spezifikation, der Architektur, den Qualitätszielen und den Risiken."
+    },
+    {
+     "t0": 18.765,
+     "t1": 24.335,
+     "text": "Jede zerlegt es weiter, bis eine einzige Stelle im Code sie beantworten kann."
+    },
+    {
+     "t0": 24.385,
+     "t1": 28.565,
+     "text": "Dann steht die Antwort da, mit Datei und Zeile."
+    },
+    {
+     "t0": 28.655,
+     "t1": 31.025,
+     "text": "Oder sie steht nicht im Code."
+    },
+    {
+     "t0": 31.075,
+     "t1": 35.912,
+     "text": "Dann bleibt die Frage offen, und daneben steht, wen du fragen musst."
+    },
+    {
+     "t0": 35.948,
+     "t1": 41.865,
+     "text": "In einem Experiment mit 13.000 Zeilen Go blieben elf Fragen an Menschen."
+    },
+    {
+     "t0": 41.915,
+     "t1": 46.765,
+     "text": "Mit den Antworten war die Lücke zur echten Dokumentation geschlossen."
+    },
+    {
+     "t0": 46.815,
+     "t1": 49.283,
+     "text": "Für den Anfang reicht weniger."
+    },
+    {
+     "t0": 49.347,
+     "t1": 54.49,
+     "text": "Bevor du alten Code änderst, halte in Tests fest, was er heute tut."
+    },
+    {
+     "t0": 54.54,
+     "t1": 60.09,
+     "text": "Auch das hat einen Namen: Characterization Tests, nach Michael Feathers."
+    },
+    {
+     "t0": 60.14,
+     "t1": 63.01,
+     "text": "Und hält sich das Modell nun an all das?"
+    }
+   ]
+  },
+  "chan": {
+   "dur": 37.321,
+   "lufs": -22,
+   "segs": [
+    [
+     0,
+     3.535,
+     0
+    ],
+    [
+     3.535,
+     8.25,
+     4
+    ],
+    [
+     8.25,
+     12.12,
+     9.215
+    ],
+    [
+     12.12,
+     15.79,
+     13.565
+    ],
+    [
+     15.79,
+     17.285,
+     17.735
+    ],
+    [
+     17.285,
+     21.355,
+     19.49
+    ],
+    [
+     21.355,
+     26.91,
+     24.06
+    ],
+    [
+     26.91,
+     34.116,
+     30.115
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "send": 4.065,
+    "n1": 9.285,
+    "code": 13.685,
+    "ok": 17.892,
+    "more": 19.538,
+    "small": 30.272
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.015,
+     "text": "Schicken wir unsere Regel einmal durch so einen Kanal."
+    },
+    {
+     "t0": 4.065,
+     "t1": 9.235,
+     "text": "Wir senden den Satz „Zurück heißt nicht fertig“, Bit für Bit."
+    },
+    {
+     "t0": 9.285,
+     "t1": 13.635,
+     "text": "Kippen fünf von hundert Bits, ist sie kaum noch zu lesen."
+    },
+    {
+     "t0": 13.685,
+     "t1": 17.828,
+     "text": "Jetzt schicken wir jedes Bit siebenmal, und die Mehrheit gilt."
+    },
+    {
+     "t0": 17.892,
+     "t1": 19.502,
+     "text": "Sie kommt an."
+    },
+    {
+     "t0": 19.538,
+     "t1": 24.162,
+     "text": "Drehen wir das Rauschen auf, hilft irgendwann auch das nicht mehr."
+    },
+    {
+     "t0": 24.278,
+     "t1": 30.208,
+     "text": "Diese Grenze hat Shannon ebenfalls gefunden: Jeder Kanal trägt nur so viel."
+    },
+    {
+     "t0": 30.272,
+     "t1": 37.355,
+     "text": "Für uns heißt das: Wird es dem Modell zu viel, hilft kein längerer Prompt, sondern eine kleinere Aufgabe."
+    }
+   ]
+  },
+  "wheel": {
+   "dur": 56.046,
+   "lufs": -22.6,
+   "segs": [
+    [
+     0,
+     2.435,
+     0
+    ],
+    [
+     2.435,
+     3.86,
+     2.745
+    ],
+    [
+     3.86,
+     5.82,
+     4.46
+    ],
+    [
+     5.82,
+     11.31,
+     6.705
+    ],
+    [
+     11.31,
+     19.93,
+     12.695
+    ],
+    [
+     19.93,
+     23.61,
+     21.815
+    ],
+    [
+     23.61,
+     28.24,
+     25.955
+    ],
+    [
+     28.24,
+     31.555,
+     31.085
+    ],
+    [
+     31.555,
+     35.845,
+     34.845
+    ],
+    [
+     35.845,
+     38.895,
+     39.635
+    ],
+    [
+     38.895,
+     45.395,
+     43.11
+    ],
+    [
+     45.395,
+     51.331,
+     50.11
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "all": 4.76,
+    "free": 21.885,
+    "tok": 34.943,
+    "mine": 39.71,
+    "blind": 50.208
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.94,
+     "text": "Compiler, Test, Review."
+    },
+    {
+     "t0": 3.03,
+     "t1": 4.67,
+     "text": "Reichen diese drei?"
+    },
+    {
+     "t0": 4.76,
+     "t1": 6.755,
+     "text": "Es gibt viel mehr."
+    },
+    {
+     "t0": 6.805,
+     "t1": 12.775,
+     "text": "Alles, was das Modell in der Spur hält, nennt man Harness, wie das Geschirr beim Pferd."
+    },
+    {
+     "t0": 12.825,
+     "t1": 21.835,
+     "text": "Ralfs Harness Coverage Wheel zählt 71 Prüfungen in neun Gruppen, vom Build über Security und Daten bis zur Doku."
+    },
+    {
+     "t0": 21.885,
+     "t1": 25.975,
+     "text": "Das Beste daran: 25 schaltest du nur ein."
+    },
+    {
+     "t0": 26.025,
+     "t1": 31.128,
+     "text": "Compiler-Warnungen, die Suche nach Passwörtern im Code, einen Link-Checker."
+    },
+    {
+     "t0": 31.192,
+     "t1": 34.907,
+     "text": "Sie kosten fast nichts, und sie werden nicht müde."
+    },
+    {
+     "t0": 34.943,
+     "t1": 39.66,
+     "text": "Lass also nie das Modell suchen, was ein Werkzeug umsonst findet."
+    },
+    {
+     "t0": 39.71,
+     "t1": 43.125,
+     "text": "Fünfzehn weitere passt du an, etwa den Linter."
+    },
+    {
+     "t0": 43.175,
+     "t1": 50.172,
+     "text": "Und 31 kann nur dein Projekt schreiben: Tests, Architekturregeln, ein Threat Model."
+    },
+    {
+     "t0": 50.208,
+     "t1": 56.065,
+     "text": "Nur eines kann keine einzige davon: die Regel finden, die niemand aufgeschrieben hat."
+    }
+   ]
+  },
+  "radius": {
+   "dur": 30.071,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     2.315,
+     0
+    ],
+    [
+     2.315,
+     6.105,
+     2.69
+    ],
+    [
+     6.105,
+     9.71,
+     6.95
+    ],
+    [
+     9.71,
+     13.61,
+     10.975
+    ],
+    [
+     13.61,
+     17.855,
+     15.35
+    ],
+    [
+     17.855,
+     20.725,
+     20.095
+    ],
+    [
+     20.725,
+     27.481,
+     23.315
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "in": 3.175,
+    "ex": 11.132,
+    "sign": 15.393,
+    "sm": 23.39
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.085,
+     "text": "Und wann musst du selbst eingreifen?"
+    },
+    {
+     "t0": 3.175,
+     "t1": 7.155,
+     "text": "Liegt der Agent nur ein Stück daneben, lass ihn laufen."
+    },
+    {
+     "t0": 7.245,
+     "t1": 11.068,
+     "text": "Mit Tests und Review findet er allein zurück."
+    },
+    {
+     "t0": 11.132,
+     "t1": 15.357,
+     "text": "Liegt er zu weit daneben, macht es jede Runde schlimmer."
+    },
+    {
+     "t0": 15.393,
+     "t1": 20.11,
+     "text": "Du erkennst es daran, dass er seine eigene Reparatur repariert."
+    },
+    {
+     "t0": 20.16,
+     "t1": 23.34,
+     "text": "Dann halt ihn an, und ziel neu."
+    },
+    {
+     "t0": 23.39,
+     "t1": 30.1,
+     "text": "Und je kleiner die Aufgabe, desto näher liegt der Start am Ziel, und desto länger darfst du ihn allein lassen."
+    }
+   ]
+  },
+  "asks": {
+   "dur": 55.761,
+   "lufs": -23.1,
+   "segs": [
+    [
+     0,
+     2.2,
+     0
+    ],
+    [
+     2.2,
+     3.12,
+     2.6
+    ],
+    [
+     3.12,
+     5,
+     3.74
+    ],
+    [
+     5,
+     10.34,
+     5.92
+    ],
+    [
+     10.34,
+     13.29,
+     11.76
+    ],
+    [
+     13.29,
+     15.755,
+     15.115
+    ],
+    [
+     15.755,
+     21.085,
+     17.94
+    ],
+    [
+     21.085,
+     23.935,
+     23.77
+    ],
+    [
+     23.935,
+     28.235,
+     27.04
+    ],
+    [
+     28.235,
+     33.63,
+     31.84
+    ],
+    [
+     33.63,
+     39.26,
+     37.735
+    ],
+    [
+     39.26,
+     45.935,
+     43.865
+    ],
+    [
+     45.935,
+     48.005,
+     51.04
+    ],
+    [
+     48.005,
+     50.286,
+     53.48
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "turn": 2.88,
+    "prompt": 11.82,
+    "soc": 18.158,
+    "n": 23.858,
+    "ret": 27.105,
+    "tr": 32.005,
+    "pu": 37.945,
+    "chart": 43.965,
+    "you": 51.132
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.79,
+     "text": "Musst du die Lücke erst hinterher finden?"
+    },
+    {
+     "t0": 2.88,
+     "t1": 3.97,
+     "text": "Nein."
+    },
+    {
+     "t0": 4.02,
+     "t1": 5.977,
+     "text": "Dreh das Gespräch um."
+    },
+    {
+     "t0": 6.013,
+     "t1": 11.77,
+     "text": "Schreib die Spec nicht allein, sondern lass dich ausfragen, bevor etwas gebaut wird."
+    },
+    {
+     "t0": 11.82,
+     "t1": 15.122,
+     "text": "Interview me until you can write the spec."
+    },
+    {
+     "t0": 15.158,
+     "t1": 18.042,
+     "text": "Höchstens drei Fragen auf einmal."
+    },
+    {
+     "t0": 18.158,
+     "t1": 23.822,
+     "text": "Das ist die sokratische Methode, und das ist der älteste Name in diesem Film."
+    },
+    {
+     "t0": 23.858,
+     "t1": 27.055,
+     "text": "Wir haben fünfzehn solche Interviews geführt."
+    },
+    {
+     "t0": 27.105,
+     "t1": 31.915,
+     "text": "Dass der Werkstattwart prüfen muss, kam in vierzehn davon heraus."
+    },
+    {
+     "t0": 32.005,
+     "t1": 37.855,
+     "text": "Und neunmal fragte das Modell von selbst, wer die Kettensäge überhaupt ausleihen darf."
+    },
+    {
+     "t0": 37.945,
+     "t1": 43.915,
+     "text": "Stand der Zweck dabei, fragten alle fünfzehn, und zwar gleich in der ersten Runde."
+    },
+    {
+     "t0": 43.965,
+     "t1": 51.068,
+     "text": "So entsteht die Seekarte vom Anfang: eine Anforderung, in der jede Frage schon beantwortet ist."
+    },
+    {
+     "t0": 51.132,
+     "t1": 53.518,
+     "text": "Die Fragen kann das Modell stellen."
+    },
+    {
+     "t0": 53.582,
+     "t1": 55.785,
+     "text": "Die Antworten hast nur du."
+    }
+   ]
+  },
+  "radar": {
+   "dur": 51.119,
+   "lufs": -22.7,
+   "segs": [
+    [
+     0,
+     1.865,
+     0
+    ],
+    [
+     1.865,
+     4.905,
+     2.22
+    ],
+    [
+     4.905,
+     10.655,
+     5.66
+    ],
+    [
+     10.655,
+     11.95,
+     11.91
+    ],
+    [
+     11.95,
+     13.135,
+     13.495
+    ],
+    [
+     13.135,
+     14.7,
+     14.935
+    ],
+    [
+     14.7,
+     17.61,
+     16.805
+    ],
+    [
+     17.61,
+     20.565,
+     20.11
+    ],
+    [
+     20.565,
+     23.815,
+     23.465
+    ],
+    [
+     23.815,
+     27.135,
+     27.19
+    ],
+    [
+     27.135,
+     30.825,
+     30.935
+    ],
+    [
+     30.825,
+     33.685,
+     35.105
+    ],
+    [
+     33.685,
+     36.195,
+     38.34
+    ],
+    [
+     36.195,
+     37.535,
+     41.235
+    ],
+    [
+     37.535,
+     40.995,
+     42.825
+    ],
+    [
+     40.995,
+     43.445,
+     46.725
+    ],
+    [
+     43.445,
+     45.009,
+     49.555
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "five": 5.715,
+    "a1": 9.875,
+    "a2": 11.975,
+    "a3": 13.625,
+    "a4": 15,
+    "a5": 16.905,
+    "rule": 20.18,
+    "build": 27.295,
+    "book": 35.16,
+    "saw": 38.415,
+    "own": 49.63
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.425,
+     "text": "Und wie viele davon brauchst du?"
+    },
+    {
+     "t0": 2.515,
+     "t1": 5.665,
+     "text": "Das hängt davon ab, was schiefgehen kann."
+    },
+    {
+     "t0": 5.715,
+     "t1": 11.925,
+     "text": "Ralfs Vibe-Coding Risk Radar stellt dafür fünf Fragen: Was für Code ist das?"
+    },
+    {
+     "t0": 11.975,
+     "t1": 13.575,
+     "text": "In welcher Sprache?"
+    },
+    {
+     "t0": 13.625,
+     "t1": 14.95,
+     "text": "Wo läuft er?"
+    },
+    {
+     "t0": 15,
+     "t1": 16.855,
+     "text": "Welche Daten sieht er?"
+    },
+    {
+     "t0": 16.905,
+     "t1": 20.13,
+     "text": "Und was geht kaputt, wenn er falsch ist?"
+    },
+    {
+     "t0": 20.18,
+     "t1": 23.503,
+     "text": "Daraus wird eine Stufe von eins bis vier."
+    },
+    {
+     "t0": 23.567,
+     "t1": 27.245,
+     "text": "Es zählt die schlimmste Antwort, nicht der Durchschnitt."
+    },
+    {
+     "t0": 27.295,
+     "t1": 30.95,
+     "text": "Ein Build-Skript fürs eigene Haus: Stufe eins."
+    },
+    {
+     "t0": 31,
+     "t1": 35.11,
+     "text": "Da reicht ein kurzer Prompt, eine Spec wäre verschwendet."
+    },
+    {
+     "t0": 35.16,
+     "t1": 38.365,
+     "text": "Die Ausleihe für Bücher: Stufe zwei."
+    },
+    {
+     "t0": 38.415,
+     "t1": 41.323,
+     "text": "Und dieselbe Ausleihe für Kettensägen?"
+    },
+    {
+     "t0": 41.387,
+     "t1": 42.84,
+     "text": "Stufe vier."
+    },
+    {
+     "t0": 42.89,
+     "t1": 46.8,
+     "text": "Derselbe Code, dieselbe Sprache, dieselben Daten."
+    },
+    {
+     "t0": 46.85,
+     "t1": 49.58,
+     "text": "Nur kann sich jetzt jemand verletzen."
+    },
+    {
+     "t0": 49.63,
+     "t1": 51.14,
+     "text": "Wo steht dein Code?"
     }
    ]
   }
@@ -4819,135 +6099,130 @@ export const TIMING = {
    ]
   },
   "light": {
-   "dur": 48.916,
-   "lufs": -22.4,
+   "dur": 45.346,
+   "lufs": -22.2,
    "segs": [
     [
      0,
-     1.765,
+     1.545,
      0
     ],
     [
-     1.765,
-     8.245,
-     2.09
+     1.545,
+     3.3,
+     1.87
     ],
     [
-     8.245,
-     11.565,
-     9.07
+     3.3,
+     8.485,
+     3.94
     ],
     [
-     11.565,
-     17.77,
-     12.86
+     8.485,
+     11.79,
+     9.625
     ],
     [
-     17.77,
-     20.485,
-     19.565
+     11.79,
+     17.515,
+     13.4
     ],
     [
-     20.485,
-     29.61,
-     22.665
+     17.515,
+     26.13,
+     19.625
     ],
     [
-     29.61,
-     32.755,
-     32.29
+     26.13,
+     29.295,
+     28.74
     ],
     [
-     32.755,
-     34.94,
-     35.89
+     29.295,
+     31.47,
+     32.36
     ],
     [
-     34.94,
-     39.95,
-     38.42
+     31.47,
+     36.43,
+     34.88
     ],
     [
-     39.95,
-     42.365,
-     43.93
+     36.43,
+     38.795,
+     40.34
     ],
     [
-     42.365,
-     44.591,
-     46.69
+     38.795,
+     41.091,
+     43.05
     ]
    ],
    "marks": {
     "h": 0,
-    "big": 3.845,
-    "known": 9.145,
-    "motor": 12.895,
-    "lean": 22.74,
-    "off": 32.36,
-    "one": 36.042,
-    "left": 44.06,
-    "unk": 46.832
+    "big": 4.48,
+    "known": 9.7,
+    "motor": 13.557,
+    "lean": 19.71,
+    "off": 28.85,
+    "one": 32.425,
+    "left": 40.47,
+    "unk": 43.162
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.115,
+     "t1": 2.075,
      "text": "And now back to the boats."
     },
     {
      "t0": 2.165,
-     "t1": 3.795,
+     "t1": 4.39,
      "text": "What were they carrying?"
     },
     {
-     "t0": 3.845,
-     "t1": 9.095,
+     "t0": 4.48,
+     "t1": 9.65,
      "text": "BMAD brings forty-nine skills, for every role and every step."
     },
     {
-     "t0": 9.145,
-     "t1": 12.388,
+     "t0": 9.7,
+     "t1": 13.493,
      "text": "Much of it explains to the model what it already knows."
     },
     {
-     "t0": 12.895,
-     "t1": 19.585,
-     "text": "And much of it, the tool now does by itself: planning, handing out tasks, reviews."
+     "t0": 13.557,
+     "t1": 19.66,
+     "text": "And much of it is now done by the engine: planning, handing out tasks, reviews."
     },
     {
-     "t0": 19.635,
-     "t1": 22.69,
-     "text": "The empty boat had an engine, you see."
+     "t0": 19.71,
+     "t1": 28.8,
+     "text": "Even that is getting lighter: in July, Anthropic deleted four fifths of the instructions inside Claude Code and measured no difference."
     },
     {
-     "t0": 22.74,
-     "t1": 32.31,
-     "text": "And even that is getting lighter: in July, Anthropic deleted four fifths of the instructions inside Claude Code and measured no difference."
-    },
-    {
-     "t0": 32.36,
-     "t1": 35.978,
+     "t0": 28.85,
+     "t1": 32.375,
      "text": "Call the methods by their names, and you can unload."
     },
     {
-     "t0": 36.042,
-     "t1": 38.47,
+     "t0": 32.425,
+     "t1": 35,
      "text": "What remains is a single file."
     },
     {
-     "t0": 38.52,
-     "t1": 44.01,
+     "t0": 35.09,
+     "t1": 40.42,
      "text": "No invented roles, and nothing that nobody can maintain three months from now."
     },
     {
-     "t0": 44.06,
-     "t1": 46.768,
+     "t0": 40.47,
+     "t1": 43.098,
      "text": "So what is still in that file?"
     },
     {
-     "t0": 46.832,
-     "t1": 48.955,
+     "t0": 43.162,
+     "t1": 45.365,
      "text": "The things the model cannot know."
     }
    ]
@@ -5215,171 +6490,171 @@ export const TIMING = {
    ]
   },
   "manual": {
-   "dur": 59.824,
-   "lufs": -22.5,
+   "dur": 63.116,
+   "lufs": -22.2,
    "segs": [
     [
      0,
-     2.405,
+     2.33,
      0
     ],
     [
-     2.405,
-     9.07,
-     2.76
+     2.33,
+     9.205,
+     2.685
     ],
     [
-     9.07,
-     12.65,
-     9.925
+     9.205,
+     12.705,
+     10.06
     ],
     [
-     12.65,
-     14.83,
-     13.99
+     12.705,
+     14.815,
+     14.045
     ],
     [
-     14.83,
-     15.78,
-     16.52
+     14.815,
+     15.7,
+     16.505
     ],
     [
-     15.78,
-     19.525,
-     17.705
+     15.7,
+     19.07,
+     17.625
     ],
     [
-     19.525,
-     24.83,
-     21.935
+     19.07,
+     24.465,
+     21.48
     ],
     [
-     24.83,
-     29.21,
-     27.74
+     24.465,
+     28.91,
+     27.375
     ],
     [
-     29.21,
-     32.19,
-     32.62
+     28.91,
+     31.72,
+     32.32
     ],
     [
-     32.19,
-     45.295,
-     35.995
+     31.72,
+     48.565,
+     35.525
     ],
     [
-     45.295,
-     46.895,
-     49.6
+     48.565,
+     50.085,
+     52.87
     ],
     [
-     46.895,
-     49.21,
-     51.515
+     50.085,
+     52.43,
+     54.705
     ],
     [
-     49.21,
-     51.985,
-     54.185
+     52.43,
+     55.205,
+     57.405
     ],
     [
-     51.985,
-     54.439,
-     57.37
+     55.205,
+     57.731,
+     60.59
     ]
    ],
    "marks": {
     "h": 0,
-    "arc": 2.862,
-    "quest": 10.055,
-    "can": 16.65,
-    "not": 17.765,
-    "say": 22.09,
-    "mean": 23.477,
-    "con": 27.87,
-    "once": 32.69,
-    "arch": 36.152,
-    "c1": 38.125,
-    "c2": 39.245,
-    "spec": 42.205,
-    "c3": 43.405,
-    "c4": 45.325,
-    "c5": 46.418,
-    "see": 49.665,
-    "anc": 51.58,
-    "rule": 54.255,
-    "rule2": 57.465
+    "arc": 2.755,
+    "quest": 10.135,
+    "can": 16.57,
+    "not": 17.685,
+    "say": 21.61,
+    "mean": 23.13,
+    "con": 27.47,
+    "once": 32.583,
+    "arch": 35.672,
+    "c1": 37.565,
+    "c2": 38.845,
+    "spec": 41.885,
+    "c3": 43.165,
+    "c4": 45.165,
+    "c5": 47.938,
+    "see": 52.945,
+    "anc": 54.78,
+    "rule": 57.535,
+    "rule2": 60.665
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 2.798,
+     "t1": 2.705,
      "text": "And what holds in every project?"
     },
     {
-     "t0": 2.862,
-     "t1": 10.005,
+     "t0": 2.755,
+     "t1": 10.085,
      "text": "When Ralf once presented the anchors, he said: name arc42, and the model knows the twelve chapters."
     },
     {
-     "t0": 10.055,
-     "t1": 14.01,
+     "t0": 10.135,
+     "t1": 14.103,
      "text": "A listener asked: we have an operations manual of our own."
     },
     {
-     "t0": 14.06,
-     "t1": 16.6,
+     "t0": 14.167,
+     "t1": 16.52,
      "text": "Can I simply ask for that, too?"
     },
     {
-     "t0": 16.65,
-     "t1": 17.715,
+     "t0": 16.57,
+     "t1": 17.635,
      "text": "You can."
     },
     {
-     "t0": 17.765,
-     "t1": 22,
+     "t0": 17.685,
+     "t1": 21.56,
      "text": "But you won't get yours, because it was never in any book."
     },
     {
-     "t0": 22.09,
-     "t1": 27.82,
+     "t0": 21.61,
+     "t1": 27.42,
      "text": "So you tell the model: when I say operations manual, this is what I mean."
     },
     {
-     "t0": 27.87,
-     "t1": 32.64,
+     "t0": 27.47,
+     "t1": 32.467,
      "text": "Ralf calls this a semantic contract, an agreement on meaning."
     },
     {
-     "t0": 32.69,
-     "t1": 36.088,
+     "t0": 32.583,
+     "t1": 35.608,
      "text": "Written once, it holds in every project."
     },
     {
-     "t0": 36.152,
-     "t1": 49.615,
-     "text": "To us, architecture means: arc42, and every decision as an ADR. A spec means: use cases according to Cockburn, rules in EARS, and an example in Gherkin for every rule."
+     "t0": 35.672,
+     "t1": 52.895,
+     "text": "To us, architecture means: arc42, and every decision as an ADR. A spec means: use cases according to Cockburn, rules in EARS, a fixed sentence pattern, and for every rule an example in Gherkin: given, when, then."
     },
     {
-     "t0": 49.665,
-     "t1": 51.53,
+     "t0": 52.945,
+     "t1": 54.73,
      "text": "Do you notice something?"
     },
     {
-     "t0": 51.58,
-     "t1": 54.205,
+     "t0": 54.78,
+     "t1": 57.485,
      "text": "The contract is made of anchors."
     },
     {
-     "t0": 54.255,
-     "t1": 57.415,
+     "t0": 57.535,
+     "t1": 60.615,
      "text": "What the model knows, you call by its name."
     },
     {
-     "t0": 57.465,
-     "t1": 59.855,
+     "t0": 60.665,
+     "t1": 63.135,
      "text": "What it cannot know, you spell out."
     }
    ]
@@ -5494,187 +6769,220 @@ export const TIMING = {
    ]
   },
   "file": {
-   "dur": 21.109,
-   "lufs": -22.5,
+   "dur": 33.943,
+   "lufs": -22.6,
    "segs": [
     [
      0,
-     3.375,
+     3.16,
      0
     ],
     [
-     3.375,
-     7.775,
-     3.84
+     3.16,
+     9.43,
+     3.625
     ],
     [
-     7.775,
-     12.885,
-     8.74
+     9.43,
+     15.765,
+     10.395
     ],
     [
-     12.885,
-     19.644,
-     14.35
+     15.765,
+     20.05,
+     17.23
+    ],
+    [
+     20.05,
+     24.805,
+     22.015
+    ],
+    [
+     24.805,
+     31.478,
+     27.27
     ]
    ],
    "marks": {
     "h": 0,
-    "spec": 3.932,
-    "share": 8.805,
-    "done": 14.452,
-    "d1": 17.385,
-    "d2": 18.345,
-    "d3": 19.865
+    "nm": 3.718,
+    "tok": 10.565,
+    "spec": 17.332,
+    "share": 22.258,
+    "done": 27.372,
+    "d1": 29.985,
+    "d2": 31.185,
+    "d3": 32.465
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.868,
+     "t1": 3.682,
      "text": "The contracts go into the one file that was left over."
     },
     {
-     "t0": 3.932,
-     "t1": 8.755,
+     "t0": 3.718,
+     "t1": 10.475,
+     "text": "It is called CLAUDE.md or AGENTS.md and sits at the top of the project."
+    },
+    {
+     "t0": 10.565,
+     "t1": 17.268,
+     "text": "Write it in English: in German, Claude needs over half as many tokens again for the same text."
+    },
+    {
+     "t0": 17.332,
+     "t1": 22.142,
      "text": "The spec sits next to it, because it holds for this project only."
     },
     {
-     "t0": 8.805,
-     "t1": 14.388,
+     "t0": 22.258,
+     "t1": 27.308,
      "text": "Both live in the repository, and whoever clones it works by the same rules."
     },
     {
-     "t0": 14.452,
-     "t1": 21.135,
-     "text": "The file also says what done means: tests green, findings fixed, docs current."
+     "t0": 27.372,
+     "t1": 33.975,
+     "text": "The file also says what done means: tests green, findings settled, docs current."
     }
    ]
   },
   "shannon": {
-   "dur": 52.471,
-   "lufs": -23.2,
+   "dur": 63.942,
+   "lufs": -22.8,
    "segs": [
     [
      0,
-     0.615,
+     0.675,
      0
     ],
     [
-     0.615,
-     4.25,
-     0.845
+     0.675,
+     4.415,
+     0.905
     ],
     [
-     4.25,
-     9.075,
-     4.845
+     4.415,
+     9.31,
+     5.01
     ],
     [
-     9.075,
-     10.9,
-     10.17
+     9.31,
+     11.18,
+     10.405
     ],
     [
-     10.9,
-     14.87,
-     12.305
+     11.18,
+     15.11,
+     12.585
     ],
     [
-     14.87,
-     17.91,
-     16.76
+     15.11,
+     24.85,
+     17
     ],
     [
-     17.91,
-     24.525,
-     20.22
+     24.85,
+     28.135,
+     27.24
     ],
     [
-     24.525,
-     31.175,
-     27.335
+     28.135,
+     34.985,
+     30.945
     ],
     [
-     31.175,
-     36.94,
-     34.485
+     34.985,
+     41.755,
+     38.295
     ],
     [
-     36.94,
-     40.54,
-     40.75
+     41.755,
+     47.68,
+     45.565
     ],
     [
-     40.54,
-     48.196,
-     44.815
+     47.68,
+     51.35,
+     51.99
+    ],
+    [
+     51.35,
+     59.167,
+     56.125
     ]
    ],
    "marks": {
     "three": 0,
-    "two": 5.235,
-    "y1": 10.455,
-    "y2": 12.605,
-    "fig": 17.17,
-    "proof": 27.61,
-    "ingo": 34.91,
-    "llm": 41.01,
-    "princ": 45.155
+    "two": 5.395,
+    "y1": 10.695,
+    "y2": 12.925,
+    "fewer": 17.33,
+    "fig": 27.75,
+    "proof": 38.59,
+    "ingo": 45.97,
+    "llm": 52.23,
+    "princ": 56.455
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 0.55,
+     "t1": 0.63,
      "text": "Mostly."
     },
     {
-     "t0": 0.87,
-     "t1": 4.22,
+     "t0": 0.95,
+     "t1": 4.38,
      "text": "Because, three: it makes mistakes."
     },
     {
-     "t0": 5.235,
-     "t1": 9.465,
+     "t0": 5.395,
+     "t1": 9.705,
      "text": "Sixty programs knew our rule: only the warden releases the saw."
     },
     {
-     "t0": 10.455,
-     "t1": 12.515,
+     "t0": 10.695,
+     "t1": 12.835,
      "text": "45 stick to it."
     },
     {
-     "t0": 12.605,
-     "t1": 15.955,
+     "t0": 12.925,
+     "t1": 16.275,
      "text": "Fifteen put it back on the shelf after service, unchecked."
     },
     {
-     "t0": 17.17,
-     "t1": 20.22,
+     "t0": 17.33,
+     "t1": 26.28,
+     "text": "But it is getting better: Mistral's large model from October kept the rule in one of six programs, the small one from December in all six."
+    },
+    {
+     "t0": 27.75,
+     "t1": 30.96,
      "text": "The problem is older than any language model."
     },
     {
-     "t0": 20.47,
-     "t1": 26.62,
+     "t0": 31.21,
+     "t1": 37.6,
      "text": "In 1948, Claude Shannon draws it: a message goes through a channel, and the channel is noisy."
     },
     {
-     "t0": 27.61,
-     "t1": 33.68,
+     "t0": 38.59,
+     "t1": 44.74,
      "text": "His second theorem says: it can still arrive almost free of errors, if you send enough redundancy along."
     },
     {
-     "t0": 34.91,
-     "t1": 40.02,
+     "t0": 45.97,
+     "t1": 51.32,
      "text": "At JavaLand 2026, Ingo Eichhorst applied this picture to language models."
     },
     {
-     "t0": 41.01,
-     "t1": 44.2,
+     "t0": 52.23,
+     "t1": 55.42,
      "text": "The model is the channel, and it is not deterministic."
     },
     {
-     "t0": 45.155,
-     "t1": 52.425,
+     "t0": 56.455,
+     "t1": 63.885,
      "text": "From this follows Eichhorst's Principle: build in the error correction, and an unreliable channel becomes a reliable one."
     }
    ]
@@ -5809,99 +7117,120 @@ export const TIMING = {
    ]
   },
   "found": {
-   "dur": 28.471,
-   "lufs": -21.5,
+   "dur": 38.759,
+   "lufs": -21.6,
    "segs": [
     [
      0,
-     2.725,
+     3.155,
      0
     ],
     [
-     2.725,
-     5.835,
-     3.13
+     3.155,
+     8.565,
+     3.58
     ],
     [
-     5.835,
-     10.01,
-     6.66
+     8.565,
+     12.78,
+     9.49
     ],
     [
-     10.01,
-     13.29,
-     11.295
+     12.78,
+     16.235,
+     14.165
     ],
     [
-     13.29,
-     15.44,
-     14.95
+     16.235,
+     18.555,
+     17.995
     ],
     [
-     15.44,
-     19.39,
-     17.415
+     18.555,
+     22.67,
+     20.63
     ],
     [
-     19.39,
-     22.31,
-     21.865
+     22.67,
+     25.87,
+     25.245
     ],
     [
-     22.31,
-     25.626,
-     25.155
+     25.87,
+     29.15,
+     28.815
+    ],
+    [
+     29.15,
+     32.16,
+     32.51
+    ],
+    [
+     32.16,
+     35.004,
+     35.915
     ]
    ],
    "marks": {
     "h": 0,
-    "r1": 3.445,
-    "r2": 11.365,
-    "r3": 15.02,
-    "deep": 17.468,
-    "rule": 21.995,
-    "rule2": 25.325
+    "r1": 4.025,
+    "r2": 14.265,
+    "r3": 18.08,
+    "deep": 20.715,
+    "rule": 25.375,
+    "rule2": 28.865,
+    "no": 32.64
    },
    "subs": [
     {
      "t0": 0,
-     "t1": 3.355,
-     "text": "Is that worth it when all tests are green?"
+     "t1": 3.935,
+     "text": "Is a review worth it when all tests are green?"
     },
     {
-     "t0": 3.445,
-     "t1": 6.695,
-     "text": "We tried it on a small program for this talk."
+     "t0": 4.025,
+     "t1": 9.515,
+     "text": "We tried it on a small program for this talk, every round in a fresh session."
     },
     {
-     "t0": 6.745,
-     "t1": 11.315,
+     "t0": 9.565,
+     "t1": 14.215,
      "text": "Round one: all tests green, and still eight findings."
     },
     {
-     "t0": 11.365,
-     "t1": 14.97,
+     "t0": 14.265,
+     "t1": 18.03,
      "text": "Round two: all fixed, nine new ones."
     },
     {
-     "t0": 15.02,
-     "t1": 17.432,
+     "t0": 18.08,
+     "t1": 20.665,
      "text": "Round three: still five."
     },
     {
-     "t0": 17.468,
-     "t1": 21.945,
+     "t0": 20.715,
+     "t1": 25.325,
      "text": "And the only major one was no longer in the code, but in our spec."
     },
     {
-     "t0": 21.995,
-     "t1": 25.235,
+     "t0": 25.375,
+     "t1": 28.815,
      "text": "So done does not mean: no findings."
     },
     {
-     "t0": 25.325,
-     "t1": 28.515,
+     "t0": 28.865,
+     "t1": 32.59,
      "text": "Done means: every finding fixed or answered."
+    },
+    {
+     "t0": 32.64,
+     "t1": 35.945,
+     "text": "So you may say no, if you give a reason."
+    },
+    {
+     "t0": 35.995,
+     "t1": 38.785,
+     "text": "And when only trifles are left, stop."
     }
    ]
   },
@@ -7319,8 +8648,8 @@ export const TIMING = {
    ]
   },
   "fit": {
-   "dur": 52.896,
-   "lufs": -22.7,
+   "dur": 50.996,
+   "lufs": -22.8,
    "segs": [
     [
      0,
@@ -7329,73 +8658,67 @@ export const TIMING = {
     ],
     [
      1.725,
-     9.285,
+     9.34,
      2.04
     ],
     [
-     9.285,
-     12.745,
-     10.2
+     9.34,
+     13.23,
+     10.255
     ],
     [
-     12.745,
-     18.18,
-     14.13
+     13.23,
+     18.245,
+     14.615
     ],
     [
-     18.18,
-     21.36,
-     20.065
+     18.245,
+     21.77,
+     20.13
     ],
     [
-     21.36,
-     26.66,
-     23.64
+     21.77,
+     26.91,
+     24.115
     ],
     [
-     26.66,
-     32.805,
-     29.44
+     26.91,
+     33.07,
+     29.755
     ],
     [
-     32.805,
-     35.8,
-     35.985
+     33.07,
+     35.87,
+     36.315
     ],
     [
-     35.8,
-     38.17,
-     39.575
+     35.87,
+     38.19,
+     39.725
     ],
     [
-     38.17,
-     39.805,
-     42.355
+     38.19,
+     39.95,
+     42.455
     ],
     [
-     39.805,
-     46.09,
-     44.275
-    ],
-    [
-     46.09,
-     47.726,
-     51.26
+     39.95,
+     46.446,
+     44.5
     ]
    ],
    "marks": {
     "h": 0,
-    "study": 2.355,
-    "we": 10.275,
-    "a": 14.505,
-    "n": 20.125,
-    "got": 23.747,
-    "miss": 29.5,
-    "c": 36.06,
-    "yours": 39.695,
-    "keep": 44.39,
-    "rest": 47.11,
-    "q": 51.33
+    "study": 2.395,
+    "we": 10.355,
+    "a": 14.745,
+    "n": 20.205,
+    "got": 24.185,
+    "miss": 29.858,
+    "c": 36.418,
+    "yours": 39.882,
+    "keep": 44.63,
+    "rest": 47.43
    },
    "subs": [
     {
@@ -7404,59 +8727,1311 @@ export const TIMING = {
      "text": "Is such a file worth it?"
     },
     {
-     "t0": 2.355,
-     "t1": 10.225,
+     "t0": 2.395,
+     "t1": 10.305,
      "text": "A study from 2026 says: on average, the results get no better, only a fifth more expensive."
     },
     {
-     "t0": 10.275,
-     "t1": 14.415,
+     "t0": 10.355,
+     "t1": 14.695,
      "text": "We asked something else: do you get what you asked for?"
     },
     {
-     "t0": 14.505,
-     "t1": 20.075,
+     "t0": 14.745,
+     "t1": 20.155,
      "text": "Ask the model for an architecture, and it meets four per cent of the architecture contract."
     },
     {
-     "t0": 20.125,
-     "t1": 23.683,
-     "text": "Add the names of the anchors: sixty-one."
+     "t0": 20.205,
+     "t1": 24.135,
+     "text": "If you add the names of the anchors, it is sixty-one."
     },
     {
-     "t0": 23.747,
-     "t1": 29.45,
+     "t0": 24.185,
+     "t1": 29.822,
      "text": "The chapters of arc42 and the ADRs now come every time."
     },
     {
-     "t0": 29.5,
-     "t1": 36.01,
+     "t0": 29.858,
+     "t1": 36.382,
      "text": "There are diagrams, too, but never in PlantUML. No book says that you want them that way."
     },
     {
-     "t0": 36.06,
-     "t1": 39.645,
-     "text": "Give it the whole contract: ninety-nine."
+     "t0": 36.418,
+     "t1": 39.818,
+     "text": "With the whole contract, it is ninety-nine."
     },
     {
-     "t0": 39.695,
-     "t1": 42.375,
+     "t0": 39.882,
+     "t1": 42.535,
      "text": "That does not make the architecture better."
     },
     {
-     "t0": 42.425,
-     "t1": 44.34,
+     "t0": 42.585,
+     "t1": 44.58,
      "text": "It makes it yours."
     },
     {
-     "t0": 44.39,
-     "t1": 51.28,
+     "t0": 44.63,
+     "t1": 51.02,
      "text": "So the file takes names where there are names, and full sentences only for what no model can know."
+    }
+   ]
+  },
+  "motor": {
+   "dur": 49.836,
+   "lufs": -21.9,
+   "segs": [
+    [
+     0,
+     1.985,
+     0
+    ],
+    [
+     1.985,
+     3.01,
+     2.32
+    ],
+    [
+     3.01,
+     4.785,
+     3.585
+    ],
+    [
+     4.785,
+     8.085,
+     5.675
+    ],
+    [
+     8.085,
+     14.645,
+     9.34
+    ],
+    [
+     14.645,
+     16.77,
+     16.4
+    ],
+    [
+     16.77,
+     20.59,
+     18.875
+    ],
+    [
+     20.59,
+     22.59,
+     23.18
+    ],
+    [
+     22.59,
+     27.55,
+     25.525
+    ],
+    [
+     27.55,
+     33.77,
+     30.985
+    ],
+    [
+     33.77,
+     40.27,
+     37.705
+    ],
+    [
+     40.27,
+     45.401,
+     44.705
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "std": 3.895,
+    "sub": 13.895,
+    "pf": 16.502,
+    "sk": 19.065,
+    "rev": 23.39,
+    "miss": 31.088,
+    "less": 37.775,
+    "ev": 44.835
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.485,
+     "text": "Even the empty boat arrived."
     },
     {
-     "t0": 51.33,
-     "t1": 52.84,
-     "text": "And does it stick to that?"
+     "t0": 2.575,
+     "t1": 3.845,
+     "text": "How come?"
+    },
+    {
+     "t0": 3.895,
+     "t1": 5.84,
+     "text": "It was not empty at all."
+    },
+    {
+     "t0": 5.93,
+     "t1": 9.365,
+     "text": "It had an engine: the tool itself."
+    },
+    {
+     "t0": 9.415,
+     "t1": 16.438,
+     "text": "Almost everything the frameworks promised is now in every coding tool: subagents that share the work."
+    },
+    {
+     "t0": 16.502,
+     "t1": 18.975,
+     "text": "A project file with your rules."
+    },
+    {
+     "t0": 19.065,
+     "t1": 23.3,
+     "text": "And skills, instructions that it loads when it needs them."
+    },
+    {
+     "t0": 23.39,
+     "t1": 25.592,
+     "text": "Little of it is still special."
+    },
+    {
+     "t0": 25.628,
+     "t1": 31.052,
+     "text": "A security review as a ready-made command, we found only in Claude Code."
+    },
+    {
+     "t0": 31.088,
+     "t1": 37.725,
+     "text": "In return, Claude Code takes no models from other vendors, and it does not publish its system prompt."
+    },
+    {
+     "t0": 37.775,
+     "t1": 44.785,
+     "text": "And even the tools are throwing ballast overboard again: in October, Mistral took the plan mode back out."
+    },
+    {
+     "t0": 44.835,
+     "t1": 49.865,
+     "text": "What a framework did yesterday, the tool does today, and the model tomorrow."
+    }
+   ]
+  },
+  "build": {
+   "dur": 56.446,
+   "lufs": -23.5,
+   "segs": [
+    [
+     0,
+     1.615,
+     0
+    ],
+    [
+     1.615,
+     6.67,
+     1.91
+    ],
+    [
+     6.67,
+     9.305,
+     7.465
+    ],
+    [
+     9.305,
+     12.89,
+     10.48
+    ],
+    [
+     12.89,
+     16.08,
+     14.515
+    ],
+    [
+     16.08,
+     20.985,
+     18.13
+    ],
+    [
+     20.985,
+     24.165,
+     23.535
+    ],
+    [
+     24.165,
+     27.145,
+     27.145
+    ],
+    [
+     27.145,
+     30.65,
+     30.525
+    ],
+    [
+     30.65,
+     33.285,
+     34.465
+    ],
+    [
+     33.285,
+     37.765,
+     37.505
+    ],
+    [
+     37.765,
+     45.53,
+     42.485
+    ],
+    [
+     45.53,
+     51.226,
+     50.75
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "prompt": 1.975,
+    "test": 10.535,
+    "red": 18.21,
+    "green": 30.66,
+    "id": 34.535,
+    "why": 42.56,
+    "zero": 50.82,
+    "ten": 54.26
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 1.925,
+     "text": "Now it may be built."
+    },
+    {
+     "t0": 1.975,
+     "t1": 7.585,
+     "text": "What you type for that is three words: Implement UC-3."
+    },
+    {
+     "t0": 7.675,
+     "t1": 10.485,
+     "text": "That is the use case with the return."
+    },
+    {
+     "t0": 10.535,
+     "t1": 14.548,
+     "text": "The model reads the spec and writes the test first."
+    },
+    {
+     "t0": 14.612,
+     "t1": 18.16,
+     "text": "There is our example again, this time in Java."
+    },
+    {
+     "t0": 18.21,
+     "t1": 23.58,
+     "text": "After 50 seconds there are seventeen tests, and all seventeen are red."
+    },
+    {
+     "t0": 23.71,
+     "t1": 27.183,
+     "text": "That is how it should be: there is no code yet."
+    },
+    {
+     "t0": 27.247,
+     "t1": 30.57,
+     "text": "A test that was never red proves nothing."
+    },
+    {
+     "t0": 30.66,
+     "t1": 34.485,
+     "text": "Thirteen seconds later, all seventeen are green."
+    },
+    {
+     "t0": 34.535,
+     "t1": 37.53,
+     "text": "Every test carries the number of its rule."
+    },
+    {
+     "t0": 37.58,
+     "t1": 42.51,
+     "text": "If somebody changes it later, the number tells you which rule they are touching."
+    },
+    {
+     "t0": 42.56,
+     "t1": 50.77,
+     "text": "That the test comes first is a contract, too, by the way: to us, implementing means TDD, London School."
+    },
+    {
+     "t0": 50.82,
+     "t1": 56.49,
+     "text": "Without it, the test came first in none of ten runs, with it, in ten of ten."
+    }
+   ]
+  },
+  "map": {
+   "dur": 56.102,
+   "lufs": -23.1,
+   "segs": [
+    [
+     0,
+     1.81,
+     0
+    ],
+    [
+     1.81,
+     6.59,
+     2.14
+    ],
+    [
+     6.59,
+     12.58,
+     7.42
+    ],
+    [
+     12.58,
+     22.465,
+     13.91
+    ],
+    [
+     22.465,
+     26.67,
+     24.295
+    ],
+    [
+     26.67,
+     30.765,
+     28.975
+    ],
+    [
+     30.765,
+     33.85,
+     33.53
+    ],
+    [
+     33.85,
+     36.08,
+     37.075
+    ],
+    [
+     36.08,
+     39.755,
+     39.66
+    ],
+    [
+     39.755,
+     42.215,
+     43.74
+    ],
+    [
+     42.215,
+     51.722,
+     46.595
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "p1": 7.737,
+    "p2": 13.97,
+    "p3": 19.65,
+    "p4": 24.47,
+    "p5": 29.078,
+    "back": 33.832,
+    "cnt": 39.74,
+    "big": 43.825
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.32,
+     "text": "That was a single use case."
+    },
+    {
+     "t0": 2.41,
+     "t1": 7.593,
+     "text": "A whole system goes the same way, and every step on it has a name."
+    },
+    {
+     "t0": 7.737,
+     "t1": 13.92,
+     "text": "First the requirements: settle the open questions, a PRD, use cases."
+    },
+    {
+     "t0": 13.97,
+     "t1": 24.38,
+     "text": "Then the architecture: arc42, and every decision as an ADR. Then the backlog: small stories that can be shipped one by one."
+    },
+    {
+     "t0": 24.47,
+     "t1": 29.042,
+     "text": "Then the implementation, story by story, the test first."
+    },
+    {
+     "t0": 29.078,
+     "t1": 33.688,
+     "text": "And then the checks: review, security, trying it out."
+    },
+    {
+     "t0": 33.832,
+     "t1": 37.095,
+     "text": "Whatever turns up on the way goes back into the spec."
+    },
+    {
+     "t0": 37.145,
+     "t1": 39.69,
+     "text": "Otherwise it will soon be wrong."
+    },
+    {
+     "t0": 39.74,
+     "t1": 43.775,
+     "text": "That makes twenty names, and no framework."
+    },
+    {
+     "t0": 43.825,
+     "t1": 46.65,
+     "text": "This still works when things get bigger."
+    },
+    {
+     "t0": 46.7,
+     "t1": 56.13,
+     "text": "Ralf's open-source project Bausteinsicht has gone this way: eight use cases, twelve architecture decisions, 34,000 lines of Go."
+    }
+   ]
+  },
+  "legacy": {
+   "dur": 61.828,
+   "lufs": -22.9,
+   "segs": [
+    [
+     0,
+     4.11,
+     0
+    ],
+    [
+     4.11,
+     6.015,
+     4.61
+    ],
+    [
+     6.015,
+     8.345,
+     6.82
+    ],
+    [
+     8.345,
+     16.11,
+     9.49
+    ],
+    [
+     16.11,
+     20.565,
+     17.755
+    ],
+    [
+     20.565,
+     24.01,
+     22.71
+    ],
+    [
+     24.01,
+     26.09,
+     26.575
+    ],
+    [
+     26.09,
+     30.83,
+     28.975
+    ],
+    [
+     30.83,
+     36.57,
+     34.215
+    ],
+    [
+     36.57,
+     40.59,
+     40.455
+    ],
+    [
+     40.59,
+     43.055,
+     44.975
+    ],
+    [
+     43.055,
+     48.01,
+     47.785
+    ],
+    [
+     48.01,
+     52.97,
+     53.24
+    ],
+    [
+     52.97,
+     55.798,
+     59
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "flip": 4.74,
+    "five": 9.625,
+    "split": 17.912,
+    "yes": 23.025,
+    "no": 26.725,
+    "n": 34.318,
+    "small": 45.078,
+    "feath": 53.31,
+    "q": 59.07
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 4.69,
+     "text": "And if the code is already there, and nobody ever wrote a spec?"
+    },
+    {
+     "t0": 4.74,
+     "t1": 6.835,
+     "text": "Then you go backwards."
+    },
+    {
+     "t0": 6.885,
+     "t1": 9.535,
+     "text": "The model questions the code."
+    },
+    {
+     "t0": 9.625,
+     "t1": 17.848,
+     "text": "Five root questions: about the problem, the specification, the architecture, the quality goals and the risks."
+    },
+    {
+     "t0": 17.912,
+     "t1": 22.775,
+     "text": "It breaks each one down until a single place in the code can answer it."
+    },
+    {
+     "t0": 23.025,
+     "t1": 26.635,
+     "text": "Then the answer is there, with file and line."
+    },
+    {
+     "t0": 26.725,
+     "t1": 29.035,
+     "text": "Or it is not in the code."
+    },
+    {
+     "t0": 29.205,
+     "t1": 34.282,
+     "text": "Then the question stays open, and next to it stands whom you have to ask."
+    },
+    {
+     "t0": 34.318,
+     "t1": 40.475,
+     "text": "In an experiment with 13,000 lines of Go, eleven questions were left for humans."
+    },
+    {
+     "t0": 40.525,
+     "t1": 45.042,
+     "text": "With the answers, the gap to the real documentation was closed."
+    },
+    {
+     "t0": 45.078,
+     "t1": 47.8,
+     "text": "To begin with, less is enough."
+    },
+    {
+     "t0": 47.85,
+     "t1": 53.26,
+     "text": "Before you change old code, write tests that pin down what it does today."
+    },
+    {
+     "t0": 53.31,
+     "t1": 59.02,
+     "text": "That has a name, too: characterization tests, according to Michael Feathers."
+    },
+    {
+     "t0": 59.07,
+     "t1": 61.86,
+     "text": "And does the model now stick to all of this?"
+    }
+   ]
+  },
+  "chan": {
+   "dur": 38.776,
+   "lufs": -22.3,
+   "segs": [
+    [
+     0,
+     2.975,
+     0
+    ],
+    [
+     2.975,
+     8.245,
+     3.39
+    ],
+    [
+     8.245,
+     12.31,
+     9.16
+    ],
+    [
+     12.31,
+     16.555,
+     13.695
+    ],
+    [
+     16.555,
+     17.975,
+     18.42
+    ],
+    [
+     17.975,
+     22.59,
+     20.09
+    ],
+    [
+     22.59,
+     27.71,
+     25.205
+    ],
+    [
+     27.71,
+     33.09,
+     30.825
+    ],
+    [
+     33.09,
+     35.161,
+     36.705
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "send": 3.455,
+    "n1": 9.235,
+    "code": 13.785,
+    "ok": 18.478,
+    "more": 20.195,
+    "small": 30.955
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.405,
+     "text": "Let us send our rule through such a channel."
+    },
+    {
+     "t0": 3.455,
+     "t1": 9.185,
+     "text": "We send the sentence “a return is not completion”, bit by bit."
+    },
+    {
+     "t0": 9.235,
+     "t1": 13.735,
+     "text": "If five in a hundred bits flip, you can hardly read it."
+    },
+    {
+     "t0": 13.785,
+     "t1": 18.442,
+     "text": "Now we send every bit seven times, and the majority wins."
+    },
+    {
+     "t0": 18.478,
+     "t1": 20.145,
+     "text": "It arrives."
+    },
+    {
+     "t0": 20.195,
+     "t1": 25.285,
+     "text": "If we turn up the noise, at some point even that no longer helps."
+    },
+    {
+     "t0": 25.335,
+     "t1": 30.865,
+     "text": "Shannon found this limit as well: every channel can only carry so much."
+    },
+    {
+     "t0": 30.955,
+     "t1": 36.778,
+     "text": "For us, that means: when it gets too much for the model, a longer prompt is no help."
+    },
+    {
+     "t0": 36.842,
+     "t1": 38.805,
+     "text": "A smaller task is."
+    }
+   ]
+  },
+  "wheel": {
+   "dur": 53.609,
+   "lufs": -23.1,
+   "segs": [
+    [
+     0,
+     2.41,
+     0
+    ],
+    [
+     2.41,
+     3.96,
+     2.72
+    ],
+    [
+     3.96,
+     5.695,
+     4.58
+    ],
+    [
+     5.695,
+     10.735,
+     6.61
+    ],
+    [
+     10.735,
+     19.07,
+     12.15
+    ],
+    [
+     19.07,
+     22.73,
+     20.985
+    ],
+    [
+     22.73,
+     27.13,
+     25.11
+    ],
+    [
+     27.13,
+     30.405,
+     30.01
+    ],
+    [
+     30.405,
+     34.16,
+     33.74
+    ],
+    [
+     34.16,
+     37.375,
+     37.985
+    ],
+    [
+     37.375,
+     43.55,
+     41.635
+    ],
+    [
+     43.55,
+     48.849,
+     48.31
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "all": 4.9,
+    "free": 21.088,
+    "tok": 33.815,
+    "mine": 38.065,
+    "blind": 48.44
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.94,
+     "text": "Compiler, test, review."
+    },
+    {
+     "t0": 3.03,
+     "t1": 4.85,
+     "text": "Are these three enough?"
+    },
+    {
+     "t0": 4.9,
+     "t1": 6.625,
+     "text": "There are many more."
+    },
+    {
+     "t0": 6.675,
+     "t1": 12.205,
+     "text": "Everything that keeps the model on track is called the harness, like the one on a horse."
+    },
+    {
+     "t0": 12.255,
+     "t1": 21.052,
+     "text": "Ralf's Harness Coverage Wheel counts 71 checks in nine groups, from the build through security and data to the docs."
+    },
+    {
+     "t0": 21.088,
+     "t1": 25.13,
+     "text": "The best part: 25 of them you only switch on."
+    },
+    {
+     "t0": 25.18,
+     "t1": 30.043,
+     "text": "Compiler warnings, the search for passwords in the code, a link checker."
+    },
+    {
+     "t0": 30.107,
+     "t1": 33.765,
+     "text": "They cost next to nothing, and they never get tired."
+    },
+    {
+     "t0": 33.815,
+     "t1": 38.015,
+     "text": "So never let the model look for what a tool finds for free."
+    },
+    {
+     "t0": 38.065,
+     "t1": 41.65,
+     "text": "Fifteen more you adapt, the linter, for example."
+    },
+    {
+     "t0": 41.7,
+     "t1": 48.39,
+     "text": "And 31 only your project can write: tests, architecture rules, a threat model."
+    },
+    {
+     "t0": 48.44,
+     "t1": 53.63,
+     "text": "Only one thing none of them can do: find the rule that nobody wrote down."
+    }
+   ]
+  },
+  "radar": {
+   "dur": 48.196,
+   "lufs": -22.1,
+   "segs": [
+    [
+     0,
+     2,
+     0
+    ],
+    [
+     2,
+     4.565,
+     2.36
+    ],
+    [
+     4.565,
+     10.25,
+     5.29
+    ],
+    [
+     10.25,
+     11.605,
+     11.475
+    ],
+    [
+     11.605,
+     12.89,
+     13.115
+    ],
+    [
+     12.89,
+     14.5,
+     14.685
+    ],
+    [
+     14.5,
+     16.81,
+     16.605
+    ],
+    [
+     16.81,
+     19.355,
+     19.265
+    ],
+    [
+     19.355,
+     22.11,
+     22.2
+    ],
+    [
+     22.11,
+     25.275,
+     25.355
+    ],
+    [
+     25.275,
+     28.575,
+     28.925
+    ],
+    [
+     28.575,
+     30.9,
+     32.66
+    ],
+    [
+     30.9,
+     33.11,
+     35.32
+    ],
+    [
+     33.11,
+     34.445,
+     37.9
+    ],
+    [
+     34.445,
+     37.925,
+     39.48
+    ],
+    [
+     37.925,
+     40.725,
+     43.395
+    ],
+    [
+     40.725,
+     42.371,
+     46.55
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "five": 5.365,
+    "a1": 9.445,
+    "a2": 11.545,
+    "a3": 13.19,
+    "a4": 14.755,
+    "a5": 16.665,
+    "rule": 19.335,
+    "build": 25.485,
+    "book": 32.725,
+    "saw": 35.38,
+    "own": 46.625
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.59,
+     "text": "And how many of them do you need?"
+    },
+    {
+     "t0": 2.68,
+     "t1": 5.315,
+     "text": "That depends on what can go wrong."
+    },
+    {
+     "t0": 5.365,
+     "t1": 11.495,
+     "text": "Ralf's Vibe-Coding Risk Radar asks five questions: What kind of code is it?"
+    },
+    {
+     "t0": 11.545,
+     "t1": 13.14,
+     "text": "In which language?"
+    },
+    {
+     "t0": 13.19,
+     "t1": 14.705,
+     "text": "Where does it run?"
+    },
+    {
+     "t0": 14.755,
+     "t1": 16.615,
+     "text": "Which data does it see?"
+    },
+    {
+     "t0": 16.665,
+     "t1": 19.285,
+     "text": "And what breaks if it is wrong?"
+    },
+    {
+     "t0": 19.335,
+     "t1": 22.248,
+     "text": "That gives you a tier from one to four."
+    },
+    {
+     "t0": 22.312,
+     "t1": 25.395,
+     "text": "The worst answer counts, not the average."
+    },
+    {
+     "t0": 25.485,
+     "t1": 28.96,
+     "text": "A build script for in-house use: tier one."
+    },
+    {
+     "t0": 29.01,
+     "t1": 32.675,
+     "text": "A short prompt will do, a spec would be a waste."
+    },
+    {
+     "t0": 32.725,
+     "t1": 35.33,
+     "text": "Lending out books: tier two."
+    },
+    {
+     "t0": 35.38,
+     "t1": 37.94,
+     "text": "And the same program for chainsaws?"
+    },
+    {
+     "t0": 37.99,
+     "t1": 39.505,
+     "text": "Tier four."
+    },
+    {
+     "t0": 39.595,
+     "t1": 43.42,
+     "text": "The same code, the same language, the same data."
+    },
+    {
+     "t0": 43.47,
+     "t1": 46.575,
+     "text": "Only now, somebody can get hurt."
+    },
+    {
+     "t0": 46.625,
+     "t1": 48.215,
+     "text": "Where is your code?"
+    }
+   ]
+  },
+  "radius": {
+   "dur": 27.578,
+   "lufs": -22.2,
+   "segs": [
+    [
+     0,
+     2.565,
+     0
+    ],
+    [
+     2.565,
+     6.26,
+     2.965
+    ],
+    [
+     6.26,
+     9.765,
+     7.085
+    ],
+    [
+     9.765,
+     13.605,
+     11.03
+    ],
+    [
+     13.605,
+     16.715,
+     15.31
+    ],
+    [
+     16.715,
+     18.995,
+     18.88
+    ],
+    [
+     18.995,
+     25.078,
+     21.495
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "in": 3.36,
+    "ex": 11.105,
+    "sign": 15.385,
+    "sm": 21.593
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 3.27,
+     "text": "And when do you have to step in yourself?"
+    },
+    {
+     "t0": 3.36,
+     "t1": 7.095,
+     "text": "If the agent is only a little off, let it run."
+    },
+    {
+     "t0": 7.145,
+     "t1": 11.055,
+     "text": "With tests and review, it finds its own way back."
+    },
+    {
+     "t0": 11.105,
+     "t1": 15.335,
+     "text": "If it is too far off, every round makes it worse."
+    },
+    {
+     "t0": 15.385,
+     "t1": 18.955,
+     "text": "You can tell when it starts repairing its own repair."
+    },
+    {
+     "t0": 19.045,
+     "t1": 21.557,
+     "text": "Then stop it, and aim again."
+    },
+    {
+     "t0": 21.593,
+     "t1": 27.61,
+     "text": "And the smaller the task, the closer the start is to the target, and the longer you can leave it alone."
+    }
+   ]
+  },
+  "asks": {
+   "dur": 53.474,
+   "lufs": -23.6,
+   "segs": [
+    [
+     0,
+     2.325,
+     0
+    ],
+    [
+     2.325,
+     3.135,
+     2.715
+    ],
+    [
+     3.135,
+     5.205,
+     3.735
+    ],
+    [
+     5.205,
+     10.65,
+     6.145
+    ],
+    [
+     10.65,
+     13.365,
+     12.09
+    ],
+    [
+     13.365,
+     15.815,
+     15.21
+    ],
+    [
+     15.815,
+     20.195,
+     18.025
+    ],
+    [
+     20.195,
+     23.31,
+     22.905
+    ],
+    [
+     23.31,
+     27.125,
+     26.395
+    ],
+    [
+     27.125,
+     32.335,
+     30.705
+    ],
+    [
+     32.335,
+     37.285,
+     36.415
+    ],
+    [
+     37.285,
+     43.94,
+     41.865
+    ],
+    [
+     43.94,
+     46.005,
+     49.02
+    ],
+    [
+     46.005,
+     48.039,
+     51.44
+    ]
+   ],
+   "marks": {
+    "h": 0,
+    "turn": 2.79,
+    "prompt": 12.16,
+    "soc": 18.13,
+    "n": 23.43,
+    "ret": 26.445,
+    "tr": 30.86,
+    "pu": 36.48,
+    "chart": 41.94,
+    "you": 49.08
+   },
+   "subs": [
+    {
+     "t0": 0,
+     "t1": 2.74,
+     "text": "Do you have to find the gap afterwards?"
+    },
+    {
+     "t0": 2.79,
+     "t1": 3.75,
+     "text": "No."
+    },
+    {
+     "t0": 3.8,
+     "t1": 6.183,
+     "text": "Turn the conversation around."
+    },
+    {
+     "t0": 6.247,
+     "t1": 12.11,
+     "text": "Do not write the spec alone, but let the model question you before anything gets built."
+    },
+    {
+     "t0": 12.16,
+     "t1": 15.235,
+     "text": "Interview me until you can write the spec."
+    },
+    {
+     "t0": 15.285,
+     "t1": 18.08,
+     "text": "At most three questions at a time."
+    },
+    {
+     "t0": 18.13,
+     "t1": 23.34,
+     "text": "That is the Socratic method, and it is the oldest name in this film."
+    },
+    {
+     "t0": 23.43,
+     "t1": 26.395,
+     "text": "We ran fifteen interviews like this."
+    },
+    {
+     "t0": 26.445,
+     "t1": 30.77,
+     "text": "That the warden has to inspect came out in fourteen of them."
+    },
+    {
+     "t0": 30.86,
+     "t1": 36.43,
+     "text": "And nine times, the model asked by itself who may borrow the chainsaw at all."
+    },
+    {
+     "t0": 36.48,
+     "t1": 41.89,
+     "text": "With the purpose on top, all fifteen asked, and in the very first round."
+    },
+    {
+     "t0": 41.94,
+     "t1": 49.03,
+     "text": "This is where the chart from the beginning comes from: a requirement in which every question is already answered."
+    },
+    {
+     "t0": 49.08,
+     "t1": 51.465,
+     "text": "The model can ask the questions."
+    },
+    {
+     "t0": 51.515,
+     "t1": 53.505,
+     "text": "Only you have the answers."
     }
    ]
   }

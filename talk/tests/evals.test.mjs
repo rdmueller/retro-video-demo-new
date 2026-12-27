@@ -2,10 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { TEN, FIRST, CONTRACTS, OUTCOMES, REWORDED, UNASKED, NAMED } from '../js/data.js';
+import { TEN, FIRST, CONTRACTS, OUTCOMES, REWORDED, UNASKED, NAMED, ASKED, RUN, STEPS, TOKENS } from '../js/data.js';
 import { MODELS } from '../evals/models.mjs';
 import { TASKS, unwrap, cutOff } from '../evals/contracts-tasks.mjs';
 import { strip, testFirst } from '../evals/score.mjs';
+import { look } from '../evals/saw.mjs';
 
 const read = (dir, f) => fs.readFileSync(new URL(`../data/${dir}/${f}`, import.meta.url), 'utf8'), V = JSON.parse(read('lending', 'verdicts.json')), RUNS = [1, 2, 3];
 const yes = (id, prompts, k) => [...prompts].flatMap((p) => RUNS.map((r) => V[`${id}-${p}${r}.txt`][k].yes)).filter(Boolean).length;
@@ -25,6 +26,18 @@ test('single contracts: the table is the stored score, and the averages in the t
   assert.deepEqual([six.length, all(six, 'A', 'met'), all(six, 'N', 'met'), all(six, 'C', 'met')], [6, 23, 51, 92]);
 });
 test('what the names bring, and what they cannot know', () => { const P = JSON.parse(read('contracts', 'scores.json'))['architecture-documentation'].perCriterion; for (const k of ['arc42', 'nygard', 'c4']) assert.equal(Object.values(P[k].N).reduce((a, b) => a + b, 0), NAMED[k], k); });
+test('the interviews: who asks about training, and does the rule come out', () => {
+  const S = JSON.parse(read('interview', 'scores.json')), says = (p) => Object.keys(S).filter((f) => f.includes(`-${p}`)).filter((f) => JSON.parse(read('interview', f)).talk.some(([who, x]) => who === 'client' && /inspect/i.test(x))).length;
+  assert.equal(Object.keys(S).length, 2 * ASKED.of); assert.deepEqual([says('I'), says('P')], [ASKED.rule, ASKED.rule]);
+  ASKED.models.forEach(([name, i, p], k) => { const m = ['haiku', 'sonnet', 'opus'][k], n = (c) => Object.entries(S).filter(([f, v]) => f.startsWith(`${m}-${c}`) && v.training.yes).length; assert.deepEqual([n('I'), n('P')], [i, p], name); assert.equal(JSON.parse(read('interview', `${m}-I1.json`)).model, name); });
+  assert.ok(Object.entries(S).filter(([f]) => f.includes('-P')).every(([, v]) => v.training.round === 1));
+});
+test('the run on the slide is the recorded one', () => {
+  const r = JSON.parse(read('saw', 'sonnet-5.json')), all = r.steps.map((s) => s.out).join('\n'), at = (x) => r.steps.find((s) => s.out.includes(x)).at; assert.equal(r.prompt, 'Implement UC-3.');
+  assert.deepEqual([at(`${RUN.tests} tests, ${RUN.tests} failed`), at(`${RUN.tests} tests, 0 failed`)], [RUN.red, RUN.green]); assert.ok(all.length && Object.values(r.files).some((f) => f.includes('BR-1: a returned item is in inspection and nobody can borrow it') && f.includes('assertFalse(item.isBorrowableBy("Ada"));')));
+  const S = fs.readdirSync(new URL('../data/saw/', import.meta.url)).filter((f) => /-\d/.test(f)).map((f) => look(JSON.parse(read('saw', f)))); assert.equal(S.length, 10); assert.deepEqual([S.filter((x) => x.redFirst).length, S.filter((x) => x.green).length], [9, 10]);
+});
+test('test first with and without the contract, and the price of German', () => { const G = JSON.parse(read('agent', 'scores.json')); assert.deepEqual([G.A.runs, G.A.redFirst, G.W.redFirst], [STEPS.of, STEPS.without, STEPS.contract]); assert.equal(Math.round((11093 / 7170 - 1) * 100), TOKENS); });
 test('better results: table and text are the stored score', () => {
   const S = JSON.parse(read('outcomes', 'scores.json')), D = { found: [S.review, 'found', 1], facts: [S.discovery, 'facts', 1], invented: [S.discovery, 'invented', 1], same: [S.spec, 'same', 0] }, near = (v, x, n) => assert.ok(Math.abs(v - x) <= 0.5 / 10 ** n + 1e-9, `${v} ${x}`);
   for (const [id, a, names, c, chance] of OUTCOMES) { const [s, k, n] = D[id] ?? [S.content[id], 'settled', 1]; near(s.A[k], a, n); near(s.C[k], c, n); if (names !== null) near(s.N[k], names, n); near(s.chance[k].AC, chance, chance < 0.01 ? 3 : 2); }

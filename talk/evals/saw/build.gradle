@@ -1,0 +1,10 @@
+plugins { id 'java' }
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+repositories { maven { url = "https://maven-central.storage-download.googleapis.com/maven2" } }
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.13.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'org.mockito:mockito-junit-jupiter:5.25.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform(); testLogging { events 'passed', 'failed' } ; afterSuite { d, r -> if (!d.parent) println "${r.testCount} tests, ${r.failedTestCount} failed" } }

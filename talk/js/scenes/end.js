@@ -3,7 +3,8 @@ import { scene, show, at, lerp, ease, clamp } from '../engine.js';
 import { curve, part, line } from '../thread.js';
 import { FLOOR, GAP } from '../world.js';
 import { box, fleet, irons, placeIrons, CARGO } from './names.js';
-import { gale } from './prologue.js';
+import { ASKED } from '../data.js';
+import { gale, chart, COURSE } from './prologue.js';
 import { target } from './things.js';
 
 // ------------------------------------------------------------------ the lighthouse: the question again, with the purpose
@@ -24,6 +25,20 @@ scene('purpose', { theme: 'deep', over: true,
   thread(s) {                              // it still runs past the target; the direction brings it there
     const k = s.p('dir', 2.0), P = []; for (let i = 0; i <= 199; i++) { const u = i / 199, x = lerp(-60, lerp(1660, TG[0], k), u); P.push([x, lerp(790, lerp(850, TG[1], k), ease((u - 0.35) / 0.6)) + gale(u, s.T, 0.05 * (1 - k))]); } return { pts: P, w: 10 };
   } });
+
+// ------------------------------------------------------------------ the gap could have been found before: let the model ask (talk/data/interview)
+scene('asks', { theme: 'day', over: true,
+  html: (L) => { const de = L === 'de', head = (x, t) => `<div class="dim" style="${at(x, 54, 240)}font-size:28px;line-height:1.2">${t}</div>`; return `
+    <div data-k="wd" class="x" style="${at(90, 330, 1420)}font-size:150px;letter-spacing:-.04em;line-height:1;display:flex;align-items:center;gap:56px"><span>${de ? 'Du' : 'You'}</span><svg data-k="ar" viewBox="0 0 240 80" width="240" height="80" style="position:static;flex:none"><path d="M4 40H226M188 8L228 40L188 72" fill="none" stroke="var(--thread)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${de ? 'Modell' : 'Model'}</span></div>
+    <div data-k="pr" class="panel mono" style="${at(90, 158, 860)}padding:20px 30px;font-size:29px;line-height:1.4"><b>Interview me until you can write the spec.</b><br>At most three questions at a time.</div>
+    <div data-k="soc" class="x" style="${at(1000, 172, 510)}font-size:46px;letter-spacing:-.025em;line-height:1.1">${de ? 'Sokratische Methode' : 'Socratic method'}<div class="dim" style="font-size:29px;font-weight:500;letter-spacing:0;margin-top:8px">${de ? 'Athen, um 400 v. Chr.' : 'Athens, around 400 BC'}</div></div>
+    <div data-k="ret" style="${at(90, 330, 1420)}display:flex;align-items:center;gap:28px"><span class="big" style="font-size:92px;line-height:1">${ASKED.rule}<span class="dim" style="font-size:50px"> / ${ASKED.of}</span></span><span style="font-size:36px;line-height:1.25">${de ? 'Interviews fördern die Regel zutage:<br>Erst prüft der Werkstattwart.' : 'interviews bring the rule to light:<br>first, the warden inspects.'}</span></div>
+    <div data-k="quo" class="panel" style="${at(90, 472, 700)}padding:24px 32px;box-sizing:border-box;font-size:32px;line-height:1.32"><span class="b">“Are there tools you would not hand to just any member? For example, the chainsaw might require a minimum age, a safety briefing or proof of training.”</span><div class="dim" style="font-size:27px;margin-top:12px">Opus 5.6, ${de ? 'zweite Runde' : 'second round'}</div></div>
+    <div data-k="tab" style="${at(850, 472, 660)}"><b class="b" style="${at(0, 0, 660)}font-size:32px">${de ? 'Fragt von selbst nach einer Einweisung' : 'Asks about training by itself'}</b><div data-l="hd">${head(190, de ? 'nur Interview' : 'interview only')}</div><div data-k="hp">${head(440, de ? 'dazu der Zweck' : 'plus the purpose')}</div>${ASKED.models.map(([n, a, p], i) => `<div style="${at(0, 104 + i * 58, 660)}"><b class="b" style="font-size:35px">${n}</b>${[a, p].map((k, j) => `<div data-l="${j ? 'dp' : 'da'}" style="${at(190 + j * 250, 8)}display:flex;gap:10px">${Array.from({ length: 5 }, (_, q) => `<i style="width:32px;height:32px;box-sizing:border-box;border-radius:50%;border:3px solid var(${q < k ? '--thread' : '--fg'});${q < k ? 'background:var(--thread)' : ''}"></i>`).join('')}</div>`).join('')}</div>`).join('')}</div>
+    <div data-k="map" class="panel" style="${at(820, 300, 660, 520)}box-shadow:0 24px 60px rgba(14,42,47,.34)">${chart(L)}</div>
+    <div data-k="yo" style="${at(90, 440, 640)}"><b class="x" style="font-size:64px;letter-spacing:-.03em;line-height:1.1">${de ? 'Das Modell fragt.' : 'The model asks.'}</b><br><b class="x red" style="font-size:64px;letter-spacing:-.03em;line-height:1.1">${de ? 'Du antwortest.' : 'You answer.'}</b></div>`; },
+  frame(s, r) { const off = 1 - s.p('chart', 0.4), tn = s.p('turn', 0.9, 0.2); show(r.wd, s.p('h', 0.5, 0.4) * (1 - s.p('prompt', 0.3))); r.ar.style.transform = `rotate(${tn * 180}deg)`; show(r.pr, s.p('prompt', 0.4)); show(r.soc, s.p('soc', 0.4) * off); show(r.ret, s.p('ret', 0.4) * off); show(r.quo, s.p('tr', 0.4) * off); show(r.tab, s.p('tr', 0.4, 0.6) * off); show(r.hp, s.p('pu', 0.4)); r.dp.forEach((el) => show(el, s.p('pu', 0.4))); const m = s.p('chart', 0.9); show(r.map, m); r.map.style.transform = `translateY(${(1 - m) * 240}px) rotate(${lerp(9, 1.6, m)}deg)`; show(r.yo, s.p('you', 0.5)); },
+  thread(s) { const m = s.p('chart', 1.6, 0.7); return { pts: Array.from({ length: 120 }, (_, i) => [-60 + i * 14.5, 852 + gale(i / 119, s.T, 0.1)]), w: 9, more: m > 0 ? [{ pts: part(curve(COURSE.map(([x, y]) => [x, y + 124])), Math.max(0.03, m)), w: 7 }] : [] }; } });
 
 // ------------------------------------------------------------------ back to the sea
 const depth = (s) => lerp(5.6, FLOOR + 9, s.p('k', 4.2, 0)), under = (y) => clamp((2.2 - y) / 6.5);

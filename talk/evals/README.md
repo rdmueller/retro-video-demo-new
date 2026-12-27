@@ -15,6 +15,8 @@ Every number in the talk that we measured ourselves comes from here. The prompts
 | Are the results better with a contract? | `outcomes.mjs review`, `discovery`, `spec`, `content`, `pairs`, `score` | Not in our small tasks. Planted defects found: 14.8 of 19 without, 15.6 with. Facts of the client: 11.1 and 11.7 of 20. The architecture settles less with a contract (4.5 points of 10 instead of 5.9). Blind judges prefer the answer without in 110 of 168 cases, the one with in 37 |
 | Does a different wording help? | `contracts.mjs run`, `outcomes.mjs content`, `pairs --new` | Seven contracts reworded. Architecture and crosscutting concepts win back content (4.5 to 5.8 and 5.9 to 7.1 points of 10) and win the blind comparison 12 to 1 and 13 to 1. The new `code-quality` does harm: all five programs by Mistral Large 4 lose their checks |
 | Does an agent follow the steps of a contract? | `agent.mjs run`, `score` | Red test first: 0 of 10 runs without, 9 with the old text, 10 with the new one. Branch and conventional commits: 0, 10, 10. The program works in all 30 |
+| Does the model find the gap if it may ask first? | `interview.mjs run`, `score` | Fifteen interviews with three Claude models. The rule about the inspection comes out in 14. Nine ask about training for the chainsaw by themselves: Haiku in 0 of 5, Sonnet in 4, Opus in 5. With one sentence about the purpose, all fifteen do, in the first round |
+| Does the spec become a feature? | `saw.mjs run`, `score` | "Implement UC-3." in Claude Code, ten runs: tests red first in 9, green in the end in 10. Sonnet names the rule in every test |
 
 ## Run them
 
@@ -49,6 +51,8 @@ node talk/evals/score.mjs lending
   - A judge has to quote the words that decide. A yes whose quote is not in the text does not count. "Chance" comes from shuffling the conditions within each model.
 - **The new wordings** (condition W, `REWORDED` in `contracts-tasks.mjs`) were committed before the first answer to them. Only Sonnet 5.6 compares them blindly with the old ones, five pairs per model, both orders. Two of them name points that `content` asks for, so we also counted without those points: 4.1 to 4.4 of 8 for the architecture, 5.9 to 6.1 of 9 for the crosscutting concepts.
 - **`agent.mjs`** lets Claude Code work in a small repository with the contract in `CLAUDE.md`. "Red first" is read from the output: the new tests fail or do not compile before they pass for the first time. A stand-in for `gh` keeps the agents away from GitHub.
+- **`interview.mjs`** uses the job from `lending`. Sonnet 5.6 plays the client: it knows the four rules, answers only what it is asked, and says "We have never thought about that. What do you suggest?" to everything else. At most eight rounds. The two criteria were in the code before the first interview; Sonnet 5.6 reads the questions, and we searched the texts for the words ourselves. The second condition, with the purpose, was added after the first results. Only Claude models were asked.
+- **`saw.mjs`** gives Claude Code a small Java project with a spec, a project file and no code (`saw/`). It stores every step with its time, the final files and one more test run of our own. The slide shows run 5 of Sonnet, because its test is the example from the film.
 - **`harness.mjs`** and `outcomes.mjs spec` run code written by a model. They take away its network (`unshare -rn`), but use a container all the same.
 
 ## What it does not show

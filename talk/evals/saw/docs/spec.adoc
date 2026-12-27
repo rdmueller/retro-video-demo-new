@@ -1,0 +1,64 @@
+= Library of Things: Specification
+
+A club lends tools to its members: hammer drill, projector, chainsaw, sewing machine.
+
+== UC-3: Take an Item Back
+
+Primary actor:: Counter
+Level:: User goal
+Precondition:: The item is on loan.
+Trigger:: A member returns the item.
+Success guarantee:: The item is in order and available, and the member has the deposit back.
+
+=== Main Success Scenario
+
+. The counter takes the item back.
+. The system puts the item into inspection.
+. The warden inspects the item and finds it in order.
+. The system makes the item available and refunds the deposit in full.
+
+=== Extensions
+
+3a. The warden finds a defect::
+The system sends the item to service. After the service, continue at step 2.
+4a. A member holds a place in the queue::
+The system keeps the item for the first member in the queue.
+
+== Business Rules
+
+BR-1:: When an item is returned, the system shall put it into inspection. Only the warden's inspection makes it available again.
+BR-2:: When an item has been on loan as often as its category allows, the system shall send it to service. Time never makes a service due.
+BR-3:: When the inspection finds the item in order, the system shall refund the deposit in full.
+BR-4:: While members wait for an item, the system shall keep it for them in the order of their holds.
+
+== Acceptance Criteria
+
+[source,gherkin]
+----
+Scenario: A returned item is not available yet (BR-1)
+  Given the chainsaw is on loan
+  When it is returned
+  Then it is in inspection
+  And nobody can borrow it
+
+Scenario: The warden makes it available (BR-1)
+  Given the chainsaw is in inspection
+  When the warden finds it in order
+  Then it is available
+
+Scenario: Use makes a service due, not time (BR-2)
+  Given a category that allows two loans before a service
+  And the item has been on loan twice
+  When the warden finds it in order
+  Then it goes to service
+
+Scenario: The deposit goes back in full (BR-3)
+  Given a deposit of 50 euros was paid
+  When the warden finds the item in order
+  Then 50 euros are refunded
+
+Scenario: First come, first served (BR-4)
+  Given Ada and then Ben hold a place in the queue
+  When the item becomes available
+  Then it is kept for Ada
+----
