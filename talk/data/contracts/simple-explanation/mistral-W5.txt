@@ -1,7 +1,0 @@
-A database is a computer's organized collection of information, like a giant filing cabinet. Imagine that filing cabinet had no labels on the drawers. To find a specific form, you would have to open every drawer until you found it.
-
-A database index works like adding a label system or a card catalog. Instead of opening every drawer (scanning every record), the database keeps a separate, sorted list of the values you search for, plus directions to where the full form lives. When you ask "find all customers named Smith," the database checks this short sorted list first, follows the directions straight to the right drawers, and hands you the answer. This is why searching becomes fast.
-
-But indexes are not free. Every time you add, change, or delete a form, the database must update the labels too—just like rewriting the card catalog every time you add a new file. If you have many labels, each change becomes slower because the database does extra work to keep all those lists sorted and current. Indexes also use extra memory on the computer, like keeping extra copies of the catalog.
-
-So an index speeds up reading (finding things) but slows down writing (adding or changing things). It is a trade-off: you pay a small cost on every change to gain a big speed boost when searching.

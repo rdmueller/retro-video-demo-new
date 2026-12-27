@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not found</title>
+  <script>
+    // the talk has moved, with everything that was below talk/
+    var m = location.pathname.match(/^\/retro-video-demo-new\/talk\/(.*)$/);
+    if (m) location.replace('https://rdmueller.github.io/from-spec-to-feature/' + m[1] + location.search + location.hash);
+  </script>
+</head>
+<body>
+  <p>There is nothing here. <a href="https://rdmueller.github.io/retro-video-demo-new/">To the films</a></p>
+</body>
+</html>

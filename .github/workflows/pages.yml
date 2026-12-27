@@ -26,8 +26,8 @@ jobs:
       - name: Collect site files
         run: |
           mkdir -p _site
-          cp -r index.html posters opus fable resolution nextpoint lies beam talk talk-v1 vendor .nojekyll _site/
-          rm -rf _site/beam/tools _site/talk/tools
+          cp -r index.html 404.html posters opus fable resolution nextpoint lies beam talk talk-v1 vendor .nojekyll _site/
+          rm -rf _site/beam/tools
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

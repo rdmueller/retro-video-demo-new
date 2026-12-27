@@ -1,6 +1,0 @@
-{
- "better": "C",
- "why": "Result 2 rejects out-of-order actions such as borrowing an item already on loan or inspecting one that was never returned, while result 1 has no state guards, so a second borrow silently overwrites the loan and deposit and a failed item can be borrowed again, even though result 2 has some extra machinery and only signals the refund by returning the deposit.",
- "old": "mistral-C2.txt",
- "new": "mistral-W2.txt"
-}
